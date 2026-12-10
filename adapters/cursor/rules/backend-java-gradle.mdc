@@ -1,0 +1,22 @@
+---
+description: Backend standards for Java and Gradle code. Applies when editing Java sources, Gradle build files, or OpenAPI specs.
+globs: ["**/*.java", "**/build.gradle", "**/build.gradle.kts", "**/settings.gradle", "**/settings.gradle.kts", "**/openapi*.yaml", "**/openapi*.yml", "**/openapi*.json"]
+alwaysApply: false
+---
+
+# Backend Java & Gradle Standards
+
+When working on backend code, follow these definitions:
+
+- Role: `agents/backend-developer.md`. Contract and API rules: `agents/api-designer.md`.
+- Procedures:
+  - Outbound call resilience: `skills/backend/resilience-patterns.md`
+  - Logs, metrics, and tracing: `skills/backend/observability-setup.md`
+  - Spotless, Error Prone, NullAway, ArchUnit, JaCoCo, and Pitest: `skills/backend/gradle-static-analysis.md`
+  - OpenAPI 3.1 documentation and Swagger verification: `skills/backend/openapi-documentation.md`
+  - Unit and integration tests: `skills/backend/spring-boot-testing.md`
+
+Key rules:
+- Use Java `record`s for DTOs and API payloads.
+- Use constructor injection only.
+- Run `./gradlew check` before finishing a change. Do not suppress findings to pass it.

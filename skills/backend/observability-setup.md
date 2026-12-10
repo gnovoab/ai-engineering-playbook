@@ -1,0 +1,40 @@
+# Skill: Observability Setup
+
+**Owners:** Backend Developer (instrumentation), DevOps / CI-CD (exporters, dashboards, alerts), Security Reviewer (data hygiene)
+
+## Purpose
+Make every service observable through structured logs, metrics, and distributed traces that correlate with each other and never expose sensitive data.
+
+## When to Use
+- Adding a new service, endpoint, or external integration.
+- Adding business or technical metrics.
+- Investigating a production incident and finding a telemetry gap.
+
+## Standards
+- **Logs:** Structured (JSON) logs with level, timestamp (UTC), service name, `traceId`, `spanId`, and correlation ID. Use placeholders, not string concatenation.
+- **Metrics:** Micrometer metrics exported in Prometheus format. Names use lowercase dot-separated notation (e.g., `orders.created.total`).
+- **Tracing:** OpenTelemetry via Micrometer Tracing. Propagate W3C `traceparent` on all inbound and outbound calls.
+- **Health:** Actuator liveness and readiness probes (`/actuator/health/liveness`, `/actuator/health/readiness`).
+- **Data hygiene:** No PII, tokens, passwords, or full request bodies in logs, metric tags, or span attributes.
+- **Cardinality:** Never use unbounded values (user IDs, UUIDs, raw URLs) as metric tags. Use route templates instead.
+
+## Steps
+1. **Configure structured logging.** Enable JSON output and include trace and span IDs in the MDC.
+2. **Add a correlation filter** that reads or generates `X-Correlation-Id` and places it in the MDC and response headers.
+3. **Enable Micrometer metrics** and expose only the required Actuator endpoints. Keep `/actuator/prometheus` restricted.
+4. **Add business metrics** with clear names, units in the name where relevant (e.g., `.duration.seconds`), and bounded tags.
+5. **Enable tracing** through Micrometer Tracing and the OpenTelemetry exporter. Configure sampling per environment.
+6. **Instrument external calls** with timers and error counters (see the Resilience Patterns skill).
+7. **Verify locally:**
+   - Logs contain `traceId` and `correlationId`.
+   - Metrics appear at the Prometheus endpoint.
+   - A request produces a connected trace across inbound and outbound spans.
+   - No sensitive values appear in logs or traces.
+8. **Hand off to DevOps** for exporter endpoints, dashboards, and alert rules.
+
+## Definition of Done
+- [ ] Logs are structured and include trace and correlation IDs.
+- [ ] New metrics follow naming rules and have bounded tag cardinality.
+- [ ] Traces propagate across inbound and outbound calls.
+- [ ] Liveness and readiness probes respond correctly.
+- [ ] Security review confirms no PII or secrets in telemetry.

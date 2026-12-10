@@ -1,0 +1,51 @@
+# Skill: Spring Boot Testing (Unit & Integration)
+
+**Owners:** Backend Developer (authoring), QA Engineer (strategy and coverage), DevOps / CI-CD (CI execution)
+
+## Purpose
+Write fast, deterministic unit tests and realistic integration tests for Spring Boot services so that every feature and bug fix is verified at the right level.
+
+## When to Use
+- Implementing any feature or bug fix.
+- Adding a new controller, service, repository, client, or configuration.
+- Closing a JaCoCo coverage gap.
+
+## Test Levels
+- **Unit tests:** Pure business logic, mappers, and validators. No Spring context. Use JUnit 5, AssertJ, and Mockito.
+- **Slice tests:** Single-layer verification such as `@WebMvcTest` for controllers and `@DataJpaTest` for repositories. Mock collaborators at the slice boundary.
+- **Integration tests:** Full wiring with `@SpringBootTest` and real infrastructure via Testcontainers (database, message broker). Use WireMock for external HTTP services.
+- **Contract checks:** Validate responses against the OpenAPI 3.1 spec (see the OpenAPI Documentation skill).
+
+## Standards
+- **Deterministic:** No `Thread.sleep`. Use Awaitility for async assertions. Control time with a `Clock` bean.
+- **Isolated:** Each test creates its own data. Clean up or use transactional rollback.
+- **Naming:** Method names stay technical (`methodUnderTest_scenario_expectedOutcome`). Every test class and every `@Test` method also has a JUnit `@DisplayName` in plain language, so reports explain the behavior without reading the code. `@DisplayName` is not an OpenAPI annotation. Swagger operation names come from `@Operation(summary = "...")`.
+- **Structure:** Arrange, Act, Assert, with one behavior per test.
+- **Assertions:** Assert observable outcomes (status codes, response bodies, persisted state, emitted events) rather than internal calls.
+- **Shared setup:** Reuse Testcontainers through a shared base class, with containers started once per test suite.
+- **Test data:** Use builders or fixtures. No production data.
+
+## Steps
+1. **Identify the behavior** from the acceptance criteria (Business Analyst) and contract (API Designer).
+2. **Write unit tests first** for business rules, edge cases, and error paths.
+3. **Write slice tests** for controller mapping, validation, and error responses (`ProblemDetail`).
+4. **Write integration tests** for the full request path:
+   - Start the application context with Testcontainers.
+   - Call the endpoint with `RestTestClient` (`@AutoConfigureRestTestClient`).
+   - Verify persistence and outbound calls (WireMock).
+5. **Verify the Swagger endpoint** in an integration test: `/v3/api-docs` returns 200 and contains the new operation.
+6. **Cover resilience behavior** (retry, circuit open, timeout) using the Resilience Patterns skill.
+7. **Run and measure:** `./gradlew test jacocoTestReport jacocoTestCoverageVerification`. Confirm that coverage meets thresholds with meaningful assertions.
+
+## Troubleshooting
+- **Flaky test:** Find the shared state or timing dependency and fix it. Do not add retries to tests or `@Disabled` without a tracked issue.
+- **Slow suite:** Reuse the Spring context and containers. Move pure logic into unit tests.
+- **Low coverage on a branch:** Add a test for the branch. Do not exclude it.
+
+## Definition of Done
+- [ ] Unit tests cover business logic, edge cases, and error paths.
+- [ ] Integration tests cover the full request path and external boundaries.
+- [ ] Swagger endpoint test confirms the feature is documented.
+- [ ] Every test class and `@Test` method has a `@DisplayName` that states the behavior.
+- [ ] No flaky, skipped, or disabled tests remain.
+- [ ] `./gradlew check` passes with coverage thresholds met.

@@ -1,0 +1,39 @@
+# Skill: Resilience Patterns
+
+**Owners:** Backend Developer (implementation), Architect (policy), QA Engineer (verification)
+
+## Purpose
+Protect outbound calls (HTTP, RPC, messaging, databases) from transient failures and cascading outages using timeouts, retries, and circuit breakers.
+
+## When to Use
+- Any new or modified call to an external service, third-party API, or remote dependency.
+- Reviewing a feature that adds network I/O.
+
+## Policy Defaults
+- **Timeouts:** Every outbound call has explicit connect and read timeouts. No unbounded calls.
+- **Retries:** Up to **3 retries** (4 total attempts) with exponential backoff and jitter.
+- **Retry scope:** Only transient failures (connection errors, timeouts, `429`, `502`, `503`, `504`). Never retry `4xx` client errors.
+- **Idempotency:** Retry non-idempotent operations (e.g., `POST` without an idempotency key) only if the contract guarantees safety.
+- **Circuit breaker:** Open after a sustained failure rate (default: 50% over a sliding window of at least 20 calls). Stay open for a fixed wait period, then allow a limited number of half-open trial calls.
+- **Fallback:** Define an explicit fallback (cached value, degraded response, or a clear error) for every circuit-broken call. Never fail silently.
+
+## Steps
+1. **Inventory outbound calls.** List every remote dependency touched by the change, with its criticality and idempotency.
+2. **Configure timeouts** on the client (e.g., `RestClient` / `WebClient`) and bind them through type-safe `@ConfigurationProperties` records.
+3. **Configure retries** with a retry library (e.g., Resilience4j `Retry`): max attempts, backoff with jitter, and a predicate that retries only transient exceptions and status codes.
+4. **Configure the circuit breaker** (e.g., Resilience4j `CircuitBreaker`): sliding window, failure rate threshold, wait duration in open state, and permitted calls in half-open state.
+5. **Apply decorators in a consistent order** (typically: circuit breaker wraps retry, retry wraps the timed call). Document the order in code comments or the design note.
+6. **Define the fallback** and make its behavior visible in logs and metrics.
+7. **Expose metrics** for retries, circuit state transitions, and rejected calls (see the Observability skill).
+8. **Verify with tests** (see the Spring Boot Testing skill):
+   - Retry succeeds after transient failures and stops after the configured maximum.
+   - Non-retryable `4xx` responses are not retried.
+   - Circuit opens after the threshold, rejects calls while open, and recovers through half-open.
+   - Timeouts fire within the configured duration.
+
+## Definition of Done
+- [ ] Every outbound call has timeouts, retry policy, and circuit breaker configuration.
+- [ ] Retry scope is limited to transient failures and idempotent operations.
+- [ ] Fallback behavior is defined, documented, and tested.
+- [ ] Resilience events are exposed as metrics and logged without secrets or PII.
+- [ ] Unit and integration tests cover retry, circuit-open, and timeout scenarios.

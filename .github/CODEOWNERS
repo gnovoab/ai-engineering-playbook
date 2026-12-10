@@ -1,0 +1,31 @@
+# CODEOWNERS: who is asked to review changes to each path.
+# Last matching pattern wins. Owner: @gnovoab (single human maintainer).
+# Agents pre-review these paths; the human owner gives the final decision.
+
+# Default owner for everything
+*                               @gnovoab
+
+# Framework definitions (agents, skills, workflows, policy)
+/AGENTS.md                      @gnovoab
+/agents/                        @gnovoab
+/skills/                        @gnovoab
+/workflows/                     @gnovoab
+/adapters/                      @gnovoab
+/docs/                          @gnovoab
+
+# Build, dependencies, and quality gates
+/build.gradle                   @gnovoab
+/settings.gradle                @gnovoab
+/gradle.properties              @gnovoab
+/gradle/                        @gnovoab
+/gradlew                        @gnovoab
+/gradlew.bat                    @gnovoab
+/config/                        @gnovoab
+
+# Runtime configuration and security-sensitive code
+/src/main/resources/            @gnovoab
+/src/main/java/                 @gnovoab
+
+# Pipelines and PR governance
+/.github/                       @gnovoab
+/.gitignore                     @gnovoab

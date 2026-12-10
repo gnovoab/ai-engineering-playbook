@@ -1,0 +1,33 @@
+---
+description: Core AI engineering operating model. Read the shared agent, skill, and workflow definitions before any task.
+alwaysApply: true
+---
+
+# AI Engineering Core
+
+This project defines its AI team in tool-agnostic Markdown. Treat those files as the source of truth.
+
+## Start Here
+- Read `AGENTS.md` for the project context, agent roster, skills index, workflows index, and baseline standards.
+
+## Choosing a Role
+When a task maps to a specialist, read that role's file and follow it:
+- Business requirements and SDD/ODD plans: `agents/business-analyst.md`
+- System design and ADRs: `agents/architect.md`
+- API contracts (OpenAPI 3.1): `agents/api-designer.md`
+- Backend implementation: `agents/backend-developer.md`
+- Frontend implementation: `agents/frontend-developer.md`
+- Test strategy and coverage: `agents/qa-engineer.md`
+- Security review: `agents/security-reviewer.md`
+- Code review: `agents/code-reviewer.md`
+- Pipelines, containers, and releases: `agents/devops-cicd.md`
+- Deprecations, upgrades, and modernization: `agents/upgrade-advisor.md`
+
+## Following Procedures
+- For a repeatable task, check `skills/` first. Backend skills are in `skills/backend/`.
+- For end-to-end collaboration (feature, bug fix, release), follow the matching file in `workflows/`.
+
+## Non-Negotiables
+- Do not disable, suppress, or weaken quality gates (Spotless, Error Prone, NullAway, ArchUnit, JaCoCo, Pitest, tests) to make a build pass.
+- Do not commit secrets, tokens, or credentials.
+- Keep changes focused and minimal.

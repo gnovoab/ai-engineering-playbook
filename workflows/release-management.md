@@ -1,0 +1,91 @@
+# Release Management Workflow
+
+## Purpose
+Ship tested, secure, documented, and reversible releases on a predictable cadence, with explicit sign-offs from each responsible agent.
+
+## Trigger
+A scheduled release window, or a set of accepted changes ready to ship.
+
+## Participants
+- **DevOps / CI-CD:** Owns the release pipeline, versioning, artifacts, and deployment.
+- **QA Engineer:** Owns release readiness and regression sign-off.
+- **Security Reviewer:** Owns the security sign-off and vulnerability status.
+- **Code Reviewer:** Confirms all included changes were reviewed.
+- **Architect:** Confirms no unapproved architectural or contract-breaking changes are included.
+- **API Designer:** Confirms API changes are backward compatible or versioned, with deprecation notices in place.
+- **Business Analyst:** Confirms included features meet acceptance criteria and writes release notes for stakeholders.
+- **Backend Developer / Frontend Developer:** Resolve blockers and provide change summaries.
+
+## Release Types
+- **Scheduled release:** Planned cadence with a full readiness review.
+- **Hotfix:** Urgent fix for a Sev 1 or Sev 2 defect. Uses an expedited path with the same gates but a shortened review window.
+
+## Stages
+
+### 1. Scope Freeze (Business Analyst, DevOps / CI-CD)
+- Freeze the list of included features and fixes.
+- Confirm each item has accepted acceptance criteria or a fixed bug report.
+- **Gate:** Scope frozen. Items not ready are moved to the next release.
+
+### 2. Change Review (Architect, API Designer, Code Reviewer)
+- Architect confirms no unapproved architecture changes.
+- API Designer confirms API compatibility, versioning, and deprecation status.
+- Code Reviewer confirms all changes are reviewed and merged.
+- **Gate:** No unapproved breaking changes. All changes reviewed.
+
+### 3. Quality Verification (QA Engineer)
+- Run the full regression suite and the release candidate's integration tests.
+- Confirm JaCoCo thresholds and that no tests are disabled.
+- Verify the OpenAPI 3.1 spec matches the implementation for all changed endpoints.
+- **Gate:** Regression passes. No open Sev 1 or Sev 2 defects. Sign-off recorded.
+
+### 4. Security Sign-Off (Security Reviewer)
+- Confirm no unresolved Critical or High findings.
+- Confirm dependency and container CVE scans pass.
+- Confirm secrets scanning passes and no secrets are present in the artifact or config.
+- **Gate:** Security sign-off recorded. Any waiver is documented with an owner and an expiry date.
+
+### 5. Build & Package (DevOps / CI-CD)
+- Tag the release with semantic versioning (`MAJOR.MINOR.PATCH`).
+- Build the artifact once through the pipeline, including the Gradle quality gate (`./gradlew check`).
+- Generate the SBOM and publish the immutable artifact or image.
+- **Gate:** Artifact built, tagged, and signed off by the pipeline. Quality gate green.
+
+### 6. Release Notes & Documentation (Business Analyst, API Designer)
+- Business Analyst writes human-readable release notes covering features, fixes, and known issues.
+- API Designer publishes the versioned OpenAPI 3.1 spec and any deprecation notices.
+- **Gate:** Release notes and API docs approved.
+
+### 7. Staged Deployment (DevOps / CI-CD, QA Engineer)
+- Promote the same artifact through staging, then production, changing only configuration.
+- Use rolling, blue/green, or canary rollout with automated health checks.
+- QA Engineer runs smoke tests after each environment deployment.
+- **Gate:** Smoke tests pass in each environment. Health probes stay green.
+
+### 8. Post-Release Monitoring (DevOps / CI-CD, QA Engineer)
+- Monitor error rates, latency, saturation, and business metrics for the agreed observation window.
+- If a threshold breaches, execute the rollback plan.
+- **Gate:** Observation window passes. Release marked complete.
+
+### 9. Rollback (DevOps / CI-CD, if needed)
+- Revert to the previous known-good artifact.
+- Confirm database migrations are backward compatible, or follow the documented rollback procedure.
+- Notify stakeholders and open a bug-fixing workflow for the root cause.
+
+## Handoff Summary
+| From | To | Artifact |
+| --- | --- | --- |
+| Business Analyst | DevOps / CI-CD | Frozen scope list |
+| Architect, API Designer | DevOps / CI-CD | Change review approval |
+| QA Engineer | Security Reviewer, DevOps / CI-CD | Regression sign-off |
+| Security Reviewer | DevOps / CI-CD | Security sign-off |
+| DevOps / CI-CD | QA Engineer | Release candidate artifact |
+| Business Analyst, API Designer | Stakeholders | Release notes and published API spec |
+| DevOps / CI-CD | All | Deployment and monitoring record |
+
+## Exit Criteria
+- All stage gates signed off.
+- Artifact promoted without rebuild.
+- Smoke tests and monitoring confirm a healthy release.
+- Release notes and API documentation published.
+- Any waivers and known issues recorded with owners.

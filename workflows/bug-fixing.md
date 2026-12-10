@@ -1,0 +1,83 @@
+# Bug-Fixing Workflow
+
+## Purpose
+Resolve defects quickly and safely, with a reproducing test that proves the bug and prevents regression.
+
+## Trigger
+A defect report, production incident, or failing check.
+
+## Participants
+- **QA Engineer:** Triage, reproduction, and regression verification.
+- **Backend Developer / Frontend Developer:** Root-cause analysis and fix.
+- **Code Reviewer:** Reviews the fix.
+- **Security Reviewer:** Involved when the defect is security-related (auth bypass, data exposure, injection).
+- **Architect:** Involved when the root cause is a design flaw.
+- **DevOps / CI-CD:** Involved for infrastructure, pipeline, or production incidents.
+- **Business Analyst:** Involved when the expected behavior is unclear or a requirement is wrong.
+
+## Severity Levels
+- **Sev 1 (Critical):** Production outage, data loss, or security breach. Fix immediately with expedited review.
+- **Sev 2 (High):** Major feature broken with no workaround. Fix in the current release cycle.
+- **Sev 3 (Medium):** Feature degraded with a workaround. Schedule in the next sprint.
+- **Sev 4 (Low):** Cosmetic or minor issue. Backlog.
+
+## Stages
+
+### 1. Triage (QA Engineer)
+- Confirm the defect, record the environment, version, and steps to reproduce.
+- Assign a severity level.
+- Route security-related defects to the Security Reviewer before any public discussion.
+- **Gate:** Reproducible, severity assigned, owner assigned.
+
+### 2. Reproduce with a Failing Test (QA Engineer, Backend Developer)
+- Write a failing automated test (unit, integration, or API-level) that reproduces the defect.
+- Confirm the test fails for the right reason.
+- **Gate:** Failing regression test committed. No fix code yet.
+
+### 3. Root-Cause Analysis (Backend Developer, Architect if design-related)
+- Identify the root cause, not just the symptom.
+- Check whether the same flaw exists in other places.
+- If the requirement itself is wrong, return to the Business Analyst before fixing.
+- **Gate:** Root cause documented in the PR description.
+
+### 4. Fix (Backend Developer / Frontend Developer)
+- Make the smallest change that fixes the root cause.
+- Do not refactor unrelated code in the same change.
+- Run `./gradlew check` locally.
+- **Gate:** Regression test passes. The full suite passes with no suppressed findings.
+
+### 5. Review (Code Reviewer, Security Reviewer if applicable)
+- Code Reviewer confirms the fix addresses the root cause and that the test is meaningful.
+- Security Reviewer reviews security-related fixes.
+- **Gate:** Approved. No open Critical or High security findings.
+
+### 6. Verification (QA Engineer)
+- Confirm the fix in a staging-like environment.
+- Run regression tests for the affected area.
+- Confirm the defect no longer reproduces.
+- **Gate:** Verified. Sign-off recorded.
+
+### 7. Release (DevOps / CI-CD)
+- Include the fix in the next release, or deploy a hotfix for Sev 1 and Sev 2.
+- Confirm monitoring shows the expected behavior after deployment.
+- **Gate:** Deployed and monitored.
+
+### 8. Post-Incident Review (QA Engineer, Architect, DevOps / CI-CD)
+- For Sev 1 and Sev 2, write a short blameless review: timeline, root cause, detection gap, prevention actions.
+- Add prevention actions to the backlog, such as missing tests, alerts, or validation rules.
+
+## Handoff Summary
+| From | To | Artifact |
+| --- | --- | --- |
+| QA Engineer | Backend Developer | Triage report and failing regression test |
+| Backend Developer | Code Reviewer | Fix PR with root-cause description |
+| Code Reviewer | Backend Developer | Review result |
+| QA Engineer | DevOps / CI-CD | Verification sign-off |
+| DevOps / CI-CD | QA Engineer | Deployment record and monitoring check |
+
+## Exit Criteria
+- Regression test exists and passes.
+- Root cause is documented and addressed.
+- Fix reviewed and merged with all quality gates green.
+- Fix verified and deployed.
+- Post-incident actions recorded for Sev 1 and Sev 2 defects.
