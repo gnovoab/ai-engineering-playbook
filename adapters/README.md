@@ -11,8 +11,8 @@ Adapters connect the tool-agnostic core (`AGENTS.md`, `agents/`, `skills/`, `wor
 
 | Tool | Folder | What It Provides | Install Step |
 | --- | --- | --- | --- |
-| Cursor | `adapters/cursor/` | `.mdc` rules with frontmatter (always-on core rule and file-scoped backend rule) | Copy `adapters/cursor/rules/*.mdc` to `.cursor/rules/` |
-| Claude Code | `adapters/claude/` | `CLAUDE.md` that imports `AGENTS.md` | Copy `adapters/claude/CLAUDE.md` to the repository root |
+| Cursor | `adapters/cursor/` | `.mdc` rules with frontmatter (always-on core rule, file-scoped backend rule, and the read-only enterprise reviewer) | Copy `adapters/cursor/rules/*.mdc` to `.cursor/rules/` |
+| Claude Code | `adapters/claude/` | `CLAUDE.md` that imports `AGENTS.md`, plus a read-only `enterprise-reviewer` subagent (tools limited to `Read, Grep, Glob`) | Copy `adapters/claude/CLAUDE.md` to the repository root and `adapters/claude/agents/*.md` to `.claude/agents/` |
 | OpenAI Codex | `adapters/openai/` | Documentation only. Codex reads `AGENTS.md` directly | None required |
 
 ## Adding a New Adapter
