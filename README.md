@@ -2,7 +2,7 @@
 
 Tool-agnostic definitions of specialist AI roles, repeatable procedures, and delivery workflows for building and reviewing **Java / Spring Boot / Gradle** software — plus frontend, API, and DevOps work around it.
 
-The point is reproducibility. Instead of re-inventing prompts in every session, each task maps to a role, a written procedure, and a set of gates. Everything here is plain Markdown, so the same playbook works whether you drive it from Cursor, Claude Code, OpenAI Codex, or OpenCode.
+The point is reproducibility. Instead of re-inventing prompts in every session, each task maps to a role, a written procedure, and a set of gates. Everything here is plain Markdown, so the same playbook works whether you drive it from Cursor, Grok, Claude Code, OpenAI Codex, or OpenCode.
 
 > **Start with [`AGENTS.md`](AGENTS.md).** It is the entry point: project context, the full role roster, the skills and workflows index, and the delivery policy. This README is only a map.
 
@@ -84,7 +84,8 @@ Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](
 
 | Tool | Setup |
 | --- | --- |
-| **OpenCode** | Nothing. `.opencode/agents/` is discovered natively, so every role is available as a subagent. See [`adapters/opencode/`](adapters/opencode/README.md). |
+| **OpenCode** | Nothing. `.opencode/agents/` is discovered natively, so every role is available as a subagent. See [`adapters/opencode/`](adapters/opencode/README.md) and the [tutorial](docs/opencode-tutorial.md). |
+| **Grok CLI** | Nothing. Grok reads `AGENTS.md` as project rules. See the [tutorial](docs/grok-cli-tutorial.md). |
 | **Cursor** | Copy `adapters/cursor/rules/*.mdc` to `.cursor/rules/`. |
 | **Claude Code** | Copy `adapters/claude/CLAUDE.md` to the repository root and `adapters/claude/agents/*.md` to `.claude/agents/`. |
 | **OpenAI Codex** | Nothing. Codex reads `AGENTS.md` from the repository root. |
@@ -121,4 +122,5 @@ Never weaken a gate to make a build pass. Suppress only with a written justifica
 ## Documentation
 
 - [`AGENTS.md`](AGENTS.md) — the operating model and policy
-- [`docs/cli-tutorial.md`](docs/cli-tutorial.md) — running the playbook from a terminal
+- [`docs/opencode-tutorial.md`](docs/opencode-tutorial.md) — running the playbook with OpenCode subagents
+- [`docs/grok-cli-tutorial.md`](docs/grok-cli-tutorial.md) — running the playbook from the Grok CLI

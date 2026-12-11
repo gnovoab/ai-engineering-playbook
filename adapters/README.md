@@ -15,6 +15,7 @@ Adapters connect the tool-agnostic core (`AGENTS.md`, `agents/`, `skills/`, `wor
 | Cursor | `adapters/cursor/` | `.mdc` rules with frontmatter (always-on core rule, file-scoped backend rule, and the read-only enterprise reviewer) | Copy `adapters/cursor/rules/*.mdc` to `.cursor/rules/` |
 | Claude Code | `adapters/claude/` | `CLAUDE.md` that imports `AGENTS.md`, plus a read-only `enterprise-reviewer` subagent (tools limited to `Read, Grep, Glob`) | Copy `adapters/claude/CLAUDE.md` to the repository root and `adapters/claude/agents/*.md` to `.claude/agents/` |
 | OpenCode | `.opencode/agents/` | Native subagent shims for all 16 specialist roles in `agents/` (reviewers deny `edit`; the enterprise reviewer also denies `shell`). OpenCode discovers this path, so it is both source and install target | None required |
+| Grok CLI | No adapter required | Documentation only. Grok reads `AGENTS.md` as project rules; see [`docs/grok-cli-tutorial.md`](../docs/grok-cli-tutorial.md) | None required |
 | OpenAI Codex | `adapters/openai/` | Documentation only. Codex reads `AGENTS.md` directly | None required |
 
 ## Adding a New Adapter
