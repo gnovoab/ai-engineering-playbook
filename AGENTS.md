@@ -63,12 +63,13 @@ End-to-end collaboration between specialist agents is defined under `workflows/`
 ## Design Principle: Tool-Agnostic Core
 All definitions in `AGENTS.md`, `agents/`, `skills/`, and `workflows/` are **tool- and vendor-agnostic** plain Markdown. They must not rely on proprietary syntax, frontmatter, or features specific to Cursor, Claude, OpenAI, or any other AI coding tool.
 
-Tool-specific configurations (rules, hooks, MCP configs, prompt wrappers) belong under `adapters/` and should reference the core definitions rather than duplicating them.
+Tool-specific configurations (rules, hooks, MCP configs, prompt wrappers) live under `adapters/` and reference the core definitions rather than duplicating them. The exception is a path a tool discovers natively and cannot be pointed elsewhere (for example `.opencode/agents/`): the adapter stays there as the only copy, and `adapters/` holds its documentation.
 
 ## Adapters (`adapters/`)
 Thin bridges that point individual AI tools at the core definitions. See `adapters/README.md` for install steps.
 - `adapters/cursor/` — Cursor `.mdc` rules (copy to `.cursor/rules/`)
 - `adapters/claude/` — `CLAUDE.md` that imports `AGENTS.md` (copy to the repository root)
+- `adapters/opencode/` — docs for the native subagent shims in `.opencode/agents/` (no install step)
 - `adapters/openai/` — OpenAI Codex notes (Codex reads `AGENTS.md` directly)
 
 ## Branching & Pull Request Policy

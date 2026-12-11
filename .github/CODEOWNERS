@@ -11,6 +11,7 @@
 /skills/                        @gnovoab
 /workflows/                     @gnovoab
 /adapters/                      @gnovoab
+/.opencode/                     @gnovoab
 /docs/                          @gnovoab
 
 # Build, dependencies, and quality gates

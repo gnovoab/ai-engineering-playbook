@@ -1,0 +1,107 @@
+# AI Engineering Playbook
+
+Tool-agnostic definitions of specialist AI roles, repeatable procedures, and delivery workflows for building and reviewing **Java / Spring Boot / Gradle** software — plus frontend, API, and DevOps work around it.
+
+The point is reproducibility. Instead of re-inventing prompts in every session, each task maps to a role, a written procedure, and a set of gates. Everything here is plain Markdown, so the same playbook works whether you drive it from Cursor, Claude Code, OpenAI Codex, or OpenCode.
+
+> **Start with [`AGENTS.md`](AGENTS.md).** It is the entry point: project context, the full role roster, the skills and workflows index, and the delivery policy. This README is only a map.
+
+## Repository Layout
+
+```text
+AGENTS.md              Entry point: context, roster, policy, baseline standards
+agents/                16 specialist roles, grouped by lifecycle stage
+skills/                Step-by-step procedures (backend skills under skills/backend/)
+workflows/             End-to-end collaboration and review loops
+adapters/              Thin bridges to specific tools (no role content copied)
+.opencode/agents/      Native OpenCode subagents (the adapter itself)
+docs/                  Tutorials
+.github/               CODEOWNERS and the PR template
+```
+
+## How to Use It
+
+1. **Pick the role.** Match the task to a stage and open its file in `agents/`.
+2. **Follow the procedure.** If `skills/` has a matching skill, follow it step by step.
+3. **Use the workflow.** For end-to-end work, follow the matching file in `workflows/` and stop at its gates.
+
+```text
+Act as the Architect in agents/02-design/architect.md.
+Design the persistence layer for the jobber project and record the trade-offs as an ADR.
+```
+
+## Roles by Stage
+
+| Stage | Roles |
+| --- | --- |
+| **01 Discovery** | `idea-validator`, `business-analyst` |
+| **02 Design** | `architect`, `api-designer` |
+| **03 Build** | `project-scaffolder`, `backend-developer`, `frontend-developer`, `devops-cicd` |
+| **04 Verify** | `qa-engineer`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer` |
+| **Meta** | `build-chronicler`, `process-analyst`, `upgrade-advisor` |
+
+Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](AGENTS.md) — edit them there, not here.
+
+## Workflows
+
+| Workflow | File | Purpose |
+| --- | --- | --- |
+| Feature Development | `workflows/feature-development.md` | Design, implementation, testing, and review of new features |
+| Bug-Fixing | `workflows/bug-fixing.md` | Triage, root-cause analysis, fix, and regression verification |
+| Release Management | `workflows/release-management.md` | Release readiness, sign-off, versioning, and deployment |
+| Two-Tier PR Review | `workflows/pr-review-loop.md` | Code Reviewer first, author applies, Principal Developer signs off per head SHA |
+| Backend Slice Delivery | `workflows/backend-slice-delivery.md` | Small commits, one slice per branch, one PR per slice |
+
+## Skills
+
+| Skill | File |
+| --- | --- |
+| Resilience Patterns | `skills/backend/resilience-patterns.md` |
+| Observability Setup | `skills/backend/observability-setup.md` |
+| Gradle Static Analysis & Coverage | `skills/backend/gradle-static-analysis.md` |
+| OpenAPI 3.1 Documentation | `skills/backend/openapi-documentation.md` |
+| Spring Boot Testing | `skills/backend/spring-boot-testing.md` |
+| Concurrency & Security Hardening | `skills/backend/concurrency-and-security-hardening.md` |
+
+## Using It With Your Tool
+
+| Tool | Setup |
+| --- | --- |
+| **OpenCode** | Nothing. `.opencode/agents/` is discovered natively, so every role is available as a subagent. See [`adapters/opencode/`](adapters/opencode/README.md). |
+| **Cursor** | Copy `adapters/cursor/rules/*.mdc` to `.cursor/rules/`. |
+| **Claude Code** | Copy `adapters/claude/CLAUDE.md` to the repository root and `adapters/claude/agents/*.md` to `.claude/agents/`. |
+| **OpenAI Codex** | Nothing. Codex reads `AGENTS.md` from the repository root. |
+
+Adapters stay thin: they point at the core and never restate a role's mission. See [`adapters/README.md`](adapters/README.md).
+
+## Quality Gates
+
+Backend services are expected to pass, in order:
+
+```sh
+./gradlew spotlessApply   # format
+./gradlew check           # Spotless, Error Prone, NullAway, ArchUnit, tests, JaCoCo
+./gradlew pitest          # mutation testing (80% threshold)
+```
+
+Never weaken a gate to make a build pass. Suppress only with a written justification.
+
+## Delivery Policy
+
+- No direct pushes to `main`; every change goes through a branch and a pull request.
+- Branch names: `feature/<name>`, `fix/<name>`, `release/<version>`, `chore/<name>`.
+- Agents pre-review and record findings. They never merge and never submit a GitHub review approval — they record a SHA-bound approval comment. The code owner merges.
+- Approval is bound to a head SHA, so any new push requires re-approval.
+- See [`workflows/pr-review-loop.md`](workflows/pr-review-loop.md) for the full loop.
+
+## Design Principles
+
+- **Tool-agnostic core.** `AGENTS.md`, `agents/`, `skills/`, and `workflows/` contain no proprietary syntax, frontmatter, or tool-specific features.
+- **Thin adapters.** Tool behaviour lives in `adapters/` and points at the core.
+- **No generated copies.** When a tool discovers config at a fixed path (`.opencode/agents/`), the adapter stays there as the only copy.
+- **Delete an adapter, keep the core.** Removing any tool integration must not break the definitions.
+
+## Documentation
+
+- [`AGENTS.md`](AGENTS.md) — the operating model and policy
+- [`docs/cli-tutorial.md`](docs/cli-tutorial.md) — running the playbook from a terminal

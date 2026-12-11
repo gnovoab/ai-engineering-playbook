@@ -7,7 +7,7 @@ This tutorial shows how to use the AI engineering framework from the terminal wi
 ## Best Practices
 - **Plan before you build.** Get the design or steps first, then implement.
 - **One task per session.** Small scope means small, reviewable diffs.
-- **Name the role and the file.** For example, "Act as the Architect in `agents/architect.md`".
+- **Name the role and the file.** For example, "Act as the Architect in `agents/02-design/architect.md`".
 - **You run the quality gates.** Run `./gradlew spotlessApply check` after every change. Don't accept "it should work."
 - **You commit.** Review `git diff` before every commit.
 - **Keep shared rules in `AGENTS.md`.** The CLI reads it from the project root.
@@ -30,7 +30,7 @@ agent
 ## Step 3: Plan (No Code Changes)
 
 ```
-Act as the Business Analyst in agents/business-analyst.md.
+Act as the Business Analyst in agents/01-discovery/business-analyst.md.
 I want to add a "GET /v1/greetings/{name}" endpoint.
 Produce a short SDD plan with Given-When-Then acceptance criteria. Do not write code yet.
 ```
@@ -38,14 +38,14 @@ Produce a short SDD plan with Given-When-Then acceptance criteria. Do not write 
 ## Step 4: Design the Contract
 
 ```
-Act as the API Designer in agents/api-designer.md.
+Act as the API Designer in agents/02-design/api-designer.md.
 Write the OpenAPI 3.1 contract for the plan above, following the naming and error rules.
 ```
 
 ## Step 5: Implement in Small Steps
 
 ```
-Act as the Backend Developer in agents/backend-developer.md.
+Act as the Backend Developer in agents/03-build/backend-developer.md.
 Implement the first acceptance criterion only, with unit and integration tests.
 Follow skills/backend/spring-boot-testing.md.
 ```
@@ -61,7 +61,7 @@ Fix any failures, then run the command again until it passes.
 ## Step 7: Review Before Commit
 
 ```
-Act as the Code Reviewer in agents/code-reviewer.md.
+Act as the Code Reviewer in agents/04-verify/code-reviewer.md.
 Review my uncommitted changes (git diff). Label findings Blocker, Suggestion, or Nit.
 End with Approve, Request Changes, or Comment.
 ```
@@ -79,7 +79,7 @@ git commit -m "feat: ..."
 Use print mode for scripts and quick checks:
 
 ```bash
-agent -p "Act as the Code Reviewer in agents/code-reviewer.md. Review git diff."
+agent -p "Act as the Code Reviewer in agents/04-verify/code-reviewer.md. Review git diff."
 ```
 
 ## Exercises
