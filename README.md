@@ -90,7 +90,7 @@ Never weaken a gate to make a build pass. Suppress only with a written justifica
 
 - No direct pushes to `main`; every change goes through a branch and a pull request.
 - Branch names: `feature/<name>`, `fix/<name>`, `release/<version>`, `chore/<name>`.
-- Agents pre-review and record findings; they never approve or merge. The code owner merges.
+- Agents pre-review and record findings. They never merge and never submit a GitHub review approval — they record a SHA-bound approval comment. The code owner merges.
 - Approval is bound to a head SHA, so any new push requires re-approval.
 - See [`workflows/pr-review-loop.md`](workflows/pr-review-loop.md) for the full loop.
 

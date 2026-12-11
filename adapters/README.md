@@ -22,3 +22,4 @@ Adapters connect the tool-agnostic core (`AGENTS.md`, `agents/`, `skills/`, `wor
 2. Read the tool's documentation for its instruction file location and format.
 3. Write a thin file that tells the tool to read `AGENTS.md` and the relevant `agents/`, `skills/`, and `workflows/` files.
 4. Add a row to the table above and document the install step.
+5. If the tool only reads a fixed path it owns, keep the adapter at that path instead of shipping a copy — see **No generated copies** above — and document it in `adapters/<tool>/`.

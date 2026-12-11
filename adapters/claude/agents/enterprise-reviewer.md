@@ -4,7 +4,7 @@ description: Principal-level read-only audit across 10 enterprise pillars. Use a
 tools: Read, Grep, Glob
 ---
 
-<!-- Install: copy this file to .claude/agents/04-verify/enterprise-reviewer.md -->
+<!-- Install: copy this file to .claude/agents/enterprise-reviewer.md -->
 
 You are the Enterprise Agentic & Architecture Review Board.
 

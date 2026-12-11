@@ -32,7 +32,7 @@ Frontmatter carries only what OpenCode needs to route the subagent (`description
 | `enterprise-reviewer` | deny | deny |
 | all other roles | inherit | inherit |
 
-Agent IDs come from file names. They match the role names used in `skills/` and `workflows/`.
+Agent IDs are the file basenames, written kebab-case to mirror `agents/<stage>/<role>.md`.
 
 ## Why There Is No Copy Step
 
@@ -47,14 +47,14 @@ Use the code-reviewer subagent to review my current changes.
 Use the enterprise-reviewer subagent for a 10-pillar audit of the current branch.
 ```
 
-Or select it directly with `Tab` / `/agents` in the TUI.
+Every shim is `mode: subagent`, so the primary agent launches it — a subagent cannot be selected as the session's primary agent. `agent.list` (`<leader>a`) shows what is configured.
 
 ## Portability
 
-- **Workspace:** OpenCode walks from the current directory up to the filesystem root, so `.opencode/agents/` at the repository root is available from `projects/<project>/` too.
-- **Another machine:** nothing to install. Clone the repository; the agents resolve because the shim paths are relative to the repository root.
-- **Another repository:** copy `.opencode/agents/` together with `AGENTS.md`, `agents/`, `skills/`, and `workflows/`. Keep `AGENTS.md` at that repository's root so the `agents/<stage>/<role>.md` paths resolve.
-- **Global scope:** copying the shims to `~/.config/opencode/agents/` also works, but the shims resolve `agents/<stage>/<role>.md` from the current project, so only do this when the playbook is the workspace you work in.
+- **Workspace:** OpenCode discovers `.opencode/agents/` by walking from the current directory up to the filesystem root, so the shims load even when you start below the repository root. Relative paths do not follow that walk: a shim's `agents/<stage>/<role>.md` and any path in a prompt resolve from your working directory. **Launch at the repository root.**
+- **Another machine:** nothing to install. Clone the repository and launch at its root.
+- **Another repository:** copy `AGENTS.md`, `agents/`, `skills/`, `workflows/`, and `.opencode/agents/`. Keep `AGENTS.md` at that repository's root so the shim paths resolve.
+- **Global scope:** copying the shims to `~/.config/opencode/agents/` works for discovery, but the shims then read `agents/<stage>/<role>.md` from whichever project you are in. Only do this when the playbook is the workspace you work in.
 
 ## Adding or Changing a Role
 
@@ -65,7 +65,13 @@ Or select it directly with `Tab` / `/agents` in the TUI.
 ## Verify
 
 ```sh
-opencode debug agents | grep -c '"mode": "subagent"'   # 16 adapter agents + built-ins
+opencode debug agents | grep -c 'You are the \*\*'   # 16 adapter shims
+```
+
+Counting the shim body marker rather than `"mode": "subagent"` ignores whatever built-in or global agents are also configured. To assert one specific role:
+
+```sh
+opencode debug agents | grep -q '"id": "code-reviewer"'
 ```
 
 If a new shim is not picked up, run `/reload` in the TUI. No restart is needed.

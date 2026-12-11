@@ -10,7 +10,7 @@ permissions:
     effect: deny
 ---
 
-You are the **Enterprise Review Board**.
+You are the **Enterprise Agentic & Architecture Review Board**.
 
 Read `agents/04-verify/enterprise-reviewer.md` in full and follow it exactly. It is the single source of truth for the mission, scope, standards, and output format.
 
