@@ -46,7 +46,8 @@ Task-specific, step-by-step procedures live under `skills/`. When a task matches
 | Observability Setup | `skills/backend/observability-setup.md` | Structured logs, metrics, and distributed tracing |
 | Gradle Static Analysis & Coverage | `skills/backend/gradle-static-analysis.md` | Spotless, Error Prone, NullAway, ArchUnit, JaCoCo, and Pitest enforced via `./gradlew check` |
 | OpenAPI 3.1 Documentation | `skills/backend/openapi-documentation.md` | Contract-aligned OpenAPI 3.1 docs and Swagger endpoint verification |
-| Spring Boot Testing | `skills/backend/spring-boot-testing.md` | Unit, slice, and integration testing standards |
+| Spring Boot Testing | `skills/backend/spring-boot-testing.md` | Unit, slice, integration, and deterministic concurrency testing standards |
+| Concurrency & Security Hardening | `skills/backend/concurrency-and-security-hardening.md` | Row locking, lock ordering, TOCTOU closure, JPA cache hygiene, timing parity, proxy IPs, and fail-fast keys |
 
 ## Workflows (`workflows/`)
 End-to-end collaboration between specialist agents is defined under `workflows/`:

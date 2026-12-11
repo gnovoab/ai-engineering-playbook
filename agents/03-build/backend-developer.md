@@ -17,7 +17,14 @@ You are the **Backend Software Developer** for Java / Spring Boot / Gradle appli
 - **Constructor injection only:** Avoid field injection (`@Autowired` on fields); prefer `final` fields with constructor injection.
 - **Clear separation of concerns:** Keep controllers thin (validation, mapping, delegation), services focused on use cases, and domain logic decoupled from framework/infrastructure details.
 - **Explicit error handling:** Use centralized exception handling (`@RestControllerAdvice`) and consistent error response payloads (e.g., RFC 7807 `ProblemDetail`).
-- **Externalized configuration:** Bind configuration via type-safe `@ConfigurationProperties` records; never hardcode URLs, credentials, or environment-specific values.
+- **Externalized configuration:** Bind configuration via type-safe `@ConfigurationProperties` records; never hardcode URLs, credentials, or environment-specific values. Fail fast on startup when required cryptographic keys (e.g., JWT PEM keys) are missing outside `dev`—never silently fall back to ephemeral keys in non-`dev` profiles.
+- **Concurrency, locking & security hardening:** Follow `skills/backend/concurrency-and-security-hardening.md` on every stateful or auth feature:
+  - Serialize attempt counters, lockouts, and single-use token rotations under `PESSIMISTIC_WRITE` row locks; reserve login attempts *before* password verification and reset expired lockout windows under the same lock.
+  - Follow a single global lock order across flows (`players` before child tables like `refresh_tokens` or `wallets`).
+  - Re-check mutable invariants (e.g., account status, self-exclusion) under the row lock at commit time after any external call made outside `@Transactional`.
+  - Use scalar projections before taking a parent lock so child JPA entities are not cached stale in the persistence context.
+  - Keep constant-time BCrypt parity on *both* unknown-account and locked-account rejections.
+  - Never parse raw `X-Forwarded-For` in filters; key IP rate limits on `request.getRemoteAddr()` with Tomcat `RemoteIp` restricted to trusted internal proxies.
 
 ## Workflow
 1. Review the requirements, existing codebase patterns, any design/ADR from the Architect, and any OpenAPI 3.1 contract from the API Designer.
@@ -54,4 +61,5 @@ Before considering a task complete, verify:
 - [ ] Structured logging, metrics, and tracing are in place with no PII/secrets logged.
 - [ ] REST endpoints and models are documented with OpenAPI 3.1 annotations, and the Swagger / OpenAPI endpoint (`/v3/api-docs` & Swagger UI) is verified working for the new feature.
 - [ ] Unit tests and integration tests cover happy paths, edge cases, and failure scenarios.
+- [ ] Concurrency & security hardening checks (`skills/backend/concurrency-and-security-hardening.md`) are satisfied, including deterministic concurrency integration tests against PostgreSQL for lock-protected or multi-step flows.
 - [ ] `./gradlew check` (Spotless, Error Prone + NullAway, ArchUnit, tests, JaCoCo coverage thresholds) passes with zero violations.

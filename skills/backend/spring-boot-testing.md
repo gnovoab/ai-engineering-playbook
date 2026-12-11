@@ -14,6 +14,7 @@ Write fast, deterministic unit tests and realistic integration tests for Spring 
 - **Unit tests:** Pure business logic, mappers, and validators. No Spring context. Use JUnit 5, AssertJ, and Mockito.
 - **Slice tests:** Single-layer verification such as `@WebMvcTest` for controllers and `@DataJpaTest` for repositories. Mock collaborators at the slice boundary.
 - **Integration tests:** Full wiring with `@SpringBootTest` and real infrastructure via Testcontainers (database, message broker). Use WireMock for external HTTP services.
+- **Concurrency integration tests:** Deterministic multi-threaded tests against real PostgreSQL (Testcontainers) using `CountDownLatch`, `ExecutorService`, and test gates (e.g., a controllable compliance port wrapper) to verify parallel bursts, single-winner token rotations, TOCTOU races during external calls, and deadlock-free lock ordering.
 - **Contract checks:** Validate responses against the OpenAPI 3.1 spec (see the OpenAPI Documentation skill).
 
 ## Standards
@@ -35,7 +36,8 @@ Write fast, deterministic unit tests and realistic integration tests for Spring 
    - Verify persistence and outbound calls (WireMock).
 5. **Verify the Swagger endpoint** in an integration test: `/v3/api-docs` returns 200 and contains the new operation.
 6. **Cover resilience behavior** (retry, circuit open, timeout) using the Resilience Patterns skill.
-7. **Run and measure:** `./gradlew test jacocoTestReport jacocoTestCoverageVerification`. Confirm that coverage meets thresholds with meaningful assertions.
+7. **Write concurrency integration tests** for any lock-protected or multi-step flow (e.g., brute-force bursts, concurrent refresh token rotation, self-exclusion racing an external compliance call, and cross-flow lock ordering) using `CountDownLatch` and deterministic gates—never `Thread.sleep`.
+8. **Run and measure:** `./gradlew test jacocoTestReport jacocoTestCoverageVerification`. Confirm that coverage meets thresholds with meaningful assertions.
 
 ## Troubleshooting
 - **Flaky test:** Find the shared state or timing dependency and fix it. Do not add retries to tests or `@Disabled` without a tracked issue.
@@ -45,6 +47,7 @@ Write fast, deterministic unit tests and realistic integration tests for Spring 
 ## Definition of Done
 - [ ] Unit tests cover business logic, edge cases, and error paths.
 - [ ] Integration tests cover the full request path and external boundaries.
+- [ ] Concurrency integration tests verify parallel bursts, single-winner mutations, TOCTOU windows, and lock ordering against real PostgreSQL where applicable.
 - [ ] Swagger endpoint test confirms the feature is documented.
 - [ ] Every test class and `@Test` method has a `@DisplayName` that states the behavior.
 - [ ] No flaky, skipped, or disabled tests remain.
