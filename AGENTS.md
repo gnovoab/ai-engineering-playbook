@@ -33,7 +33,7 @@ Organized by lifecycle stage (**when you use them**). Delegate or adopt the appr
 
 **Reviewer Routing & Model Tiering (`04-verify/`):**
 - **`code-reviewer`** — Every PR (standard model: correctness, readability, OpenAPI, test assertions).
-- **`principal-developer`** — High-risk PRs only (frontier model: race conditions, multithreading, DB deadlocks, deep code smells, rare critical primitives).
+- **`principal-developer`** — Every backend PR (harmony and consistency review on all; deep audit on high-risk areas) (frontier model: race conditions, multithreading, DB deadlocks, deep code smells, rare critical primitives).
 - **`enterprise-reviewer`** — Phase/milestone gates (frontier model: 10-pillar audit of specs, ADRs, Gradle, CI/CD, observability, UI & AI workflows).
 
 ## Skills (`skills/`)
@@ -56,6 +56,8 @@ End-to-end collaboration between specialist agents is defined under `workflows/`
 | Feature Development | `workflows/feature-development.md` | Design, implementation, testing, and review of new features |
 | Bug-Fixing | `workflows/bug-fixing.md` | Triage, root-cause analysis, fix, and regression verification |
 | Release Management | `workflows/release-management.md` | Release readiness, sign-off, versioning, and deployment |
+| Two-Tier PR Review | `workflows/pr-review-loop.md` | Code Reviewer first, author applies, principal final sign-off per head SHA, human merges |
+| Backend Slice Delivery | `workflows/backend-slice-delivery.md` | Small commits, one slice per branch, one PR per slice, then two-tier review |
 
 ## Design Principle: Tool-Agnostic Core
 All definitions in `AGENTS.md`, `agents/`, `skills/`, and `workflows/` are **tool- and vendor-agnostic** plain Markdown. They must not rely on proprietary syntax, frontmatter, or features specific to Cursor, Claude, OpenAI, or any other AI coding tool.
@@ -72,7 +74,8 @@ Thin bridges that point individual AI tools at the core definitions. See `adapte
 - **Never push directly to `main`.** All changes go through a branch and a pull request.
 - **Branch names:** `feature/<short-name>`, `fix/<short-name>`, `release/<version>`, or `chore/<short-name>`.
 - **Agent pre-review:** Before a PR is opened for human review, an agent runs the relevant checklist and records its findings in the PR description. Agents do not approve PRs. Use the Code Reviewer for code and config, QA Engineer for tests and coverage, and Security Reviewer for dependencies, auth, and exposed endpoints.
-- **Human decision:** The code owner reads the agent pre-review and makes the final merge decision. GitHub does not allow an author to approve their own pull request, so for a single-maintainer repository the required approval count is 0. The merge gate is the `check` status check plus a completed agent pre-review. When a second maintainer joins, raise the required approvals to 1 and update this section.
+- **Two-tier review for backend PRs:** Every backend PR follows `workflows/pr-review-loop.md`. The Code Reviewer reviews first and approves the head SHA. The Principal Developer then gives final sign-off on the same SHA, with a harmony review on every PR and a deep audit on high-risk areas (wallet/ledger, locking/concurrency, auth/session, distributed state). The Principal Developer reviews the PR and posts comments only. The author applies every change, and the principal records `APPROVED @ <head SHA>` as a PR comment. Approval is bound to the SHA, so any new push requires re-approval.
+- **Human decision:** The code owner performs every merge. Agents never merge. GitHub does not allow an author to approve their own pull request, so for a single-maintainer repository the required GitHub approval count stays at 0. The merge gate is the `check` status check, a completed agent pre-review, and the Code Reviewer and principal approval comments for the same head SHA. When a second maintainer joins, raise the required approvals to 1 and update this section.
 - **Required status checks:** `./gradlew check` must pass before merge.
 - **Merge rule:** Only merge when every Blocker and Critical or High finding from the pre-review is resolved.
 

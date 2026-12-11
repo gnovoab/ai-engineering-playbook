@@ -1,0 +1,80 @@
+# Two-Tier PR Review Loop
+
+## Purpose
+Review every backend pull request in two tiers, each with a clear job, and merge only when both approve the same commit:
+1. **Code Reviewer** (first tier): correctness, spec conformance, tests, OpenAPI, readability, and quality gates.
+2. **Principal Developer** (final sign-off): harmony and consistency with the codebase, plus a deep concurrency, transaction, and security audit on high-risk areas.
+
+Authors apply every change. Reviewers comment and approve; they do not commit to the PR branch.
+
+## Trigger
+- Every backend PR (code owner decision, 2026-12-11).
+- Frontend-only, docs, pure CI, and formatting-only changes follow the Code Reviewer step only.
+
+## Participants
+- **Backend Developer (author):** Owns the slice branch and PR, applies every comment, re-runs the gates, and replies on each thread. Follows `workflows/backend-slice-delivery.md`.
+- **Code Reviewer (tier 1):** Reviews every backend PR first. Approves when no Blocker is open.
+- **Principal Developer (tier 2):** Final sign-off after the Code Reviewer approves. Harmony review on every PR, deep audit on high-risk areas.
+- **DevOps / CI-CD:** Owns the `check` status check on the PR head.
+- **Code owner (human):** Performs the merge.
+
+## Prerequisites
+- Each PR comes from one slice branch (`feature/<spec>-<slice>`) created from `main`.
+- The target repo has a `main` branch. The `online-casino` remote currently has none; create it before the first PR.
+- Commit identity and push credentials are set by the code owner.
+
+## Steps
+
+### 1. Open the PR
+- Open as draft. Description includes: spec link, acceptance criteria covered, commit list, pattern reference (the existing file the new code follows), and the `./gradlew check` result on the head SHA.
+- Mark ready for review when `check` is green on the head SHA.
+
+### 2. Automated gate
+- `./gradlew check` must be green on the head SHA. If it is not, the author fixes it before any reviewer is engaged.
+
+### 3. Tier 1: Code Reviewer review
+- Review the PR diff against `main`.
+- Classify findings as Blocker, Suggestion, or Nit, with `file:line` and a concrete fix.
+- Mark any pattern or naming concern that goes beyond the spec as `[harmony]` so the principal can weigh in at tier 2.
+- Verdict: `Request Changes` while any Blocker is open; `Approve` when none are open.
+
+### 4. Author applies the Code Reviewer findings
+- Apply every finding. For each, either:
+  - push a fix commit and reply with its SHA, or
+  - reply with a reasoned rejection.
+- Commit each fix group with the finding ID in the message (e.g. `fix(auth): CR-3 reject blank identifier`).
+- Re-run `./gradlew check` on the new head SHA before pushing. Do not weaken or disable any gate.
+- The Code Reviewer re-reviews the delta. Repeat until approval.
+- If a thread is disputed twice, escalate to the code owner. Neither side overrides the other.
+
+### 5. Code Reviewer approval (bound to a SHA)
+- Post a PR comment in this exact form: `Code Reviewer: APPROVED @ <full head SHA>`.
+- Hand off by commenting `Ready for Principal sign-off @ <full head SHA>`.
+
+### 6. Tier 2: Principal sign-off
+- Review the whole PR diff against `main`, using the Code Reviewer's approved threads as context. Do not reopen resolved Code Reviewer threads unless you find a higher-severity issue.
+- Post findings as PR review comments with severity, `file:line`, failure interleaving or reproduction, and the fix. Do **not** commit or push to the PR branch.
+- Verdict: `Request Changes` while any Blocker, Critical, or High finding is open. Otherwise record approval.
+- Approval comment: `Principal Developer: APPROVED @ <full head SHA>`.
+- Any push after an approval voids that approval. The Code Reviewer re-approves the delta first, then the principal re-approves the new SHA.
+
+### 7. Merge (human only)
+Merge to `main` only when all of these hold for the same head SHA:
+- `check` status check is green.
+- `Code Reviewer: APPROVED @ <SHA>` exists.
+- `Principal Developer: APPROVED @ <SHA>` exists.
+- No open Blocker, Critical, or High thread from either reviewer.
+
+Agents never merge.
+
+## Handoff Summary
+| From | To | Artifact |
+| --- | --- | --- |
+| Backend Developer | Code Reviewer | PR with commit list, pattern reference, and `check` result |
+| Code Reviewer | Backend Developer | Findings (Blocker, Suggestion, Nit) and `APPROVED @ <SHA>` |
+| Backend Developer | Principal Developer | `Ready for Principal sign-off @ <SHA>` |
+| Principal Developer | Backend Developer | Harmony and deep-audit findings, then `APPROVED @ <SHA>` |
+| Code owner | `main` | Merge commit |
+
+## Exit Criteria
+- The merged head SHA has a green `check`, a Code Reviewer approval, a principal approval, and zero open Blocker, Critical, or High threads.

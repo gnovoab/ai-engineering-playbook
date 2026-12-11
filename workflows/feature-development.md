@@ -57,7 +57,8 @@ A new feature request, user story, or business initiative.
 - Code Reviewer checks correctness, architecture alignment, and quality gates. Findings are labeled Blocker, Suggestion, or Nit.
 - Security Reviewer reviews auth, input validation, secrets, and telemetry for security-sensitive changes.
 - Author addresses all Blockers and Critical or High security findings before merge.
-- **Gate:** Approved by Code Reviewer. No open Critical or High security findings.
+- Every backend PR goes to the Code Reviewer first, then to the Principal Developer for final sign-off, per `workflows/pr-review-loop.md`. Backend slices follow `workflows/backend-slice-delivery.md`. The principal comments, the author applies, and the principal approves the exact head SHA.
+- **Gate:** Approved by Code Reviewer. Principal approval recorded for the same head SHA (all backend PRs). No open Critical or High security findings.
 
 ### 6. Verification (QA Engineer)
 - Run the full suite and confirm acceptance criteria are met.
