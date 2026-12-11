@@ -17,6 +17,7 @@ adapters/              Thin bridges to specific tools (no role content copied)
 .opencode/agents/      Native OpenCode subagents (the adapter itself)
 docs/                  Tutorials
 .github/               CODEOWNERS and the PR template
+projects/<project>/    Your work, e.g. projects/jobber/ (gitignored)
 ```
 
 ## How to Use It
@@ -29,6 +30,22 @@ docs/                  Tutorials
 Act as the Architect in agents/02-design/architect.md.
 Design the persistence layer for the jobber project and record the trade-offs as an ADR.
 ```
+
+## Where Development Work Lives
+
+This repository is the framework. Real work goes in `projects/`, one folder per product or experiment:
+
+```text
+projects/
+  jobber/            (example) Gradle build, source, tests, Docker, docs for that product
+```
+
+- **Root = framework.** Never put application code, build files, or project docs at the root.
+- **`projects/` = work.** Each project is self-contained and owns its own toolchain (and its own git repository if it needs history).
+- **Work stays local.** `projects/*` is gitignored except `.gitkeep`, so experiments never ship with the framework and the playbook stays portable.
+- **Journals follow suit.** Build logs go in `journal/<project>/`, also gitignored.
+
+OpenCode discovers `AGENTS.md` and `.opencode/agents/` by walking up from where you start, but paths named in a prompt resolve from your working directory — so launch at the root.
 
 ## Roles by Stage
 
@@ -90,8 +107,8 @@ Never weaken a gate to make a build pass. Suppress only with a written justifica
 
 - No direct pushes to `main`; every change goes through a branch and a pull request.
 - Branch names: `feature/<name>`, `fix/<name>`, `release/<version>`, `chore/<name>`.
-- Agents pre-review and record findings. They never merge and never submit a GitHub review approval — they record a SHA-bound approval comment. The code owner merges.
-- Approval is bound to a head SHA, so any new push requires re-approval.
+- Agents pre-review and record findings. They never merge, and never submit a GitHub review approval: the Code Reviewer records a SHA-bound approval comment on every PR, and the Principal Developer on backend PRs.
+- The code owner merges, and any new push requires re-approval.
 - See [`workflows/pr-review-loop.md`](workflows/pr-review-loop.md) for the full loop.
 
 ## Design Principles

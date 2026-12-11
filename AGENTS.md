@@ -3,7 +3,8 @@
 Agent configuration for **gnovoa-ai-space**, a multi-project workspace with backend (Java / Spring Boot / Gradle) defaults.
 
 ## Project Context
-- **Workspace:** `gnovoa-ai-space` — projects live under `projects/<project>/` (starting with `projects/jobber/`).
+- **Workspace:** `gnovoa-ai-space` — the framework lives at the repository root. **All development work lives under `projects/<project>/`** (for example `projects/jobber/`).
+- **Separation rule:** never create application code, build files, project docs, or artifacts outside `projects/`. The root holds the framework (`AGENTS.md`, `agents/`, `skills/`, `workflows/`, `adapters/`, `docs/`, `.opencode/agents/`, `README.md`, `.github/`, `.gitignore`). The only non-framework content is gitignored: `projects/<project>/` for development work and `journal/<project>/` for build logs.
 - **Backend Defaults:** Java 21 (`--release 21`), Spring Boot 4.2.0, Gradle 9.9.3 via wrapper (`./gradlew`), base package `com.gnovoab.<project>`.
 - **Architecture:** Layered, organized by feature package (`controller` → `service` → domain records). Each feature stays in its own package so modules can be split later if needed.
 - **Profiles:** `dev` enables Swagger UI, `/v3/api-docs`, and Prometheus. `bootRun` activates `dev` by default. Deployed environments run without it.
@@ -75,7 +76,7 @@ Thin bridges that point individual AI tools at the core definitions. See `adapte
 ## Branching & Pull Request Policy
 - **Never push directly to `main`.** All changes go through a branch and a pull request.
 - **Branch names:** `feature/<short-name>`, `fix/<short-name>`, `release/<version>`, or `chore/<short-name>`.
-- **Agent pre-review:** Before a PR is opened for human review, an agent runs the relevant checklist and records its findings in the PR description. Agents do not approve PRs. Use the Code Reviewer for code and config, QA Engineer for tests and coverage, and Security Reviewer for dependencies, auth, and exposed endpoints.
+- **Agent pre-review:** Before a PR is opened for human review, an agent runs the relevant checklist and records its findings in the PR description. Agents do not submit GitHub review approvals; they record SHA-bound approval comments. Use the Code Reviewer for code and config, QA Engineer for tests and coverage, and Security Reviewer for dependencies, auth, and exposed endpoints.
 - **Two-tier review for backend PRs:** Every backend PR follows `workflows/pr-review-loop.md`. The Code Reviewer reviews first and approves the head SHA. The Principal Developer then gives final sign-off on the same SHA, with a harmony review on every PR and a deep audit on high-risk areas (wallet/ledger, locking/concurrency, auth/session, distributed state). The Principal Developer reviews the PR and posts comments only. The author applies every change, and the principal records `APPROVED @ <head SHA>` as a PR comment. Approval is bound to the SHA, so any new push requires re-approval.
 - **Human decision:** The code owner performs every merge. Agents never merge. GitHub does not allow an author to approve their own pull request, so for a single-maintainer repository the required GitHub approval count stays at 0. The merge gate is the `check` status check, a completed agent pre-review, and the Code Reviewer and principal approval comments for the same head SHA. When a second maintainer joins, raise the required approvals to 1 and update this section.
 - **Required status checks:** `./gradlew check` must pass before merge.
