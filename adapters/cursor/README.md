@@ -32,7 +32,11 @@ Frontmatter carries only what Cursor needs to route the subagent (`name`, `descr
 | `code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer` | `true` |
 | all other roles | omit (writable) |
 
-`readonly: true` blocks edits and state-changing shell commands. Cursor has no permission that hard-denies every shell command. The enterprise reviewer shim therefore also instructs the subagent not to run shell. That instruction is a prompt constraint. OpenCode enforces the same boundary with a permission deny.
+`readonly: true` blocks edits and state-changing shell commands. Cursor has no permission that hard-denies every shell command. The enterprise reviewer shim therefore also instructs the subagent not to run shell. That instruction is a prompt constraint. OpenCode enforces this shell boundary for the enterprise reviewer with a permission deny.
+
+### Recording Approvals
+
+`readonly: true` also blocks state-changing shell commands, so a Cursor reviewer cannot post its own PR comment. The subagent returns the exact `Code Reviewer: APPROVED @ <full SHA>` (or `Principal Developer: APPROVED @ <full SHA>`) line in its report, and the parent agent posts it with `gh pr comment`. Reviewers treat the PR's `check` status as gate evidence instead of running Gradle, because a build writes to disk.
 
 Agent names are the file basenames, kebab-case, matching `agents/<stage>/<role>.md`.
 
@@ -47,7 +51,7 @@ Rules cannot restrict tools. Read-only review is a subagent with `readonly: true
 
 ## Why There Is No Copy Step
 
-Cursor only loads `.cursor/agents/` and `.cursor/rules/`. It does not load `adapters/cursor/` or `agents/`. Keeping the shims on the discovery path avoids a second copy that has to be kept in sync. `adapters/cursor/` holds this document only.
+Cursor discovers project subagents only from fixed paths (`.cursor/agents/`, plus `.claude/agents/` and `.grok/agents/` for compatibility) and rules only from `.cursor/rules/*.mdc`. It never reads `adapters/cursor/` or `agents/`. Keeping the shims on the discovery path avoids a second copy that has to be kept in sync. `adapters/cursor/` holds this document only.
 
 ## Using It
 
@@ -65,12 +69,13 @@ Launch at the repository root. A shim's `agents/<stage>/<role>.md` path resolves
 - **This repository:** nothing to install. Clone it and open a new chat at the root.
 - **Another repository:** copy `AGENTS.md`, `agents/`, `skills/`, `workflows/`, `.cursor/agents/`, and `.cursor/rules/`. Keep `AGENTS.md` at that repository's root so the shim paths resolve.
 - **User-level agents:** copying the shims to `~/.cursor/agents/` makes the names available in every project, but they still read `agents/<stage>/<role>.md` from the project you have open. Do that only when this playbook is the workspace.
+- **Editor vs CLI:** the `.mdc` rules load in the editor and Agents Window. The Terminal UI does not read `.mdc`; there, `AGENTS.md` carries the operating model and you name the role file in the prompt.
 
 ## Adding or Changing a Role
 
 1. Add or edit the role in `agents/<stage>/<role>.md` (core, tool-agnostic).
 2. Add or edit the matching shim in `.cursor/agents/<role>.md` — frontmatter plus a pointer. Never restate the role's mission in the shim.
-3. Add the same shim under `.opencode/agents/` so OpenCode stays in step.
+3. Add the equivalent shim under `.opencode/agents/` using that adapter's frontmatter (`mode: subagent` plus the reviewer `edit`/`shell` denies); see [`adapters/opencode/README.md`](../opencode/README.md).
 4. If the role is a reviewer, set `readonly: true`.
 5. Add the name to `.cursor/rules/ai-engineering-core.mdc`.
 

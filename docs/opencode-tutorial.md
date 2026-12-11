@@ -102,5 +102,5 @@ If a newly added shim does not appear, run `/reload` in the TUI — no restart n
 ## Notes
 
 - The shims in `.opencode/agents/` are pointers. Edit missions, checklists, and standards in `agents/<stage>/<role>.md`; edit routing and permissions in the shim.
-- Adding a role: create the core file, mirror it with a shim, then update the roster in `AGENTS.md`, the role table in `README.md`, and any "16" counts. See [`adapters/opencode/README.md`](../adapters/opencode/README.md).
+- Adding a role: create the core file, mirror it with a shim in `.opencode/agents/` and `.cursor/agents/`, add the roster line to `.cursor/rules/ai-engineering-core.mdc`, then update the roster in `AGENTS.md`, the role table in `README.md`, and any "16" counts. See [`adapters/opencode/README.md`](../adapters/opencode/README.md) and [`adapters/cursor/README.md`](../adapters/cursor/README.md).
 - Project work is gitignored here; commit it in the project's own repository (`git init` inside `projects/<project>`).
