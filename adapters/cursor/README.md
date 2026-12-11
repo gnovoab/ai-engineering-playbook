@@ -1,0 +1,84 @@
+# Cursor Adapter
+
+Cursor reads `AGENTS.md` as project instructions, then discovers subagents from `.cursor/agents/` and rules from `.cursor/rules/`. Those directories are the adapter. There is no install step and no copy under `adapters/cursor/`.
+
+This is the adapter for Cursor, including Grok running inside Cursor. The `grok` CLI still follows [`docs/grok-cli-tutorial.md`](../../docs/grok-cli-tutorial.md): it reads `AGENTS.md` and you name the role file in the prompt.
+
+## What It Provides
+
+### Subagents (`.cursor/agents/<role>.md`)
+
+16 thin shims, one per role in `agents/`. Each shim's body only points at the core file:
+
+```markdown
+---
+name: code-reviewer
+description: "Reviews changes for correctness, readability, OpenAPI, and test quality, then approves a head SHA."
+readonly: true
+---
+
+You are the **Code Reviewer**.
+
+Read `agents/04-verify/code-reviewer.md` in full and follow it exactly.
+It is the single source of truth for the mission, scope, standards, and output format.
+
+You are read-only. Report findings and proposed fixes; never edit files.
+```
+
+Frontmatter carries only what Cursor needs to route the subagent (`name`, `description`, and `readonly` for reviewers). The mission, checklists, and output formats stay in the core file, which the shim reads at run time.
+
+| Agent | `readonly` |
+| --- | --- |
+| `code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer` | `true` |
+| all other roles | omit (writable) |
+
+`readonly: true` blocks edits and state-changing shell commands. Cursor has no permission that hard-denies every shell command. The enterprise reviewer shim therefore also instructs the subagent not to run shell. That instruction is a prompt constraint. OpenCode enforces the same boundary with a permission deny.
+
+Agent names are the file basenames, kebab-case, matching `agents/<stage>/<role>.md`.
+
+### Rules (`.cursor/rules/*.mdc`)
+
+| Rule | When it applies |
+| --- | --- |
+| `ai-engineering-core.mdc` | Every chat. Tells the parent agent to launch the matching subagent and follow `skills/` and `workflows/`. |
+| `backend-java-gradle.mdc` | When a matching file is in context. `globs` is one comma-separated string. |
+
+Rules cannot restrict tools. Read-only review is a subagent with `readonly: true`, not a rule. There is no enterprise-reviewer rule.
+
+## Why There Is No Copy Step
+
+Cursor only loads `.cursor/agents/` and `.cursor/rules/`. It does not load `adapters/cursor/` or `agents/`. Keeping the shims on the discovery path avoids a second copy that has to be kept in sync. `adapters/cursor/` holds this document only.
+
+## Using It
+
+Cursor reads the subagent list when a chat starts. If a role is missing from the list, start a new chat.
+
+```text
+Use the code-reviewer subagent to review my current changes.
+Use the enterprise-reviewer subagent for a 10-pillar audit of the current branch.
+```
+
+Launch at the repository root. A shim's `agents/<stage>/<role>.md` path resolves from the working directory.
+
+## Portability
+
+- **This repository:** nothing to install. Clone it and open a new chat at the root.
+- **Another repository:** copy `AGENTS.md`, `agents/`, `skills/`, `workflows/`, `.cursor/agents/`, and `.cursor/rules/`. Keep `AGENTS.md` at that repository's root so the shim paths resolve.
+- **User-level agents:** copying the shims to `~/.cursor/agents/` makes the names available in every project, but they still read `agents/<stage>/<role>.md` from the project you have open. Do that only when this playbook is the workspace.
+
+## Adding or Changing a Role
+
+1. Add or edit the role in `agents/<stage>/<role>.md` (core, tool-agnostic).
+2. Add or edit the matching shim in `.cursor/agents/<role>.md` — frontmatter plus a pointer. Never restate the role's mission in the shim.
+3. Add the same shim under `.opencode/agents/` so OpenCode stays in step.
+4. If the role is a reviewer, set `readonly: true`.
+5. Add the name to `.cursor/rules/ai-engineering-core.mdc`.
+
+## Verify
+
+```sh
+find .cursor/agents -name '*.md' | wc -l          # 16
+grep -l '^readonly: true$' .cursor/agents/*.md    # the four reviewers
+```
+
+Ask the current chat to launch one role, for example `code-reviewer`. If that name is missing from its subagent list, start a new chat and ask again.

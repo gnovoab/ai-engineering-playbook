@@ -4,7 +4,7 @@ Agent configuration for **gnovoa-ai-space**, a multi-project workspace with back
 
 ## Project Context
 - **Workspace:** `gnovoa-ai-space` — the framework lives at the repository root. **All development work lives under `projects/<project>/`** (for example `projects/jobber/`).
-- **Separation rule:** never create application code, build files, project docs, or artifacts outside `projects/`. The root holds the framework (`AGENTS.md`, `agents/`, `skills/`, `workflows/`, `adapters/`, `docs/`, `.opencode/agents/`, `README.md`, `.github/`, `.gitignore`). The only non-framework content is gitignored: `projects/<project>/` for development work and `journal/<project>/` for build logs.
+- **Separation rule:** never create application code, build files, project docs, or artifacts outside `projects/`. The root holds the framework (`AGENTS.md`, `agents/`, `skills/`, `workflows/`, `adapters/`, `docs/`, `.opencode/agents/`, `.cursor/agents/`, `.cursor/rules/`, `README.md`, `.github/`, `.gitignore`). The only non-framework content is gitignored: `projects/<project>/` for development work and `journal/<project>/` for build logs.
 - **Backend Defaults:** Java 21 (`--release 21`), Spring Boot 4.2.0, Gradle 9.9.3 via wrapper (`./gradlew`), base package `com.gnovoab.<project>`.
 - **Architecture:** Layered, organized by feature package (`controller` → `service` → domain records). Each feature stays in its own package so modules can be split later if needed.
 - **Profiles:** `dev` enables Swagger UI, `/v3/api-docs`, and Prometheus. `bootRun` activates `dev` by default. Deployed environments run without it.
@@ -64,11 +64,11 @@ End-to-end collaboration between specialist agents is defined under `workflows/`
 ## Design Principle: Tool-Agnostic Core
 All definitions in `AGENTS.md`, `agents/`, `skills/`, and `workflows/` are **tool- and vendor-agnostic** plain Markdown. They must not rely on proprietary syntax, frontmatter, or features specific to Cursor, Claude, OpenAI, or any other AI coding tool.
 
-Tool-specific configurations (rules, hooks, MCP configs, prompt wrappers) live under `adapters/` and reference the core definitions rather than duplicating them. The exception is a path a tool discovers natively and cannot be pointed elsewhere (for example `.opencode/agents/`): the adapter stays there as the only copy, and `adapters/` holds its documentation.
+Tool-specific configurations (rules, hooks, MCP configs, prompt wrappers) live under `adapters/` and reference the core definitions rather than duplicating them. The exception is a path a tool discovers natively and cannot be pointed elsewhere (for example `.opencode/agents/`, `.cursor/agents/`, and `.cursor/rules/`): the adapter stays there as the only copy, and `adapters/` holds its documentation.
 
 ## Adapters (`adapters/`)
 Thin bridges that point individual AI tools at the core definitions. See `adapters/README.md` for install steps.
-- `adapters/cursor/` — Cursor `.mdc` rules (copy to `.cursor/rules/`)
+- `adapters/cursor/` — docs for the native subagent shims in `.cursor/agents/` and rules in `.cursor/rules/` (no install step)
 - `adapters/claude/` — `CLAUDE.md` that imports `AGENTS.md` (copy to the repository root)
 - `adapters/opencode/` — docs for the native subagent shims in `.opencode/agents/` (no install step)
 - `adapters/openai/` — OpenAI Codex notes (Codex reads `AGENTS.md` directly)

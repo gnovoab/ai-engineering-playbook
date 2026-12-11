@@ -1,6 +1,6 @@
 ---
 description: Backend standards for Java and Gradle code. Applies when editing Java sources, Gradle build files, or OpenAPI specs.
-globs: ["**/*.java", "**/build.gradle", "**/build.gradle.kts", "**/settings.gradle", "**/settings.gradle.kts", "**/openapi*.yaml", "**/openapi*.yml", "**/openapi*.json"]
+globs: "**/*.java,**/build.gradle,**/build.gradle.kts,**/settings.gradle,**/settings.gradle.kts,**/openapi*.yaml,**/openapi*.yml,**/openapi*.json"
 alwaysApply: false
 ---
 
@@ -15,6 +15,7 @@ When working on backend code, follow these definitions:
   - Spotless, Error Prone, NullAway, ArchUnit, JaCoCo, and Pitest: `skills/backend/gradle-static-analysis.md`
   - OpenAPI 3.1 documentation and Swagger verification: `skills/backend/openapi-documentation.md`
   - Unit and integration tests: `skills/backend/spring-boot-testing.md`
+  - Row locking, lock ordering, and security hardening: `skills/backend/concurrency-and-security-hardening.md`
 
 Key rules:
 - Use Java `record`s for DTOs and API payloads.
