@@ -15,6 +15,8 @@ skills/                Step-by-step procedures (backend skills under skills/back
 workflows/             End-to-end collaboration and review loops
 adapters/              Thin bridges to specific tools (no role content copied)
 .opencode/agents/      Native OpenCode subagents (the adapter itself)
+.cursor/agents/        Native Cursor subagents (the adapter itself)
+.cursor/rules/         Native Cursor rules (the adapter itself)
 docs/                  Tutorials
 .github/               CODEOWNERS and the PR template
 projects/<project>/    Your work, e.g. projects/jobber/ (gitignored)
@@ -86,7 +88,7 @@ Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](
 | --- | --- |
 | **OpenCode** | Nothing. `.opencode/agents/` is discovered natively, so every role is available as a subagent. See [`adapters/opencode/`](adapters/opencode/README.md) and the [tutorial](docs/opencode-tutorial.md). |
 | **Grok CLI** | Nothing. Grok reads `AGENTS.md` as project rules. See the [tutorial](docs/grok-cli-tutorial.md). |
-| **Cursor** | Copy `adapters/cursor/rules/*.mdc` to `.cursor/rules/`. |
+| **Cursor** | Nothing. `.cursor/agents/` and `.cursor/rules/` are discovered natively. Open a new chat after a shim change. See [`adapters/cursor/`](adapters/cursor/README.md). |
 | **Claude Code** | Copy `adapters/claude/CLAUDE.md` to the repository root and `adapters/claude/agents/*.md` to `.claude/agents/`. |
 | **OpenAI Codex** | Nothing. Codex reads `AGENTS.md` from the repository root. |
 
