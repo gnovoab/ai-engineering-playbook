@@ -5,6 +5,7 @@ Adapters connect the tool-agnostic core (`AGENTS.md`, `agents/`, `skills/`, `wor
 ## Rules
 - **Thin:** An adapter only points to the core. It never copies agent, skill, or workflow content.
 - **Single source of truth:** Edit definitions in the core. Adapters change only when a tool's file format or location changes.
+- **No generated copies:** When a tool discovers configuration from a fixed path it owns (for example `.opencode/agents/`), keep the adapter at that path and document it here instead of shipping a duplicate that has to be copied and kept in sync.
 - **Replaceable:** Deleting an adapter must not break the core.
 
 ## Available Adapters
@@ -13,6 +14,7 @@ Adapters connect the tool-agnostic core (`AGENTS.md`, `agents/`, `skills/`, `wor
 | --- | --- | --- | --- |
 | Cursor | `adapters/cursor/` | `.mdc` rules with frontmatter (always-on core rule, file-scoped backend rule, and the read-only enterprise reviewer) | Copy `adapters/cursor/rules/*.mdc` to `.cursor/rules/` |
 | Claude Code | `adapters/claude/` | `CLAUDE.md` that imports `AGENTS.md`, plus a read-only `enterprise-reviewer` subagent (tools limited to `Read, Grep, Glob`) | Copy `adapters/claude/CLAUDE.md` to the repository root and `adapters/claude/agents/*.md` to `.claude/agents/` |
+| OpenCode | `.opencode/agents/` | Native subagent shims for all 16 specialist roles in `agents/` (reviewers deny `edit`; the enterprise reviewer also denies `shell`). OpenCode discovers this path, so it is both source and install target | None required |
 | OpenAI Codex | `adapters/openai/` | Documentation only. Codex reads `AGENTS.md` directly | None required |
 
 ## Adding a New Adapter
