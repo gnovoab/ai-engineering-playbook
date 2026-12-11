@@ -7,6 +7,7 @@ Take a new capability from business need to production, with each specialist age
 A new feature request, user story, or business initiative.
 
 ## Participants
+- **Idea Validator:** Stress-tests the idea, verifies feasibility/constraints, right-sizes the stack, and produces the Concept Brief.
 - **Business Analyst:** Owns requirements, SDD/ODD plan, and acceptance criteria.
 - **Architect:** Owns design, boundaries, NFRs, and ADRs.
 - **API Designer:** Owns the OpenAPI 3.1 contract (when the feature exposes or changes an API).
@@ -19,22 +20,31 @@ A new feature request, user story, or business initiative.
 
 ## Stages
 
+### 0. Discovery & Idea Validation (Idea Validator)
+- Stress-test the idea interactively, verify technical/ToS/security constraints, and right-size the stack to the problem (simple stack for personal apps; full workspace stack for multi-service platforms).
+- Frame high-level phases using **ODD** (each phase ends with a measurable outcome).
+- **Gate:** Validated Concept Brief agreed with the user before writing formal requirements.
+
 ### 1. Requirements (Business Analyst)
+- Work **one capability at a time** (vertical refinement) rather than dumping an entire phase in one giant pass.
 - Write the requirements document and human-readable solution overview.
 - Produce the SDD or ODD development plan with Given-When-Then acceptance criteria.
 - Flag compliance and PII requirements to the Security Reviewer.
 - **Gate:** Requirements reviewed. Open questions resolved or explicitly accepted as assumptions.
 
-### 2. Design (Architect, API Designer, Security Reviewer)
-- Architect defines boundaries, NFRs, resilience policy, and ADRs for significant decisions.
+### 2. Design (Architect, API Designer, Frontend Developer, Security Reviewer, DevOps)
+- Architect defines boundaries, NFRs, determinism (e.g., `Clock` injection), lock ordering, resilience policy, and ADRs for significant decisions.
 - API Designer drafts the OpenAPI 3.1 contract, including naming, error model, rate limits, and auth.
+- Frontend Developer defines UI routes, state/token storage, component boundaries, and error/loading states (when the feature has a UI).
+- DevOps / CI-CD defines local dev environment (e.g., Docker Compose, dev keypairs) and CI pipeline needs.
 - Security Reviewer performs threat modeling on new trust boundaries and sensitive data.
-- **Gate:** Design approved. Contract agreed. Threat model notes recorded.
+- **Gate:** Backend, Frontend, and DevOps designs approved. Contract agreed. Threat model notes recorded.
 
-### 3. Test Planning (QA Engineer)
+### 3. Test Planning & Spec Gap Review (QA Engineer → BA / Architect / API Designer)
 - Map acceptance criteria to unit, integration, resilience, and contract tests.
-- Define edge cases and negative security tests with the Security Reviewer.
-- **Gate:** Test matrix agreed before implementation starts.
+- Actively hunt for **spec gaps** (concurrency races, idempotency retention, irreversibility proofs, timing parity, missing NFR ACs) and define negative security tests with the Security Reviewer.
+- **Feedback loop:** If QA finds gaps, loop back to Business Analyst, Architect, and API Designer to close them in the specs and OpenAPI contract *before* implementation starts.
+- **Gate:** Test matrix agreed, all QA-identified spec gaps resolved, and coverage thresholds confirmed before implementation starts.
 
 ### 4. Implementation (Backend Developer, Frontend Developer)
 - Implement in small, reviewable slices, one story or SDD increment at a time.

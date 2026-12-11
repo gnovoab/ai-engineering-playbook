@@ -10,20 +10,31 @@ Agent configuration for **gnovoa-ai-space**, a multi-project workspace with back
 - **Quality gates (per backend service):** `./gradlew check` (Spotless, Error Prone, NullAway, ArchUnit, tests, JaCoCo). `./gradlew pitest` for mutation testing (threshold 80%).
 
 ## Specialist Agents (`agents/`)
-Delegate or adopt the appropriate specialist role depending on the task:
+Organized by lifecycle stage (**when you use them**). Delegate or adopt the appropriate specialist role depending on the task:
 
-| Role | File | Responsibility |
-| --- | --- | --- |
-| Business Analyst | `agents/business-analyst.md` | Requirements, human-readable solution docs, SDD/ODD development plans |
-| Architect | `agents/architect.md` | System design, architecture decisions, ADRs, scalability |
-| API Designer | `agents/api-designer.md` | Contract-first OpenAPI 3.1 design, endpoints, payloads, DX & backward compatibility |
-| Backend Developer | `agents/backend-developer.md` | Java / Spring Boot / Gradle implementation, tests, OpenAPI 3.1, resilience & observability |
-| Frontend Developer | `agents/frontend-developer.md` | Frontend implementation, UI components, accessibility, client-side testing |
-| QA Engineer | `agents/qa-engineer.md` | Test strategy, unit/integration/contract tests, quality gates |
-| Security Reviewer | `agents/security-reviewer.md` | Threat modeling, vulnerability review, OWASP & dependency checks |
-| Code Reviewer | `agents/code-reviewer.md` | PR reviews, maintainability, style, best practices |
-| DevOps / CI-CD | `agents/devops-cicd.md` | Pipelines, containers, infrastructure, deployment |
-| Upgrade & Modernization Advisor | `agents/upgrade-advisor.md` | Deprecation tracking, dependency/runtime currency, and incremental upgrade plans |
+| Stage | Role | File | Responsibility |
+| --- | --- | --- | --- |
+| **01 Discovery** | Idea Validator | `agents/01-discovery/idea-validator.md` | Idea validation, feasibility & constraint checks, concept briefs for handoff |
+| **01 Discovery** | Business Analyst | `agents/01-discovery/business-analyst.md` | Requirements, human-readable solution docs, SDD/ODD development plans |
+| **02 Design** | Architect | `agents/02-design/architect.md` | System design, architecture decisions, ADRs, scalability |
+| **02 Design** | API Designer | `agents/02-design/api-designer.md` | Contract-first OpenAPI 3.1 design, endpoints, payloads, DX & backward compatibility |
+| **03 Build** | Project Scaffolder | `agents/03-build/project-scaffolder.md` | Bootstraps new project walking skeletons (Gradle, telemetry, logging, tests, Docker, CI/CD) before feature dev |
+| **03 Build** | Backend Developer | `agents/03-build/backend-developer.md` | Java / Spring Boot / Gradle implementation, tests, OpenAPI 3.1, resilience & observability |
+| **03 Build** | Frontend Developer | `agents/03-build/frontend-developer.md` | Frontend implementation, UI components, accessibility, client-side testing |
+| **03 Build** | DevOps / CI-CD | `agents/03-build/devops-cicd.md` | Pipelines, containers, infrastructure, deployment |
+| **04 Verify** | QA Engineer | `agents/04-verify/qa-engineer.md` | Test strategy, unit/integration/contract tests, quality gates |
+| **04 Verify** | Security Reviewer | `agents/04-verify/security-reviewer.md` | Threat modeling, vulnerability review, OWASP & dependency checks |
+| **04 Verify** | Code Reviewer | `agents/04-verify/code-reviewer.md` | PR reviews, maintainability, style, best practices |
+| **04 Verify** | Principal Developer | `agents/04-verify/principal-developer.md` | Deep frontier-model audit for race conditions, multithreading, DB deadlocks, code smells & rare critical implementations |
+| **04 Verify** | Enterprise Agentic & Architecture Review Board | `agents/04-verify/enterprise-reviewer.md` | Principal-level 10-pillar enterprise review of code, specs, ADRs, DB, Gradle, CI/CD, UI & AI workflows |
+| **Meta** | Build Chronicler | `agents/meta/build-chronicler.md` | Factual, chronological logging of how projects are built (`journal/<project>/build-log.md`) |
+| **Meta** | Process Analyst | `agents/meta/process-analyst.md` | Critical evaluation of AI engineering processes, retrospectives, and cross-project comparisons |
+| **Meta** | Upgrade & Modernization Advisor | `agents/meta/upgrade-advisor.md` | Deprecation tracking, dependency/runtime currency, and incremental upgrade plans |
+
+**Reviewer Routing & Model Tiering (`04-verify/`):**
+- **`code-reviewer`** — Every PR (standard model: correctness, readability, OpenAPI, test assertions).
+- **`principal-developer`** — High-risk PRs only (frontier model: race conditions, multithreading, DB deadlocks, deep code smells, rare critical primitives).
+- **`enterprise-reviewer`** — Phase/milestone gates (frontier model: 10-pillar audit of specs, ADRs, Gradle, CI/CD, observability, UI & AI workflows).
 
 ## Skills (`skills/`)
 Task-specific, step-by-step procedures live under `skills/`. When a task matches a skill, follow its instructions in full.

@@ -11,17 +11,12 @@ This project defines its AI team in tool-agnostic Markdown. Treat those files as
 - Read `AGENTS.md` for the project context, agent roster, skills index, workflows index, and baseline standards.
 
 ## Choosing a Role
-When a task maps to a specialist, read that role's file and follow it:
-- Business requirements and SDD/ODD plans: `agents/business-analyst.md`
-- System design and ADRs: `agents/architect.md`
-- API contracts (OpenAPI 3.1): `agents/api-designer.md`
-- Backend implementation: `agents/backend-developer.md`
-- Frontend implementation: `agents/frontend-developer.md`
-- Test strategy and coverage: `agents/qa-engineer.md`
-- Security review: `agents/security-reviewer.md`
-- Code review: `agents/code-reviewer.md`
-- Pipelines, containers, and releases: `agents/devops-cicd.md`
-- Deprecations, upgrades, and modernization: `agents/upgrade-advisor.md`
+When a task maps to a specialist, read that role's file (organized by lifecycle stage in `AGENTS.md`) and follow it:
+- **01 Discovery:** `agents/01-discovery/idea-validator.md`, `agents/01-discovery/business-analyst.md`
+- **02 Design:** `agents/02-design/architect.md`, `agents/02-design/api-designer.md`
+- **03 Build:** `agents/03-build/project-scaffolder.md`, `agents/03-build/backend-developer.md`, `agents/03-build/frontend-developer.md`, `agents/03-build/devops-cicd.md`
+- **04 Verify:** `agents/04-verify/qa-engineer.md`, `agents/04-verify/security-reviewer.md`, `agents/04-verify/code-reviewer.md`, `agents/04-verify/principal-developer.md`, `agents/04-verify/enterprise-reviewer.md`
+- **Meta:** `agents/meta/build-chronicler.md`, `agents/meta/process-analyst.md`, `agents/meta/upgrade-advisor.md`
 
 ## Following Procedures
 - For a repeatable task, check `skills/` first. Backend skills are in `skills/backend/`.

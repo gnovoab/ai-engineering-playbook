@@ -8,7 +8,7 @@ alwaysApply: false
 
 When working on backend code, follow these definitions:
 
-- Role: `agents/backend-developer.md`. Contract and API rules: `agents/api-designer.md`.
+- Role: `agents/03-build/backend-developer.md` (and `agents/03-build/project-scaffolder.md` for new skeletons). Contract and API rules: `agents/02-design/api-designer.md`.
 - Procedures:
   - Outbound call resilience: `skills/backend/resilience-patterns.md`
   - Logs, metrics, and tracing: `skills/backend/observability-setup.md`
