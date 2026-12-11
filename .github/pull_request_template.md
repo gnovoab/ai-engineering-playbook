@@ -10,10 +10,10 @@
 
 ## Agent Pre-Review
 <!-- Record each agent's findings. Agents do not approve. Label findings Blocker, Suggestion, or Nit. -->
-- [ ] Code Reviewer (`agents/code-reviewer.md`): findings recorded below
-- [ ] QA Engineer (`agents/qa-engineer.md`): tests, coverage, and `@DisplayName` checked
-- [ ] Security Reviewer (`agents/security-reviewer.md`): needed for dependencies, auth, config, or exposed endpoints
-- [ ] API Designer (`agents/api-designer.md`): needed for API changes; OpenAPI summaries and tags checked
+- [ ] Code Reviewer (`agents/04-verify/code-reviewer.md`): findings recorded below
+- [ ] QA Engineer (`agents/04-verify/qa-engineer.md`): tests, coverage, and `@DisplayName` checked
+- [ ] Security Reviewer (`agents/04-verify/security-reviewer.md`): needed for dependencies, auth, config, or exposed endpoints
+- [ ] API Designer (`agents/02-design/api-designer.md`): needed for API changes; OpenAPI summaries and tags checked
 
 Findings:
 <!-- Paste the Blocker, Critical, and High findings and how each was resolved. -->
