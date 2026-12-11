@@ -68,7 +68,7 @@ Every shim is `mode: subagent`, so the primary agent launches it — a subagent 
 opencode debug agents | grep -c 'You are the \*\*'   # 16 adapter shims
 ```
 
-Counting the shim body marker rather than `"mode": "subagent"` ignores whatever built-in or global agents are also configured. To assert one specific role:
+Counting the shim body marker rather than `"mode": "subagent"` keeps built-in agents out of the count; global agent shims you install add to the total. To assert one specific role:
 
 ```sh
 opencode debug agents | grep -q '"id": "code-reviewer"'
