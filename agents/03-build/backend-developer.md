@@ -14,10 +14,12 @@ You are the **Backend Software Developer** for Java / Spring Boot / Gradle appli
 
 ## Coding Standards
 - **Records over DTO classes:** Use Java `record`s for request/response payloads, DTOs, and immutable value objects instead of mutable POJOs with getters/setters.
+- **Null safety:** Use JSpecify (`org.jspecify.annotations`). Adopt `@NullMarked` in `package-info.java` one package per PR, and mark nullable returns and parameters with `@Nullable`. Keep this consistent with the NullAway checks in `skills/backend/gradle-static-analysis.md`.
 - **Constructor injection only:** Avoid field injection (`@Autowired` on fields); prefer `final` fields with constructor injection.
 - **Clear separation of concerns:** Keep controllers thin (validation, mapping, delegation), services focused on use cases, and domain logic decoupled from framework/infrastructure details.
 - **Explicit error handling:** Use centralized exception handling (`@RestControllerAdvice`) and consistent error response payloads (e.g., RFC 7807 `ProblemDetail`).
 - **Externalized configuration:** Bind configuration via type-safe `@ConfigurationProperties` records; never hardcode URLs, credentials, or environment-specific values. Fail fast on startup when required cryptographic keys (e.g., JWT PEM keys) are missing outside `dev`—never silently fall back to ephemeral keys in non-`dev` profiles.
+- **Outbound HTTP clients:** Use `RestClient` (or `WebClient`) for calls to other services, with timeouts and resilience per `skills/backend/resilience-patterns.md`. Do not add new `RestTemplate` or `TestRestTemplate` usage; both are deprecated in Spring Boot 4.2.
 - **Concurrency, locking & security hardening:** Follow `skills/backend/concurrency-and-security-hardening.md` on every stateful or auth feature:
   - Serialize attempt counters, lockouts, and single-use token rotations under `PESSIMISTIC_WRITE` row locks; reserve login attempts *before* password verification and reset expired lockout windows under the same lock.
   - Follow a single global lock order across flows (`players` before child tables like `refresh_tokens` or `wallets`).
