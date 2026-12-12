@@ -19,7 +19,7 @@ When a task maps to a specialist, launch the matching subagent in `.cursor/agent
 - **04 Verify:** `qa-engineer` → `agents/04-verify/qa-engineer.md`, `security-reviewer` → `agents/04-verify/security-reviewer.md`, `code-reviewer` → `agents/04-verify/code-reviewer.md`, `principal-developer` → `agents/04-verify/principal-developer.md`, `enterprise-reviewer` → `agents/04-verify/enterprise-reviewer.md`
 - **Meta:** `build-chronicler` → `agents/meta/build-chronicler.md`, `process-analyst` → `agents/meta/process-analyst.md`, `upgrade-advisor` → `agents/meta/upgrade-advisor.md`
 
-`code-reviewer`, `security-reviewer`, `principal-developer`, and `enterprise-reviewer` are read-only. The enterprise reviewer also must not run shell commands.
+`code-reviewer`, `security-reviewer`, `principal-developer`, and `enterprise-reviewer` are read-only. The enterprise reviewer also must not run shell commands. A read-only reviewer returns its SHA-bound approval line to the parent, which posts the comment. If you are already running as one of these subagents, do that role's work directly and do not launch another subagent.
 
 ## Following Procedures
 - For a repeatable task, check `skills/` first. Backend skills are in `skills/backend/`.

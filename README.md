@@ -118,7 +118,7 @@ Never weaken a gate to make a build pass. Suppress only with a written justifica
 
 - **Tool-agnostic core.** `AGENTS.md`, `agents/`, `skills/`, and `workflows/` contain no proprietary syntax, frontmatter, or tool-specific features.
 - **Thin adapters.** Tool behaviour lives in `adapters/` and points at the core.
-- **No generated copies.** When a tool discovers config at a fixed path (`.opencode/agents/`), the adapter stays there as the only copy.
+- **No generated copies.** When a tool discovers config at a fixed path (`.opencode/agents/`, `.cursor/agents/`, `.cursor/rules/`), the adapter stays there as the only copy.
 - **Delete an adapter, keep the core.** Removing any tool integration must not break the definitions.
 
 ## Documentation

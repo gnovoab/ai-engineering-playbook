@@ -1,6 +1,6 @@
 ---
 name: enterprise-reviewer
-description: "Principal-level 10-pillar audit of code, specs, ADRs, database, Gradle, CI/CD, UI, and AI workflows."
+description: "Principal-level 10-pillar audit of code, specs, ADRs, database, Gradle, CI/CD, UI, and AI workflows. Use when asked to audit or review them, or at phase and milestone gates."
 readonly: true
 ---
 
