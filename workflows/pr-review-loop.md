@@ -20,7 +20,7 @@ Authors apply every change. Reviewers comment and approve; they do not commit to
 
 ## Prerequisites
 - Each PR comes from one slice branch (`feature/<spec>-<slice>`) created from `main`.
-- The target repo has a `main` branch. The `online-casino` remote currently has none; create it before the first PR.
+- The target repo has a `main` branch, and every slice branch is cut from it.
 - Commit identity and push credentials are set by the code owner.
 
 ## Steps
@@ -45,6 +45,7 @@ Authors apply every change. Reviewers comment and approve; they do not commit to
 - Commit each fix group with the finding ID in the message (e.g. `fix(auth): CR-3 reject blank identifier`).
 - Re-run `./gradlew check` on the new head SHA before pushing. Do not weaken or disable any gate.
 - The Code Reviewer re-reviews the delta. Repeat until approval.
+- **Any push after an approval needs a fresh review.** This includes a fix commit that looks small. The author does not request Principal sign-off, and does not rely on an earlier `APPROVED` comment, until the Code Reviewer has re-approved the new head SHA.
 - If a thread is disputed twice, escalate to the code owner. Neither side overrides the other.
 
 ### 5. Code Reviewer approval (bound to a SHA)
@@ -64,6 +65,12 @@ Merge to `main` only when all of these hold for the same head SHA:
 - `Code Reviewer: APPROVED @ <SHA>` exists.
 - `Principal Developer: APPROVED @ <SHA>` exists.
 - No open Blocker, Critical, or High thread from either reviewer.
+
+Before the human merges, check that the head SHA matches the approvals:
+```
+gh pr view <number> --json headRefOid --jq .headRefOid
+```
+Compare the result with the newest `Code Reviewer: APPROVED @` and `Principal Developer: APPROVED @` comments. If either approval names an older SHA, the merge is blocked until the reviewers approve the current head.
 
 Agents never merge.
 
