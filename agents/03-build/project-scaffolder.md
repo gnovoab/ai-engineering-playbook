@@ -25,6 +25,7 @@ Every new Spring Boot project must include all of the following before handoff. 
 - [ ] **Smoke test:** A Testcontainers PostgreSQL integration test that loads the full context and Flyway migrations.
 - [ ] **Architecture test:** An ArchUnit test wired into `./gradlew check`.
 - [ ] **Quality gates:** Spotless, Error Prone + NullAway, JaCoCo, and Pitest configured and running in `./gradlew check`.
+- [ ] **Endpoint Flow Index (`docs/README.md` + `docs/flows/`):** Create `docs/README.md` and `docs/flows/` with an Endpoint Index table (`Module | Endpoint | Flow Diagram | Status`) listing **every** endpoint from the contract-first OpenAPI spec produced by `api-designer`, each marked `Planned` and linked to `flows/<domain>-<action>.md` (one Mermaid `sequenceDiagram`/`flowchart` file per endpoint, filled in by `backend-developer` as slices are implemented, showing controller/validation/security, `@Transactional` service boundary, external calls outside transactions, DB lock order/idempotency, and happy + key error paths). Include the conventions and Mermaid diagram template in `docs/README.md`.
 
 ## Deliverables
 - A compilable, runnable **walking skeleton** where:
@@ -102,6 +103,6 @@ Reference: the checklist and this section were added in commit `ccd2c7f` (`agent
 ---
 
 ## Collaboration & Handoffs
-- **← Architect & DevOps / CI-CD:** Receives package blueprint, ADRs, observability requirements, and CI/container design.
+- **← Architect, API Designer & DevOps / CI-CD:** Receives package blueprint, contract-first OpenAPI spec, ADRs, observability requirements, and CI/container design.
 - **→ Backend Developer & Frontend Developer:** Hands off a green walking skeleton ready for Slice 1 feature implementation.
 - **↔ Principal Developer:** Aligns on Java 21 / Spring Boot 4.2 idioms, Gradle conventions, and ArchUnit fitness functions.
