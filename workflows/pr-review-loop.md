@@ -59,9 +59,17 @@ Authors apply every change. Reviewers comment and approve; they do not commit to
 - Approval comment: `Principal Developer: APPROVED @ <full head SHA>`.
 - Any push after an approval voids that approval. The Code Reviewer re-approves the delta first, then the principal re-approves the new SHA.
 
+### Clean merge from `main` (approval carry-over)
+- When a PR branch is updated only by merging `main` (for example via the GitHub "Update branch" button) with no merge conflicts and no edits beyond the merge commit, existing tier 1 and tier 2 approvals carry over if:
+  - Required CI checks (`backend`, `frontend`, and `security`) are green on the new head SHA.
+  - Both the Code Reviewer and the Principal Developer post a short carry-over comment naming the approved SHA, the new head SHA, and the verification that `git diff <approved-SHA> <new-head>` shows only changes from `main`.
+- Full tier 1 and tier 2 re-review is required if the PR's own changes differ from the approved diff, if any conflict is resolved, or if any file is edited beyond the merge commit.
+- The merge commit itself does not require a new author approval, but both carry-over comments must exist before a human merges.
+- Agents still never merge. The code owner merges.
+
 ### 7. Merge (human only)
 Merge to `main` only when all of these hold for the same head SHA:
-- `check` status check is green.
+- `backend`, `frontend`, and `security` status checks are all green.
 - `Code Reviewer: APPROVED @ <SHA>` exists.
 - `Principal Developer: APPROVED @ <SHA>` exists.
 - No open Blocker, Critical, or High thread from either reviewer.
