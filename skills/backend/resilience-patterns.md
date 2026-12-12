@@ -16,13 +16,13 @@ Protect outbound calls (HTTP, RPC, messaging, databases) from transient failures
 - **Idempotency:** Retry non-idempotent operations (e.g., `POST` without an idempotency key) only if the contract guarantees safety.
 - **Circuit breaker:** Open after a sustained failure rate (default: 50% over a sliding window of at least 20 calls). Stay open for a fixed wait period, then allow a limited number of half-open trial calls.
 - **Fallback:** Define an explicit fallback (cached value, degraded response, or a clear error) for every circuit-broken call. Never fail silently.
-- **Bulkhead:** Bound concurrent calls to a downstream with fixed capacity using `@ConcurrencyLimit(<n>)` (requires `@EnableResilientMethods`). Virtual threads have no pool limit, so this replaces the throttle a thread pool used to provide.
+- **Bulkhead:** Bound concurrent calls to a downstream with fixed capacity using `@ConcurrencyLimit(<n>)` (requires `@EnableResilientMethods`). Virtual threads have no pool limit, so this replaces the throttle a thread pool used to provide. Note that `@ConcurrencyLimit` is **per-instance** (not cluster-wide) and **blocks** excess callers by default—size `<n>` per replica and use `ThrottlePolicy.REJECT` when fail-fast rejection is required.
 
 ## Steps
 1. **Inventory outbound calls.** List every remote dependency touched by the change, with its criticality and idempotency.
 2. **Configure timeouts** on the client (e.g., `RestClient` / `WebClient`) and bind them through type-safe `@ConfigurationProperties` records.
 3. **Configure retries** with a retry library (e.g., Resilience4j `Retry`): max attempts, backoff with jitter, and a predicate that retries only transient exceptions and status codes.
-   - Spring Framework 7 option: `@Retryable` (import `org.springframework.resilience.annotation.Retryable`) with `@EnableResilientMethods` on a `@Configuration` class. Use `maxRetries = 3` (4 total attempts, matching the policy default), plus `delay`, `multiplier`, `jitter`, `maxDelay`, and `includes` for transient exception types. It does not open circuits, so step 4 still applies.
+   - Spring Framework 7 option: `@Retryable` (import `org.springframework.resilience.annotation.Retryable`) with `@EnableResilientMethods` on a `@Configuration` class. Use `maxRetries = 3` (4 total attempts, matching the policy default), plus `delay`, `multiplier`, `jitter`, `maxDelay`, and always set `includes` (or a `MethodRetryPredicate`) for transient exception types, since `@Retryable` retries all exceptions by default. It does not open circuits, so step 4 still applies.
    - With `@Transactional` on the same method, each retry attempt runs in a new transaction.
 4. **Configure the circuit breaker** (e.g., Resilience4j `CircuitBreaker`): sliding window, failure rate threshold, wait duration in open state, and permitted calls in half-open state.
 5. **Apply decorators in a consistent order** (typically: circuit breaker wraps retry, retry wraps the timed call). Document the order in code comments or the design note.

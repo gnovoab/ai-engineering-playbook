@@ -14,8 +14,9 @@ Make every service observable through structured logs, metrics, and distributed 
 - **Logs:** Structured (JSON) logs with level, timestamp (UTC), service name, `traceId`, `spanId`, and correlation ID. Use placeholders, not string concatenation.
 - **Metrics:** Micrometer metrics exported in Prometheus format. Names use lowercase dot-separated notation (e.g., `orders.created.total`).
 - **Tracing:** OpenTelemetry via Micrometer Tracing. Propagate W3C `traceparent` on all inbound and outbound calls.
-  - On Spring Boot 4.2+, set `management.observations.conventions: open-telemetry` to use stable OpenTelemetry semantic conventions. This is opt-in. With it enabled, `management.observations.http.server.requests.name` no longer takes effect, so do not rely on it for naming.
-  - Configure OTLP once under `management.opentelemetry.otlp` (`endpoint`, `compression`, `headers`). Override per signal only when needed.
+- **OpenTelemetry & OTLP (Spring Boot 4.2+):**
+  - Set `management.observations.conventions: open-telemetry` to use stable OpenTelemetry semantic conventions across metrics and traces. This is opt-in. With it enabled, `management.observations.http.server.requests.name` no longer takes effect, so do not rely on it for naming.
+  - Configure OTLP once under `management.opentelemetry.otlp` (`endpoint`, `compression`, `headers`) as the shared fallback for traces, logs, and metrics. Override per signal only when needed.
   - Keep OTLP header values such as auth tokens in environment variables (for example `${OTEL_AUTHORIZATION}`). Never commit them to configuration files.
 - **Health:** Actuator liveness and readiness probes (`/actuator/health/liveness`, `/actuator/health/readiness`).
 - **Data hygiene:** No PII, tokens, passwords, or full request bodies in logs, metric tags, or span attributes.
