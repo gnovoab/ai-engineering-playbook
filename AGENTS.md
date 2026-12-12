@@ -83,6 +83,12 @@ Thin bridges that point individual AI tools at the core definitions. See `adapte
 - **Required status checks:** `./gradlew check` must pass before merge.
 - **Merge rule:** Only merge when every Blocker and Critical or High finding from the pre-review is resolved.
 
+## Journal Duty (temporary, until 2027-01-11)
+- Only `build-chronicler` writes `journal/<project>/build-log.md` (read-only reviewers cannot write files).
+- Any agent that completes one of these events sends the facts to `build-chronicler` in the same turn: a PR is opened, a review verdict is posted (including `Request Changes`), a PR is merged, a CI failure is root-caused or a CI fix lands on `main`, or a workflow, agent, or rule file changes how a project is built.
+- Include facts only: date in UTC with time (`YYYY-MM-DD HH:MM UTC`), stage, role, technique, artifacts (paths, PR numbers, SHAs, GitHub comment URLs), and key decisions or catches. `build-chronicler` appends exactly one row per event using the existing table format and continuing the row numbers. Never log secrets, tokens, credentials, or personal data.
+- The code owner reviews this section on 2027-01-11 and either removes it or renews it. The adapter detail lives in `.cursor/rules/journal-duty.mdc`.
+
 ## General Engineering Guidelines
 - Keep changes focused, minimal, and well-tested.
 - Follow project conventions and existing patterns before introducing new abstractions.
