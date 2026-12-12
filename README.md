@@ -10,7 +10,7 @@ The point is reproducibility. Instead of re-inventing prompts in every session, 
 
 ```text
 AGENTS.md              Entry point: context, roster, policy, baseline standards
-agents/                16 specialist roles, grouped by lifecycle stage
+agents/                18 specialist roles, grouped by lifecycle stage
 skills/                Step-by-step procedures (backend skills under skills/backend/)
 workflows/             End-to-end collaboration and review loops
 adapters/              Thin bridges to specific tools (no role content copied)
@@ -59,7 +59,7 @@ OpenCode discovers `AGENTS.md` and `.opencode/agents/` by walking up from where 
 | **02 Design** | `architect`, `api-designer` |
 | **03 Build** | `project-scaffolder`, `backend-developer`, `frontend-developer`, `devops-cicd` |
 | **04 Verify** | `qa-engineer`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer` |
-| **Meta** | `build-chronicler`, `process-analyst`, `upgrade-advisor`, `playbook-curator` |
+| **Meta** | `build-chronicler`, `process-analyst`, `upgrade-advisor`, `playbook-curator`, `task-coordinator` |
 
 Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](AGENTS.md) — edit them there, not here.
 
