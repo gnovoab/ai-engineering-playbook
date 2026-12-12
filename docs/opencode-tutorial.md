@@ -48,7 +48,7 @@ The 16 subagents, by stage:
 | 02 Design | `architect`, `api-designer` |
 | 03 Build | `project-scaffolder`, `backend-developer`, `frontend-developer`, `devops-cicd` |
 | 04 Verify | `qa-engineer`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer` |
-| Meta | `build-chronicler`, `process-analyst`, `upgrade-advisor` |
+| Meta | `build-chronicler`, `process-analyst`, `upgrade-advisor`, `playbook-curator` |
 
 Subagents run in their own child session with fresh context, so give each one the files and constraints it needs. They cannot be selected as your primary agent; `agent.list` (`<leader>a`) shows what is configured.
 

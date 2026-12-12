@@ -76,6 +76,9 @@ A new feature request, user story, or business initiative.
 - Confirm the outcome against the ODD success metrics or SDD acceptance criteria.
 - Update the requirements and plan with the final state and any follow-up items.
 
+## Journal Duty (every stage)
+At each event listed in the Journal Duty section of `AGENTS.md` (PR opened, review verdict, merge, CI fix on `main`, process file change), the agent that completed the event launches `build-chronicler` (Task tool) in the same turn, which appends its row to `journal/<project>/build-log.md`. Read-only reviewers hand their facts to the author, who launches `build-chronicler`. This applies until the sunset date in that section.
+
 ## Handoff Summary
 | From | To | Artifact |
 | --- | --- | --- |

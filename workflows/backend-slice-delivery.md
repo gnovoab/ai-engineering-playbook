@@ -16,6 +16,8 @@ Any backend implementation task that comes from a spec, SDD increment, or OpenAP
 ### Slices
 - One slice = one behavior or one acceptance-criteria group (e.g. login by email or username; account lockout; refresh-token rotation; logout; self-exclusion check at login).
 - Guidance: keep the production diff under about 400 changed lines. If it grows past that, split the slice.
+- Measure it before review: `git diff --numstat main...HEAD`, summing added and deleted lines for production paths and excluding test paths (`src/test/`).
+- The Code Reviewer checks this budget first. If the production diff is over about 400 lines, the reviewer requests a split and does not start the line-by-line review. The author splits the slice, or the code owner approves an exception in the PR.
 - One slice per branch, named `feature/<spec>-<slice>` and created from `main`.
 - Slices are not stacked by default. The next slice starts from `main` after the previous PR merges. Stacking needs the code owner's approval.
 - Keep the working tree to the current slice. Do not leave another slice's work uncommitted in the same tree.

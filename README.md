@@ -10,7 +10,7 @@ The point is reproducibility. Instead of re-inventing prompts in every session, 
 
 ```text
 AGENTS.md              Entry point: context, roster, policy, baseline standards
-agents/                16 specialist roles, grouped by lifecycle stage
+agents/                18 specialist roles, grouped by lifecycle stage
 skills/                Step-by-step procedures (backend skills under skills/backend/)
 workflows/             End-to-end collaboration and review loops
 adapters/              Thin bridges to specific tools (no role content copied)
@@ -27,6 +27,8 @@ projects/<project>/    Your work, e.g. projects/jobber/ (gitignored)
 1. **Pick the role.** Match the task to a stage and open its file in `agents/`.
 2. **Follow the procedure.** If `skills/` has a matching skill, follow it step by step.
 3. **Use the workflow.** For end-to-end work, follow the matching file in `workflows/` and stop at its gates.
+
+See [`docs/using-agents-tutorial.md`](docs/using-agents-tutorial.md) for how to interact with agents (dedicated sessions, subagents, parallel runs, and best practices).
 
 ```text
 Act as the Architect in agents/02-design/architect.md.
@@ -57,7 +59,7 @@ OpenCode discovers `AGENTS.md` and `.opencode/agents/` by walking up from where 
 | **02 Design** | `architect`, `api-designer` |
 | **03 Build** | `project-scaffolder`, `backend-developer`, `frontend-developer`, `devops-cicd` |
 | **04 Verify** | `qa-engineer`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer` |
-| **Meta** | `build-chronicler`, `process-analyst`, `upgrade-advisor` |
+| **Meta** | `build-chronicler`, `process-analyst`, `upgrade-advisor`, `playbook-curator`, `task-coordinator` |
 
 Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](AGENTS.md) — edit them there, not here.
 

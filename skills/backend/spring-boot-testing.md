@@ -25,6 +25,8 @@ Write fast, deterministic unit tests and realistic integration tests for Spring 
 - **Assertions:** Assert observable outcomes (status codes, response bodies, persisted state, emitted events) rather than internal calls.
 - **Shared setup:** Reuse Testcontainers through a shared base class, with containers started once per test suite.
 - **Test data:** Use builders or fixtures. No production data.
+- **Bean overrides:** Use `@MockitoBean` and `@MockitoSpyBean` (`@MockBean` and `@SpyBean` were removed in Spring Boot 4.0). Use `@TestBean` for fakes with real behavior, such as a fixed `Clock`. `@TestBean` replaces the bean without AOP proxies, so `@Transactional` and `@Retryable` do not apply to the override. Test those behaviors separately.
+- **Testcontainers:** Declare each container as `@Bean @ServiceConnection` in a shared `@TestConfiguration(proxyBeanMethods = false)` class. Use `@DynamicPropertySource` only for properties `@ServiceConnection` cannot supply.
 
 ## Steps
 1. **Identify the behavior** from the acceptance criteria (Business Analyst) and contract (API Designer).

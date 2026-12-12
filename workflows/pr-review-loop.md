@@ -20,7 +20,7 @@ Authors apply every change. Reviewers comment and approve; they do not commit to
 
 ## Prerequisites
 - Each PR comes from one slice branch (`feature/<spec>-<slice>`) created from `main`.
-- The target repo has a `main` branch. The `online-casino` remote currently has none; create it before the first PR.
+- The target repo has a `main` branch, and every slice branch is cut from it.
 - Commit identity and push credentials are set by the code owner.
 
 ## Steps
@@ -45,6 +45,7 @@ Authors apply every change. Reviewers comment and approve; they do not commit to
 - Commit each fix group with the finding ID in the message (e.g. `fix(auth): CR-3 reject blank identifier`).
 - Re-run `./gradlew check` on the new head SHA before pushing. Do not weaken or disable any gate.
 - The Code Reviewer re-reviews the delta. Repeat until approval.
+- **Any push after an approval needs a fresh review.** This includes a fix commit that looks small. The author does not request Principal sign-off, and does not rely on an earlier `APPROVED` comment, until the Code Reviewer has re-approved the new head SHA.
 - If a thread is disputed twice, escalate to the code owner. Neither side overrides the other.
 
 ### 5. Code Reviewer approval (bound to a SHA)
@@ -58,14 +59,32 @@ Authors apply every change. Reviewers comment and approve; they do not commit to
 - Approval comment: `Principal Developer: APPROVED @ <full head SHA>`.
 - Any push after an approval voids that approval. The Code Reviewer re-approves the delta first, then the principal re-approves the new SHA.
 
+### Clean merge from `main` (approval carry-over)
+- When a PR branch is updated only by merging `main` (for example via the GitHub "Update branch" button) with no merge conflicts and no edits beyond the merge commit, existing tier 1 and tier 2 approvals carry over if:
+  - Required CI checks (`backend`, `frontend`, and `security`) are green on the new head SHA.
+  - Both the Code Reviewer and the Principal Developer post a short carry-over comment naming the approved SHA, the new head SHA, and the verification that `git diff <approved-SHA> <new-head>` shows only changes from `main`.
+- Full tier 1 and tier 2 re-review is required if the PR's own changes differ from the approved diff, if any conflict is resolved, or if any file is edited beyond the merge commit.
+- The merge commit itself does not require a new author approval, but both carry-over comments must exist before a human merges.
+- Agents still never merge. The code owner merges.
+
 ### 7. Merge (human only)
 Merge to `main` only when all of these hold for the same head SHA:
-- `check` status check is green.
+- `backend`, `frontend`, and `security` status checks are all green.
 - `Code Reviewer: APPROVED @ <SHA>` exists.
 - `Principal Developer: APPROVED @ <SHA>` exists.
 - No open Blocker, Critical, or High thread from either reviewer.
 
+Before the human merges, check that the head SHA matches the approvals:
+```
+gh pr view <number> --json headRefOid --jq .headRefOid
+```
+Compare the result with the newest `Code Reviewer: APPROVED @` and `Principal Developer: APPROVED @` comments. If either approval names an older SHA, the merge is blocked until the reviewers approve the current head.
+
 Agents never merge.
+
+### 8. Journal (every verdict and merge)
+Only `build-chronicler` writes `journal/<project>/build-log.md`. The author launches `build-chronicler` in the same turn for each event: PR opened, each `Request Changes` or `APPROVED @ <SHA>` verdict (including the reviewer's facts, since reviewers are read-only), and the merge.
+Facts use the UTC timestamp `YYYY-MM-DD HH:MM UTC`, plus stage, role, technique, artifacts (paths, PR numbers, SHAs, and GitHub comment URLs), and key decisions. Follow the Journal Duty section of `AGENTS.md`.
 
 ## Handoff Summary
 | From | To | Artifact |

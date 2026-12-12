@@ -31,6 +31,8 @@ Organized by lifecycle stage (**when you use them**). Delegate or adopt the appr
 | **Meta** | Build Chronicler | `agents/meta/build-chronicler.md` | Factual, chronological logging of how projects are built (`journal/<project>/build-log.md`) |
 | **Meta** | Process Analyst | `agents/meta/process-analyst.md` | Critical evaluation of AI engineering processes, retrospectives, and cross-project comparisons |
 | **Meta** | Upgrade & Modernization Advisor | `agents/meta/upgrade-advisor.md` | Deprecation tracking, dependency/runtime currency, and incremental upgrade plans |
+| **Meta** | Playbook Curator | `agents/meta/playbook-curator.md` | Routes new external information (blogs, release notes, URLs) to the right skill, agent, or workflow and proposes minimal edits for approval |
+| **Meta** | Task Coordinator | `agents/meta/task-coordinator.md` | Maintains prioritized project task lists as issues on GitHub Projects boards in the private `gnovoab/ai-task-board` repo, assigns tasks to the right specialist agent, and answers what is pending or next |
 
 **Reviewer Routing & Model Tiering (`04-verify/`):**
 - **`code-reviewer`** — Every PR (standard model: correctness, readability, OpenAPI, test assertions).
@@ -77,10 +79,16 @@ Thin bridges that point individual AI tools at the core definitions. See `adapte
 - **Never push directly to `main`.** All changes go through a branch and a pull request.
 - **Branch names:** `feature/<short-name>`, `fix/<short-name>`, `release/<version>`, or `chore/<short-name>`.
 - **Agent pre-review:** Before a PR is opened for human review, an agent runs the relevant checklist and records its findings in the PR description. Agents do not submit GitHub review approvals; they record SHA-bound approval comments. Use the Code Reviewer for code and config, QA Engineer for tests and coverage, and Security Reviewer for dependencies, auth, and exposed endpoints.
-- **Two-tier review for backend PRs:** Every backend PR follows `workflows/pr-review-loop.md`. The Code Reviewer reviews first and approves the head SHA. The Principal Developer then gives final sign-off on the same SHA, with a harmony review on every PR and a deep audit on high-risk areas (wallet/ledger, locking/concurrency, auth/session, distributed state). The Principal Developer reviews the PR and posts comments only. The author applies every change, and the principal records `APPROVED @ <head SHA>` as a PR comment. Approval is bound to the SHA, so any new push requires re-approval.
-- **Human decision:** The code owner performs every merge. Agents never merge. GitHub does not allow an author to approve their own pull request, so for a single-maintainer repository the required GitHub approval count stays at 0. The merge gate is the `check` status check, a completed agent pre-review, and the Code Reviewer and principal approval comments for the same head SHA. When a second maintainer joins, raise the required approvals to 1 and update this section.
-- **Required status checks:** `./gradlew check` must pass before merge.
+- **Two-tier review for backend PRs:** Every backend PR follows `workflows/pr-review-loop.md`. The Code Reviewer reviews first and approves the head SHA. The Principal Developer then gives final sign-off on the same SHA, with a harmony review on every PR and a deep audit on high-risk areas (wallet/ledger, locking/concurrency, auth/session, distributed state). The Principal Developer reviews the PR and posts comments only. The author applies every change, and the principal records `APPROVED @ <head SHA>` as a PR comment. Approval is bound to the SHA, so any new push requires re-approval (for a clean merge from `main`, see the carry-over rule in `workflows/pr-review-loop.md`).
+- **Human decision:** The code owner performs every merge. Agents never merge. GitHub does not allow an author to approve their own pull request, so for a single-maintainer repository the required GitHub approval count stays at 0. The merge gate is the `backend`, `frontend`, and `security` status checks, a completed agent pre-review, and the Code Reviewer and principal approval comments for the same head SHA. When a second maintainer joins, raise the required approvals to 1 and update this section.
+- **Required status checks:** `backend`, `frontend`, and `security` must be green before merge. `./gradlew check` remains the local quality gate.
 - **Merge rule:** Only merge when every Blocker and Critical or High finding from the pre-review is resolved.
+
+## Journal Duty (temporary, until 2027-01-11)
+- Only `build-chronicler` writes `journal/<project>/build-log.md`. Read-only reviewers cannot write files.
+- Whoever completes one of these events launches `build-chronicler` (Task tool) in the same turn, without waiting to be asked: a PR is opened, a review verdict is posted (including `Request Changes`), a PR is merged, a CI failure is root-caused or a CI fix lands on `main`, or a workflow, agent, or rule file changes how a project is built. Read-only reviewers include their facts in the verdict, and the author who applies the review launches `build-chronicler` with them.
+- Include facts only: date in UTC with time (`YYYY-MM-DD HH:MM UTC`), stage, role, technique, artifacts (paths, PR numbers, SHAs, GitHub comment URLs), and key decisions or catches. `build-chronicler` appends exactly one row per event using the existing table format and continuing the row numbers. Never log secrets, tokens, credentials, or personal data.
+- The code owner reviews this section on 2027-01-11 and either removes it or renews it. The adapter detail lives in `.cursor/rules/journal-duty.mdc`.
 
 ## General Engineering Guidelines
 - Keep changes focused, minimal, and well-tested.
