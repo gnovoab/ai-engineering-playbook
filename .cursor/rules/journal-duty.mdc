@@ -1,5 +1,5 @@
 ---
-description: Temporary journal duty (until 2027-01-11). Only build-chronicler writes build-log.md; agents send milestone event facts to build-chronicler in the same turn.
+description: Temporary journal duty (until 2027-01-11). build-chronicler is the only writer of build-log.md. The completing agent launches it automatically in the same turn.
 alwaysApply: true
 ---
 
@@ -8,7 +8,7 @@ alwaysApply: true
 This rule applies until 2027-01-11. After that date, the code owner reviews it and either removes it or renews it.
 
 ## When to report
-Only `build-chronicler` writes `journal/<project>/build-log.md`. Any agent that completes one of these events sends the facts to `build-chronicler` in the same turn:
+Report an event when it happens:
 - A PR is opened.
 - A review verdict is posted (Code Reviewer or Principal Developer), including `Request Changes`.
 - A PR is merged.
@@ -17,11 +17,13 @@ Only `build-chronicler` writes `journal/<project>/build-log.md`. Any agent that 
 
 Do not report every commit. Skip intermediate pushes that do not change a verdict.
 
-## How to write
-- Only `build-chronicler` writes `journal/<project>/build-log.md` (read-only reviewers cannot write files).
-- The completing agent sends the facts to `build-chronicler` in the same turn: date in UTC with time (`YYYY-MM-DD HH:MM UTC`), stage, role, technique, artifacts (with paths, PR numbers, SHAs, and GitHub comment URLs), and key decisions or catches.
-- `build-chronicler` appends exactly one row per event using the existing table format in `build-log.md`, continuing the row numbers. No grading; leave evaluation to the Process Analyst.
-- Never log secrets, tokens, credentials, or personal data.
+## How to report
+- Only `build-chronicler` writes `journal/<project>/build-log.md`.
+- Whoever completed the event launches `build-chronicler` with the Task tool in the same turn. Do not wait to be asked, and do not rely on the task coordinator to do it.
+- Read-only reviewers (Code Reviewer, Principal Developer, Security Reviewer, Enterprise Reviewer) cannot write files. They include their event facts in their verdict, and the author who applies the review launches `build-chronicler` with them in the same turn.
+- Facts to send: date in UTC with time (`YYYY-MM-DD HH:MM UTC`), stage, role, technique, artifacts (paths, PR numbers, SHAs, GitHub comment URLs), and key decisions or catches.
+- `build-chronicler` appends exactly one row per event using the existing table format, continuing the row numbers. No grading; leave evaluation to the Process Analyst.
+- Never send secrets, tokens, credentials, or personal data.
 - If the project has no `build-log.md` yet, `build-chronicler` creates it with the same header as the existing project logs.
 
 ## Scope
