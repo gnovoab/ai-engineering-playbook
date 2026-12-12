@@ -17,7 +17,7 @@ When a task maps to a specialist, launch the matching subagent in `.cursor/agent
 - **02 Design:** `architect` → `agents/02-design/architect.md`, `api-designer` → `agents/02-design/api-designer.md`
 - **03 Build:** `project-scaffolder` → `agents/03-build/project-scaffolder.md`, `backend-developer` → `agents/03-build/backend-developer.md`, `frontend-developer` → `agents/03-build/frontend-developer.md`, `devops-cicd` → `agents/03-build/devops-cicd.md`
 - **04 Verify:** `qa-engineer` → `agents/04-verify/qa-engineer.md`, `security-reviewer` → `agents/04-verify/security-reviewer.md`, `code-reviewer` → `agents/04-verify/code-reviewer.md`, `principal-developer` → `agents/04-verify/principal-developer.md`, `enterprise-reviewer` → `agents/04-verify/enterprise-reviewer.md`
-- **Meta:** `build-chronicler` → `agents/meta/build-chronicler.md`, `process-analyst` → `agents/meta/process-analyst.md`, `upgrade-advisor` → `agents/meta/upgrade-advisor.md`
+- **Meta:** `build-chronicler` → `agents/meta/build-chronicler.md`, `process-analyst` → `agents/meta/process-analyst.md`, `upgrade-advisor` → `agents/meta/upgrade-advisor.md`, `playbook-curator` → `agents/meta/playbook-curator.md`
 
 `code-reviewer`, `security-reviewer`, `principal-developer`, and `enterprise-reviewer` are read-only. The enterprise reviewer also must not run shell commands.
 

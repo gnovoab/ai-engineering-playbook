@@ -28,6 +28,8 @@ projects/<project>/    Your work, e.g. projects/jobber/ (gitignored)
 2. **Follow the procedure.** If `skills/` has a matching skill, follow it step by step.
 3. **Use the workflow.** For end-to-end work, follow the matching file in `workflows/` and stop at its gates.
 
+See [`docs/using-agents-tutorial.md`](docs/using-agents-tutorial.md) for how to interact with agents (dedicated sessions, subagents, parallel runs, and best practices).
+
 ```text
 Act as the Architect in agents/02-design/architect.md.
 Design the persistence layer for the jobber project and record the trade-offs as an ADR.
@@ -57,7 +59,7 @@ OpenCode discovers `AGENTS.md` and `.opencode/agents/` by walking up from where 
 | **02 Design** | `architect`, `api-designer` |
 | **03 Build** | `project-scaffolder`, `backend-developer`, `frontend-developer`, `devops-cicd` |
 | **04 Verify** | `qa-engineer`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer` |
-| **Meta** | `build-chronicler`, `process-analyst`, `upgrade-advisor` |
+| **Meta** | `build-chronicler`, `process-analyst`, `upgrade-advisor`, `playbook-curator` |
 
 Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](AGENTS.md) — edit them there, not here.
 

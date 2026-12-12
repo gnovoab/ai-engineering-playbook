@@ -31,6 +31,7 @@ Organized by lifecycle stage (**when you use them**). Delegate or adopt the appr
 | **Meta** | Build Chronicler | `agents/meta/build-chronicler.md` | Factual, chronological logging of how projects are built (`journal/<project>/build-log.md`) |
 | **Meta** | Process Analyst | `agents/meta/process-analyst.md` | Critical evaluation of AI engineering processes, retrospectives, and cross-project comparisons |
 | **Meta** | Upgrade & Modernization Advisor | `agents/meta/upgrade-advisor.md` | Deprecation tracking, dependency/runtime currency, and incremental upgrade plans |
+| **Meta** | Playbook Curator | `agents/meta/playbook-curator.md` | Routes new external information (blogs, release notes, URLs) to the right skill, agent, or workflow and proposes minimal edits for approval |
 
 **Reviewer Routing & Model Tiering (`04-verify/`):**
 - **`code-reviewer`** — Every PR (standard model: correctness, readability, OpenAPI, test assertions).
