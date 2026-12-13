@@ -88,7 +88,7 @@ Compare the result with the newest `Code Reviewer: APPROVED @` comment and, when
 Agents never merge.
 
 ### 8. Journal (every verdict and merge)
-Only `build-chronicler` writes `journal/<project>/build-log.md`. The author launches `build-chronicler` in the same turn for each event: PR opened, each `Request Changes` or `APPROVED @ <SHA>` verdict (including the reviewer's facts, since reviewers are read-only), and the merge.
+Only `build-chronicler` writes `journal/<project>/build-log.md`. Subagents (authors and read-only reviewers) return event facts for each event—PR opened, each `Request Changes` or `APPROVED @ <SHA>` verdict, and the merge—and the parent `project-coordinator` launches `build-chronicler` in the same turn.
 Facts use the UTC timestamp `YYYY-MM-DD HH:MM UTC`, plus stage, role, technique, artifacts (paths, PR numbers, SHAs, and GitHub comment URLs), and key decisions. Follow the Journal Duty section of `AGENTS.md`.
 
 ## Handoff Summary

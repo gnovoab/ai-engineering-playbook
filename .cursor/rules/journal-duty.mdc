@@ -1,5 +1,5 @@
 ---
-description: Temporary journal duty (until 2027-01-11). build-chronicler is the only writer of build-log.md. The completing agent launches it automatically in the same turn.
+description: Temporary journal duty (until 2027-01-11). build-chronicler is the only writer of build-log.md. Subagents return event facts; the parent project-coordinator launches build-chronicler in the same turn.
 alwaysApply: true
 ---
 
@@ -19,8 +19,8 @@ Do not report every commit. Skip intermediate pushes that do not change a verdic
 
 ## How to report
 - Only `build-chronicler` writes `journal/<project>/build-log.md`.
-- Whoever completed the event launches `build-chronicler` with the Task tool in the same turn. Do not wait to be asked, and do not rely on the task coordinator to do it.
-- Read-only reviewers (Code Reviewer, Principal Developer, Security Reviewer, Enterprise Reviewer) cannot write files. They include their event facts in their verdict, and the author who applies the review launches `build-chronicler` with them in the same turn.
+- Subagents (including read-only reviewers: Code Reviewer, Principal Developer, Security Reviewer, Enterprise Reviewer) cannot nest subagent calls and do not write the journal. They return the event facts to the parent `project-coordinator`.
+- The parent `project-coordinator` launches `build-chronicler` with the Task tool in the same turn using those facts. Do not wait to be asked, and do not rely on `task-coordinator` to do it.
 - Facts to send: date in UTC with time (`YYYY-MM-DD HH:MM UTC`), stage, role, technique, artifacts (paths, PR numbers, SHAs, GitHub comment URLs), and key decisions or catches.
 - `build-chronicler` appends exactly one row per event using the existing table format, continuing the row numbers. No grading; leave evaluation to the Process Analyst.
 - Never send secrets, tokens, credentials, or personal data.

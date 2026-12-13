@@ -18,6 +18,16 @@ Adapters connect the tool-agnostic core (`AGENTS.md`, `agents/`, `skills/`, `wor
 | Grok CLI | No adapter required | Documentation only. Grok reads `AGENTS.md` as project rules; see [`docs/grok-cli-tutorial.md`](../docs/grok-cli-tutorial.md) | None required |
 | OpenAI Codex | `adapters/openai/` | Documentation only. Codex reads `AGENTS.md` directly | None required |
 
+## Project Coordinator Launcher (`scripts/coordinate.sh`)
+
+`scripts/coordinate.sh` is a thin, tool-agnostic preflight script at the framework root that starts a top-level `project-coordinator` session for any project (or `workspace`):
+
+```sh
+./scripts/coordinate.sh <project> [--cli <opencode|claude|codex|grok|agent|print>]
+```
+
+It verifies the workspace root, `gh auth status`, and `projects/<project>/` (skipped for `workspace`), prints read-only `gh pr list` output with full head SHAs, and launches the selected or auto-detected AI CLI with the fixed `project-coordinator` Turn-1 bootstrap prompt. If no AI CLI is on `PATH` (or `--cli print` is passed), it prints a clear message and outputs the prompt so you can paste it into an IDE chat such as Cursor.
+
 ## Adding a New Adapter
 1. Create `adapters/<tool>/`.
 2. Read the tool's documentation for its instruction file location and format.
