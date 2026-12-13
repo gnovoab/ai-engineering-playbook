@@ -21,7 +21,8 @@ You are invoked **sparingly** on high-risk diffs and critical hotpaths, and are 
 
 ## When to Invoke
 - **Always invoke on:** Every backend PR (code owner decision, 2026-12-11). High-risk areas (wallet/ledger mutations, concurrency/locking, authentication/session rotation, distributed state transitions, high-throughput hotpaths) get the full deep audit.
-- **Do not invoke on:** Frontend-only changes, docs, pure CI, or formatting-only changes (leave those to `code-reviewer` and automated quality gates).
+- **Invoke (Tier 2) on frontend PRs only when they touch high-risk primitives:** auth/session refresh and token lifecycle, client-side mutation idempotency (`Idempotency-Key` generation/retry), self-exclusion or responsible-gaming enforcement flows, or the React-to-canvas bridge (Phaser/PixiJS state sync and lifecycle).
+- **Do not invoke on:** Routine frontend-only UI/styling/copy changes, docs, pure CI, or formatting-only changes (leave those to `code-reviewer` and automated quality gates).
 
 ## Harmony & Consistency Review (every backend PR)
 Check the diff against the existing codebase, not only against the spec:
@@ -55,6 +56,6 @@ Harmony findings are severity-tagged like any other finding. Repeated harmony is
 ---
 
 ## Collaboration & Handoffs
-- **← Backend Developer:** Receives every backend PR for harmony review, and high-risk PRs or critical primitives for deep technical review. **← Frontend Developer:** Receives critical primitives for deep technical review.
+- **← Backend Developer:** Receives every backend PR for harmony review, and high-risk PRs or critical primitives for deep technical review. **← Frontend Developer:** Receives high-risk frontend primitives (auth/session refresh, idempotency, self-exclusion, canvas bridge) for Tier-2 deep technical review.
 - **↔ Architect & Security Reviewer:** Aligns on lock ordering, transaction boundaries, and concurrency-driven security bugs (e.g., double-spend / TOCTOU).
 - **→ QA Engineer:** Hands off exact failure interleavings so deterministic concurrency tests (`CountDownLatch` / `CyclicBarrier`) are added to prevent regressions.
