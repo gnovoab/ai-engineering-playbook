@@ -95,7 +95,7 @@ Thin bridges that point individual AI tools at the core definitions. See `adapte
 
 ## Journal Duty (temporary, until 2027-01-11)
 - Only `build-chronicler` writes `journal/<project>/build-log.md`. Read-only reviewers cannot write files, and subagents cannot nest subagent calls.
-- Whenever one of these events occurs—a PR is opened, a review verdict is posted (including `Request Changes`), a PR is merged, a CI failure is root-caused or a CI fix lands on `main`, or a workflow, agent, or rule file changes how a project is built—the completing subagent (including read-only reviewers) returns the event facts to the parent `project-coordinator`, which launches `build-chronicler` (Task tool) in the same turn without waiting to be asked.
+- Whenever one of these events occurs—a PR is opened, a review verdict is posted (including `Request Changes`), a PR is merged, a CI failure is root-caused or a CI fix lands on `main`, or a workflow, agent, or rule file changes how a project is built—the completing subagent (including read-only reviewers) returns the event facts to the parent `project-coordinator`, which launches `build-chronicler` in the same turn without waiting to be asked.
 - Include facts only: date in UTC with time (`YYYY-MM-DD HH:MM UTC`), stage, role, technique, artifacts (paths, PR numbers, SHAs, GitHub comment URLs), and key decisions or catches. `build-chronicler` appends exactly one row per event using the existing table format and continuing the row numbers. Never log secrets, tokens, credentials, or personal data.
 - The code owner reviews this section on 2027-01-11 and either removes it or renews it. The adapter detail lives in `.cursor/rules/journal-duty.mdc`.
 

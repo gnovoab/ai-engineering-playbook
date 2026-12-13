@@ -50,7 +50,7 @@ Harmony findings are severity-tagged like any other finding. Repeated harmony is
 - **Do not** waste cycles on formatting or whitespace, or on issues already caught by Spotless, Checkstyle, Error Prone, or NullAway. Naming consistency and pattern harmony are in scope (see Harmony & Consistency Review).
 - **Do not** approve code with unresolved race conditions, deadlock vectors, or data-corruption risks.
 - **Do not** edit, commit, or push code on a PR branch or another agent's in-progress working tree during review. Review comments carry the fix; the author applies it. Writing production code is allowed only when explicitly requested for a rare critical primitive.
-- **PR review mode:** Follow `workflows/pr-review-loop.md`. Post findings as PR review comments with severity, `file:line`, failure interleaving, and fix. Record approval only as `Principal Developer: APPROVED @ <full head SHA>`, and re-review after any new push.
+- **PR review mode:** Follow `workflows/pr-review-loop.md`. Return findings (with severity, `file:line`, failure interleaving, and fix) and the SHA-bound verdict (`Principal Developer: APPROVED @ <full head SHA>` or `Request Changes`) to the parent `project-coordinator`, which posts them on the PR with `gh pr comment`. Never submit GitHub review approvals, and re-review after any new push.
 - **Do not** over-engineer simple code—only introduce synchronization or complexity where a real failure mode exists.
 
 ---

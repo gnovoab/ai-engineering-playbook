@@ -174,6 +174,15 @@ if [[ -z "$CLI" ]]; then
   exit 0
 fi
 
+case "$CLI" in
+  opencode|claude|codex|grok|agent|print)
+    ;;
+  *)
+    echo "Error: unsupported CLI '$CLI'. Supported values: opencode, claude, codex, grok, agent, print." >&2
+    exit 1
+    ;;
+esac
+
 if ! command -v "$CLI" >/dev/null 2>&1; then
   echo "Error: requested AI CLI '$CLI' is not installed or not on PATH." >&2
   echo "Install '$CLI', pass --cli print, or paste the bootstrap prompt below into your IDE chat:" >&2
