@@ -11,6 +11,7 @@ A new feature request, user story, or business initiative.
 - **Business Analyst:** Owns requirements, SDD/ODD plan, and acceptance criteria.
 - **Architect:** Owns design, boundaries, NFRs, and ADRs.
 - **API Designer:** Owns the OpenAPI 3.1 contract (when the feature exposes or changes an API).
+- **Product Designer:** Owns `design/ui-spec.md` and `design/tokens.json` (when the feature has a UI).
 - **Backend Developer:** Implements backend changes.
 - **Frontend Developer:** Implements UI changes (when applicable).
 - **Security Reviewer:** Reviews trust boundaries, auth, and data handling.
@@ -32,13 +33,14 @@ A new feature request, user story, or business initiative.
 - Flag compliance and PII requirements to the Security Reviewer.
 - **Gate:** Requirements reviewed. Open questions resolved or explicitly accepted as assumptions.
 
-### 2. Design (Architect, API Designer, Frontend Developer, Security Reviewer, DevOps)
+### 2. Design (Architect, API Designer, Product Designer, Frontend Developer, Security Reviewer, DevOps)
 - Architect defines boundaries, NFRs, determinism (e.g., `Clock` injection), lock ordering, resilience policy, and ADRs for significant decisions.
 - API Designer drafts the OpenAPI 3.1 contract, including naming, error model, rate limits, and auth.
-- Frontend Developer defines UI routes, state/token storage, component boundaries, and error/loading states (when the feature has a UI).
+- Product Designer produces `design/ui-spec.md` and `design/tokens.json` from Business Analyst journeys and ACs (when the feature has a UI) and obtains human sign-off before frontend build starts.
+- Frontend Developer aligns UI routes, state/token storage, component boundaries, and error/loading states against the signed-off UI spec and OpenAPI contract (when the feature has a UI).
 - DevOps / CI-CD defines local dev environment (e.g., Docker Compose, dev keypairs) and CI pipeline needs.
 - Security Reviewer performs threat modeling on new trust boundaries and sensitive data.
-- **Gate:** Backend, Frontend, and DevOps designs approved. Contract agreed. Threat model notes recorded.
+- **Gate:** Backend, UI (`design/ui-spec.md` + `design/tokens.json`), Frontend, and DevOps designs approved. Contract agreed. Threat model notes recorded.
 
 ### 3. Test Planning & Spec Gap Review (QA Engineer → BA / Architect / API Designer)
 - Map acceptance criteria to unit, integration, resilience, and contract tests.
@@ -50,19 +52,19 @@ A new feature request, user story, or business initiative.
 - Implement in small, reviewable slices, one story or SDD increment at a time.
 - Write unit and integration tests alongside the code.
 - Add OpenAPI 3.1 annotations and verify the Swagger endpoint (see the OpenAPI Documentation skill).
-- Run `./gradlew check` locally before each handoff.
-- **Gate:** Slice passes `./gradlew check`, and the contract matches the approved spec.
+- Run the stack gate (`./gradlew check` for backend; `npm run check` for frontend) locally before each handoff.
+- **Gate:** Slice passes the stack gate, and the contract/UI matches the approved spec.
 
 ### 5. Review (Code Reviewer, Security Reviewer)
 - Code Reviewer checks correctness, architecture alignment, and quality gates. Findings are labeled Blocker, Suggestion, or Nit.
 - Security Reviewer reviews auth, input validation, secrets, and telemetry for security-sensitive changes.
 - Author addresses all Blockers and Critical or High security findings before merge.
-- Every backend PR goes to the Code Reviewer first, then to the Principal Developer for final sign-off, per `workflows/pr-review-loop.md`. Backend slices follow `workflows/backend-slice-delivery.md`. The principal comments, the author applies, and the principal approves the exact head SHA.
-- **Gate:** Approved by Code Reviewer. Principal approval recorded for the same head SHA (all backend PRs). No open Critical or High security findings.
+- Backend and frontend slices follow `workflows/slice-delivery.md` and `workflows/pr-review-loop.md`. Every backend PR and any frontend PR touching high-risk primitives (auth/session refresh, idempotency, self-exclusion, canvas bridge) goes to the Code Reviewer first, then to the Principal Developer for final sign-off on the exact head SHA.
+- **Gate:** Approved by Code Reviewer. Principal approval recorded for the same head SHA (all backend PRs and high-risk frontend primitives). No open Critical or High security findings.
 
 ### 6. Verification (QA Engineer)
 - Run the full suite and confirm acceptance criteria are met.
-- Confirm JaCoCo thresholds and that no tests are skipped or flaky.
+- Confirm JaCoCo thresholds (backend), `npm run check` coverage thresholds (frontend), per-slice Playwright E2E and axe WCAG 2.2 AA accessibility checks (frontend), and that no tests are skipped or flaky.
 - Verify end-to-end behavior against the acceptance criteria, including negative and resilience scenarios.
 - **Gate:** Acceptance criteria verified. Sign-off recorded.
 
@@ -85,8 +87,10 @@ At each event listed in the Journal Duty section of `AGENTS.md` (PR opened, revi
 | Business Analyst | Architect, API Designer | Requirements document and SDD/ODD plan |
 | Architect | Backend Developer, API Designer | Design, ADRs, module boundaries, NFRs |
 | API Designer | Backend Developer, Frontend Developer | Approved OpenAPI 3.1 contract |
+| Product Designer | Frontend Developer | Approved `design/ui-spec.md` and `design/tokens.json` |
 | QA Engineer | Backend Developer | Test matrix |
 | Backend Developer | Code Reviewer, QA Engineer | Pull request with passing `./gradlew check` |
+| Frontend Developer | Code Reviewer, QA Engineer | Pull request with passing `npm run check` |
 | Code Reviewer | Backend Developer | Review result (Approve or Request Changes) |
 | QA Engineer | DevOps / CI-CD | Verification sign-off |
 | DevOps / CI-CD | Business Analyst | Deployment record and monitoring confirmation |

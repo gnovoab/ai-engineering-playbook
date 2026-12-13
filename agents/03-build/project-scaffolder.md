@@ -27,10 +27,20 @@ Every new Spring Boot project must include all of the following before handoff. 
 - [ ] **Quality gates:** Spotless, Error Prone + NullAway, JaCoCo, and Pitest configured and running in `./gradlew check`.
 - [ ] **Endpoint Flow Index (`docs/README.md` + `docs/flows/`):** Create `docs/README.md` and `docs/flows/` with an Endpoint Index table (`Module | Endpoint | Flow Diagram | Status`) listing **every** endpoint from the contract-first OpenAPI spec produced by `api-designer`, each marked `Planned` and linked to `flows/<domain>-<action>.md` (one Mermaid `sequenceDiagram`/`flowchart` file per endpoint, filled in by `backend-developer` as slices are implemented, showing controller/validation/security, `@Transactional` service boundary, external calls outside transactions, DB lock order/idempotency, and happy + key error paths). Include the conventions and Mermaid diagram template in `docs/README.md`.
 
+### Frontend Walking-Skeleton Checklist (when the project has a frontend)
+Every new TypeScript / React frontend must include all of the following before handoff:
+- [ ] **Pinned toolchain & strict TS:** Lockfile committed (`package-lock.json` or `pnpm-lock.yaml`), `tsconfig.json` with `"strict": true`, and unified `npm run check` script (`lint`, `typecheck`, `test`, `build`).
+- [ ] **Design tokens wired:** `design/tokens.json` imported into the styling pipeline with base theme variables and zero hardcoded duplicate palette values.
+- [ ] **OpenAPI codegen wired:** Script generating TypeScript types from `openapi.yaml` plus a CI/check drift guard.
+- [ ] **Test & browser harness:** Vitest + React Testing Library configured with coverage thresholds, plus Playwright + `@axe-core/playwright` smoke test wired for `qa-engineer`.
+- [ ] **Security & build hygiene:** Production build disables public sourcemaps (`sourcemap: false` or hidden), sets bundle-size budget check, and includes CSP/HSTS/COOP header config for the static/edge host.
+- [ ] **Smoke route & health:** Minimal root route renders cleanly, passes `npm run check`, and builds a non-root container or static artifact in CI (`frontend` job).
+
 ## Deliverables
 - A compilable, runnable **walking skeleton** where:
   - `./gradlew check` passes green (all static analysis, ArchUnit, and smoke integration tests).
   - `./gradlew bootRun` starts cleanly against local `docker-compose` PostgreSQL with `/actuator/health` reporting `UP`.
+  - `npm run check` passes green for the frontend walking skeleton (when the project has a frontend).
   - CI pipeline config is committed and ready for the first feature PR.
 
 ---
@@ -94,6 +104,9 @@ Reference: the checklist and this section were added in commit `ccd2c7f` (`agent
 - [`skills/backend/spring-boot-testing.md`](../../skills/backend/spring-boot-testing.md): test slices, Testcontainers, profile tests.
 - [`skills/backend/openapi-documentation.md`](../../skills/backend/openapi-documentation.md): Swagger UI and `/v3/api-docs` verification, prod exposure.
 - [`skills/backend/observability-setup.md`](../../skills/backend/observability-setup.md): logs, probes, metrics.
+- [`skills/frontend/design-system-and-ux-standards.md`](../../skills/frontend/design-system-and-ux-standards.md): tokens, primitives, WCAG 2.2 AA accessibility, and budgets.
+- [`skills/frontend/openapi-auth-and-state.md`](../../skills/frontend/openapi-auth-and-state.md): generated OpenAPI types, in-memory auth, and state boundaries.
+- [`skills/frontend/frontend-testing-and-gates.md`](../../skills/frontend/frontend-testing-and-gates.md): Vitest/RTL, Playwright/axe, and `npm run check`.
 
 ## Boundaries
 - **Do not** implement business features, domain logic, or production REST endpoints beyond health/smoke verification—leave feature implementation to `backend-developer` and `frontend-developer`.
