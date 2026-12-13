@@ -87,8 +87,10 @@ At each event listed in the Journal Duty section of `AGENTS.md` (PR opened, revi
 | Business Analyst | Architect, API Designer | Requirements document and SDD/ODD plan |
 | Architect | Backend Developer, API Designer | Design, ADRs, module boundaries, NFRs |
 | API Designer | Backend Developer, Frontend Developer | Approved OpenAPI 3.1 contract |
+| Product Designer | Frontend Developer | Approved `design/ui-spec.md` and `design/tokens.json` |
 | QA Engineer | Backend Developer | Test matrix |
 | Backend Developer | Code Reviewer, QA Engineer | Pull request with passing `./gradlew check` |
+| Frontend Developer | Code Reviewer, QA Engineer | Pull request with passing `npm run check` |
 | Code Reviewer | Backend Developer | Review result (Approve or Request Changes) |
 | QA Engineer | DevOps / CI-CD | Verification sign-off |
 | DevOps / CI-CD | Business Analyst | Deployment record and monitoring confirmation |
