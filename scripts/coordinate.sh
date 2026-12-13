@@ -196,7 +196,9 @@ fi
 echo "==> Launching '$CLI' as project-coordinator for '$PROJECT'..."
 case "$CLI" in
   opencode)
-    exec opencode --agent project-coordinator --prompt "$BOOTSTRAP_PROMPT"
+    # The full-screen TUI has no `--agent` flag; `opencode mini` is the
+    # interactive entry point that accepts both --agent and --prompt.
+    exec opencode mini --agent project-coordinator --prompt "$BOOTSTRAP_PROMPT"
     ;;
   claude)
     exec claude "$BOOTSTRAP_PROMPT"

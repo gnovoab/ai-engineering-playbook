@@ -47,7 +47,7 @@ Use the code-reviewer subagent to review my current changes.
 Use the enterprise-reviewer subagent for a 10-pillar audit of the current branch.
 ```
 
-The 19 specialist shims use `mode: subagent`, so the primary agent launches them — a subagent cannot be selected as the session's primary agent. `project-coordinator` uses `mode: primary` so it can run as the top-level coordinator session (for example via `opencode --agent project-coordinator`). `agent.list` (`<leader>a`) shows what is configured.
+The 19 specialist shims use `mode: subagent`, so the primary agent launches them — a subagent cannot be selected as the session's primary agent. `project-coordinator` uses `mode: primary` so it can run as the top-level coordinator session (for example via `opencode mini --agent project-coordinator --prompt "..."`; the full-screen TUI has no `--agent` flag). `agent.list` (`<leader>a`) shows what is configured.
 
 ## Portability
 
