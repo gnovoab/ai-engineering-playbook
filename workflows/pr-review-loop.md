@@ -39,6 +39,10 @@ Authors apply every change. Reviewers comment and approve; they do not commit to
 - Verdict: `Request Changes` while any Blocker is open; `Approve` when none are open.
 
 ### 4. Author applies the Code Reviewer findings
+- Read all review comments in full before making any edits so related findings are addressed together.
+- Verify each finding against the actual code and spec before changing anything; do not apply suggestions blindly.
+- If any comment is ambiguous or conflicts with another requirement, ask for clarification before starting partial implementation.
+- Reply on each thread with technical facts (what changed and the commit SHA) or a reasoned rejection—avoid performative agreement.
 - Apply every finding. For each, either:
   - push a fix commit and reply with its SHA, or
   - reply with a reasoned rejection.
