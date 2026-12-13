@@ -38,7 +38,7 @@ Design the persistence layer for the jobber project and record the trade-offs as
 
 ## Start here (which agent to call first)
 
-- Open `gnovoa-ai-space` as the workspace root in Cursor, start a new chat, and type your goal. Do not open the parent folder.
+- Open this repository as the workspace root in Cursor, start a new chat, and type your goal. Do not open the parent folder.
 - That chat operates as `project-coordinator` (loaded via `.cursor/rules/ai-engineering-core.mdc`). You talk only to it, and it dispatches the right specialists.
 - Do not `@`-mention specialists yourself; describe the goal and let the coordinator route the work.
 - Alternative: run `scripts/coordinate.sh <project>` to start the same coordinator with a preflight briefing.
