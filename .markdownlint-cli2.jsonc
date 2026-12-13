@@ -1,0 +1,36 @@
+// markdownlint-cli2 configuration for the framework root (Markdown, shell and adapter docs only).
+//
+// The rules disabled below already fail on the documentation that is checked in today; the counts
+// in the comments were measured on 2026-12-13 over the tracked *.md files with default settings
+// (1810 findings). Reformatting 86 policy documents is out of scope for the CI-gate slice, and a
+// gate that is red on the day it lands protects nothing, so only the style families the docs do not
+// use are switched off. Everything else stays on: heading structure, fence/link syntax, list
+// markers, trailing whitespace, tabs, duplicate headings, and HTML hygiene are all still enforced.
+{
+  "config": {
+    "default": true,
+
+    // Prose is authored as one long line per paragraph (up to 1119 characters in AGENTS.md).
+    "MD013": false, // 1202 findings: line-length
+
+    // The docs attach headings directly to the list or table that follows them.
+    "MD022": false, // 307 findings: blanks-around-headings
+    "MD032": false, // 242 findings: blanks-around-lists
+    "MD058": false, //   9 findings: blanks-around-tables
+    "MD031": false, //   2 findings: blanks-around-fences (workflows/pr-review-loop.md)
+
+    // Bold lead-ins ("**Note:** ...") and unlabelled fences are intentional in the templates.
+    "MD036": false, //   5 findings: no-emphasis-as-heading (agents/03-build/project-scaffolder.md)
+    "MD040": false, //   1 finding: fenced-code-language (workflows/pr-review-loop.md)
+
+    // The 40 adapter shim docs open with front matter plus "You are the **<Role>**." and
+    // .github/pull_request_template.md opens at H2 by design.
+    "MD041": false //  42 findings: first-line-heading
+  },
+  "ignores": [
+    "node_modules/**",
+    // Both paths are gitignored and never present in CI; ignored here so a local run matches CI.
+    "journal/**",
+    "projects/**"
+  ]
+}
