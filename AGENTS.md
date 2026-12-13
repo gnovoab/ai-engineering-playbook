@@ -3,7 +3,7 @@
 Agent configuration for **gnovoa-ai-space**, a multi-project workspace with backend (Java / Spring Boot / Gradle) defaults.
 
 ## Project Context
-- **Workspace:** `gnovoa-ai-space` — the framework lives at the repository root. **All development work lives under `projects/<project>/`** (for example `projects/jobber/`).
+- **Workspace:** `gnovoa-ai-space` — the framework lives at the repository root. **All development work lives under `projects/<project>/`** (for example `projects/jobber/`). `projects/` is strictly for software-engineering repositories; non-engineering or personal workspaces live outside `gnovoa-ai-space` in their own roots.
 - **Separation rule:** never create application code, build files, project docs, or artifacts outside `projects/`. The root holds the framework (`AGENTS.md`, `agents/`, `skills/`, `workflows/`, `adapters/`, `scripts/`, `docs/`, `.opencode/agents/`, `.cursor/agents/`, `.cursor/rules/`, `README.md`, `.github/`, `.gitignore`). The only non-framework content is gitignored: `projects/<project>/` for development work and `journal/<project>/` for build logs.
 - **Backend Defaults:** Java 21 (`--release 21`), Spring Boot 4.2.0, Gradle 9.9.3 via wrapper (`./gradlew`), base package `com.gnovoab.<project>`.
 - **Architecture:** Layered, organized by feature package (`controller` → `service` → domain records). Each feature stays in its own package so modules can be split later if needed.
