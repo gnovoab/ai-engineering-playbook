@@ -35,6 +35,10 @@ jobs:
       # Rule tuning lives in .markdownlint-cli2.jsonc at the repository root (auto-discovered).
       - name: Markdown lint
         run: npx --yes markdownlint-cli2@0.24.2 "**/*.md" "#node_modules"
+      - name: Shell script syntax check
+        run: bash -n scripts/*.sh
+      - name: Validate agent definitions and shims
+        run: ./scripts/validate-agents.sh
 
   secrets:
     name: secrets

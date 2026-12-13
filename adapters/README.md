@@ -18,6 +18,14 @@ Adapters connect the tool-agnostic core (`AGENTS.md`, `agents/`, `skills/`, `wor
 | Grok CLI | No adapter required | Documentation only. Grok reads `AGENTS.md` as project rules; see [`docs/grok-cli-tutorial.md`](../docs/grok-cli-tutorial.md) | None required |
 | OpenAI Codex | `adapters/openai/` | Documentation only. Codex reads `AGENTS.md` directly | None required |
 
+## Tool-Specific Permission Enforcement
+
+Each adapter maps the same core role constraints onto the controls its host tool supports; `./scripts/validate-agents.sh` verifies these invariants in CI:
+
+- **Cursor (`.cursor/agents/`):** Frontmatter sets `readonly: true` on the 4 read-only reviewers (`code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer`). Because Cursor frontmatter has no separate shell-deny or primary/subagent mode field, the no-shell constraint on `enterprise-reviewer` and the parent-only / no-nesting rule on `project-coordinator` are enforced via shim prompt instructions.
+- **OpenCode (`.opencode/agents/`):** Frontmatter enforces execution mode (`mode: primary` on `project-coordinator`; `mode: subagent` on all other 19 roles) and explicit `permissions:` deny rules (`action: edit` with `effect: deny` on all 4 read-only reviewers, plus `action: shell` with `effect: deny` on `enterprise-reviewer`).
+- **Claude Code (`adapters/claude/agents/`):** Limits the `enterprise-reviewer` subagent via an explicit read-only tool allowlist (`Read, Grep, Glob`).
+
 ## Project Coordinator Launcher (`scripts/coordinate.sh`)
 
 `scripts/coordinate.sh` is a thin, tool-agnostic preflight script at the framework root that starts a top-level `project-coordinator` session for any project (or `workspace`):

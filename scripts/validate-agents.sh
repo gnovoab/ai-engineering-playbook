@@ -1,0 +1,334 @@
+#!/usr/bin/env bash
+# Validates agent definitions, adapter shims, permissions, and roster parity across:
+#   - agents/*/*.md (canonical tool-agnostic roles)
+#   - .cursor/agents/*.md (Cursor shims)
+#   - .opencode/agents/*.md (OpenCode shims)
+#   - AGENTS.md and .cursor/rules/ai-engineering-core.mdc (rosters)
+#
+# Zero external dependencies beyond bash (3.2+) and standard POSIX utilities so it
+# runs identically on macOS and ubuntu-latest.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$ROOT_DIR"
+
+READONLY_REVIEWERS="code-reviewer security-reviewer principal-developer enterprise-reviewer"
+
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+ERRORS=0
+
+pass() {
+  printf 'PASS: %s\n' "$1"
+}
+
+fail() {
+  printf 'FAIL: %s\n' "$1" >&2
+  ERRORS=$((ERRORS + 1))
+}
+
+is_readonly_reviewer() {
+  local role="$1"
+  local r
+  for r in $READONLY_REVIEWERS; do
+    if [[ "$role" == "$r" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+extract_frontmatter() {
+  awk '
+    NR == 1 && $0 == "---" { in_fm = 1; next }
+    in_fm && $0 == "---" { exit }
+    in_fm { print }
+  ' "$1"
+}
+
+extract_body() {
+  awk '
+    NR == 1 && $0 == "---" { in_fm = 1; next }
+    in_fm && $0 == "---" { in_fm = 0; next }
+    !in_fm { print }
+  ' "$1"
+}
+
+frontmatter_has_kv() {
+  local file="$1"
+  local key="$2"
+  local val="$3"
+  extract_frontmatter "$file" | awk -v k="$key" -v v="$val" '
+    {
+      line = $0
+      sub(/[[:space:]]*$/, "", line)
+      if (line == k ": " v) { found = 1; exit }
+    }
+    END { exit (found ? 0 : 1) }
+  '
+}
+
+opencode_denies_action() {
+  local file="$1"
+  local target="$2"
+  extract_frontmatter "$file" | awk -v target="$target" '
+    /^permissions:[[:space:]]*$/ { in_perm = 1; next }
+    in_perm && /^[^[:space:]]/ {
+      if (action == target && effect == "deny") found = 1
+      action = ""; effect = ""; in_perm = 0
+    }
+    in_perm && /^[[:space:]]*-[[:space:]]+/ {
+      if (action == target && effect == "deny") found = 1
+      action = ""; effect = ""
+      line = $0
+      sub(/^[[:space:]]*-[[:space:]]+/, "", line)
+      if (line ~ /^action:[[:space:]]*/) {
+        action = line; sub(/^action:[[:space:]]*/, "", action); sub(/[[:space:]]*$/, "", action)
+      } else if (line ~ /^effect:[[:space:]]*/) {
+        effect = line; sub(/^effect:[[:space:]]*/, "", effect); sub(/[[:space:]]*$/, "", effect)
+      }
+      next
+    }
+    in_perm && /^[[:space:]]+action:[[:space:]]*/ {
+      action = $0; sub(/^[[:space:]]+action:[[:space:]]*/, "", action); sub(/[[:space:]]*$/, "", action)
+      next
+    }
+    in_perm && /^[[:space:]]+effect:[[:space:]]*/ {
+      effect = $0; sub(/^[[:space:]]+effect:[[:space:]]*/, "", effect); sub(/[[:space:]]*$/, "", effect)
+      next
+    }
+    END {
+      if (action == target && effect == "deny") found = 1
+      exit (found ? 0 : 1)
+    }
+  '
+}
+
+# Collect canonical, Cursor, and OpenCode role inventories.
+: > "$TMP_DIR/canonical_pairs.txt"
+: > "$TMP_DIR/canonical_roles_raw.txt"
+: > "$TMP_DIR/cursor_roles.txt"
+: > "$TMP_DIR/opencode_roles.txt"
+
+shopt -s nullglob
+for path in agents/*/*.md; do
+  role="$(basename "$path" .md)"
+  printf '%s\t%s\n' "$role" "$path" >> "$TMP_DIR/canonical_pairs.txt"
+  printf '%s\n' "$role" >> "$TMP_DIR/canonical_roles_raw.txt"
+done
+
+for path in .cursor/agents/*.md; do
+  basename "$path" .md >> "$TMP_DIR/cursor_roles.txt"
+done
+
+for path in .opencode/agents/*.md; do
+  basename "$path" .md >> "$TMP_DIR/opencode_roles.txt"
+done
+shopt -u nullglob
+
+sort "$TMP_DIR/canonical_roles_raw.txt" > "$TMP_DIR/canonical_roles_sorted.txt"
+sort -u "$TMP_DIR/canonical_roles_sorted.txt" > "$TMP_DIR/canonical_roles.txt"
+sort -u "$TMP_DIR/cursor_roles.txt" -o "$TMP_DIR/cursor_roles.txt"
+sort -u "$TMP_DIR/opencode_roles.txt" -o "$TMP_DIR/opencode_roles.txt"
+
+CANONICAL_COUNT="$(wc -l < "$TMP_DIR/canonical_roles.txt" | tr -d ' ')"
+if [[ "$CANONICAL_COUNT" -eq 0 ]]; then
+  fail "No canonical agent definitions found under agents/*/*.md"
+  exit 1
+fi
+
+lookup_canonical_path() {
+  local role="$1"
+  awk -F'\t' -v r="$role" '$1 == r { print $2; exit }' "$TMP_DIR/canonical_pairs.txt"
+}
+
+# ------------------------------------------------------------------------------
+# 1. 1:1 parity & no orphans across agents/*/*.md, .cursor/agents/, .opencode/agents/
+# ------------------------------------------------------------------------------
+DUP_ROLES="$(uniq -d "$TMP_DIR/canonical_roles_sorted.txt" || true)"
+if [[ -n "$DUP_ROLES" ]]; then
+  while IFS= read -r role; do
+    [[ -z "$role" ]] && continue
+    fail "Duplicate canonical role ID across stages in agents/: $role"
+  done <<< "$DUP_ROLES"
+fi
+
+check_parity() {
+  local label="$1"
+  local list_file="$2"
+  local missing extra
+
+  missing="$(comm -23 "$TMP_DIR/canonical_roles.txt" "$list_file")"
+  extra="$(comm -13 "$TMP_DIR/canonical_roles.txt" "$list_file")"
+
+  if [[ -n "$missing" ]]; then
+    while IFS= read -r role; do
+      [[ -z "$role" ]] && continue
+      fail "$label missing shim for canonical role: $role"
+    done <<< "$missing"
+  fi
+  if [[ -n "$extra" ]]; then
+    while IFS= read -r role; do
+      [[ -z "$role" ]] && continue
+      fail "$label has orphan shim with no canonical role: $role"
+    done <<< "$extra"
+  fi
+}
+
+ERRORS_BEFORE=$ERRORS
+check_parity ".cursor/agents" "$TMP_DIR/cursor_roles.txt"
+check_parity ".opencode/agents" "$TMP_DIR/opencode_roles.txt"
+if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
+  pass "1:1 parity across agents/*/*.md, .cursor/agents/*.md, and .opencode/agents/*.md ($CANONICAL_COUNT roles)"
+fi
+
+# ------------------------------------------------------------------------------
+# 2. Valid canonical references in every Cursor and OpenCode shim
+# ------------------------------------------------------------------------------
+ERRORS_BEFORE=$ERRORS
+while IFS= read -r role; do
+  canonical_path="$(lookup_canonical_path "$role")"
+  for shim in ".cursor/agents/${role}.md" ".opencode/agents/${role}.md"; do
+    [[ -f "$shim" ]] || continue
+    if ! grep -Fq "$canonical_path" "$shim"; then
+      fail "$shim does not reference canonical path $canonical_path"
+    fi
+    # Also ensure every agents/<stage>/<file>.md path mentioned in the shim exists.
+    while IFS= read -r ref; do
+      [[ -z "$ref" ]] && continue
+      if [[ ! -f "$ref" ]]; then
+        fail "$shim references non-existent canonical path: $ref"
+      fi
+    done < <(grep -Eo 'agents/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+\.md' "$shim" | sort -u || true)
+  done
+done < "$TMP_DIR/canonical_roles.txt"
+if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
+  pass "Valid canonical references in all Cursor and OpenCode shims"
+fi
+
+# ------------------------------------------------------------------------------
+# 3. Consistent IDs: .cursor/agents/<role>.md has `name: <role>` in frontmatter
+# ------------------------------------------------------------------------------
+ERRORS_BEFORE=$ERRORS
+while IFS= read -r role; do
+  shim=".cursor/agents/${role}.md"
+  [[ -f "$shim" ]] || continue
+  if ! frontmatter_has_kv "$shim" "name" "$role"; then
+    fail "$shim frontmatter missing exact 'name: $role'"
+  fi
+done < "$TMP_DIR/cursor_roles.txt"
+if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
+  pass "Consistent 'name: <role>' frontmatter across all .cursor/agents/*.md shims"
+fi
+
+# ------------------------------------------------------------------------------
+# 4. Read-only reviewer permissions (and no accidental readonly on non-reviewers)
+# ------------------------------------------------------------------------------
+ERRORS_BEFORE=$ERRORS
+while IFS= read -r role; do
+  cursor_shim=".cursor/agents/${role}.md"
+  opencode_shim=".opencode/agents/${role}.md"
+
+  if is_readonly_reviewer "$role"; then
+    if [[ -f "$cursor_shim" ]] && ! frontmatter_has_kv "$cursor_shim" "readonly" "true"; then
+      fail "$cursor_shim must set 'readonly: true' in frontmatter"
+    fi
+    if [[ -f "$opencode_shim" ]] && ! opencode_denies_action "$opencode_shim" "edit"; then
+      fail "$opencode_shim must deny 'edit' in frontmatter permissions"
+    fi
+  else
+    if [[ -f "$cursor_shim" ]] && frontmatter_has_kv "$cursor_shim" "readonly" "true"; then
+      fail "$cursor_shim is not a read-only reviewer but sets 'readonly: true'"
+    fi
+    if [[ -f "$opencode_shim" ]] && opencode_denies_action "$opencode_shim" "edit"; then
+      fail "$opencode_shim is not a read-only reviewer but denies 'edit'"
+    fi
+  fi
+done < "$TMP_DIR/canonical_roles.txt"
+if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
+  pass "Read-only reviewer permissions enforced on the 4 reviewers only"
+fi
+
+# ------------------------------------------------------------------------------
+# 5. Enterprise Reviewer shell restriction
+# ------------------------------------------------------------------------------
+ERRORS_BEFORE=$ERRORS
+if [[ -f ".opencode/agents/enterprise-reviewer.md" ]]; then
+  if ! opencode_denies_action ".opencode/agents/enterprise-reviewer.md" "shell"; then
+    fail ".opencode/agents/enterprise-reviewer.md must deny 'shell' in frontmatter permissions"
+  fi
+fi
+if [[ -f ".cursor/agents/enterprise-reviewer.md" ]]; then
+  if ! extract_body ".cursor/agents/enterprise-reviewer.md" | grep -Eiq 'must not run shell|do not run shell|no shell'; then
+    fail ".cursor/agents/enterprise-reviewer.md must state the no-shell constraint"
+  fi
+fi
+if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
+  pass "Enterprise Reviewer shell restriction enforced in Cursor and OpenCode shims"
+fi
+
+# ------------------------------------------------------------------------------
+# 6. Parent-only coordinator mode and guidance
+# ------------------------------------------------------------------------------
+ERRORS_BEFORE=$ERRORS
+while IFS= read -r role; do
+  opencode_shim=".opencode/agents/${role}.md"
+  [[ -f "$opencode_shim" ]] || continue
+  if [[ "$role" == "project-coordinator" ]]; then
+    if ! frontmatter_has_kv "$opencode_shim" "mode" "primary"; then
+      fail "$opencode_shim must set 'mode: primary'"
+    fi
+  else
+    if ! frontmatter_has_kv "$opencode_shim" "mode" "subagent"; then
+      fail "$opencode_shim must set 'mode: subagent'"
+    fi
+  fi
+done < "$TMP_DIR/opencode_roles.txt"
+
+if [[ -f ".cursor/agents/project-coordinator.md" ]]; then
+  if ! grep -iq 'parent-only' ".cursor/agents/project-coordinator.md"; then
+    fail ".cursor/agents/project-coordinator.md must preserve parent-only guidance"
+  fi
+  if ! extract_body ".cursor/agents/project-coordinator.md" | grep -Eiq 'do not invoke as a nested subagent|parent-only'; then
+    fail ".cursor/agents/project-coordinator.md body must preserve parent-only / no-nesting guidance"
+  fi
+fi
+if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
+  pass "Parent-only coordinator mode (primary vs subagent) and Cursor guidance verified"
+fi
+
+# ------------------------------------------------------------------------------
+# 7. Roster parity in AGENTS.md and .cursor/rules/ai-engineering-core.mdc
+# ------------------------------------------------------------------------------
+ERRORS_BEFORE=$ERRORS
+for roster_file in "AGENTS.md" ".cursor/rules/ai-engineering-core.mdc"; do
+  if [[ ! -f "$roster_file" ]]; then
+    fail "Missing required roster file: $roster_file"
+    continue
+  fi
+  while IFS=$'\t' read -r _role canonical_path; do
+    if ! grep -Fq "$canonical_path" "$roster_file"; then
+      fail "$roster_file is missing canonical agent path: $canonical_path"
+    fi
+  done < "$TMP_DIR/canonical_pairs.txt"
+
+  while IFS= read -r ref; do
+    [[ -z "$ref" ]] && continue
+    if [[ ! -f "$ref" ]]; then
+      fail "$roster_file references non-existent agent path: $ref"
+    fi
+  done < <(grep -Eo 'agents/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+\.md' "$roster_file" | sort -u || true)
+done
+if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
+  pass "Roster parity verified in AGENTS.md and .cursor/rules/ai-engineering-core.mdc"
+fi
+
+if [[ "$ERRORS" -gt 0 ]]; then
+  printf '\nAgent validation FAILED with %d error(s).\n' "$ERRORS" >&2
+  exit 1
+fi
+
+printf '\nAll agent validation checks PASSED (%d roles).\n' "$CANONICAL_COUNT"
