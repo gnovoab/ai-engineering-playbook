@@ -1,0 +1,60 @@
+# Root gate for this framework repository.
+#
+# The root holds Markdown (AGENTS.md, agents/, skills/, workflows/, adapters/, docs/), shell
+# helpers (scripts/) and adapter rules. It is not a Gradle or npm project, so nothing compiles and
+# the service gates (`backend`, `frontend`, `security`) do not apply here. The two jobs below are
+# this repository's required checks; the job ids `lint` and `secrets` are the status check
+# contexts, so do not rename them.
+name: root
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Least privilege: both jobs only read the repository.
+permissions:
+  contents: read
+
+# One live run per ref; a new push cancels the superseded run.
+concurrency:
+  group: root-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      # Rule tuning lives in .markdownlint-cli2.jsonc at the repository root (auto-discovered).
+      - name: Markdown lint
+        run: npx --yes markdownlint-cli2@0.24.2 "**/*.md" "#node_modules"
+
+  secrets:
+    name: secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      # SHA-256 of gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz, verified before use.
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # gitleaks scans the full commit history
+      # The gitleaks CLI is used directly instead of the action so the job needs no license
+      # secret: the tarball is pinned by version and checked against its published digest.
+      - name: Secret scan (gitleaks)
+        run: |
+          set -euo pipefail
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -sSfLO "${base}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | sha256sum -c -
+          tar -xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
+          ./gitleaks git --redact --verbose --no-banner .
