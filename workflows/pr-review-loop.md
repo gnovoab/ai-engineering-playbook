@@ -65,7 +65,7 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 
 ### Clean merge from `main` (approval carry-over)
 - When a PR branch is updated only by merging `main` (for example via the GitHub "Update branch" button) with no merge conflicts and no edits beyond the merge commit, existing tier 1 and tier 2 approvals carry over if:
-  - Required CI checks (`backend`, `frontend`, and `security`) are green on the new head SHA.
+  - The required status checks for the repository (see `AGENTS.md`, Branching & Pull Request Policy) are green on the new head SHA.
   - Both the Code Reviewer and the Principal Developer (when Tier 2 applies) return a short carry-over verdict naming the approved SHA, the new head SHA, and the verification that `git diff <approved-SHA> <new-head>` shows only changes from `main` to the parent `project-coordinator`, which posts each carry-over comment on the PR with `gh pr comment`.
 - Full tier 1 and tier 2 re-review is required if the PR's own changes differ from the approved diff, if any conflict is resolved, or if any file is edited beyond the merge commit.
 - The merge commit itself does not require a new author approval, but both carry-over comments must exist before a human merges.
@@ -73,7 +73,7 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 
 ### 7. Merge (human only)
 Merge to `main` only when all of these hold for the same head SHA:
-- `backend`, `frontend`, and `security` status checks are all green.
+- The required status checks for the repository (see `AGENTS.md`, Branching & Pull Request Policy) are all green.
 - `Code Reviewer: APPROVED @ <SHA>` exists.
 - `Principal Developer: APPROVED @ <SHA>` exists when Tier 2 applies (every backend PR, plus frontend PRs touching high-risk primitives: auth/session refresh, idempotency, self-exclusion, canvas bridge). Routine frontend PRs need only Tier-1 Code Reviewer approval.
 - No open Blocker, Critical, or High thread from either reviewer.
