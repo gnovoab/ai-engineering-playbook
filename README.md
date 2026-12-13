@@ -36,6 +36,52 @@ Act as the Architect in agents/02-design/architect.md.
 Design the persistence layer for the jobber project and record the trade-offs as an ADR.
 ```
 
+## How to run the AI team (human guide)
+
+Use one command from the repository root to start a session with the Project Coordinator (`agents/meta/project-coordinator.md`), your single point of contact for a project:
+
+```sh
+scripts/coordinate.sh <project>
+# or, for work on the playbook/workspace itself:
+scripts/coordinate.sh workspace
+```
+
+What `scripts/coordinate.sh` checks and does:
+1. Checks that you are in the workspace root (`AGENTS.md` and `agents/meta/project-coordinator.md` exist), that `gh` is installed and authenticated (`gh auth status`), and that `projects/<project>/` exists (skipped when `<project>` is `workspace`).
+2. Prints open pull requests and their full head SHAs using read-only `gh pr list`.
+3. Starts the first available AI CLI (`opencode`, `claude`, `codex`, `grok`, or `agent`) with the fixed `project-coordinator` Turn-1 bootstrap prompt. If no CLI is installed—or if you pass `--cli print`—it prints the prompt so you can paste it into an IDE chat such as Cursor.
+
+### Prerequisites
+- GitHub CLI (`gh`) installed and authenticated (`gh auth login`).
+- Either a supported AI CLI on your `PATH`, or an IDE chat (such as Cursor) using `scripts/coordinate.sh <project> --cli print`.
+- The project folder `projects/<project>/` already created (not required when using `workspace`).
+
+### What to type first (and example prompts)
+You do not need to write a setup prompt. On Turn 1, the coordinator automatically asks `task-coordinator` for the project's board status, checks open PRs and SHA-bound approvals, and gives you a short **Status + Next Recommended Action** briefing.
+
+After that briefing, talk to it in plain language:
+- `"what's next?"` — check pending and blocked items on the task board and get a recommendation.
+- `"start slice 1.4a"` — dispatch the right specialist to build the next slice on its own branch.
+- `"review PR 14"` — run the required read-only reviewer(s) on the PR's head SHA and post their verdicts.
+
+### Your role vs. the coordinator's
+- **You (code owner):** set priorities, approve human gates (concept brief, UI spec, slices over ~400 lines, stacked slices, disputed threads, playbook edits, releases, security waivers), and perform every PR merge.
+- **Project Coordinator (`agents/meta/project-coordinator.md`):** routes work to specialists, delegates board updates to `task-coordinator`, posts read-only reviewer verdicts with `gh pr comment`, and triggers `build-chronicler` to update `journal/<project>/build-log.md`. It never writes code, commits, or merges.
+- **Specialists (`agents/`):** do the discovery, design, coding, testing, and read-only reviews.
+
+### Best practices
+- **One project per session.** Launch a dedicated session for each project (`scripts/coordinate.sh <project>`).
+- **Keep sessions short.** When a chat gets long or switches to a new slice, close it and start a fresh session from the Turn-1 briefing.
+- **Read the briefing before approving.** Verify the branch name, head SHA, green checks, and required approvals before approving a gate or merging.
+- **Never ask a specialist to merge.** Only you merge pull requests.
+- **Use the board for what's pending.** Ask `"what's next?"` so `task-coordinator` reads the `gnovoab/ai-task-board` Kanban board instead of relying on chat memory.
+
+### Troubleshooting
+- **`gh` is not authenticated:** run `gh auth login`, then confirm with `gh auth status`.
+- **No AI CLI installed (or using Cursor IDE):** run `scripts/coordinate.sh <project> --cli print` and paste the printed bootstrap prompt into a new chat at the repository root. To choose a specific CLI, pass `--cli <tool>` or set `COORDINATE_CLI=<tool>`.
+- **Reviewer comment missing for the current head SHA:** every new push voids older approvals. Check the current head with `gh pr view <number> --json headRefOid --jq .headRefOid`, then ask `project-coordinator` to re-run the required reviewer(s) and post the updated `APPROVED @ <full head SHA>` comment before you merge.
+- **How to re-run:** close the current chat and run `scripts/coordinate.sh <project>` again. The script is read-only and safe to run anytime.
+
 ## Where Development Work Lives
 
 This repository is the framework. Real work goes in `projects/`, one folder per product or experiment:

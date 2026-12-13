@@ -40,17 +40,17 @@ Use the api-designer subagent to write the OpenAPI 3.1 contract for that plan.
 Use the backend-developer subagent to implement the first acceptance criterion with unit and integration tests.
 ```
 
-The 16 subagents, by stage:
+The 20 agents (19 subagents plus 1 parent-only primary `project-coordinator`), by stage:
 
-| Stage | Subagents |
+| Stage | Agents |
 | --- | --- |
 | 01 Discovery | `idea-validator`, `business-analyst` |
-| 02 Design | `architect`, `api-designer` |
+| 02 Design | `architect`, `api-designer`, `product-designer` |
 | 03 Build | `project-scaffolder`, `backend-developer`, `frontend-developer`, `devops-cicd` |
 | 04 Verify | `qa-engineer`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer` |
-| Meta | `build-chronicler`, `process-analyst`, `upgrade-advisor`, `playbook-curator` |
+| Meta | `project-coordinator` (`mode: primary`), `build-chronicler`, `process-analyst`, `upgrade-advisor`, `playbook-curator`, `task-coordinator` |
 
-Subagents run in their own child session with fresh context, so give each one the files and constraints it needs. They cannot be selected as your primary agent; `agent.list` (`<leader>a`) shows what is configured.
+Subagents run in their own child session with fresh context, so give each one the files and constraints it needs. Specialist shims (`mode: subagent`) cannot be selected as your primary agent, whereas `project-coordinator` uses `mode: primary` as the top-level coordinator; `agent.list` (`<leader>a`) shows what is configured.
 
 ## Step 4: Follow a Workflow
 
@@ -93,7 +93,7 @@ The full matrix is documented in [`adapters/opencode/README.md`](../adapters/ope
 ## Verify the Setup
 
 ```bash
-opencode debug agents | grep -c 'You are the \*\*'   # 16 on a clean setup; global agents add to the total
+opencode debug agents | grep -c 'You are the \*\*'   # 20 on a clean setup; global agents add to the total
 opencode debug agents | grep -q '"id": "code-reviewer"'
 ```
 
@@ -102,5 +102,5 @@ If a newly added shim does not appear, run `/reload` in the TUI — no restart n
 ## Notes
 
 - The shims in `.opencode/agents/` are pointers. Edit missions, checklists, and standards in `agents/<stage>/<role>.md`; edit routing and permissions in the shim.
-- Adding a role: create the core file, mirror it with a shim in `.opencode/agents/` and `.cursor/agents/`, add the roster line to `.cursor/rules/ai-engineering-core.mdc`, then update the roster in `AGENTS.md`, the role table in `README.md`, and any "16" counts. See [`adapters/opencode/README.md`](../adapters/opencode/README.md) and [`adapters/cursor/README.md`](../adapters/cursor/README.md).
+- Adding a role: create the core file, mirror it with a shim in `.opencode/agents/` and `.cursor/agents/`, add the roster line to `.cursor/rules/ai-engineering-core.mdc`, then update the roster in `AGENTS.md`, the role table in `README.md`, and any shim counts. See [`adapters/opencode/README.md`](../adapters/opencode/README.md) and [`adapters/cursor/README.md`](../adapters/cursor/README.md).
 - Project work is gitignored here; commit it in the project's own repository (`git init` inside `projects/<project>`).

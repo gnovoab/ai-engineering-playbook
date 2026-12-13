@@ -52,9 +52,9 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
    - what is deliberately not in this slice
    - stack gate result (`./gradlew check` or `npm run check`) on the head SHA
    - open questions
-5. **Request the Code Reviewer review** and follow `workflows/pr-review-loop.md` (plus `qa-engineer` per-slice live-browser and axe verification for frontend slices).
+5. **Request the Code Reviewer review through `project-coordinator`** and follow `workflows/pr-review-loop.md` (plus `qa-engineer` per-slice live-browser and axe verification for frontend slices). Do not invoke reviewers directly; `project-coordinator` dispatches the reviewer and posts its SHA-bound verdict with `gh pr comment`.
 6. **Respond to review in new commits.** Use `fix(<scope>): <finding ID> <summary>`. Reply on each thread with the commit SHA, or with reasoning if you disagree. Do not force-push during review unless the reviewer agrees. Keep history visible to reviewers.
-7. **Hand off to the principal** (for every backend PR and for frontend PRs touching high-risk primitives) only after the Code Reviewer approves the head SHA. Comment `Ready for Principal sign-off @ <full head SHA>`.
+7. **Hand off to the principal through `project-coordinator`** (for every backend PR and for frontend PRs touching high-risk primitives) only after the Code Reviewer approves the head SHA. Ask `project-coordinator` to post `Ready for Principal sign-off @ <full head SHA>` and dispatch the Principal Developer.
 8. **Apply principal findings** the same way as step 6. Wait for `Principal Developer: APPROVED @ <SHA>` on the current head before the code owner merges.
 9. **After merge**, pull `main` and start the next slice from it.
 
