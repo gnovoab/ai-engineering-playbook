@@ -51,3 +51,4 @@ Before approving a PR, verify:
 - [ ] OpenAPI 3.1 documentation is updated for any API changes.
 - [ ] Unit and integration tests meaningfully verify behavior and edge cases, and each test has a `@DisplayName`.
 - [ ] Spotless, Error Prone + NullAway, ArchUnit, and JaCoCo gates pass without improper suppressions.
+- [ ] Diff contains no unapproved gate-weakening signals—reject new `@SuppressWarnings`, `@ts-ignore`, `eslint-disable`, `@Disabled` or `it.skip`, deleted or weakened assertions, or lowered JaCoCo, Pitest, or coverage thresholds unless explicitly justified in the PR.

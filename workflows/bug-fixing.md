@@ -30,12 +30,15 @@ A defect report, production incident, or failing check.
 - **Gate:** Reproducible, severity assigned, owner assigned.
 
 ### 2. Reproduce with a Failing Test (QA Engineer, Backend Developer)
+- **Repro Loop Gate:** Do not theorize or write fix code until you have a fast, deterministic command that demonstrates the failure. Escalate in order until it reproduces reliably: failing automated test, then HTTP call or `curl`, then trace replay, then a stress loop for flaky failures.
 - Write a failing automated test (unit, integration, or API-level) that reproduces the defect.
 - Confirm the test fails for the right reason.
 - **Gate:** Failing regression test committed. No fix code yet.
 
 ### 3. Root-Cause Analysis (Backend Developer, Architect if design-related)
 - Identify the root cause, not just the symptom.
+- For failures spanning multiple components, inspect or log inputs and outputs at each component boundary before proposing a fix so the failing boundary is isolated with evidence rather than guesswork.
+- Remove any temporary diagnostic logging before committing the fix.
 - Check whether the same flaw exists in other places.
 - If the requirement itself is wrong, return to the Business Analyst before fixing.
 - **Gate:** Root cause documented in the PR description.
