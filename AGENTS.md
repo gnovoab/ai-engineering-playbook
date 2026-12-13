@@ -19,6 +19,7 @@ Organized by lifecycle stage (**when you use them**). Delegate or adopt the appr
 | **01 Discovery** | Business Analyst | `agents/01-discovery/business-analyst.md` | Requirements, human-readable solution docs, SDD/ODD development plans |
 | **02 Design** | Architect | `agents/02-design/architect.md` | System design, architecture decisions, ADRs, scalability |
 | **02 Design** | API Designer | `agents/02-design/api-designer.md` | Contract-first OpenAPI 3.1 design, endpoints, payloads, DX & backward compatibility |
+| **02 Design** | Product Designer | `agents/02-design/product-designer.md` | UI specs (`design/ui-spec.md`), design tokens (`design/tokens.json`), states & WCAG 2.2 AA a11y before frontend build |
 | **03 Build** | Project Scaffolder | `agents/03-build/project-scaffolder.md` | Bootstraps new project walking skeletons (Gradle, telemetry, logging, tests, Docker, CI/CD) before feature dev |
 | **03 Build** | Backend Developer | `agents/03-build/backend-developer.md` | Java / Spring Boot / Gradle implementation, tests, OpenAPI 3.1, resilience & observability |
 | **03 Build** | Frontend Developer | `agents/03-build/frontend-developer.md` | Frontend implementation, UI components, accessibility, client-side testing |
@@ -36,7 +37,7 @@ Organized by lifecycle stage (**when you use them**). Delegate or adopt the appr
 
 **Reviewer Routing & Model Tiering (`04-verify/`):**
 - **`code-reviewer`** — Every PR (standard model: correctness, readability, OpenAPI, test assertions).
-- **`principal-developer`** — Every backend PR (harmony and consistency review on all; deep audit on high-risk areas) (frontier model: race conditions, multithreading, DB deadlocks, deep code smells, rare critical primitives).
+- **`principal-developer`** — Every backend PR (harmony and consistency review on all; deep audit on high-risk areas) and frontend PRs touching high-risk primitives (auth/session refresh, idempotency, self-exclusion, canvas bridge) (frontier model: race conditions, multithreading, DB deadlocks, deep code smells, rare critical primitives).
 - **`enterprise-reviewer`** — Phase/milestone gates (frontier model: 10-pillar audit of specs, ADRs, Gradle, CI/CD, observability, UI & AI workflows).
 
 ## Skills (`skills/`)
@@ -52,6 +53,13 @@ Task-specific, step-by-step procedures live under `skills/`. When a task matches
 | Spring Boot Testing | `skills/backend/spring-boot-testing.md` | Unit, slice, integration, and deterministic concurrency testing standards |
 | Concurrency & Security Hardening | `skills/backend/concurrency-and-security-hardening.md` | Row locking, lock ordering, TOCTOU closure, JPA cache hygiene, timing parity, proxy IPs, and fail-fast keys |
 
+### Frontend Skills (`skills/frontend/`)
+| Skill | File | Purpose |
+| --- | --- | --- |
+| Design System & UX Standards | `skills/frontend/design-system-and-ux-standards.md` | Design tokens, shared primitives, required states, WCAG 2.2 AA accessibility, and budgets |
+| OpenAPI, Auth, and State | `skills/frontend/openapi-auth-and-state.md` | Generated OpenAPI 3.1 types, server vs. local state, in-memory auth, idempotency, and canvas bridge |
+| Frontend Testing & Gates | `skills/frontend/frontend-testing-and-gates.md` | Unified `npm run check` gate, Vitest/RTL, QA-owned Playwright/axe, and auth negative tests |
+
 ## Workflows (`workflows/`)
 End-to-end collaboration between specialist agents is defined under `workflows/`:
 
@@ -61,7 +69,7 @@ End-to-end collaboration between specialist agents is defined under `workflows/`
 | Bug-Fixing | `workflows/bug-fixing.md` | Triage, root-cause analysis, fix, and regression verification |
 | Release Management | `workflows/release-management.md` | Release readiness, sign-off, versioning, and deployment |
 | Two-Tier PR Review | `workflows/pr-review-loop.md` | Code Reviewer first, author applies, principal final sign-off per head SHA, human merges |
-| Backend Slice Delivery | `workflows/backend-slice-delivery.md` | Small commits, one slice per branch, one PR per slice, then two-tier review |
+| Slice Delivery | `workflows/slice-delivery.md` | Small commits, one slice per branch, one PR per slice, stack gate, then review |
 
 ## Design Principle: Tool-Agnostic Core
 All definitions in `AGENTS.md`, `agents/`, `skills/`, and `workflows/` are **tool- and vendor-agnostic** plain Markdown. They must not rely on proprietary syntax, frontmatter, or features specific to Cursor, Claude, OpenAI, or any other AI coding tool.
@@ -81,7 +89,7 @@ Thin bridges that point individual AI tools at the core definitions. See `adapte
 - **Agent pre-review:** Before a PR is opened for human review, an agent runs the relevant checklist and records its findings in the PR description. Agents do not submit GitHub review approvals; they record SHA-bound approval comments. Use the Code Reviewer for code and config, QA Engineer for tests and coverage, and Security Reviewer for dependencies, auth, and exposed endpoints.
 - **Two-tier review for backend PRs:** Every backend PR follows `workflows/pr-review-loop.md`. The Code Reviewer reviews first and approves the head SHA. The Principal Developer then gives final sign-off on the same SHA, with a harmony review on every PR and a deep audit on high-risk areas (wallet/ledger, locking/concurrency, auth/session, distributed state). The Principal Developer reviews the PR and posts comments only. The author applies every change, and the principal records `APPROVED @ <head SHA>` as a PR comment. Approval is bound to the SHA, so any new push requires re-approval (for a clean merge from `main`, see the carry-over rule in `workflows/pr-review-loop.md`).
 - **Human decision:** The code owner performs every merge. Agents never merge. GitHub does not allow an author to approve their own pull request, so for a single-maintainer repository the required GitHub approval count stays at 0. The merge gate is the `backend`, `frontend`, and `security` status checks, a completed agent pre-review, and the Code Reviewer and principal approval comments for the same head SHA. When a second maintainer joins, raise the required approvals to 1 and update this section.
-- **Required status checks:** `backend`, `frontend`, and `security` must be green before merge. `./gradlew check` remains the local quality gate.
+- **Required status checks:** `backend`, `frontend`, and `security` must be green before merge. `./gradlew check` (backend) and `npm run check` (frontend) remain the local quality gates.
 - **Merge rule:** Only merge when every Blocker and Critical or High finding from the pre-review is resolved.
 
 ## Journal Duty (temporary, until 2027-01-11)

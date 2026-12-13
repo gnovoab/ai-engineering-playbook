@@ -9,12 +9,13 @@ Authors apply every change. Reviewers comment and approve; they do not commit to
 
 ## Trigger
 - Every backend PR (code owner decision, 2026-12-11).
-- Frontend-only, docs, pure CI, and formatting-only changes follow the Code Reviewer step only.
+- Frontend PRs touching high-risk primitives (auth/session refresh, client-side idempotency, self-exclusion, or the React-to-canvas bridge) follow both tiers.
+- Routine frontend-only UI/styling, docs, pure CI, and formatting-only changes follow the Code Reviewer step only.
 
 ## Participants
-- **Backend Developer (author):** Owns the slice branch and PR, applies every comment, re-runs the gates, and replies on each thread. Follows `workflows/backend-slice-delivery.md`.
-- **Code Reviewer (tier 1):** Reviews every backend PR first. Approves when no Blocker is open.
-- **Principal Developer (tier 2):** Final sign-off after the Code Reviewer approves. Harmony review on every PR, deep audit on high-risk areas.
+- **Developer (Backend or Frontend author):** Owns the slice branch and PR, applies every comment, re-runs the stack gate, and replies on each thread. Follows `workflows/slice-delivery.md`.
+- **Code Reviewer (tier 1):** Reviews every backend and frontend PR first. Approves when no Blocker is open.
+- **Principal Developer (tier 2):** Final sign-off after the Code Reviewer approves on every backend PR (harmony review on all; deep audit on high-risk areas) and on frontend PRs touching high-risk primitives.
 - **DevOps / CI-CD:** Owns the `check` status check on the PR head.
 - **Code owner (human):** Performs the merge.
 
@@ -26,11 +27,11 @@ Authors apply every change. Reviewers comment and approve; they do not commit to
 ## Steps
 
 ### 1. Open the PR
-- Open as draft. Description includes: spec link, acceptance criteria covered, commit list, pattern reference (the existing file the new code follows), and the `./gradlew check` result on the head SHA.
-- Mark ready for review when `check` is green on the head SHA.
+- Open as draft. Description includes: spec link, acceptance criteria covered, commit list, pattern reference (the existing file the new code follows), and the stack gate (`./gradlew check` or `npm run check`) result on the head SHA.
+- Mark ready for review when the stack gate is green on the head SHA.
 
 ### 2. Automated gate
-- `./gradlew check` must be green on the head SHA. If it is not, the author fixes it before any reviewer is engaged.
+- The stack gate (`./gradlew check` for backend; `npm run check` for frontend) must be green on the head SHA. If it is not, the author fixes it before any reviewer is engaged.
 
 ### 3. Tier 1: Code Reviewer review
 - Review the PR diff against `main`.
@@ -47,7 +48,7 @@ Authors apply every change. Reviewers comment and approve; they do not commit to
   - push a fix commit and reply with its SHA, or
   - reply with a reasoned rejection.
 - Commit each fix group with the finding ID in the message (e.g. `fix(auth): CR-3 reject blank identifier`).
-- Re-run `./gradlew check` on the new head SHA before pushing. Do not weaken or disable any gate.
+- Re-run the stack gate (`./gradlew check` or `npm run check`) on the new head SHA before pushing. Do not weaken or disable any gate.
 - The Code Reviewer re-reviews the delta. Repeat until approval.
 - **Any push after an approval needs a fresh review.** This includes a fix commit that looks small. The author does not request Principal sign-off, and does not rely on an earlier `APPROVED` comment, until the Code Reviewer has re-approved the new head SHA.
 - If a thread is disputed twice, escalate to the code owner. Neither side overrides the other.
@@ -93,10 +94,10 @@ Facts use the UTC timestamp `YYYY-MM-DD HH:MM UTC`, plus stage, role, technique,
 ## Handoff Summary
 | From | To | Artifact |
 | --- | --- | --- |
-| Backend Developer | Code Reviewer | PR with commit list, pattern reference, and `check` result |
-| Code Reviewer | Backend Developer | Findings (Blocker, Suggestion, Nit) and `APPROVED @ <SHA>` |
-| Backend Developer | Principal Developer | `Ready for Principal sign-off @ <SHA>` |
-| Principal Developer | Backend Developer | Harmony and deep-audit findings, then `APPROVED @ <SHA>` |
+| Developer (Backend/Frontend) | Code Reviewer | PR with commit list, pattern reference, and stack gate result |
+| Code Reviewer | Developer (Backend/Frontend) | Findings (Blocker, Suggestion, Nit) and `APPROVED @ <SHA>` |
+| Developer (Backend/Frontend) | Principal Developer | `Ready for Principal sign-off @ <SHA>` (all backend PRs; high-risk frontend primitives) |
+| Principal Developer | Developer (Backend/Frontend) | Harmony and deep-audit findings, then `APPROVED @ <SHA>` |
 | Code owner | `main` | Merge commit |
 
 ## Exit Criteria

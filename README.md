@@ -71,7 +71,7 @@ Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](
 | Bug-Fixing | `workflows/bug-fixing.md` | Triage, root-cause analysis, fix, and regression verification |
 | Release Management | `workflows/release-management.md` | Release readiness, sign-off, versioning, and deployment |
 | Two-Tier PR Review | `workflows/pr-review-loop.md` | Code Reviewer first, author applies, Principal Developer signs off per head SHA |
-| Backend Slice Delivery | `workflows/backend-slice-delivery.md` | Small commits, one slice per branch, one PR per slice |
+| Slice Delivery | `workflows/slice-delivery.md` | Small commits, one slice per branch, one PR per slice, stack gate, then review |
 
 ## Skills
 
@@ -83,6 +83,9 @@ Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](
 | OpenAPI 3.1 Documentation | `skills/backend/openapi-documentation.md` |
 | Spring Boot Testing | `skills/backend/spring-boot-testing.md` |
 | Concurrency & Security Hardening | `skills/backend/concurrency-and-security-hardening.md` |
+| Design System & UX Standards | `skills/frontend/design-system-and-ux-standards.md` |
+| OpenAPI, Auth, and State | `skills/frontend/openapi-auth-and-state.md` |
+| Frontend Testing & Gates | `skills/frontend/frontend-testing-and-gates.md` |
 
 ## Using It With Your Tool
 
