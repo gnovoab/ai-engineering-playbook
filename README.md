@@ -10,8 +10,8 @@ The point is reproducibility. Instead of re-inventing prompts in every session, 
 
 ```text
 AGENTS.md              Entry point: context, roster, policy, baseline standards
-agents/                18 specialist roles, grouped by lifecycle stage
-skills/                Step-by-step procedures (backend skills under skills/backend/)
+agents/                19 specialist roles, grouped by lifecycle stage
+skills/                Step-by-step procedures (skills/backend/ and skills/frontend/)
 workflows/             End-to-end collaboration and review loops
 adapters/              Thin bridges to specific tools (no role content copied)
 .opencode/agents/      Native OpenCode subagents (the adapter itself)
@@ -56,7 +56,7 @@ OpenCode discovers `AGENTS.md` and `.opencode/agents/` by walking up from where 
 | Stage | Roles |
 | --- | --- |
 | **01 Discovery** | `idea-validator`, `business-analyst` |
-| **02 Design** | `architect`, `api-designer` |
+| **02 Design** | `architect`, `api-designer`, `product-designer` |
 | **03 Build** | `project-scaffolder`, `backend-developer`, `frontend-developer`, `devops-cicd` |
 | **04 Verify** | `qa-engineer`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer` |
 | **Meta** | `build-chronicler`, `process-analyst`, `upgrade-advisor`, `playbook-curator`, `task-coordinator` |
@@ -115,7 +115,7 @@ Never weaken a gate to make a build pass. Suppress only with a written justifica
 
 - No direct pushes to `main`; every change goes through a branch and a pull request.
 - Branch names: `feature/<name>`, `fix/<name>`, `release/<version>`, `chore/<name>`.
-- Agents pre-review and record findings. They never merge, and never submit a GitHub review approval: the Code Reviewer records a SHA-bound approval comment on every PR, and the Principal Developer on backend PRs.
+- Agents pre-review and record findings. They never merge, and never submit a GitHub review approval: the Code Reviewer records a SHA-bound approval comment on every PR, and the Principal Developer on every backend PR and on high-risk frontend PRs (required at merge only when Tier 2 applies).
 - The code owner merges, and any new push requires re-approval.
 - See [`workflows/pr-review-loop.md`](workflows/pr-review-loop.md) for the full loop.
 
