@@ -8,7 +8,7 @@ This is the adapter for Cursor, including Grok running inside Cursor. The `grok`
 
 ### Subagents (`.cursor/agents/<role>.md`)
 
-16 thin shims, one per role in `agents/`. Each shim's body only points at the core file:
+20 thin shims (19 subagents plus 1 parent-only `project-coordinator`), one per role in `agents/`. Each shim's body only points at the core file:
 
 ```markdown
 ---
@@ -82,7 +82,7 @@ Launch at the repository root. A shim's `agents/<stage>/<role>.md` path resolves
 ## Verify
 
 ```sh
-find .cursor/agents -name '*.md' | wc -l          # 16
+find .cursor/agents -name '*.md' | wc -l          # 20
 grep -l '^readonly: true$' .cursor/agents/*.md    # the four reviewers
 ```
 

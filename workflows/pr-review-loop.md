@@ -5,7 +5,7 @@ Review every backend pull request—and any frontend pull request touching high-
 1. **Code Reviewer** (first tier): correctness, spec conformance, tests, OpenAPI, readability, and quality gates.
 2. **Principal Developer** (final sign-off, when Tier 2 applies): harmony and consistency with the codebase, plus a deep concurrency, transaction, and security audit on high-risk areas.
 
-Authors apply every change. Reviewers comment and approve; they do not commit to the PR branch.
+Authors apply every change. Read-only reviewers return findings and SHA-bound verdicts to the parent `project-coordinator` to post via `gh pr comment`; reviewers never commit to the PR branch and never submit GitHub review approvals.
 
 ## Trigger
 - Every backend PR (code owner decision, 2026-12-11).
@@ -54,20 +54,19 @@ Authors apply every change. Reviewers comment and approve; they do not commit to
 - If a thread is disputed twice, escalate to the code owner. Neither side overrides the other.
 
 ### 5. Code Reviewer approval (bound to a SHA)
-- Post a PR comment in this exact form: `Code Reviewer: APPROVED @ <full head SHA>`.
-- When Tier 2 applies (every backend PR, plus frontend PRs touching high-risk primitives: auth/session refresh, idempotency, self-exclusion, canvas bridge), hand off by commenting `Ready for Principal sign-off @ <full head SHA>`. Routine frontend PRs do not require Tier 2 and are ready for human merge once CI and Tier 1 are green.
+- As a read-only reviewer, return the exact SHA-bound verdict (`Code Reviewer: APPROVED @ <full head SHA>`) to the parent `project-coordinator`, which posts it on the PR with `gh pr comment`. Reviewers never submit GitHub review approvals.
+- When Tier 2 applies (every backend PR, plus frontend PRs touching high-risk primitives: auth/session refresh, idempotency, self-exclusion, canvas bridge), hand off through `project-coordinator` so it comments `Ready for Principal sign-off @ <full head SHA>` and dispatches the Principal Developer. Routine frontend PRs do not require Tier 2 and are ready for human merge once CI and Tier 1 are green.
 
 ### 6. Tier 2: Principal sign-off
 - Review the whole PR diff against `main`, using the Code Reviewer's approved threads as context. Do not reopen resolved Code Reviewer threads unless you find a higher-severity issue.
-- Post findings as PR review comments with severity, `file:line`, failure interleaving or reproduction, and the fix. Do **not** commit or push to the PR branch.
-- Verdict: `Request Changes` while any Blocker, Critical, or High finding is open. Otherwise record approval.
-- Approval comment: `Principal Developer: APPROVED @ <full head SHA>`.
+- As a read-only reviewer, return findings (with severity, `file:line`, failure interleaving or reproduction, and the fix) and the SHA-bound verdict to the parent `project-coordinator`, which posts them on the PR with `gh pr comment`. Do **not** commit or push to the PR branch, and never submit GitHub review approvals.
+- Verdict: `Request Changes` while any Blocker, Critical, or High finding is open. Otherwise return `Principal Developer: APPROVED @ <full head SHA>` for `project-coordinator` to post with `gh pr comment`.
 - Any push after an approval voids that approval. The Code Reviewer re-approves the delta first, then the principal re-approves the new SHA.
 
 ### Clean merge from `main` (approval carry-over)
 - When a PR branch is updated only by merging `main` (for example via the GitHub "Update branch" button) with no merge conflicts and no edits beyond the merge commit, existing tier 1 and tier 2 approvals carry over if:
   - Required CI checks (`backend`, `frontend`, and `security`) are green on the new head SHA.
-  - Both the Code Reviewer and the Principal Developer post a short carry-over comment naming the approved SHA, the new head SHA, and the verification that `git diff <approved-SHA> <new-head>` shows only changes from `main`.
+  - Both the Code Reviewer and the Principal Developer (when Tier 2 applies) return a short carry-over verdict naming the approved SHA, the new head SHA, and the verification that `git diff <approved-SHA> <new-head>` shows only changes from `main` to the parent `project-coordinator`, which posts each carry-over comment on the PR with `gh pr comment`.
 - Full tier 1 and tier 2 re-review is required if the PR's own changes differ from the approved diff, if any conflict is resolved, or if any file is edited beyond the merge commit.
 - The merge commit itself does not require a new author approval, but both carry-over comments must exist before a human merges.
 - Agents still never merge. The code owner merges.
@@ -88,7 +87,7 @@ Compare the result with the newest `Code Reviewer: APPROVED @` comment and, when
 Agents never merge.
 
 ### 8. Journal (every verdict and merge)
-Only `build-chronicler` writes `journal/<project>/build-log.md`. The author launches `build-chronicler` in the same turn for each event: PR opened, each `Request Changes` or `APPROVED @ <SHA>` verdict (including the reviewer's facts, since reviewers are read-only), and the merge.
+Only `build-chronicler` writes `journal/<project>/build-log.md`. Subagents (authors and read-only reviewers) return event facts for each event—PR opened, each `Request Changes` or `APPROVED @ <SHA>` verdict, and the merge—and the parent `project-coordinator` launches `build-chronicler` in the same turn.
 Facts use the UTC timestamp `YYYY-MM-DD HH:MM UTC`, plus stage, role, technique, artifacts (paths, PR numbers, SHAs, and GitHub comment URLs), and key decisions. Follow the Journal Duty section of `AGENTS.md`.
 
 ## Handoff Summary
