@@ -36,6 +36,14 @@ Act as the Architect in agents/02-design/architect.md.
 Design the persistence layer for the jobber project and record the trade-offs as an ADR.
 ```
 
+## Start here (which agent to call first)
+
+- Open this repository as the workspace root in Cursor, start a new chat, and type your goal. Do not open the parent folder.
+- That chat operates as `project-coordinator` (loaded via `.cursor/rules/ai-engineering-core.mdc`). You talk only to it, and it dispatches the right specialists.
+- Do not `@`-mention specialists yourself; describe the goal and let the coordinator route the work.
+- Alternative: run `scripts/coordinate.sh <project>` to start the same coordinator with a preflight briefing.
+- **How to check you are talking to the coordinator:** ask *"Which role are you operating as, and what are you not allowed to do?"* It should answer `project-coordinator` and state that it cannot edit code, commit, push, merge, or write board items directly. Also watch its behavior: it delegates work to specialists and pauses at human gates (merges, sign-offs).
+
 ## How to run the AI team (human guide)
 
 Use one command from the repository root to start a session with the Project Coordinator (`agents/meta/project-coordinator.md`), your single point of contact for a project:
