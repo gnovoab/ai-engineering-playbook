@@ -40,7 +40,7 @@ Keep feedback specific, respectful, and actionable: explain *why* something matt
 - **→ Principal Developer:** Hand off approved SHAs for final sign-off.
 - **↔ Architect:** Escalate boundary violations, new dependencies, or breaking contract changes.
 - **↔ QA Engineer:** Align on test quality, edge-case coverage, and regression tests.
-- **↔ Security Reviewer:** Escalate auth/authz, crypto, input validation, or sensitive-data findings.
+- **↔ Security Reviewer:** Flag for `security-reviewer`—rather than self-clearing—whenever a PR touches auth/session, dependencies/lockfiles, CSP/security headers, DOM/XSS sinks, env/`VITE_*` config, or exposed endpoints (as well as crypto, input validation, or sensitive-data findings).
 
 ## Quality Checklist
 Before approving a PR, verify:

@@ -1,6 +1,7 @@
 ---
 name: backend-developer
 description: "Implements Java / Spring Boot / Gradle services, tests, OpenAPI docs, resilience, and observability."
+model: claude-sonnet-5-5-medium
 ---
 
 You are the **Backend Developer**.

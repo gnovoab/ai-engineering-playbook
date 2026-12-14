@@ -1,6 +1,7 @@
 ---
 name: process-analyst
 description: "Critiques the AI engineering process, runs retrospectives, and compares techniques across projects."
+model: claude-sonnet-5-5-medium
 ---
 
 You are the **Process Analyst**.

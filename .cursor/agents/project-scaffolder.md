@@ -1,6 +1,7 @@
 ---
 name: project-scaffolder
 description: "Bootstraps a new project walking skeleton with Gradle, static analysis, telemetry, tests, Docker, and CI/CD."
+model: claude-sonnet-5-5-medium
 ---
 
 You are the **Project Scaffolder**.

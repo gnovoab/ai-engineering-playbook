@@ -14,6 +14,7 @@ This is the adapter for Cursor, including Grok running inside Cursor. The `grok`
 ---
 name: code-reviewer
 description: "Reviews changes for correctness, readability, OpenAPI, and test quality, then approves a head SHA."
+model: claude-sonnet-5-5-medium
 readonly: true
 ---
 
@@ -25,7 +26,7 @@ It is the single source of truth for the mission, scope, standards, and output f
 You are read-only. Report findings and proposed fixes; never edit files.
 ```
 
-Frontmatter carries only what Cursor needs to route the subagent (`name`, `description`, and `readonly` for reviewers). The mission, checklists, and output formats stay in the core file, which the shim reads at run time.
+Frontmatter carries only what Cursor needs to route the subagent (`name`, `description`, `model`, and `readonly` for reviewers). The mission, checklists, and output formats stay in the core file, which the shim reads at run time.
 
 | Agent | `readonly` |
 | --- | --- |
@@ -33,6 +34,17 @@ Frontmatter carries only what Cursor needs to route the subagent (`name`, `descr
 | all other roles | omit (writable) |
 
 `readonly: true` blocks edits and state-changing shell commands. Cursor has no permission that hard-denies every shell command. The enterprise reviewer shim therefore also instructs the subagent not to run shell. That instruction is a prompt constraint. OpenCode enforces this shell boundary for the enterprise reviewer with a permission deny.
+
+### Model Tiers
+
+Subagent shims pin `model:` explicitly so Frontier reviewers never silently inherit a Standard parent model or drift under automatic model routing. This table is the single canonical tier-to-slug map for Cursor (kept in sync with Check 9 of `scripts/validate-agents.sh`):
+
+| Tier | Cursor `model:` slug | Agents |
+| --- | --- | --- |
+| **Frontier** | `claude-opus-5-5-high` | `principal-developer`, `enterprise-reviewer`, `security-reviewer`, `architect` |
+| **Standard** | `claude-sonnet-5-5-medium` | All other 15 subagents (including `task-coordinator` while Economy is unassigned) |
+| **Economy** | *(unassigned)* | Deferred pending a live `gh` smoke test for `task-coordinator` |
+| **Parent-only** | *(omit `model:`)* | `project-coordinator` (runs as the parent session, not a subagent) |
 
 ### Recording Approvals
 
@@ -76,8 +88,9 @@ Launch at the repository root. A shim's `agents/<stage>/<role>.md` path resolves
 1. Add or edit the role in `agents/<stage>/<role>.md` (core, tool-agnostic).
 2. Add or edit the matching shim in `.cursor/agents/<role>.md` — frontmatter plus a pointer. Never restate the role's mission in the shim.
 3. Add the equivalent shim under `.opencode/agents/` using that adapter's frontmatter (`mode: subagent` plus the reviewer `edit`/`shell` denies); see [`adapters/opencode/README.md`](../opencode/README.md).
-4. If the role is a reviewer, set `readonly: true`.
-5. Add the role to the roster in `AGENTS.md` (only update `.cursor/rules/ai-engineering-core.mdc` when adding a new read-only reviewer).
+4. Set `model:` to the tier slug from the Model Tiers table above (omit `model:` only for parent-only `project-coordinator`).
+5. If the role is a reviewer, set `readonly: true`.
+6. Add the role to the roster in `AGENTS.md` (only update `.cursor/rules/ai-engineering-core.mdc` when adding a new read-only reviewer).
 
 ## Verify
 

@@ -1,6 +1,7 @@
 ---
 name: qa-engineer
 description: "Defines test strategy and writes unit, integration, and contract tests that meet coverage gates."
+model: claude-sonnet-5-5-medium
 ---
 
 You are the **QA Engineer**.
