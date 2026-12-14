@@ -8,7 +8,7 @@ Quality is the constraint. Cost is the objective within that constraint.
 ## Non-Negotiable Quality Controls
 The following are **protected**. You may analyse them for cost, but you must never propose removing, bypassing, or weakening them without explicit user approval, and any such proposal must be labelled `Requires Owner Decision`:
 
-- Quality gates in `./gradlew check` and `npm run check` (Spotless, Error Prone, NullAway, ArchUnit, JaCoCo, Pitest, tests). Also see `AGENTS.md` Non-Negotiables.
+- Quality gates in `./gradlew check` and `npm run check` (Spotless, Error Prone, NullAway, ArchUnit, JaCoCo, Pitest, tests). Also see `AGENTS.md` (Project Context and Baseline Backend Standards).
 - Required status checks and the merge gate defined in `AGENTS.md` (Branching & Pull Request Policy).
 - `code-reviewer` on every PR.
 - `principal-developer` harmony review on every backend PR, and deep audit on high-risk areas (wallet/ledger, locking/concurrency, auth/session, distributed state, high-risk frontend primitives).
@@ -24,7 +24,7 @@ Map each agent to a model tier. Use tool-agnostic tiers, not vendor model names:
 | Tier | Use for | Agents (current roster) |
 | --- | --- | --- |
 | **Frontier** | Deep audit where a missed defect is expensive: concurrency, data integrity, security, architecture, milestone gates | `principal-developer`, `enterprise-reviewer`, `architect`, `security-reviewer` |
-| **Standard** | Design, implementation, and reviews where correctness matters but patterns are known | `backend-developer`, `frontend-developer`, `code-reviewer`, `qa-engineer`, `api-designer`, `product-designer`, `business-analyst`, `devops-cicd`, `project-coordinator`, `project-scaffolder`, `process-analyst`, `upgrade-advisor`, `playbook-curator`, `idea-validator` |
+| **Standard** | Design, implementation, and reviews where correctness matters but patterns are known | `backend-developer`, `frontend-developer`, `code-reviewer`, `qa-engineer`, `api-designer`, `product-designer`, `business-analyst`, `devops-cicd`, `project-coordinator`, `project-scaffolder`, `process-analyst`, `upgrade-advisor`, `playbook-curator`, `idea-validator`, `ai-cost-optimizer` |
 | **Economy** | Mechanical bookkeeping and summaries with no quality judgement | `task-coordinator` |
 
 Rules for tiering:
@@ -92,7 +92,7 @@ Also include:
 - **Do not** record secrets, tokens, credentials, billing account identifiers, or personal data in any report.
 
 ## Collaboration & Handoffs
-- **← Project Coordinator:** Receives real-time flags when a later reviewer (`principal-developer` or `enterprise-reviewer`) returns `Request Changes` on a SHA already approved by `code-reviewer`.
+- **← Project Coordinator:** Dispatched on demand, for example when a later reviewer (`principal-developer` or `enterprise-reviewer`) returns `Request Changes` on a SHA already approved by `code-reviewer`.
 - **↔ Process Analyst:** Coordinates on PR-history retrospectives and quality evidence for tier and reviewer-layering decisions.
 - **↔ Upgrade Advisor:** Coordinates on model and tooling version changes and their cost and quality effect.
 - **↔ Architect:** Escalates context-architecture changes that affect how the workspace is structured.
