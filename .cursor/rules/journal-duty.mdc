@@ -5,26 +5,11 @@ alwaysApply: true
 
 # Journal Duty (temporary, until 2027-01-11)
 
-This rule applies until 2027-01-11. After that date, the code owner reviews it and either removes it or renews it.
+Follow the canonical Journal Duty policy, trigger events, and required fact fields in `AGENTS.md`.
 
-## When to report
-Report an event when it happens:
-- A PR is opened.
-- A review verdict is posted (Code Reviewer or Principal Developer), including `Request Changes`.
-- A PR is merged.
-- A CI failure is root-caused, or a CI fix lands on `main`.
-- A workflow, agent, or rule file in the workspace changes how a project is built.
-
-Do not report every commit. Skip intermediate pushes that do not change a verdict.
-
-## How to report
-- Only `build-chronicler` writes `journal/<project>/build-log.md`.
-- Subagents (including read-only reviewers: Code Reviewer, Principal Developer, Security Reviewer, Enterprise Reviewer) cannot nest subagent calls and do not write the journal. They return the event facts to the parent `project-coordinator`.
-- The parent `project-coordinator` launches `build-chronicler` with the Task tool in the same turn using those facts. Do not wait to be asked, and do not rely on `task-coordinator` to do it.
-- Facts to send: date in UTC with time (`YYYY-MM-DD HH:MM UTC`), stage, role, technique, artifacts (paths, PR numbers, SHAs, GitHub comment URLs), and key decisions or catches.
-- `build-chronicler` appends exactly one row per event using the existing table format, continuing the row numbers. No grading; leave evaluation to the Process Analyst.
-- Never send secrets, tokens, credentials, or personal data.
-- If the project has no `build-log.md` yet, `build-chronicler` creates it with the same header as the existing project logs.
-
-## Scope
-This rule covers the Build Chronicler's log format. It does not change who owns application code or specs.
+## Cursor Adapter Detail
+- Subagents (including read-only reviewers) cannot nest subagent calls and do not write the journal; they return event facts to the parent `project-coordinator`.
+- The parent `project-coordinator` launches `build-chronicler` with the **Task** tool in the same turn using those facts. Do not wait to be asked, and do not rely on `task-coordinator` to do it.
+- Skip intermediate commits or pushes that do not change a verdict. No grading; leave evaluation to `process-analyst`.
+- If a project has no `build-log.md` yet, `build-chronicler` creates it with the same header as existing project logs.
+- This rule covers the Build Chronicler's log format only and does not change who owns application code or specs.
