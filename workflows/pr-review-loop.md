@@ -84,6 +84,8 @@ gh pr view <number> --json headRefOid --jq .headRefOid
 ```
 Compare the result with the newest `Code Reviewer: APPROVED @` comment and, when Tier 2 applies, the newest `Principal Developer: APPROVED @` comment. If a required approval names an older SHA, the merge is blocked until the reviewer approves the current head. You can also run `scripts/check-pr-approvals.sh` (advisory by default; pass `--strict` to exit non-zero on stale or missing approvals) to inspect open PRs at once.
 
+See [docs/pr-merge-checklist.md](../docs/pr-merge-checklist.md) for the operational merge checklist.
+
 Agents never merge.
 
 ### 8. Journal (every verdict and merge)
