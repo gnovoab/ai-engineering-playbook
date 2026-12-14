@@ -1,0 +1,12 @@
+# Generated dependencies and build output (rebuildable, never needed for review)
+**/node_modules/
+**/build/classes/
+**/build/libs/
+**/build/tmp/
+**/build/resources/
+**/build/spotless*/
+**/build/pitClasspath/
+**/.gradle/
+**/dist/
+**/.vite/
+**/*.tsbuildinfo
