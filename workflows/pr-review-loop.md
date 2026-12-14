@@ -1,21 +1,30 @@
 # Two-Tier PR Review Loop
 
 ## Purpose
-Review every backend pull request—and any frontend pull request touching high-risk primitives (auth/session refresh, idempotency, self-exclusion, canvas bridge)—in two tiers, each with a clear job, and merge only when both approve the same commit (routine frontend PRs require only Tier-1 Code Reviewer approval):
+Review every pull request with a Code Reviewer. Add a Principal Developer sign-off only for PRs that touch a high-risk path (listed under Trigger). The owner merges only when every required review for the same head SHA is in place:
 1. **Code Reviewer** (first tier): correctness, spec conformance, tests, OpenAPI, readability, and quality gates.
 2. **Principal Developer** (final sign-off, when Tier 2 applies): harmony and consistency with the codebase, plus a deep concurrency, transaction, and security audit on high-risk areas.
 
 Authors apply every change. Read-only reviewers return findings and SHA-bound verdicts to the parent `project-coordinator` to post via `gh pr comment`; reviewers never commit to the PR branch and never submit GitHub review approvals.
 
 ## Trigger
-- Every backend PR (code owner decision, 2026-12-11).
-- Frontend PRs touching high-risk primitives (auth/session refresh, client-side idempotency, self-exclusion, or the React-to-canvas bridge) follow both tiers.
-- Routine frontend-only UI/styling, docs, pure CI, and formatting-only changes follow the Code Reviewer step only.
+- Every PR gets Tier 1 (Code Reviewer).
+- Tier 2 (Principal Developer) applies only when the PR touches a high-risk path:
+  - Auth, session, and refresh-token flows.
+  - Wallet and ledger code.
+  - Locking, concurrency, and transaction boundaries.
+  - Self-exclusion, compliance, and registration.
+  - Flyway migrations, JPA entities and repositories, and datasource config.
+  - Security configuration, OIDC and secrets config, and dependency changes.
+  - CI workflows and Dockerfiles.
+  - Frontend auth/session refresh, client-side idempotency, self-exclusion, and the React-to-canvas bridge.
+- Routine backend slices, routine frontend UI, docs, and formatting-only changes follow the Code Reviewer step only.
+- The Code Reviewer can escalate `[harmony]` drift to Tier 2 even when no path above matches.
 
 ## Participants
 - **Developer (Backend or Frontend author):** Owns the slice branch and PR, applies every comment, re-runs the stack gate, and replies on each thread. Follows `workflows/slice-delivery.md`.
-- **Code Reviewer (tier 1):** Reviews every backend and frontend PR first. Approves when no Blocker is open.
-- **Principal Developer (tier 2):** Final sign-off after the Code Reviewer approves on every backend PR (harmony review on all; deep audit on high-risk areas) and on frontend PRs touching high-risk primitives.
+- **Code Reviewer (tier 1):** Reviews every PR first. Approves when no Blocker is open.
+- **Principal Developer (tier 2):** Final sign-off after the Code Reviewer approves, only for PRs touching a high-risk path (see Trigger).
 - **DevOps / CI-CD:** Owns the `check` status check on the PR head.
 - **Code owner (human):** Performs the merge.
 
@@ -55,7 +64,7 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 
 ### 5. Code Reviewer approval (bound to a SHA)
 - As a read-only reviewer, return the exact SHA-bound verdict (`Code Reviewer: APPROVED @ <full head SHA>`) to the parent `project-coordinator`, which posts it on the PR with `gh pr comment`. Reviewers never submit GitHub review approvals.
-- When Tier 2 applies (every backend PR, plus frontend PRs touching high-risk primitives: auth/session refresh, idempotency, self-exclusion, canvas bridge), hand off through `project-coordinator` so it comments `Ready for Principal sign-off @ <full head SHA>` and dispatches the Principal Developer. Routine frontend PRs do not require Tier 2 and are ready for human merge once CI and Tier 1 are green.
+- When Tier 2 applies (a PR touching a high-risk path, see Trigger), hand off through `project-coordinator` so it comments `Ready for Principal sign-off @ <full head SHA>` and dispatches the Principal Developer. Other PRs are ready for human merge once CI and Tier 1 are green.
 
 ### 6. Tier 2: Principal sign-off
 - Review the whole PR diff against `main`, using the Code Reviewer's approved threads as context. Do not reopen resolved Code Reviewer threads unless you find a higher-severity issue.
@@ -66,24 +75,24 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 ### Clean merge from `main` (approval carry-over)
 - When a PR branch is updated only by merging `main` (for example via the GitHub "Update branch" button) with no merge conflicts and no edits beyond the merge commit, existing tier 1 and tier 2 approvals carry over if:
   - The required status checks for the repository (see `AGENTS.md`, Branching & Pull Request Policy) are green on the new head SHA.
-  - Both the Code Reviewer and the Principal Developer (when Tier 2 applies) return a short carry-over verdict naming the approved SHA, the new head SHA, and the verification that `git diff <approved-SHA> <new-head>` shows only changes from `main` to the parent `project-coordinator`, which posts each carry-over comment on the PR with `gh pr comment`.
+  - The merge is clean, with no conflicts and no edits beyond the merge commit. Check it with `git diff <approved-SHA> <new-head>`, which should show only changes that came from `main`.
+  - If `main`'s changes touch a Tier-2 path that the PR also touches, the Principal Developer does a quick delta check before the approval carries over.
 - Full tier 1 and tier 2 re-review is required if the PR's own changes differ from the approved diff, if any conflict is resolved, or if any file is edited beyond the merge commit.
-- The merge commit itself does not require a new author approval, but both carry-over comments must exist before a human merges.
+- The merge commit itself does not need a new review. The owner notes the carry-over in the PR description.
 - Agents still never merge. The code owner merges.
 
 ### 7. Merge (human only)
 Merge to `main` only when all of these hold for the same head SHA:
 - The required status checks for the repository (see `AGENTS.md`, Branching & Pull Request Policy) are all green.
 - `Code Reviewer: APPROVED @ <SHA>` exists.
-- `Principal Developer: APPROVED @ <SHA>` exists when Tier 2 applies (every backend PR, plus frontend PRs touching high-risk primitives: auth/session refresh, idempotency, self-exclusion, canvas bridge). Routine frontend PRs need only Tier-1 Code Reviewer approval.
+- `Principal Developer: APPROVED @ <SHA>` exists when Tier 2 applies (a PR touching a high-risk path). Other PRs need only the Tier-1 Code Reviewer approval.
 - No open Blocker, Critical, or High thread from either reviewer.
 
 Before the human merges, check that the head SHA matches the approvals:
 ```
 gh pr view <number> --json headRefOid --jq .headRefOid
 ```
-Compare the result with the newest `Code Reviewer: APPROVED @` comment and, when Tier 2 applies, the newest `Principal Developer: APPROVED @` comment. If a required approval names an older SHA, the merge is blocked until the reviewer approves the current head. You can also run `scripts/check-pr-approvals.sh` (advisory by default; pass `--strict` to exit non-zero on stale or missing approvals) to inspect open PRs at once.
-
+Compare the result with the newest `Code Reviewer: APPROVED @` comment and, when Tier 2 applies, the newest `Principal Developer: APPROVED @` comment. If a required approval names an older SHA, the merge is blocked until the reviewer approves the current head.
 See [docs/pr-merge-checklist.md](../docs/pr-merge-checklist.md) for the operational merge checklist.
 Agents never merge.
 
@@ -92,9 +101,9 @@ Agents never merge.
 | --- | --- | --- |
 | Developer (Backend/Frontend) | Code Reviewer | PR with commit list, pattern reference, and stack gate result |
 | Code Reviewer | Developer (Backend/Frontend) | Findings (Blocker, Suggestion, Nit) and `APPROVED @ <SHA>` |
-| Developer (Backend/Frontend) | Principal Developer | `Ready for Principal sign-off @ <SHA>` (all backend PRs; high-risk frontend primitives) |
+| Developer (Backend/Frontend) | Principal Developer | `Ready for Principal sign-off @ <SHA>` (PRs touching a high-risk path) |
 | Principal Developer | Developer (Backend/Frontend) | Harmony and deep-audit findings, then `APPROVED @ <SHA>` |
 | Code owner | `main` | Merge commit |
 
 ## Exit Criteria
-- The merged head SHA has a green stack gate (`./gradlew check` or `npm run check`), a Code Reviewer approval, a Principal Developer approval when Tier 2 applies (every backend PR and high-risk frontend PRs), and zero open Blocker, Critical, or High threads.
+- The merged head SHA has a green stack gate (`./gradlew check` or `npm run check`), a Code Reviewer approval, a Principal Developer approval when Tier 2 applies (a PR touching a high-risk path), and zero open Blocker, Critical, or High threads.
