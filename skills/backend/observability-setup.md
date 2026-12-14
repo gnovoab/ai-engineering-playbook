@@ -23,8 +23,8 @@ Make every service observable through structured logs, metrics, and distributed 
 - **Cardinality:** Never use unbounded values (user IDs, UUIDs, raw URLs) as metric tags. Use route templates instead.
 
 ## Steps
-1. **Configure structured logging.** Enable JSON output and include trace and span IDs in the MDC.
-2. **Add a correlation filter** that reads or generates `X-Correlation-Id` and places it in the MDC and response headers.
+1. **Configure structured logging.** Use Spring Boot's built-in structured logging (`logging.structured.format.console` / `.file` set to `ecs`). Do not add `logstash-logback-encoder` or a custom `logback-spring.xml`. MDC entries and SLF4J `addKeyValue(...)` pairs become JSON fields, so use `addKeyValue` for per-event context instead of string concatenation. Trace and span IDs come from Micrometer Tracing. Cap stack traces with `logging.structured.json.stacktrace.*` (verify the key names in the Spring Boot reference for the version in use).
+2. **Add a correlation filter** that reads or generates `X-Correlation-Id` and places it in the MDC and response headers. In a `finally`, remove only the MDC keys the filter added. Avoid `MDC.clear()`, which can also drop `traceId` and `spanId`.
 3. **Enable Micrometer metrics** and expose only the required Actuator endpoints. Keep `/actuator/prometheus` restricted.
 4. **Add business metrics** with clear names, units in the name where relevant (e.g., `.duration.seconds`), and bounded tags.
 5. **Enable tracing** through Micrometer Tracing and the OpenTelemetry exporter. Configure sampling per environment.
