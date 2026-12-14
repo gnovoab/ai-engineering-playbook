@@ -77,7 +77,7 @@ Launch at the repository root. A shim's `agents/<stage>/<role>.md` path resolves
 2. Add or edit the matching shim in `.cursor/agents/<role>.md` — frontmatter plus a pointer. Never restate the role's mission in the shim.
 3. Add the equivalent shim under `.opencode/agents/` using that adapter's frontmatter (`mode: subagent` plus the reviewer `edit`/`shell` denies); see [`adapters/opencode/README.md`](../opencode/README.md).
 4. If the role is a reviewer, set `readonly: true`.
-5. Add the name to `.cursor/rules/ai-engineering-core.mdc`.
+5. Add the role to the roster in `AGENTS.md` (only update `.cursor/rules/ai-engineering-core.mdc` when adding a new read-only reviewer).
 
 ## Verify
 

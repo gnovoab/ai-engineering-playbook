@@ -93,7 +93,7 @@ extract_backtick_paths() {
         sub(/#.*$/, "", raw)
         if (raw == "") continue
         # Must contain a slash and a file extension (e.g. dir/file.md, ../../AGENTS.md)
-        if (raw ~ /\// && raw ~ /\.[A-Za-z0-9]{1,10}$/) {
+        if (raw ~ /\// && raw ~ /\.[A-Za-z0-9]+$/) {
           print raw
         }
       }
@@ -125,7 +125,6 @@ validate_project() {
   fi
 
   # 1. Verify AGENTS.md links to the workspace root AGENTS.md by relative path.
-  local errors_before=$ERRORS
   local found_root_link=0
   local ref resolved
 
@@ -151,7 +150,7 @@ validate_project() {
   fi
 
   # 2. Verify every relative file path in markdown links exists on disk.
-  errors_before=$ERRORS
+  local errors_before=$ERRORS
   while IFS= read -r ref; do
     [[ -z "$ref" ]] && continue
     if [[ ! -e "$project_real/$ref" ]]; then

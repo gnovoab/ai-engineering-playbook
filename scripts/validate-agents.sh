@@ -3,6 +3,7 @@
 #   - agents/*/*.md (canonical tool-agnostic roles)
 #   - .cursor/agents/*.md (Cursor shims)
 #   - .opencode/agents/*.md (OpenCode shims)
+#   - adapters/claude/CLAUDE.md (Claude adapter)
 #   - AGENTS.md (canonical roster)
 #
 # Zero external dependencies beyond bash (3.2+) and standard POSIX utilities so it
@@ -323,6 +324,20 @@ else
 fi
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
   pass "Roster parity verified in AGENTS.md"
+fi
+
+# ------------------------------------------------------------------------------
+# 8. Claude adapter (adapters/claude/CLAUDE.md) exists and references AGENTS.md
+# ------------------------------------------------------------------------------
+ERRORS_BEFORE=$ERRORS
+claude_adapter="adapters/claude/CLAUDE.md"
+if [[ ! -f "$claude_adapter" ]]; then
+  fail "Missing required Claude adapter file: $claude_adapter"
+elif ! grep -Fq "AGENTS.md" "$claude_adapter"; then
+  fail "$claude_adapter must reference AGENTS.md"
+fi
+if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
+  pass "Claude adapter verified ($claude_adapter references AGENTS.md)"
 fi
 
 if [[ "$ERRORS" -gt 0 ]]; then
