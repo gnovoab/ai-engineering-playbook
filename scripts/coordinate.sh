@@ -125,6 +125,8 @@ if git -C "$TARGET_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
 {{end}}{{end}}'
   )" || PR_OUTPUT="  (unable to query open PRs for $TARGET_DIR)"
   printf '%s\n' "$PR_OUTPUT"
+  echo "==> Approval freshness (read-only, advisory):"
+  (cd "$TARGET_DIR" && "$SCRIPT_DIR/check-pr-approvals.sh") || true
 else
   echo "  (no git repository with an 'origin' remote found in $TARGET_DIR)"
 fi
