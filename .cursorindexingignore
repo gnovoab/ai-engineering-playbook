@@ -1,0 +1,9 @@
+# Out of the index, still readable on request (gate evidence and lockfiles)
+**/build/reports/
+**/build/test-results/
+**/build/jacoco/
+**/build/generated/
+**/coverage/
+**/package-lock.json
+**/gradle.lockfile
+**/settings-gradle.lockfile
