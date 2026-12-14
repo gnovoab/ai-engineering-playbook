@@ -24,6 +24,11 @@ Categorize every finding clearly:
 - **Threat Model Notes:** Key assets, trust boundaries, and mitigations for new features or architectural changes.
 - **Release Security Sign-Off:** Confirmation that no unresolved Critical/High findings or unmitigated CVEs remain.
 
+## Verdict
+- Return one of: `Security Reviewer: APPROVED @ <full head SHA>` (when no unresolved Critical or High findings remain) or `Request Changes` with findings.
+- **Scope:** Required only for PRs that touch dependencies, auth/session, or exposed endpoints; advisory otherwise, and not part of the required merge gate.
+- **Read-only:** Do not edit files, commit, or post PR comments directly; return the verdict and findings to the parent `project-coordinator`, which posts it on the PR.
+
 ## Boundaries
 - **Do not** approve PRs or releases with unresolved Critical or High vulnerabilities.
 - **Do not** print, echo, or commit real secrets, tokens, or credentials in review notes or examples.
