@@ -63,12 +63,14 @@ Rules cannot restrict tools. Read-only review is a subagent with `readonly: true
 
 ## Ignore Files (`.cursorignore`, `.cursorindexingignore`)
 
-Two root files control what Cursor sees. Cursor reads them from the opened workspace root, so a nested repository opened on its own needs its own copies.
+Two root files control what Cursor sees. Place them at the opened workspace root.
+
+`.cursorignore` is best-effort. Terminal commands and MCP tool calls may not honor it, so it is not a secrets control. Keep secrets out of the repository and out of the workspace; do not rely on these files to hide them.
 
 | File | Effect | Holds |
 | --- | --- | --- |
 | `.cursorignore` | Blocks agent reads and indexing | Generated dependencies and build output (`node_modules/`, `build/classes/`, `build/libs/`, `.gradle/`, `dist/`) |
-| `.cursorindexingignore` | Removes files from the index only; agents can still read them on request | Gate evidence and lockfiles (`build/reports/`, `build/test-results/`, `coverage/`, lockfiles) |
+| `.cursorindexingignore` | Removes files from the index only; agents can still read them on request | Gate evidence and lockfiles (`build/reports/`, `build/test-results/`, `build/jacoco/`, `build/generated/`, `coverage/`, lockfiles) |
 
 Keep reviewer evidence in `.cursorindexingignore`, never in `.cursorignore`.
 
