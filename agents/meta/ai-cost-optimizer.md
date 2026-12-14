@@ -52,8 +52,8 @@ Context is the largest and most repeated cost. Check for:
 
 ### 4. Workspace Layout (monorepo versus project root)
 Projects sit under `projects/<project>/`, and the framework sits at the repository root. Folders on disk cost nothing until something reads them. Broad search or indexing at the monorepo root is where cost leaks in. Recommend:
-- Open `projects/<project>/` as the workspace root for feature work.
-- Open the framework root only when editing `agents/`, `skills/`, `workflows/`, `AGENTS.md`, or adapters.
+- For tools whose adapter shims resolve relative to the framework root, keep the workspace opened at the framework root (`gnovoa-ai-space`) and isolate *sessions* per project rather than opening `projects/<project>/` as the workspace root.
+- For tools without root-relative shims, open `projects/<project>/` as the workspace root for feature work and open the framework root only when editing `agents/`, `skills/`, `workflows/`, `AGENTS.md`, or adapters.
 - Keep ignore rules in place for build output, dependency folders, and inactive projects when the framework root is open.
 - If the number of active projects grows and the root must stay open, propose one ignore file per project scope rather than deleting projects.
 
