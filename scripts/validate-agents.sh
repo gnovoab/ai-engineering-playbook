@@ -3,7 +3,7 @@
 #   - agents/*/*.md (canonical tool-agnostic roles)
 #   - .cursor/agents/*.md (Cursor shims)
 #   - .opencode/agents/*.md (OpenCode shims)
-#   - AGENTS.md and .cursor/rules/ai-engineering-core.mdc (rosters)
+#   - AGENTS.md (canonical roster)
 #
 # Zero external dependencies beyond bash (3.2+) and standard POSIX utilities so it
 # runs identically on macOS and ubuntu-latest.
@@ -301,14 +301,13 @@ if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 7. Roster parity in AGENTS.md and .cursor/rules/ai-engineering-core.mdc
+# 7. Roster parity in AGENTS.md
 # ------------------------------------------------------------------------------
 ERRORS_BEFORE=$ERRORS
-for roster_file in "AGENTS.md" ".cursor/rules/ai-engineering-core.mdc"; do
-  if [[ ! -f "$roster_file" ]]; then
-    fail "Missing required roster file: $roster_file"
-    continue
-  fi
+roster_file="AGENTS.md"
+if [[ ! -f "$roster_file" ]]; then
+  fail "Missing required roster file: $roster_file"
+else
   while IFS=$'\t' read -r _role canonical_path; do
     if ! grep -Fq "$canonical_path" "$roster_file"; then
       fail "$roster_file is missing canonical agent path: $canonical_path"
@@ -321,9 +320,9 @@ for roster_file in "AGENTS.md" ".cursor/rules/ai-engineering-core.mdc"; do
       fail "$roster_file references non-existent agent path: $ref"
     fi
   done < <(grep -Eo 'agents/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+\.md' "$roster_file" | sort -u || true)
-done
+fi
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
-  pass "Roster parity verified in AGENTS.md and .cursor/rules/ai-engineering-core.mdc"
+  pass "Roster parity verified in AGENTS.md"
 fi
 
 if [[ "$ERRORS" -gt 0 ]]; then
