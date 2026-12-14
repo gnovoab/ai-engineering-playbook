@@ -15,7 +15,7 @@ Short operational checklist to avoid merge churn, stale approvals, and branch co
 
 ## Approval freshness
 
-- Approvals are SHA-bound. Before asking the code owner to merge, run [scripts/check-pr-approvals.sh](../scripts/check-pr-approvals.sh) (`scripts/check-pr-approvals.sh <PR>`, advisory) and confirm the Code Reviewer approval—and Principal Developer approval when Tier 2 applies—names the exact head SHA.
+- Approvals are SHA-bound. Before asking the code owner to merge, get the head SHA with `gh pr view <PR> --json headRefOid --jq .headRefOid` and confirm the newest `Code Reviewer: APPROVED @` comment—and the newest `Principal Developer: APPROVED @` comment when Tier 2 applies—names that exact SHA.
 - If the branch was updated from `main`, follow the clean-merge carry-over rule in [workflows/pr-review-loop.md](../workflows/pr-review-loop.md): obtain a carry-over comment for the new head SHA before merging.
 
 ## After each merge

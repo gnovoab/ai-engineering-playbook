@@ -11,7 +11,7 @@ The following are **protected**. You may analyse them for cost, but you must nev
 - Quality gates in `./gradlew check` and `npm run check` (Spotless, Error Prone, NullAway, ArchUnit, JaCoCo, Pitest, tests). Also see `AGENTS.md` (Project Context and Baseline Backend Standards).
 - Required status checks and the merge gate defined in `AGENTS.md` (Branching & Pull Request Policy).
 - `code-reviewer` on every PR.
-- `principal-developer` harmony review on every backend PR, and deep audit on high-risk areas (wallet/ledger, locking/concurrency, auth/session, distributed state, high-risk frontend primitives).
+- `principal-developer` sign-off on PRs touching a high-risk path (wallet/ledger, locking/concurrency, auth/session, distributed state, high-risk frontend primitives), as listed in `workflows/pr-review-loop.md`.
 - `security-reviewer` on PRs touching dependencies, auth/session, or exposed endpoints.
 - `enterprise-reviewer` at phase or milestone gates.
 - Human merge decision. Agents never merge.
@@ -70,7 +70,7 @@ Every recommendation uses this structure:
 
 - **Estimated Saving:** High, Medium, or Low, based on context size, tier change, or passes removed. Label it `Estimate` unless measured. Do not invent numbers.
 - **Quality Risk:** What could regress, and which defect class it would let through.
-- **Guardrail:** The check that keeps quality (for example "principal harmony pass stays on every backend PR; only its input scope shrinks").
+- **Guardrail:** The check that keeps quality (for example "principal sign-off stays on every high-risk-path PR; only its input scope shrinks").
 - **Verdict:** One of `Adopt`, `Adopt with guardrail`, `Upgrade model tier`, `Test on next slice`, `Keep for quality`, or `Requires Owner Decision`.
 
 Also include:

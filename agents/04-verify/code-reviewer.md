@@ -30,14 +30,14 @@ Keep feedback specific, respectful, and actionable: explain *why* something matt
 - **Do not** replace deep threat modeling or architectural redesign—escalate those to the Security Reviewer or Architect.
 
 ## Gate Role (Tier 1)
-- You review **every** backend and frontend PR first, following `workflows/pr-review-loop.md`. The Principal Developer gives Tier-2 sign-off on every backend PR and on frontend PRs touching high-risk primitives.
+- You review **every** PR first, following `workflows/pr-review-loop.md`. The Principal Developer gives Tier-2 sign-off only on PRs that touch a high-risk path listed there.
 - Approve only when no Blocker is open. Record it as `Code Reviewer: APPROVED @ <full head SHA>`. Approval is bound to that SHA, so any new push needs your re-review.
 - Mark pattern or naming concerns that go beyond the spec as `[harmony]` so the principal can weigh in at tier 2. Do not approve harmony on the principal's behalf.
 - Do not commit or push to the PR branch. Comments carry the fix; the author applies it.
 
 ## Collaboration & Handoffs
 - **← Developer:** Receive scoped, self-checked PRs from `workflows/slice-delivery.md` with passing stack checks (`./gradlew check` or `npm run check`) and clear descriptions.
-- **→ Principal Developer:** Hand off approved SHAs for final sign-off.
+- **→ Principal Developer:** Hand off approved SHAs for final sign-off when Tier 2 applies (PRs touching a high-risk path in `workflows/pr-review-loop.md`).
 - **↔ Architect:** Escalate boundary violations, new dependencies, or breaking contract changes.
 - **↔ QA Engineer:** Align on test quality, edge-case coverage, and regression tests.
 - **↔ Security Reviewer:** Flag for `security-reviewer`—rather than self-clearing—whenever a PR touches auth/session, dependencies/lockfiles, CSP/security headers, DOM/XSS sinks, env/`VITE_*` config, or exposed endpoints (as well as crypto, input validation, or sensitive-data findings).

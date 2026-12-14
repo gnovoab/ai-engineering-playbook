@@ -60,7 +60,7 @@ A new feature request, user story, or business initiative.
 - Security Reviewer reviews auth, input validation, secrets, and telemetry for security-sensitive changes.
 - Author addresses all Blockers and Critical or High security findings before merge.
 - Backend and frontend slices follow `workflows/slice-delivery.md` and `workflows/pr-review-loop.md`. Every PR goes to the Code Reviewer first. A PR touching a high-risk path (listed in `workflows/pr-review-loop.md`) then goes to the Principal Developer for final sign-off on the exact head SHA.
-- **Gate:** Approved by Code Reviewer. Principal approval recorded for the same head SHA (all backend PRs and high-risk frontend primitives). No open Critical or High security findings.
+- **Gate:** Approved by Code Reviewer. Principal approval recorded for the same head SHA when Tier 2 applies (PRs touching a high-risk path in `workflows/pr-review-loop.md`). No open Critical or High security findings.
 
 ### 6. Verification (QA Engineer)
 - Run the full suite and confirm acceptance criteria are met.

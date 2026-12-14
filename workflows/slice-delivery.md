@@ -16,7 +16,7 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 ### Stack Gates
 | Stack | Local & PR Gate | Production Diff Path Exclusion | Tier-2 Principal Sign-Off |
 | --- | --- | --- | --- |
-| Backend (Java / Spring Boot / Gradle) | `./gradlew check` | `src/test/` | Every PR |
+| Backend (Java / Spring Boot / Gradle) | `./gradlew check` | `src/test/` | High-risk paths only (see `workflows/pr-review-loop.md`) |
 | Frontend (TypeScript / React) | `npm run check` | `**/*.test.*`, `**/*.spec.*`, `e2e/` | High-risk primitives only (auth/session refresh, idempotency, self-exclusion, canvas bridge) |
 
 ### Slices
