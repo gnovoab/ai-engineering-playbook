@@ -390,7 +390,8 @@ fi
 # 9. Model-Tier Parity across .cursor/agents/*.md shims
 # ------------------------------------------------------------------------------
 ERRORS_BEFORE=$ERRORS
-ALL_ALLOWED_MODELS="$FRONTIER_MODELS $STANDARD_MODELS $ECONOMY_MODELS"
+NON_FRONTIER_MODELS="${STANDARD_MODELS}${ECONOMY_MODELS:+ $ECONOMY_MODELS}"
+NON_FRONTIER_MODELS="${NON_FRONTIER_MODELS# }"
 while IFS= read -r role; do
   cursor_shim=".cursor/agents/${role}.md"
   [[ -f "$cursor_shim" ]] || continue
@@ -409,10 +410,12 @@ while IFS= read -r role; do
       fi
     fi
   else
-    if frontmatter_has_key "$cursor_shim" "model"; then
+    if ! frontmatter_has_key "$cursor_shim" "model"; then
+      fail "$cursor_shim must set 'model:' in frontmatter"
+    else
       model_val="$(frontmatter_get_value "$cursor_shim" "model")"
-      if ! in_word_list "$model_val" "$ALL_ALLOWED_MODELS"; then
-        fail "$cursor_shim sets unapproved model '$model_val' (allowed: $ALL_ALLOWED_MODELS)"
+      if ! in_word_list "$model_val" "$NON_FRONTIER_MODELS"; then
+        fail "$cursor_shim sets disallowed model '$model_val' for non-Frontier role (allowed: $NON_FRONTIER_MODELS)"
       fi
     fi
   fi
