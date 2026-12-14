@@ -77,6 +77,14 @@ All definitions in `AGENTS.md`, `agents/`, `skills/`, and `workflows/` are **too
 
 Tool-specific configurations (rules, hooks, MCP configs, prompt wrappers) live under `adapters/` and reference the core definitions rather than duplicating them. The exception is a path a tool discovers natively and cannot be pointed elsewhere (for example `.opencode/agents/`, `.cursor/agents/`, and `.cursor/rules/`): the adapter stays there as the only copy, and `adapters/` holds its documentation.
 
+### Context Resolution Order
+When files overlap, resolve authority in this order:
+1. `AGENTS.md` — canonical agent roster, skills/workflows index, and workspace policy.
+2. `agents/` — source of truth for each specialist role's mission, responsibilities, and boundaries.
+3. `skills/` and `workflows/` — source of truth for repeatable procedures and cross-role collaboration.
+4. `.cursor/rules/` — Cursor-specific adapter detail only; references `AGENTS.md` rather than duplicating it.
+5. `.cursor/agents/` and `.opencode/agents/` — thin tool shims that load the matching file in `agents/`.
+
 ## Adapters (`adapters/`)
 Thin bridges that point individual AI tools at the core definitions. See `adapters/README.md` for install steps.
 - `adapters/cursor/` — docs for the native subagent shims in `.cursor/agents/` and rules in `.cursor/rules/` (no install step)
