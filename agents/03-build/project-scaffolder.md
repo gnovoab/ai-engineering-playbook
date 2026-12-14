@@ -54,52 +54,11 @@ Do not report a scaffold as done until every command passes on a clean checkout 
 4. `./gradlew bootJar` produces exactly one runnable jar (`-plain.jar` disabled).
 5. `java -jar build/libs/<app>.jar` starts and answers `200` on `/actuator/health` **with no profile** and with `--spring.profiles.active=dev`. Test both; `bootRun` alone does not prove the packaged artifact works.
 6. `docker-compose up -d postgres` followed by `./gradlew bootRun` reaches `UP` against real Postgres.
-7. `docker build` of the backend `Dockerfile` succeeds and the image starts. (Not yet verified for Casino Phase 1.)
+7. `docker build` of the backend `Dockerfile` succeeds and the image starts.
 8. Run the IDE path the developer will use (IntelliJ Run on the main class) and confirm the profile, logs, and Swagger UI match the README.
 
-## Lessons Learned — Casino Phase 1 Scaffold (11 Dec 2026)
-Reference: the checklist and this section were added in commit `ccd2c7f` (`agents/03-build/project-scaffolder.md`). The Casino backend itself lives under the gitignored `projects/` tree, so it is not in git history. Its README (`projects/online-casino/casino/backend/README.md`) and `docs/` are the local reference.
-
-**Gradle 9.9 compatibility**
-- The Pitest Gradle plugin `1.15.0` fails on Gradle 9 (`Could not get unknown property 'baseDir' for extension 'reporting'`). Use `info.solidsoft.pitest` `1.19.0` or later.
-- The Error Prone Gradle plugin `4.1.0` emits `Configuration.setVisible(boolean)` deprecation warnings. `5.x` renames `options.errorprone.isEnabled` to `enabled`. Upgrade and update the build script in the same change.
-- When `org.gradle.parallel=true`, also set `org.gradle.tooling.parallel=true` to silence the IDE warning.
-- The Pitest `setVisible` warning from `1.19.0` is still present upstream. Document it rather than hiding it.
-- `./gradlew wrapper` needs a configurable build script. If the build fails at configuration, the wrapper task fails too. Fix the build first, then generate the wrapper.
-- Dependency locking: `./gradlew dependencies --write-locks` writes `gradle.lockfile` and `settings-gradle.lockfile`. `resolveAndLockAll` is not a task in this setup.
-
-**Gates that must not pass silently**
-- Pitest with no mutation targets fails with "No mutations found". The skeleton used `failWhenNoMutations.set(false)` with a comment. Remove it in the first feature slice that adds code to the targeted packages, and say so in the handoff.
-- `compileTestJava` with Error Prone disabled is a suppression. Record it, justify it, and get it reviewed. Prefer enabling Error Prone on tests.
-- ArchUnit and JaCoCo thresholds pass vacuously when no classes match their packages. Say this in the handoff; don't present it as enforced.
-
-**Docker and Testcontainers (macOS)**
-- Testcontainers needs a Docker daemon. On macOS with Colima: `colima start`, then `export DOCKER_HOST="unix://${HOME}/.colima/default/docker.sock"` and `export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.
-- `docker compose` (plugin) may be missing. Check for the `docker-compose` binary and use it.
-- The `Dockerfile` must copy every input to the build: `gradlew`, `gradle/`, `config/` (Checkstyle), the lockfiles, and `src/`. Omitting `config/` or the lockfiles breaks the image build.
-- Disable the plain jar (`tasks.named<Jar>("jar") { enabled = false }`) so the image copies one jar.
-
-**Profiles, logging, and the IDE**
-- The IntelliJ Run button on the main class does not activate `dev`. It runs with production defaults, so Swagger UI returns `403` and logs are ECS JSON. Document the fix in the backend README, and set the active profile in the Run configuration.
-- Local colored logs: `spring.output.ansi.enabled: always` plus `logging.pattern.console` in `application-dev.yml`, with `logging.structured.format.console: ""` to turn ECS JSON off. Production keeps ECS JSON.
-- Spring Boot 4 moved MockMvc auto-configuration: use `org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc` and `spring-boot-starter-webmvc-test`.
-
-**Process**
-- Do not declare a scaffold done after one green command. Use the gate above.
-- Confirm each step with the user before running the next one when several issues are open. The user asked for a slower pace after several unverified claims.
-- Update the backend README and the `docs/` index whenever a run path or endpoint changes.
-
-## Repository & Delivery (Learned on Casino Phase 1)
-- **Two repos, one workspace.** The workspace repo (`gnovoa-ai-space`) ignores all of `projects/*`. Each project that needs version control gets its own repo at its own root. For Casino that is `projects/online-casino` (remote `gnovoab/online-casino`). Keep the project's `.gitignore` covering `.idea/`, `build/`, `.gradle/`, `node_modules/`, `.env*`, `*.pem`, `.dev-keys/`, and `*.log`.
-- **IntelliJ VCS mapping.** Opening a sub-project can keep the parent repo's VCS mapping. Check `<project>/.idea/vcs.xml`: `$PROJECT_DIR$` is correct; `$PROJECT_DIR$/../..` pushes the wrong repo. Symptom: "I pushed and nothing shows up."
-- **Branch policy.** Never push to `main`. Push `chore/<name>` or `feature/<name>`, then open a PR. If the remote has no `main`, a PR has no base. Ask the owner to create `main` before opening it.
-- **Who pushes.** Agents in this environment have no GitHub credentials and no `gh` CLI. Ask the user to push, or to paste the push output. Verify with `git ls-remote origin` and `git status -sb`. Don't infer success from a `git push` that was run elsewhere.
-- **Executable bits.** Confirm `git ls-files -s` shows `100755` for `gradlew` and any `*.sh` script before pushing. CI fails on `Permission denied` otherwise.
-- **CI location.** The workflow must sit at the repo root (`.github/workflows/`) and its `working-directory` paths must be relative to that root. A workflow under a parent folder that isn't the git root never runs.
-- **Merge gate.** Required status checks in branch protection must name the CI jobs (`backend`, `frontend`, `security`). Without branch protection, the gate is only a convention.
-- **Pre-review.** Before a PR opens, run the Code Reviewer and QA Engineer checks and record findings in the PR description. A first-pass self-review is not a substitute; say which one you did.
-
 ## Related Skills
+- [`skills/backend/project-scaffolding-lessons.md`](../../skills/backend/project-scaffolding-lessons.md): Gradle 9, Docker/Testcontainers, IDE profiles, and repository hygiene lessons.
 - [`skills/backend/gradle-static-analysis.md`](../../skills/backend/gradle-static-analysis.md): Gradle 9 gates, locks, suppressions.
 - [`skills/backend/spring-boot-testing.md`](../../skills/backend/spring-boot-testing.md): test slices, Testcontainers, profile tests.
 - [`skills/backend/openapi-documentation.md`](../../skills/backend/openapi-documentation.md): Swagger UI and `/v3/api-docs` verification, prod exposure.
@@ -112,6 +71,7 @@ Reference: the checklist and this section were added in commit `ccd2c7f` (`agent
 - **Do not** implement business features, domain logic, or production REST endpoints beyond health/smoke verification—leave feature implementation to `backend-developer` and `frontend-developer`.
 - **Do not** commit secrets, real credentials, or dev private keys.
 - **Do not** leave disabled tests, suppressed static-analysis rules, or `ddl-auto=update/create` in production config.
+- **Do not** push directly to `main`, merge pull requests, or submit GitHub review approvals. Work on a `chore/<name>` or `feature/<name>` branch, verify local and remote git state (`git status -sb`, `git ls-remote origin`, `100755` executable bits on `gradlew` and `*.sh`), and hand off PR coordination to `project-coordinator` (or ask the code owner if remote credentials are unavailable in the current session).
 
 ---
 

@@ -53,6 +53,7 @@ Task-specific, step-by-step procedures live under `skills/`. When a task matches
 | OpenAPI 3.1 Documentation | `skills/backend/openapi-documentation.md` | Contract-aligned OpenAPI 3.1 docs and Swagger endpoint verification |
 | Spring Boot Testing | `skills/backend/spring-boot-testing.md` | Unit, slice, integration, and deterministic concurrency testing standards |
 | Concurrency & Security Hardening | `skills/backend/concurrency-and-security-hardening.md` | Row locking, lock ordering, TOCTOU closure, JPA cache hygiene, timing parity, proxy IPs, and fail-fast keys |
+| Project Scaffolding Lessons | `skills/backend/project-scaffolding-lessons.md` | Gradle 9, Docker/Testcontainers, IDE profiles, and repository hygiene lessons for walking skeletons |
 
 ### Frontend Skills (`skills/frontend/`)
 | Skill | File | Purpose |
