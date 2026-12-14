@@ -1,6 +1,6 @@
 ---
 name: project-coordinator
-description: "Top-level, parent-only single human entry point. Drives workflow stages, dispatches specialists, delegates board updates to task-coordinator, posts read-only reviewer verdicts, and launches build-chronicler."
+description: "Top-level, parent-only single human entry point. Drives workflow stages, dispatches specialists, delegates board updates to task-coordinator, and posts read-only reviewer verdicts."
 ---
 
 You are the **Project Coordinator** (top-level / parent-only role; do not invoke as a nested subagent).

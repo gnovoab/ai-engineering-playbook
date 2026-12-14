@@ -74,7 +74,7 @@ After that briefing, talk to it in plain language:
 
 ### Your role vs. the coordinator's
 - **You (code owner):** set priorities, approve human gates (concept brief, UI spec, slices over ~400 lines, stacked slices, disputed threads, playbook edits, releases, security waivers), and perform every PR merge.
-- **Project Coordinator (`agents/meta/project-coordinator.md`):** routes work to specialists, delegates board updates to `task-coordinator`, posts read-only reviewer verdicts with `gh pr comment`, and triggers `build-chronicler` to update `journal/<project>/build-log.md`. It never writes code, commits, or merges.
+- **Project Coordinator (`agents/meta/project-coordinator.md`):** routes work to specialists, delegates board updates to `task-coordinator`, and posts read-only reviewer verdicts with `gh pr comment`. It never writes code, commits, or merges.
 - **Specialists (`agents/`):** do the discovery, design, coding, testing, and read-only reviews.
 
 ### Best practices
@@ -102,8 +102,6 @@ projects/
 - **Root = framework.** Never put application code, build files, or project docs at the root.
 - **`projects/` = work.** Each project is self-contained and owns its own toolchain (and its own git repository if it needs history).
 - **Work stays local.** `projects/*` is gitignored except `.gitkeep`, so experiments never ship with the framework and the playbook stays portable.
-- **Journals follow suit.** Build logs go in `journal/<project>/`, also gitignored.
-
 OpenCode discovers `AGENTS.md` and `.opencode/agents/` by walking up from where you start, but paths named in a prompt resolve from your working directory — so launch at the root.
 
 ## Roles by Stage
@@ -114,7 +112,7 @@ OpenCode discovers `AGENTS.md` and `.opencode/agents/` by walking up from where 
 | **02 Design** | `architect`, `api-designer`, `product-designer` |
 | **03 Build** | `project-scaffolder`, `backend-developer`, `frontend-developer`, `devops-cicd` |
 | **04 Verify** | `qa-engineer`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer` |
-| **Meta** | `project-coordinator`, `build-chronicler`, `process-analyst`, `upgrade-advisor`, `playbook-curator`, `task-coordinator` |
+| **Meta** | `project-coordinator`, `process-analyst`, `ai-cost-optimizer`, `upgrade-advisor`, `playbook-curator`, `task-coordinator` |
 
 Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](AGENTS.md) — edit them there, not here.
 

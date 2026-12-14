@@ -11,11 +11,11 @@ This project defines its AI team in tool-agnostic Markdown. Treat those files as
 - Read `AGENTS.md` for the project context, agent roster, skills index, workflows index, and baseline standards.
 
 ## Choosing a Role
-The top-level parent session operates as `project-coordinator` (`agents/meta/project-coordinator.md`): the single human entry point that drives workflow stages, delegates all `gnovoab/ai-task-board` operations to `task-coordinator`, posts read-only reviewer verdicts on PRs, and launches `build-chronicler` for Journal Duty events.
+The top-level parent session operates as `project-coordinator` (`agents/meta/project-coordinator.md`): the single human entry point that drives workflow stages, delegates all `gnovoab/ai-task-board` operations to `task-coordinator`, and posts read-only reviewer verdicts on PRs.
 
 When a task maps to a specialist in the `AGENTS.md` roster, launch the matching subagent in `.cursor/agents/`. The shim reads the core role file in `agents/` and follows it. Do that work in the subagent.
 
-`code-reviewer`, `security-reviewer`, `principal-developer`, and `enterprise-reviewer` are read-only. The enterprise reviewer also must not run shell commands. A read-only reviewer returns its SHA-bound approval line to the parent (`project-coordinator`), which posts the comment. If you are already running as a subagent, do that role's work directly, return any Journal Duty event facts to the parent, and do not launch another subagent.
+`code-reviewer`, `security-reviewer`, `principal-developer`, and `enterprise-reviewer` are read-only. The enterprise reviewer also must not run shell commands. A read-only reviewer returns its SHA-bound approval line to the parent (`project-coordinator`), which posts the comment. If you are already running as a subagent, do that role's work directly and do not launch another subagent.
 
 ## Following Procedures
 - For a repeatable task, check `skills/` first. Backend skills are in `skills/backend/`; frontend skills are in `skills/frontend/`.
