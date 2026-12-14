@@ -21,7 +21,7 @@ READONLY_REVIEWERS="code-reviewer security-reviewer principal-developer enterpri
 FRONTIER_ROLES="principal-developer enterprise-reviewer security-reviewer architect"
 FRONTIER_MODELS="claude-opus-5-5-high"
 STANDARD_MODELS="claude-sonnet-5-5-medium"
-ECONOMY_MODELS=""
+ECONOMY_MODELS="grok-4.7-low-fast"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
