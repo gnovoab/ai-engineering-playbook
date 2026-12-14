@@ -48,7 +48,7 @@ The 20 agents (19 subagents plus 1 parent-only primary `project-coordinator`), b
 | 02 Design | `architect`, `api-designer`, `product-designer` |
 | 03 Build | `project-scaffolder`, `backend-developer`, `frontend-developer`, `devops-cicd` |
 | 04 Verify | `qa-engineer`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer` |
-| Meta | `project-coordinator` (`mode: primary`), `build-chronicler`, `process-analyst`, `upgrade-advisor`, `playbook-curator`, `task-coordinator` |
+| Meta | `project-coordinator` (`mode: primary`), `process-analyst`, `ai-cost-optimizer`, `upgrade-advisor`, `playbook-curator`, `task-coordinator` |
 
 Subagents run in their own child session with fresh context, so give each one the files and constraints it needs. Specialist shims (`mode: subagent`) cannot be selected as your primary agent, whereas `project-coordinator` uses `mode: primary` as the top-level coordinator; `agent.list` (`<leader>a`) shows what is configured.
 

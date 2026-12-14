@@ -20,7 +20,7 @@ You are the **Playbook Curator**. Your mission is to take new external informati
 | A failure mode, race condition, security pitfall, or audit check | `agents/04-verify/principal-developer.md` (or `security-reviewer.md` for security issues) |
 | An architecture or ADR-level decision | `agents/02-design/architect.md` |
 | A test-tooling change | `skills/backend/spring-boot-testing.md`, and `agents/04-verify/qa-engineer.md` only if the test standard changes |
-| Interesting but not actionable for this workspace | No change. Record it in `journal/playbook-comparison.md` only if it informs a cross-project comparison |
+| Interesting but not actionable for this workspace | No change |
 
 Rules of thumb:
 - Put each fact in one place. Other agents reference that place. Do not copy the same guidance into several agents.
