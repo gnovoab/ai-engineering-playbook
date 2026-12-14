@@ -103,6 +103,7 @@ else
     echo "Error: project directory '$TARGET_DIR' does not exist." >&2
     exit 1
   fi
+  "$SCRIPT_DIR/validate-project.sh" "$TARGET_DIR"
 fi
 
 echo "==> Workspace root: $ROOT_DIR"
