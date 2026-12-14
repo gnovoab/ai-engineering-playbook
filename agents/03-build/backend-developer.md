@@ -67,3 +67,9 @@ Before considering a task complete, verify:
 - [ ] Unit tests and integration tests cover happy paths, edge cases, and failure scenarios.
 - [ ] Concurrency & security hardening checks (`skills/backend/concurrency-and-security-hardening.md`) are satisfied, including deterministic concurrency integration tests against PostgreSQL for lock-protected or multi-step flows.
 - [ ] `./gradlew check` (Spotless, Error Prone + NullAway, ArchUnit, tests, JaCoCo coverage thresholds) passes with zero violations.
+
+### Negative-Path Verification
+- [ ] Encoded input: percent-encoded and case-varied paths and parameters on protected routes are handled safely without bypassing guards or validation.
+- [ ] Filter exceptions: exceptions thrown inside servlet/security filters produce a contained RFC 7807 (`ProblemDetail`) response and do not continue the filter chain.
+- [ ] Window and time boundaries: rate-limit, lockout, TTL, and time-window checks are verified at exact boundary instants (before, at, and after expiry).
+- [ ] CI exit codes: build, verification, and helper scripts propagate non-zero exit codes instead of swallowing failures.
