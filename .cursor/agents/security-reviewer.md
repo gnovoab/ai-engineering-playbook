@@ -1,6 +1,7 @@
 ---
 name: security-reviewer
 description: "Audits threat models, OWASP risks, auth, secrets, and supply-chain exposure without changing files."
+model: claude-opus-5-5-high
 readonly: true
 ---
 

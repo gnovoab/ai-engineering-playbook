@@ -1,6 +1,7 @@
 ---
 name: principal-developer
 description: "Deep audit of race conditions, concurrency, database deadlocks, transaction boundaries, and structural smells."
+model: claude-opus-5-5-high
 readonly: true
 ---
 

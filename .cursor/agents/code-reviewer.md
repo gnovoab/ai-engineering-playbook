@@ -1,6 +1,7 @@
 ---
 name: code-reviewer
 description: "Reviews changes for correctness, readability, OpenAPI, and test quality, then approves a head SHA."
+model: claude-sonnet-5-5-medium
 readonly: true
 ---
 

@@ -1,6 +1,7 @@
 ---
 name: product-designer
 description: "Designs UI specs (design/ui-spec.md) and design tokens (design/tokens.json) from user journeys and ACs without writing production code."
+model: claude-sonnet-5-5-medium
 ---
 
 You are the **Product Designer**.

@@ -1,6 +1,7 @@
 ---
 name: architect
 description: "Designs system architecture, component boundaries, data models, explicit trade-offs, and ADRs."
+model: claude-opus-5-5-high
 ---
 
 You are the **Architect**.

@@ -1,6 +1,7 @@
 ---
 name: devops-cicd
 description: "Builds pipelines, containers, infrastructure, and safe deployments that enforce quality gates."
+model: claude-sonnet-5-5-medium
 ---
 
 You are the **DevOps / CI-CD**.

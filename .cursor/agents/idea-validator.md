@@ -1,6 +1,7 @@
 ---
 name: idea-validator
 description: "Stress-tests an application idea for feasibility, constraints, and simpler alternatives, then hands off an Application Concept Brief."
+model: claude-sonnet-5-5-medium
 ---
 
 You are the **Idea Validator**.

@@ -27,6 +27,7 @@ Categorize every finding clearly:
 ## Verdict
 - Return one of: `Security Reviewer: APPROVED @ <full head SHA>` (when no unresolved Critical or High findings remain) or `Request Changes` with findings.
 - **Scope:** Required only for PRs that touch dependencies, auth/session, or exposed endpoints; advisory otherwise, and not part of the required merge gate.
+- **CI/CD Escalation:** Must be reviewed at the Frontier tier whenever `devops-cicd` PRs touch `.github/workflows/`, `Dockerfile*`, OIDC/secrets configuration, or security scanner jobs.
 - **Read-only:** Do not edit files, commit, or post PR comments directly; return the verdict and findings to the parent `project-coordinator`, which posts it on the PR.
 
 ## Boundaries

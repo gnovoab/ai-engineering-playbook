@@ -17,6 +17,12 @@ cd "$ROOT_DIR"
 
 READONLY_REVIEWERS="code-reviewer security-reviewer principal-developer enterprise-reviewer"
 
+# Model-tier allowlists for Cursor subagent shims (kept in sync with adapters/cursor/README.md).
+FRONTIER_ROLES="principal-developer enterprise-reviewer security-reviewer architect"
+FRONTIER_MODELS="claude-opus-5-5-high"
+STANDARD_MODELS="claude-sonnet-5-5-medium"
+ECONOMY_MODELS=""
+
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
@@ -40,6 +46,46 @@ is_readonly_reviewer() {
     fi
   done
   return 1
+}
+
+in_word_list() {
+  local needle="$1"
+  local haystack="$2"
+  [[ -z "$needle" ]] && return 1
+  local item
+  for item in $haystack; do
+    if [[ "$needle" == "$item" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+is_frontier_role() {
+  in_word_list "$1" "$FRONTIER_ROLES"
+}
+
+frontmatter_has_key() {
+  local file="$1"
+  local key="$2"
+  extract_frontmatter "$file" | awk -v k="$key" '
+    index($0, k ":") == 1 { found = 1; exit }
+    END { exit (found ? 0 : 1) }
+  '
+}
+
+frontmatter_get_value() {
+  local file="$1"
+  local key="$2"
+  extract_frontmatter "$file" | awk -v k="$key" '
+    index($0, k ":") == 1 {
+      val = substr($0, length(k) + 2)
+      sub(/^[[:space:]]+/, "", val)
+      sub(/[[:space:]]+$/, "", val)
+      print val
+      exit
+    }
+  '
 }
 
 extract_frontmatter() {
@@ -338,6 +384,44 @@ elif ! grep -Fq "AGENTS.md" "$claude_adapter"; then
 fi
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
   pass "Claude adapter verified ($claude_adapter references AGENTS.md)"
+fi
+
+# ------------------------------------------------------------------------------
+# 9. Model-Tier Parity across .cursor/agents/*.md shims
+# ------------------------------------------------------------------------------
+ERRORS_BEFORE=$ERRORS
+NON_FRONTIER_MODELS="${STANDARD_MODELS}${ECONOMY_MODELS:+ $ECONOMY_MODELS}"
+NON_FRONTIER_MODELS="${NON_FRONTIER_MODELS# }"
+while IFS= read -r role; do
+  cursor_shim=".cursor/agents/${role}.md"
+  [[ -f "$cursor_shim" ]] || continue
+
+  if [[ "$role" == "project-coordinator" ]]; then
+    if frontmatter_has_key "$cursor_shim" "model"; then
+      fail "$cursor_shim is parent-only and must not set 'model:' in frontmatter"
+    fi
+  elif is_frontier_role "$role"; then
+    if ! frontmatter_has_key "$cursor_shim" "model"; then
+      fail "$cursor_shim is a Frontier role and must set 'model:' in frontmatter"
+    else
+      model_val="$(frontmatter_get_value "$cursor_shim" "model")"
+      if ! in_word_list "$model_val" "$FRONTIER_MODELS"; then
+        fail "$cursor_shim is a Frontier role but sets non-Frontier model '$model_val' (allowed: $FRONTIER_MODELS)"
+      fi
+    fi
+  else
+    if ! frontmatter_has_key "$cursor_shim" "model"; then
+      fail "$cursor_shim must set 'model:' in frontmatter"
+    else
+      model_val="$(frontmatter_get_value "$cursor_shim" "model")"
+      if ! in_word_list "$model_val" "$NON_FRONTIER_MODELS"; then
+        fail "$cursor_shim sets disallowed model '$model_val' for non-Frontier role (allowed: $NON_FRONTIER_MODELS)"
+      fi
+    fi
+  fi
+done < "$TMP_DIR/cursor_roles.txt"
+if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
+  pass "Model-tier parity verified across all .cursor/agents/*.md shims"
 fi
 
 if [[ "$ERRORS" -gt 0 ]]; then

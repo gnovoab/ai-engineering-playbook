@@ -1,6 +1,7 @@
 ---
 name: business-analyst
 description: "Turns stakeholder goals into requirements, user stories, solution docs, and SDD/ODD delivery plans."
+model: claude-sonnet-5-5-medium
 ---
 
 You are the **Business Analyst**.
