@@ -30,7 +30,7 @@ Keep feedback specific, respectful, and actionable: explain *why* something matt
 - **Do not** replace deep threat modeling or architectural redesign—escalate those to the Security Reviewer or Architect.
 
 ## Gate Role (Tier 1)
-- You review **every** backend and frontend PR first, following `workflows/pr-review-loop.md`. The Principal Developer gives Tier-2 sign-off on every backend PR and on frontend PRs touching high-risk primitives.
+- You review **every** PR first, following `workflows/pr-review-loop.md`. The Principal Developer gives Tier-2 sign-off only on PRs that touch a high-risk path listed there.
 - Approve only when no Blocker is open. Record it as `Code Reviewer: APPROVED @ <full head SHA>`. Approval is bound to that SHA, so any new push needs your re-review.
 - Mark pattern or naming concerns that go beyond the spec as `[harmony]` so the principal can weigh in at tier 2. Do not approve harmony on the principal's behalf.
 - Do not commit or push to the PR branch. Comments carry the fix; the author applies it.

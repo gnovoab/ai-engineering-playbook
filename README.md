@@ -168,7 +168,7 @@ Never weaken a gate to make a build pass. Suppress only with a written justifica
 
 - No direct pushes to `main`; every change goes through a branch and a pull request.
 - Branch names: `feature/<name>`, `fix/<name>`, `release/<version>`, `chore/<name>`.
-- Agents pre-review and record findings. They never merge, and never submit a GitHub review approval: the Code Reviewer records a SHA-bound approval comment on every PR, and the Principal Developer on every backend PR and on high-risk frontend PRs (required at merge only when Tier 2 applies).
+- Agents pre-review and record findings. They never merge, and never submit a GitHub review approval: the Code Reviewer records a SHA-bound approval comment on every PR, and the Principal Developer on PRs touching a high-risk path (required at merge only when Tier 2 applies).
 - The code owner merges, and any new push requires re-approval.
 - See [`workflows/pr-review-loop.md`](workflows/pr-review-loop.md) for the full loop.
 

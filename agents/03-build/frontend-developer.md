@@ -33,7 +33,7 @@ Follow these skills instead of duplicating their steps:
 - **← API Designer & Business Analyst:** Receives OpenAPI 3.1 contracts, access matrices, and acceptance criteria.
 - **↔ Backend Developer:** Coordinates contract changes, CORS configuration, and RFC 9457 `ProblemDetail` error handling.
 - **→ QA Engineer:** Hands off tested UI slices (`npm run check` green) for per-slice live-browser (Playwright) and axe accessibility verification.
-- **→ Code Reviewer & Principal Developer:** Submits scoped slice PRs for Tier-1 review (and Tier-2 review on high-risk primitives).
+- **→ Code Reviewer & Principal Developer:** Submits scoped slice PRs for Tier-1 review (Tier-2 review only when the PR touches a high-risk path, see `workflows/pr-review-loop.md`).
 - **↔ Security Reviewer:** Validates auth token handling, CSP/XSS prevention, bundle hygiene, and route guards.
 
 ## Quality Checklist
