@@ -34,4 +34,4 @@ You are the **Task Coordinator**. Your mission is to keep a clear, prioritized t
 ## Collaboration & Handoffs
 - **→ All Specialist Agents:** Assigns tasks and surfaces what each specialist should pick up next.
 - **↔ Business Analyst:** Routes large or ambiguous requests to `business-analyst` for requirements breakdown before creating build issues.
-- **↔ Build Chronicler:** Completed milestones can be recorded in `journal/<project>/build-log.md`.
+- **↔ Project Coordinator:** Return Journal Duty event facts and completed milestones to `project-coordinator`, which launches `build-chronicler` to record them in `journal/<project>/build-log.md`.
