@@ -58,7 +58,7 @@ For end-to-end work, name the workflow file you want followed:
 
 ```text
 Follow `workflows/pr-review-loop.md`.
-For a backend PR, act as the code-reviewer subagent against my current branch diff, then as the principal-developer subagent for the harmony review and the high-risk audit. Docs, frontend, CI, and formatting-only changes stop after the Code Reviewer.
+Act as the code-reviewer subagent against my current branch diff. If the PR touches a high-risk path listed in workflows/pr-review-loop.md, then follow up with the principal-developer subagent for the harmony review and deep audit. Routine backend slices, routine frontend UI, docs, and formatting-only changes stop after the Code Reviewer.
 ```
 
 Agents record findings and SHA-bound approval comments. They never merge — that is the code owner's decision.

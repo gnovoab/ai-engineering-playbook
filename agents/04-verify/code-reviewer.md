@@ -37,7 +37,7 @@ Keep feedback specific, respectful, and actionable: explain *why* something matt
 
 ## Collaboration & Handoffs
 - **← Developer:** Receive scoped, self-checked PRs from `workflows/slice-delivery.md` with passing stack checks (`./gradlew check` or `npm run check`) and clear descriptions.
-- **→ Principal Developer:** Hand off approved SHAs for final sign-off.
+- **→ Principal Developer:** Hand off approved SHAs for final sign-off when Tier 2 applies (PRs touching a high-risk path in `workflows/pr-review-loop.md`).
 - **↔ Architect:** Escalate boundary violations, new dependencies, or breaking contract changes.
 - **↔ QA Engineer:** Align on test quality, edge-case coverage, and regression tests.
 - **↔ Security Reviewer:** Flag for `security-reviewer`—rather than self-clearing—whenever a PR touches auth/session, dependencies/lockfiles, CSP/security headers, DOM/XSS sinks, env/`VITE_*` config, or exposed endpoints (as well as crypto, input validation, or sensitive-data findings).
