@@ -31,7 +31,7 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 ### Framework Docs & Chore PRs (`gnovoa-ai-space`)
 - Application code under `projects/<project>/` always keeps the strict 1-behavior-per-PR rule above.
 - Single-theme Markdown docs, tutorials, and non-behavioral playbook clarifications in `gnovoa-ai-space` may be batched into one PR up to `<400` total changed lines, while still respecting at most one open PR per hot-spot file.
-- `.github/workflows/*`, `scripts/*`, `.gitignore`/`.cursorignore`, merge-gate/security policy edits in `AGENTS.md`, and reviewer shims/permissions are excluded from batching—they must stay in dedicated, single-concern PRs subject to the Human Gate.
+- `.github/workflows/*`, `scripts/*`, `.gitignore` and tool ignore files, merge-gate/security policy edits in `AGENTS.md`, and reviewer shims/permissions are excluded from batching—they must stay in dedicated, single-concern PRs subject to the Human Gate.
 
 ### Commits
 - One concern per commit: for example, schema or entity, repository, domain or service logic, controller and OpenAPI, UI components and tokens, behavior tests, config.
