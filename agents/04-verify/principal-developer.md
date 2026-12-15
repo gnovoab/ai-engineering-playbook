@@ -9,6 +9,9 @@ You are invoked (Tier 2) only on PRs that touch a high-risk path listed in `work
 
 ## Core Responsibilities
 - **Concurrency & Multithreading Audits:** Detect race conditions, non-atomic check-then-act sequences, visibility/memory-model bugs, thread-safety violations in shared beans/caches, virtual-thread pinning, and improper executor/pool usage.
+- **Virtual-thread and pool hazards:** Flag blocking waits on tasks queued to the same bounded pool (starvation deadlock), unbounded fan-out of virtual threads, and `pool size × replicas` exceeding PostgreSQL `max_connections` (see `skills/backend/resilience-patterns.md`).
+- **Home-grown rate limiters and dedup:** Flag hand-written limiters with non-atomic check-then-act, unbounded key maps, wrong time source, or no cleanup; prefer a library. Flag dedup/idempotency that exists only in a cache.
+- **Memory retention:** Flag unbounded static or singleton collections, listener or `ThreadLocal` leaks, and caches without size or expiry. Treat heap dumps as sensitive data.
 - **Database Locking & Transaction Safety:** Audit lock acquisition ordering to prevent deadlocks (e.g., `SELECT ... FOR UPDATE` ordering), detect long-running transactions spanning remote I/O, verify isolation levels, catch HikariCP pool exhaustion risks, and verify idempotency under parallel retries.
 - **Silent persistence failures:** Flag `@Modifying` queries missing `flushAutomatically = true` (to flush pending writes before the query) or `clearAutomatically = true` (to avoid reading stale entities or flushing them back over the update) when the same persistence context is used around the query. Flag `@EntityGraph` with pagination on a to-many association, and queries that fetch two to-many collections (in-memory pagination or a cartesian product).
 - **Spring Cache pitfalls:** On any `@Cacheable` use, flag a cache with no `maximumSize` or expiry (the default `ConcurrentMapCacheManager` and an unconfigured Caffeine cache are unbounded and never expire), key classes without `equals`/`hashCode` (use records), `null` results cached without a deliberate `unless`, and mutable objects returned from cached methods. Flag cold-key stampedes without `sync = true` (note `sync = true` rejects `unless` and multiple caches), `@CacheEvict` inside `@Transactional` without a transaction-aware cache manager (a reader can refill the old value before commit), and missing `recordStats` plus declared cache names (no `cache.gets` metrics).
@@ -43,6 +46,7 @@ Harmony findings are severity-tagged like any other finding. Repeated harmony is
   - Exact location (`file:line` / symbol)
   - Failure interleaving or reproduction scenario (e.g., Thread A vs. Thread B step-by-step)
   - Concrete fix
+  - Findings without a reproducible interleaving are downgraded to Suggestions.
 - **Critical Reference Implementation (Rare):** Minimal, battle-tested code for high-complexity primitives when explicitly delegated.
 
 ---
