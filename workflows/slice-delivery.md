@@ -47,7 +47,7 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 
 ## Steps
 
-1. **Plan the slice.** Read the spec, the OpenAPI contract (and `design/ui-spec.md` + `design/tokens.json` for frontend), and the pattern reference. List the commits you expect.
+1. **Plan the slice.** Read the spec, the OpenAPI contract (and `design/ui-spec.md` + `design/tokens.json` for frontend), and the pattern reference. List the commits you expect. Confirm the slice's semantics are pinned in the spec, acceptance criteria, OpenAPI contract, or the dispatch brief's **Pinned decisions**; if unpinned, **STOP-and-report to `project-coordinator` before coding** with options — do not invent semantics or provenance claims in code, PR, or commit text, and do not cite a decision without its recorded ID.
 2. **Create the slice branch** from an up-to-date `main`.
 3. **Implement in small commits**, following the rules above. Keep the branch pushed so work is not lost.
 4. **Open the PR** when the slice is complete. Use a draft until the stack gate (`./gradlew check` or `npm run check`) is green on the head SHA. The description includes:
