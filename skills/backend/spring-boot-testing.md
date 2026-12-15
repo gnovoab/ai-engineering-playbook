@@ -23,6 +23,7 @@ Write fast, deterministic unit tests and realistic integration tests for Spring 
 - **Naming:** Method names stay technical (`methodUnderTest_scenario_expectedOutcome`). Every test class and every `@Test` method also has a JUnit `@DisplayName` in plain language, so reports explain the behavior without reading the code. `@DisplayName` is not an OpenAPI annotation. Swagger operation names come from `@Operation(summary = "...")`.
 - **Structure:** Arrange, Act, Assert, with one behavior per test.
 - **Assertions:** Assert observable outcomes (status codes, response bodies, persisted state, emitted events) rather than internal calls.
+- **Invariants and fixes:** For acceptance criteria that state an invariant (balance never negative, idempotent replay), add a property-based test alongside example tests (jqwik is an example, not a mandatory dependency). A bug-fix commit that modifies an existing assertion must say why in the commit message, and reviewers flag it.
 - **Shared setup:** Reuse Testcontainers through a shared base class, with containers started once per test suite.
 - **Test data:** Use builders or fixtures. No production data.
 - **Bean overrides:** Use `@MockitoBean` and `@MockitoSpyBean` (`@MockBean` and `@SpyBean` were removed in Spring Boot 4.0). Use `@TestBean` for fakes with real behavior, such as a fixed `Clock`. `@TestBean` replaces the bean without AOP proxies, so `@Transactional` and `@Retryable` do not apply to the override. Test those behaviors separately.
@@ -31,7 +32,7 @@ Write fast, deterministic unit tests and realistic integration tests for Spring 
 ## Steps
 1. **Identify the behavior** from the acceptance criteria (Business Analyst) and contract (API Designer).
 2. **Write unit tests first** for business rules, edge cases, and error paths.
-3. **Write slice tests** for controller mapping, validation, and error responses (`ProblemDetail`).
+3. **Write slice tests** for controller mapping, validation, and error responses (`ProblemDetail`). Cover a malformed body and a constraint violation, each returning 400 `ProblemDetail` without leaking internal class or parser text.
 4. **Write integration tests** for the full request path:
    - Start the application context with Testcontainers.
    - Call the endpoint with `RestTestClient` (`@AutoConfigureRestTestClient`).

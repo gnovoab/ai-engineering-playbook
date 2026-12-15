@@ -16,7 +16,7 @@ Configure and enforce modern Java quality gates—**Spotless**, **Error Prone + 
 - **Checkstyle:** Enforce correctness, naming, imports, and braces with a project `config/checkstyle/checkstyle.xml`, `maxWarnings = 0`. Formatting stays with Spotless.
 - **Dependency locking:** Enable `dependencyLocking { lockAllConfigurations() }`. Regenerate with `./gradlew dependencies --write-locks` after any dependency change. Copy the lockfiles into Docker builds.
 - **Compile-time safety:** Error Prone and NullAway run at compile time and fail the build on violations.
-- **Architecture as code:** Enforce package, layer, and coding rules (e.g., no field injection, no standard streams) with ArchUnit tests in `src/test/`.
+- **Architecture as code:** Enforce package, layer, and coding rules (e.g., no field injection, no standard streams) with ArchUnit tests in `src/test/`. Once the Architect's Module & Package Blueprint defines feature modules, add rules for no package cycles between features (`slices().matching(...).should().beFreeOfCycles()`) and no access to another feature's internal packages or repositories.
 - **Coverage & mutation testing:** JaCoCo enforces minimum line and branch coverage on business packages (Casino Phase 1: 85% line and 80% branch on `player.*`, `wallet.*`, and `player.compliance.*`); Pitest (`./gradlew pitest`) verifies that tests actually catch real mutations.
 - **Suppressions are exceptions:** Any `@SuppressWarnings` for Error Prone or NullAway requires a justification comment and Code Reviewer approval.
 

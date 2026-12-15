@@ -25,7 +25,7 @@ Capture reusable, project-agnostic lessons for standing up a Spring Boot + Gradl
   - `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`
 - **Compose binary:** The `docker compose` plugin may be unavailable on some hosts; check for the `docker-compose` binary and use whichever is installed.
 - **Complete Docker build context:** The `Dockerfile` must copy every input needed by Gradle: `gradlew`, `gradle/`, `config/` (for Checkstyle), the dependency lockfiles, and `src/`. Omitting `config/` or the lockfiles breaks the image build.
-- **JVM container baseline:** For a hand-written `Dockerfile`, set `-XX:MaxRAMPercentage` to about 70–75 (never a heap equal to the container limit), add `-XX:+ExitOnOutOfMemoryError` with `-XX:+HeapDumpOnOutOfMemoryError`, keep GC logging on (`-Xlog:gc*` with file rotation), and keep the default G1 collector unless a pause-time problem is measured. Buildpack images compute heap sizing themselves.
+- **JVM container baseline:** For a hand-written `Dockerfile`, set `-XX:MaxRAMPercentage` to about 70–75 (never a heap equal to the container limit), add `-XX:+ExitOnOutOfMemoryError` with `-XX:+HeapDumpOnOutOfMemoryError`, keep GC logging on (`-Xlog:gc*` with file rotation), and keep the default G1 collector unless a pause-time problem is measured. Buildpack images compute heap sizing themselves. Heap dumps contain secrets and PII: write them to a restricted persistent volume, never a world-readable path or a public artifact.
 - **Single runnable jar:** Disable the plain jar (`tasks.named<Jar>("jar") { enabled = false }`) so the container image copies exactly one runnable boot jar.
 
 ## Profiles, Logging, IDE & Spring Boot 4

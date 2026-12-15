@@ -20,6 +20,9 @@ Make every service observable through structured logs, metrics, and distributed 
   - Keep OTLP header values such as auth tokens in environment variables (for example `${OTEL_AUTHORIZATION}`). Never commit them to configuration files.
 - **Health:** Actuator liveness and readiness probes (`/actuator/health/liveness`, `/actuator/health/readiness`).
 - **Data hygiene:** No PII, tokens, passwords, or full request bodies in logs, metric tags, or span attributes.
+- **Connection pool (virtual-thread services):** Expose HikariCP pending and acquire-time metrics and P99 request latency. Alert on pending > 0 sustained.
+- **Verbose data logging:** Do not enable PostgreSQL `log_statement=all` or Hibernate bind-parameter TRACE logging outside `dev` (values can contain PII).
+- **Actuator exposure:** Expose endpoints by explicit allowlist (`management.endpoints.web.exposure.include=health,info,...`), never `include=*`.
 - **Cardinality:** Never use unbounded values (user IDs, UUIDs, raw URLs) as metric tags. Use route templates instead.
 
 ## Steps
