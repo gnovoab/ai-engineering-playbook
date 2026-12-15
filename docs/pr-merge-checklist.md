@@ -18,6 +18,11 @@ Short operational checklist to avoid merge churn, stale approvals, and branch co
 - Approvals are SHA-bound. Before asking the code owner to merge, get the head SHA with `gh pr view <PR> --json headRefOid --jq .headRefOid` and confirm the newest `Code Reviewer: APPROVED @` comment—and the newest `Principal Developer: APPROVED @` comment when Tier 2 applies—names that exact SHA.
 - If the branch was updated from `main`, follow the clean-merge carry-over rule in [workflows/pr-review-loop.md](../workflows/pr-review-loop.md): obtain a carry-over comment for the new head SHA before merging.
 
+## Override: merging with an open `Request Changes` verdict
+
+- Only the code owner merges; agents never merge. Before the merge, the coordinator records on the PR: head SHA vs latest approval comments (`gh pr view <PR> --json headRefOid --jq .headRefOid`), the open Blocker/Critical/High finding IDs, the business reason, the follow-up board issue filed before the merge and linked on the PR, the fix owner and target date, and the QA/security status. See [workflows/pr-review-loop.md](../workflows/pr-review-loop.md).
+- After the merge, the fix PR is an urgent follow-up; its Tier-1 re-review on the new SHA is still required, and the original `Request Changes` verdict stays on record.
+
 ## After each merge
 
 - Re-check the remaining open PRs.

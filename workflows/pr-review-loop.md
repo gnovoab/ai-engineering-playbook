@@ -81,6 +81,17 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 - The merge commit itself does not need a new review. The owner notes the carry-over in the PR description.
 - Agents still never merge. The code owner merges.
 
+### Override: merging with an open `Request Changes` verdict
+- Merging despite an open `Request Changes` verdict is the code owner's prerogative. Agents still never merge; the code owner merges.
+- Before the merge, the coordinator records the override on the PR with `gh pr comment`:
+  - The head SHA (checked with `gh pr view <number> --json headRefOid --jq .headRefOid`) against the latest approval comments.
+  - The open Blocker, Critical, or High finding IDs being overridden.
+  - The business reason for the override.
+  - The follow-up board issue, filed before the merge (via `task-coordinator`) and linked on the PR.
+  - The fix owner and target date.
+  - The QA and security status.
+- After the merge, the fix PR is an urgent follow-up. Its Tier-1 re-review on the new SHA is still required, and the original `Request Changes` verdict remains on record — no silent overwrite.
+
 ### 7. Merge (human only)
 Merge to `main` only when all of these hold for the same head SHA:
 - The required status checks for the repository (see `AGENTS.md`, Branching & Pull Request Policy) are all green.
