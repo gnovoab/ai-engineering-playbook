@@ -67,6 +67,12 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 - When Tier 2 applies (a PR touching a high-risk path, see Trigger), hand off through `project-coordinator` so it comments `Ready for Principal sign-off @ <full head SHA>` and dispatches the Principal Developer. Other PRs are ready for human merge once CI and Tier 1 are green.
 
 ### 6. Tier 2: Principal sign-off
+- **Scope of initial pass (Tier 2):** The principal's first review covers the entire PR diff against the merge base (`main...HEAD`), not just the last-push delta. Final sign-off always covers the whole PR diff. The initial pass must include:
+  1. **Full `@Transactional` call graph** — callers up to the entry point plus callees down with propagation details.
+  2. **Lock-peer inventory** — for every table the diff locks or writes, plus migration FK/unique constraints and the stated global lock order (`advisory(identity_hash)` → `players` → child tables).
+  3. **Shared mutable singleton state** — reached by the diff, plus the PR's pattern-reference file.
+  4. **On auth/endpoint PRs:** full contents of security classes (`SecurityConfig`, `JwtService`, `CookieAuthCsrfFilter`, or project equivalents).
+  5. **On dependency PRs:** explicit `git diff main...HEAD` of lockfiles (`gradle.lockfile`, `package-lock.json`, `libs.versions.toml`) checking `resolved` hosts and `integrity` hashes.
 - Review the whole PR diff against `main`, using the Code Reviewer's approved threads as context. Do not reopen resolved Code Reviewer threads unless you find a higher-severity issue.
 - As a read-only reviewer, return findings (with severity, `file:line`, failure interleaving or reproduction, and the fix) and the SHA-bound verdict to the parent `project-coordinator`, which posts them on the PR with `gh pr comment`. Do **not** commit or push to the PR branch, and never submit GitHub review approvals.
 - Verdict: `Request Changes` while any Blocker, Critical, or High finding is open. Otherwise return `Principal Developer: APPROVED @ <full head SHA>` for `project-coordinator` to post with `gh pr comment`.

@@ -41,6 +41,19 @@ Harmony findings are severity-tagged like any other finding. Repeated harmony is
 
 ---
 
+## Tier-2 Initial-Pass Review Context Scope
+Per `workflows/pr-review-loop.md` §6, the Principal Developer's initial pass on Tier-2 PRs covers the **entire PR diff against the merge base (`main...HEAD`)**, not just the last-push delta. Final sign-off always covers the whole PR diff. The initial pass **must** include:
+
+1. **Full `@Transactional` call graph** — callers up to the entry point plus callees down with propagation details.
+2. **Lock-peer inventory** — for every table the diff locks or writes, plus migration FK/unique constraints and the stated global lock order (`advisory(identity_hash)` → `players` → child tables).
+3. **Shared mutable singleton state** — reached by the diff, plus the PR's pattern-reference file.
+4. **On auth/endpoint PRs:** full contents of security classes (`SecurityConfig`, `JwtService`, `CookieAuthCsrfFilter`, or project equivalents).
+5. **On dependency PRs:** explicit `git diff main...HEAD` of lockfiles (`gradle.lockfile`, `package-lock.json`, `libs.versions.toml`) checking `resolved` hosts and `integrity` hashes.
+
+Findings from this scope are severity-tagged (Critical / High / Blocker / Suggestion / Nit) and included in the SHA-bound verdict.
+
+---
+
 ## Deliverables
 - **Deep Technical Audit:** Concise, high-signal findings grouped by **Critical (Concurrency / Data Corruption / Deadlock)** and **High (Code Smell / Performance / Edge Case)**, each with:
   - Exact location (`file:line` / symbol)
