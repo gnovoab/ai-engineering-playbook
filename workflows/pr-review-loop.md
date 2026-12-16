@@ -36,7 +36,7 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 ## Steps
 
 ### 1. Open the PR
-- Open as draft. Description includes: spec link, acceptance criteria covered, commit list, pattern reference (the existing file the new code follows), and the stack gate (`./gradlew check` or `npm run check`) result on the head SHA.
+- Open as draft. Description includes: linked `gnovoab/ai-task-board` issue(s) (board is source of truth; the PR must not be the sole home of remaining work), spec link, acceptance criteria covered, commit list, pattern reference (the existing file the new code follows), and the stack gate (`./gradlew check` or `npm run check`) result on the head SHA.
 - Mark ready for review when the stack gate is green on the head SHA.
 
 ### 2. Automated gate
