@@ -21,7 +21,7 @@ READONLY_REVIEWERS="code-reviewer security-reviewer principal-developer enterpri
 FRONTIER_ROLES="principal-developer enterprise-reviewer security-reviewer architect"
 FRONTIER_MODELS="claude-opus-5-5-high"
 STANDARD_MODELS="claude-sonnet-5-5-medium"
-ECONOMY_MODELS="grok-4.7-low-fast"
+ECONOMY_MODELS="grok-4.7-low"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
@@ -422,6 +422,48 @@ while IFS= read -r role; do
 done < "$TMP_DIR/cursor_roles.txt"
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
   pass "Model-tier parity verified across all .cursor/agents/*.md shims"
+fi
+
+# ------------------------------------------------------------------------------
+# 10. Verified model slugs & protected reviewer floor (Cursor shims)
+# ------------------------------------------------------------------------------
+ERRORS_BEFORE=$ERRORS
+VERIFIED_MODELS_FILE="adapters/cursor/verified-models.txt"
+if [[ ! -f "$VERIFIED_MODELS_FILE" ]]; then
+  fail "Missing required verified models file: $VERIFIED_MODELS_FILE (must list every allowlisted slug with smoke-test evidence)"
+else
+  # Build set of all allowlisted slugs from the tier variables
+  ALLOWLISTED_SLUGS="${FRONTIER_MODELS} ${STANDARD_MODELS} ${ECONOMY_MODELS}"
+  while IFS= read -r slug; do
+    [[ -z "$slug" ]] && continue
+    # Match slug at start of line (before any comment or whitespace)
+    if ! grep -Eq "^${slug}([[:space:]]|#|$)" "$VERIFIED_MODELS_FILE"; then
+      fail "Allowlisted model slug '$slug' missing from $VERIFIED_MODELS_FILE (must have smoke-test evidence)"
+    fi
+  done <<< "$(printf '%s\n' $ALLOWLISTED_SLUGS)"
+
+  # Protected reviewer floor: code-reviewer, devops-cicd, qa-engineer must stay on STANDARD_MODELS (never -fast)
+  # Frontier roles (principal-developer, enterprise-reviewer, security-reviewer, architect) must stay on FRONTIER_MODELS
+  while IFS= read -r role; do
+    cursor_shim=".cursor/agents/${role}.md"
+    [[ -f "$cursor_shim" ]] || continue
+
+    model_val="$(frontmatter_get_value "$cursor_shim" "model")"
+    [[ -z "$model_val" ]] && continue
+
+    if [[ "$role" == "code-reviewer" || "$role" == "devops-cicd" || "$role" == "qa-engineer" ]]; then
+      if ! in_word_list "$model_val" "$STANDARD_MODELS"; then
+        fail "Protected reviewer '$role' must use a STANDARD model ($STANDARD_MODELS), not '$model_val' (no -fast or economy tier)"
+      fi
+    elif is_frontier_role "$role"; then
+      if ! in_word_list "$model_val" "$FRONTIER_MODELS"; then
+        fail "Frontier role '$role' must use a FRONTIER model ($FRONTIER_MODELS), not '$model_val'"
+      fi
+    fi
+  done < "$TMP_DIR/cursor_roles.txt"
+fi
+if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
+  pass "Verified model slugs & protected reviewer floor enforced"
 fi
 
 if [[ "$ERRORS" -gt 0 ]]; then

@@ -1,0 +1,13 @@
+# Verified Cursor model slugs with smoke-test evidence
+# Each line: <slug>  # <evidence>
+# This file is checked by scripts/validate-agents.sh Check 10.
+# Do not add slugs without evidence; unknown slugs will fail validation.
+
+# Frontier tier (smoke-tested by Principal Developer / Enterprise Reviewer sessions)
+claude-opus-5-5-high  # gnovoab/ai-task-board#50 (3-operation economy test verified Frontier routing)
+
+# Standard tier (smoke-tested by Code Reviewer / DevOps / QA sessions)
+claude-sonnet-5-5-medium  # gnovoab/ai-task-board#50 (3-operation economy test verified Standard routing)
+
+# Economy tier (smoke-tested by Task Coordinator)
+grok-4.7-low  # gnovoab/ai-task-board#50 (3-operation economy test verified Economy routing; -fast variant deprecated 2026-12-16)

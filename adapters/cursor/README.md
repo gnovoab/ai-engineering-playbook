@@ -43,7 +43,7 @@ Subagent shims pin `model:` explicitly so Frontier reviewers never silently inhe
 | --- | --- | --- |
 | **Frontier** | `claude-opus-5-5-high` | `principal-developer`, `enterprise-reviewer`, `security-reviewer`, `architect` |
 | **Standard** | `claude-sonnet-5-5-medium` | All other 14 subagents |
-| **Economy** | `grok-4.7-low-fast` | `task-coordinator` (verified by the live 3-operation smoke test, [gnovoab/ai-task-board#50](https://github.com/gnovoab/ai-task-board/issues/50)) |
+| **Economy** | `grok-4.7-low` | `task-coordinator` (verified by the live 3-operation smoke test, [gnovoab/ai-task-board#50](https://github.com/gnovoab/ai-task-board/issues/50); `-fast` variant deprecated 2026-12-16) |
 | **Parent-only** | *(omit `model:`)* | `project-coordinator` (runs as the parent session, not a subagent) |
 
 ### Recording Approvals
