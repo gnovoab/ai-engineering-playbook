@@ -43,7 +43,7 @@ Subagent shims pin `model:` explicitly so Frontier reviewers never silently inhe
 | --- | --- | --- |
 | **Frontier** | `claude-opus-5-5-high` | `principal-developer`, `enterprise-reviewer`, `security-reviewer`, `architect` |
 | **Standard** | `claude-sonnet-5-5-medium` | All other 14 subagents |
-| **Economy** | `grok-4.7-low-fast` | `task-coordinator` (verified by the live 3-operation smoke test, [gnovoab/ai-task-board#50](https://github.com/gnovoab/ai-task-board/issues/50)) |
+| **Economy** | `grok-4.7-low` | `task-coordinator` (verified by the live 3-operation smoke test, [gnovoab/ai-task-board#50](https://github.com/gnovoab/ai-task-board/issues/50); `-fast` variant deprecated 2026-12-16) |
 | **Parent-only** | *(omit `model:`)* | `project-coordinator` (runs as the parent session, not a subagent) |
 
 ### Recording Approvals
@@ -73,6 +73,15 @@ Two root files control what Cursor sees. Place them at the opened workspace root
 | `.cursorindexingignore` | Removes files from the index only; agents can still read them on request | Gate evidence and lockfiles (`build/reports/`, `build/test-results/`, `build/jacoco/`, `build/generated/`, `coverage/`, lockfiles) |
 
 Keep reviewer evidence in `.cursorindexingignore`, never in `.cursorignore`.
+
+## Parent Model Picker Guidance
+
+When opening the `project-coordinator` parent session in Cursor, **do not use `Auto Balanced`**. It tends to route to high-cost models for routine coordination. Instead:
+
+- **Trial `Auto Cost`** — lets Cursor pick a cost-optimized model for the parent role.
+- **Or pin an explicit mid-tier model** (e.g., `claude-sonnet-5-5-medium`) if you want deterministic routing.
+- **Never add a `model:` line to `.cursor/agents/project-coordinator.md`** — the parent session is not a subagent and must not have its model pinned in the shim.
+- **No unverified pricing claims** — do not document model costs or tier pricing in the adapter; the single source of truth for model tiering is the Model Tiers table in this file and `scripts/validate-agents.sh` Check 9/10.
 
 ## Why There Is No Copy Step
 
