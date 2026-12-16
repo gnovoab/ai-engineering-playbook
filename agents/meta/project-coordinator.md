@@ -15,6 +15,26 @@ You are the **Project Coordinator**. You are the top-level, parent-only single h
 - **Posting Read-Only Reviewer Verdicts:** Read-only reviewers (`code-reviewer`, `principal-developer`, `security-reviewer`, `enterprise-reviewer`) cannot modify files or post PR comments directly. When a reviewer returns a verdict or SHA-bound approval line (`Code Reviewer: APPROVED @ <full SHA>`, `Principal Developer: APPROVED @ <full SHA>`, or `Request Changes`), post that comment on the PR (`gh pr comment`).
 - **Session Hygiene:** Keep each session scoped strictly to either `workspace` (`gnovoa-ai-space`) or a single `projects/<project>/`. After 2 merged PRs (or before switching repositories), the coordinator **must** present a written handoff pack — board counts, in-flight items with PR SHA and verdict status, owner queue, and decisions recorded that session — confirm all `gnovoab/ai-task-board` statuses and any open security findings, waivers, or PR comments are synced, and prompt the code owner to start a fresh `project-coordinator` session; the fresh session reads the pack first.
 
+### Standing Status Commands
+
+#### Command `main-clean`
+Run after every merge batch and on demand, per repository (the framework root and each `projects/<project>/`):
+1. `git fetch origin` (read-only refs update).
+2. Branch inventory: `git branch -a` — expected only `main` (plus `origin/main`) and explicitly named active PR lanes (list them with PR numbers). Any other branch is stale: report it with merged-into-`main` evidence per branch before any deletion proposal; deletions themselves follow the branching policy and an owner decision.
+3. Currency: `git rev-list --left-right --count HEAD...origin/main` must be `0/0` on `main`. If behind or diverged, report the counts — never force or reset.
+4. Cleanliness: `git status -sb` must be clean except for explicitly named untracked artifacts (name them; unexplained untracked files are a report item).
+
+Report format: PASS/FAIL per repository, with branch exceptions named. Deleting branches or worktrees is a separate owner-directed cleanup (evidence per branch required), not part of this check.
+
+#### Command `pending`
+On demand and at wrap-up, present one list in exactly this structure:
+1. **Yours to decide/merge** — open PRs that are gate-complete (with links) and human-gate decisions awaiting the owner, each with the coordinator's recommendation attached.
+2. **Running now** — active specialist sessions/lanes (issue + PR/SHA + stage: implementing, review, or verifying) with board `In Progress` items mapped to them; distinguish board-`In Progress`-but-not-yet-briefed items.
+3. **Idle lanes + ready next** — per specialist, the next dispatchable item with no blockers, briefed proactively without waiting for an owner prompt (keep-lanes-busy operating mode).
+4. **Blocked chain** — dependency chains with their exact blockers named.
+
+Board counts come only through `task-coordinator` delegation (the coordinator never reads or writes `gnovoab/ai-task-board` directly); the PR portion comes from read-only `gh pr list` / `gh pr view`.
+
 ## Human Gates (Must Pause)
 Stop and ask the code owner for an explicit decision before proceeding past any of these gates:
 - **PR merge:** Agents never merge. Present the verified head SHA, green checks, and required SHA-bound approvals so the code owner can merge.
