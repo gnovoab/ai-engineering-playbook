@@ -74,6 +74,15 @@ Two root files control what Cursor sees. Place them at the opened workspace root
 
 Keep reviewer evidence in `.cursorindexingignore`, never in `.cursorignore`.
 
+## Parent Model Picker Guidance
+
+When opening the `project-coordinator` parent session in Cursor, **do not use `Auto Balanced`**. It tends to route to high-cost models for routine coordination. Instead:
+
+- **Trial `Auto Cost`** — lets Cursor pick a cost-optimized model for the parent role.
+- **Or pin an explicit mid-tier model** (e.g., `claude-sonnet-5-5-medium`) if you want deterministic routing.
+- **Never add a `model:` line to `.cursor/agents/project-coordinator.md`** — the parent session is not a subagent and must not have its model pinned in the shim.
+- **No unverified pricing claims** — do not document model costs or tier pricing in the adapter; the single source of truth for model tiering is the Model Tiers table in this file and `scripts/validate-agents.sh` Check 9/10.
+
 ## Why There Is No Copy Step
 
 Cursor discovers project subagents only from fixed paths (`.cursor/agents/`, plus `.claude/agents/` and `.grok/agents/` for compatibility) and rules only from `.cursor/rules/*.mdc`. It never reads `adapters/cursor/` or `agents/`. Keeping the shims on the discovery path avoids a second copy that has to be kept in sync. `adapters/cursor/` holds this document only.
