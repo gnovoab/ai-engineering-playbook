@@ -125,6 +125,7 @@ Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](
 | Release Management | `workflows/release-management.md` | Release readiness, sign-off, versioning, and deployment |
 | Two-Tier PR Review | `workflows/pr-review-loop.md` | Code Reviewer first, author applies, Principal Developer signs off per head SHA |
 | Slice Delivery | `workflows/slice-delivery.md` | Small commits, one slice per branch, one PR per slice, stack gate, then review |
+| Engineering Lifecycle | `workflows/engineering-lifecycle.md` | Task-class applicability router selecting the minimum path and reviewers; domain workflows stay authoritative |
 
 ## Skills
 

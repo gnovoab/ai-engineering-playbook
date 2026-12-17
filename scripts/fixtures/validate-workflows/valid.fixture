@@ -1,0 +1,13 @@
+# Fixture: valid lifecycle
+
+## Task tracks
+
+`docs-only`, `framework-governance`, `config-ci`, `small-bug`, `routine-refactor`, `standard-feature`, `high-risk`
+
+## Stage applicability
+
+References: [Feature development](workflows/feature-development.md), `workflows/bug-fixing.md`, and `agents/meta/project-coordinator.md`.
+
+## Mandatory gates and exceptions
+
+Fixture only.
