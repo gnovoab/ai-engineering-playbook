@@ -18,7 +18,7 @@ scripts/               Thin, tool-agnostic preflight launchers (e.g. coordinate.
 .opencode/agents/      Native OpenCode subagents (the adapter itself)
 .cursor/agents/        Native Cursor subagents (the adapter itself)
 .cursor/rules/         Native Cursor rules (the adapter itself)
-docs/                  Tutorials
+docs/                  Tutorials, ADRs, and task-management governance
 .github/               CODEOWNERS and the PR template
 projects/<project>/    Your work, e.g. projects/jobber/ (gitignored)
 ```
@@ -165,6 +165,14 @@ Backend services are expected to pass, in order:
 
 Never weaken a gate to make a build pass. Suppress only with a written justification.
 
+## Task Management Governance
+
+- **Source of truth:** GitHub Projects in `gnovoab/ai-task-board` is authoritative for live task state; `task-coordinator` is the sole board operator and `project-coordinator` is the parent-only entry point.
+- **Canonical boards:** Board `#3` "Software Engineering Projects" covers work under `projects/` with its `Project` field authoritative for classification; board `#4` "workspace tasks" covers workspace membership with `Project` optional. Do not create per-project boards or add `project:*` labels to new items; legacy conflicting labels require a separate owner-approved cleanup plan.
+- **Ownership and issue bodies:** The GitHub Projects `Owner` field is the sole authoritative task-ownership source. Issue bodies carry Context, Scope, Requested specialist capability where useful, Acceptance criteria, Dependencies/blockers as durable context and Links; they never carry an assigned `Owner` field or mutable status/priority lines.
+- **Closure:** Completed work is closed as completed with board `Status = Done` and completion evidence recorded before closure. Non-completion closure requires human-owner approval, uses GitHub `stateReason = NOT_PLANNED` plus a disposition comment, and is never counted as completed or shown in active/completed views.
+- **Stages:** Task-management evolution stages 0, 1A, 1B, 2 and 3 require separate explicit code-owner authorisation; no stage is automatically authorised by another. See [`docs/decisions/0001-task-management-board-governance.md`](docs/decisions/0001-task-management-board-governance.md) and [`docs/decisions/0002-task-board-web-read-only-architecture.md`](docs/decisions/0002-task-board-web-read-only-architecture.md).
+
 ## Delivery Policy
 
 - No direct pushes to `main`; every change goes through a branch and a pull request.
@@ -200,5 +208,7 @@ Future material expansion of either always-loaded file requires justification in
 ## Documentation
 
 - [`AGENTS.md`](AGENTS.md) — the operating model and policy
+- [`docs/decisions/0001-task-management-board-governance.md`](docs/decisions/0001-task-management-board-governance.md) — task-management board, ownership, closure, concurrency and stage-governance decision
+- [`docs/decisions/0002-task-board-web-read-only-architecture.md`](docs/decisions/0002-task-board-web-read-only-architecture.md) — read-only `task-board-web` visibility architecture and security posture
 - [`docs/opencode-tutorial.md`](docs/opencode-tutorial.md) — running the playbook with OpenCode subagents
 - [`docs/grok-cli-tutorial.md`](docs/grok-cli-tutorial.md) — running the playbook from the Grok CLI
