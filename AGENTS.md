@@ -72,6 +72,7 @@ End-to-end collaboration between specialist agents is defined under `workflows/`
 | Release Management | `workflows/release-management.md` | Release readiness, sign-off, versioning, and deployment |
 | Two-Tier PR Review | `workflows/pr-review-loop.md` | Code Reviewer first, author applies, principal final sign-off per head SHA, human merges |
 | Slice Delivery | `workflows/slice-delivery.md` | Small commits, one slice per branch, one PR per slice, stack gate, then review |
+| Engineering Lifecycle | `workflows/engineering-lifecycle.md` | Task-class applicability router; lightweight paths; domain workflows remain authoritative |
 
 ## Design Principle: Tool-Agnostic Core
 All definitions in `AGENTS.md`, `agents/`, `skills/`, and `workflows/` are **tool- and vendor-agnostic** plain Markdown. They must not rely on proprietary syntax, frontmatter, or features specific to Cursor, Claude, OpenAI, or any other AI coding tool.
@@ -94,7 +95,7 @@ When files overlap, resolve authority in this order:
 ## Source of Truth
 - **Live task state/ownership:** GitHub Projects `gnovoab/ai-task-board` via `task-coordinator`.
 - **SHA-bound review verdicts:** PR comments inspected with `gh pr view`; the human code owner retains merge authority.
-- **Durable framework decisions:** `docs/decisions/` ADRs once introduced by the approved roadmap; project-specific decisions remain in each project repository.
+- **Durable framework decisions:** `docs/decisions/` ADRs; project-specific decisions remain in each project repository.
 
 ## Adapters (`adapters/`)
 Thin bridges that point individual AI tools at the core definitions. See `adapters/README.md` for install steps.

@@ -1,0 +1,13 @@
+# Fixture: parent traversal
+
+## Task tracks
+
+`docs-only`, `framework-governance`, `config-ci`, `small-bug`, `routine-refactor`, `standard-feature`, `high-risk`
+
+## Stage applicability
+
+See `../AGENTS.md`.
+
+## Mandatory gates and exceptions
+
+Fixture only.

@@ -1,0 +1,20 @@
+# Fixture: prose and fences
+
+## Task tracks
+
+`docs-only`, `framework-governance`, `config-ci`, `small-bug`, `routine-refactor`, `standard-feature`, `high-risk`
+
+## Stage applicability
+
+Valid references: `workflows/feature-development.md` and `agents/meta/project-coordinator.md`.
+
+Ordinary prose may mention workflows/not-a-real-file.md, ../AGENTS.md, and /absolute/path.md; these are not links or backtick references.
+
+```text
+[broken](../does-not-exist.md)
+`workflows/fenced-missing.md`
+```
+
+## Mandatory gates and exceptions
+
+Fixture only.

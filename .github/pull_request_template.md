@@ -1,12 +1,34 @@
 ## Summary
 <!-- What changed and why. Link the requirement, ADR, or issue. -->
 
+## Linked Work
+<!-- Required: link the gnovoab/ai-task-board issue(s). Remaining work and follow-ups live on the board. -->
+- Board issue(s) (`gnovoab/ai-task-board`):
+- ADR (where applicable): <!-- Link a framework ADR in docs/decisions/ or the project ADR; write "not applicable" otherwise. -->
+- Spec, contract, or acceptance criteria (where applicable):
+
 ## Type of Change
 - [ ] feat: new capability
 - [ ] fix: bug fix (includes a regression test)
 - [ ] refactor: no behavior change
 - [ ] docs / framework: agents, skills, workflows, AGENTS.md, adapters
 - [ ] build / ci: Gradle, pipeline, dependencies
+
+## Repository Scope
+Select the section that applies and complete its checks, then mark the other section not applicable.
+- [ ] Framework root (`AGENTS.md`, `agents/`, `skills/`, `workflows/`, `adapters/`, `scripts/`, `docs/`, `.github/`, `.opencode/`, `.cursor/`): complete the Framework Root Checks.
+- [ ] Service project (`projects/<project>/`): complete the Service Project Checks and the Quality Gates below.
+
+### Framework Root Checks
+- [ ] Markdown lint passes locally (`npx --yes markdownlint-cli2@0.24.2 "**/*.md" "#node_modules"`)
+- [ ] Shell script syntax passes locally (`bash -n scripts/*.sh`)
+- [ ] Relevant validators pass locally (`./scripts/validate-agents.sh`; add `./scripts/validate-workflows.sh` when workflow routing changes)
+- [ ] Root `lint` and `secrets` checks are green on the head SHA
+- [ ] Linked board issue(s), ADR link where applicable, and spec or doc references are updated
+
+### Service Project Checks
+- [ ] `backend`, `frontend`, and `security` checks are green on the head SHA
+- [ ] Linked board issue(s) and project ADR link where applicable are recorded
 
 ## Agent Pre-Review
 <!-- Record each agent's findings. Agents do not approve. Label findings Blocker, Suggestion, or Nit. -->
@@ -17,6 +39,9 @@
 
 Findings:
 <!-- Paste the Blocker, Critical, and High findings and how each was resolved. -->
+
+### SHA-bound reviewer verdict comments
+<!-- Read-only reviewers return findings and SHA-bound verdicts to project-coordinator, which posts them with gh pr comment. Each verdict comment must name the relevant full head SHA (for example `Code Reviewer: APPROVED @ <full head SHA>`). These comments are not GitHub review approvals and do not replace the human code owner's merge authority. Any new push invalidates prior approval and requires a fresh SHA-bound verdict on the new full head SHA. -->
 
 ## Quality Gates
 - [ ] `./gradlew spotlessApply check` passes locally

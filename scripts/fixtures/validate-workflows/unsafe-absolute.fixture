@@ -1,0 +1,13 @@
+# Fixture: absolute path
+
+## Task tracks
+
+`docs-only`, `framework-governance`, `config-ci`, `small-bug`, `routine-refactor`, `standard-feature`, `high-risk`
+
+## Stage applicability
+
+See [absolute](/workflows/feature-development.md).
+
+## Mandatory gates and exceptions
+
+Fixture only.
