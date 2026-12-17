@@ -1,7 +1,7 @@
 # ADR-0001: Task-management board model, ownership and lifecycle governance
 
 - **ID / Title:** `ADR-0001` — Task-management board model, ownership and lifecycle governance
-- **Status:** `accepted`
+- **Status:** `superseded`
 - **Date:** 2026-12-17
 - **Owner:** Human code owner
 
@@ -42,4 +42,4 @@ The approved task-management baseline found drift between documented per-project
 ## Supersession
 
 - Supersedes: none.
-- Superseded by: none.
+- Superseded by: ADR-0003.
