@@ -1,0 +1,11 @@
+# Reference fixture: prose and fenced code
+
+Ordinary prose mentions docs/not-a-reference-in-prose.md and skills/not-a-reference.md without linking them.
+
+```md
+See [fenced link](docs/fenced-missing.md) and `scripts/fenced-missing.sh`.
+```
+
+~~~
+[another fence](adapters/missing.md)
+~~~

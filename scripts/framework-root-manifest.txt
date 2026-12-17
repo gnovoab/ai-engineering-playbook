@@ -1,0 +1,84 @@
+# Framework root manifest: closed allowlist for every Git-tracked path in this repository.
+# Validated by scripts/validate-framework.sh using `git ls-files -z` and exact/prefix semantics.
+#
+# - Blank lines and lines beginning with `#` are ignored.
+# - `exact <path>` matches one tracked path exactly: approved root files, each tracked
+#   native OpenCode/Cursor configuration file individually, and projects/.gitkeep.
+# - `prefix <directory/>` covers an approved framework-owned directory. Prefixes are
+#   never allowed for native OpenCode/Cursor configuration or for projects/.
+
+# Approved framework root files
+exact .cursorignore
+exact .cursorindexingignore
+exact .gitignore
+exact .markdownlint-cli2.jsonc
+exact AGENTS.md
+exact README.md
+exact opencode.json
+
+# Approved framework-owned directories (prefix rules)
+prefix agents/
+prefix skills/
+prefix workflows/
+prefix adapters/
+prefix scripts/
+prefix docs/
+prefix .github/
+
+# Native Cursor configuration (individually enumerated; no prefixes, wildcards, or globs)
+exact .cursor/agents/ai-cost-optimizer.md
+exact .cursor/agents/api-designer.md
+exact .cursor/agents/architect.md
+exact .cursor/agents/backend-developer.md
+exact .cursor/agents/business-analyst.md
+exact .cursor/agents/code-reviewer.md
+exact .cursor/agents/devops-cicd.md
+exact .cursor/agents/enterprise-reviewer.md
+exact .cursor/agents/frontend-developer.md
+exact .cursor/agents/idea-validator.md
+exact .cursor/agents/playbook-curator.md
+exact .cursor/agents/principal-developer.md
+exact .cursor/agents/process-analyst.md
+exact .cursor/agents/product-designer.md
+exact .cursor/agents/project-coordinator.md
+exact .cursor/agents/project-scaffolder.md
+exact .cursor/agents/qa-engineer.md
+exact .cursor/agents/security-reviewer.md
+exact .cursor/agents/task-coordinator.md
+exact .cursor/agents/upgrade-advisor.md
+exact .cursor/rules/ai-engineering-core.mdc
+exact .cursor/rules/backend-java-gradle.mdc
+
+# Native OpenCode configuration (individually enumerated; no prefixes, wildcards, or globs)
+exact .opencode/agents/ai-cost-optimizer.md
+exact .opencode/agents/api-designer.md
+exact .opencode/agents/architect.md
+exact .opencode/agents/backend-developer.md
+exact .opencode/agents/business-analyst.md
+exact .opencode/agents/code-reviewer.md
+exact .opencode/agents/devops-cicd.md
+exact .opencode/agents/enterprise-reviewer.md
+exact .opencode/agents/frontend-developer.md
+exact .opencode/agents/idea-validator.md
+exact .opencode/agents/playbook-curator.md
+exact .opencode/agents/principal-developer.md
+exact .opencode/agents/process-analyst.md
+exact .opencode/agents/product-designer.md
+exact .opencode/agents/project-coordinator.md
+exact .opencode/agents/project-scaffolder.md
+exact .opencode/agents/qa-engineer.md
+exact .opencode/agents/security-reviewer.md
+exact .opencode/agents/task-coordinator.md
+exact .opencode/agents/upgrade-advisor.md
+exact .opencode/budget.json
+exact .opencode/commands/credit.md
+exact .opencode/commands/mode.md
+exact .opencode/mode-state.json
+exact .opencode/modes/level-0-free.json
+exact .opencode/modes/level-1-go.json
+exact .opencode/modes/level-2-freelance.json
+exact .opencode/modes/level-3-professional.json
+exact .opencode/modes/level-4-enterprise.json
+
+# Independent project workspace: only the gitkeep marker is tracked
+exact projects/.gitkeep

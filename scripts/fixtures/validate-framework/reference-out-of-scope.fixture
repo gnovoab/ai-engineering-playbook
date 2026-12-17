@@ -1,0 +1,8 @@
+# Reference fixture: paths outside this validator's scope
+
+- Project path: [project file](projects/example/missing.md)
+- Canonical agent path: `agents/example/missing.md`
+- Workflow path: `workflows/example-missing.md`
+- Adapters link uses a relative parent link: [tutorial](../docs/opencode-tutorial.md)
+
+These are excluded or ignored by the framework reference validator.
