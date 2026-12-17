@@ -41,6 +41,10 @@ jobs:
         run: bash -n scripts/*.sh
       - name: Validate agent definitions and shims
         run: ./scripts/validate-agents.sh
+      - name: Validate workflow routing document
+        run: ./scripts/validate-workflows.sh
+      - name: Validate framework manifest and references
+        run: ./scripts/validate-framework.sh
 
   secrets:
     name: secrets

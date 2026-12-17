@@ -1,0 +1,9 @@
+# Reference fixture: valid
+
+See the [OpenCode tutorial](docs/opencode-tutorial.md) and the [build skill](skills/backend/resilience-patterns.md).
+
+Backtick references: `scripts/validate-agents.sh`, `scripts/coordinate.sh`, `adapters/README.md`, `adapters/cursor/verified-models.txt`.
+
+Valid fragment: [cost and quality modes](docs/opencode-tutorial.md#costquality-mode-profiles-adaptive-mode--usage-commands).
+
+Optional framework reference: [metrics](docs/metrics.md).
