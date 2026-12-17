@@ -34,7 +34,7 @@
 
 ## Links
 
-- Board issue and PR: not yet linked — Stage 0 is a local documentation authorisation that does not permit creating or mutating GitHub issues or PRs; record links after separate authorisation.
+- Board issue and PR: [gnovoab/ai-task-board#133](https://github.com/gnovoab/ai-task-board/issues/133), [PR #49](https://github.com/gnovoab/ai-engineering-playbook/pull/49).
 - Related ADRs or specs: `ADR-0001`; approved Task Management Evolution proposal baseline (human code-owner approval, 2026-12-17; not committed to this repository by Stage 0).
 
 ## Supersession

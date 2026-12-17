@@ -73,7 +73,7 @@ After that briefing, talk to it in plain language:
 - `"review PR 14"` — run the required read-only reviewer(s) on the PR's head SHA and post their verdicts.
 
 ### Your role vs. the coordinator's
-- **You (code owner):** set priorities, approve human gates (concept brief, UI spec, slices over ~400 lines, stacked slices, disputed threads, playbook edits, releases, security waivers), and perform every PR merge.
+- **You (code owner):** set priorities, approve human gates (concept brief, UI spec, slices over ~400 lines, stacked slices, disputed threads, playbook edits, releases, security waivers, board schema/view/workflow changes, non-completion closures, Stage 1A cleanup batches, future write-back/new auth flows, task-management stages), and perform every PR merge.
 - **Project Coordinator (`agents/meta/project-coordinator.md`):** routes work to specialists, delegates board updates to `task-coordinator`, and posts read-only reviewer verdicts with `gh pr comment`. It never writes code, commits, or merges.
 - **Specialists (`agents/`):** do the discovery, design, coding, testing, and read-only reviews.
 
