@@ -1,0 +1,119 @@
+# Metrics and Observability Guidance
+
+This document records what existing evidence can answer today, how reliable each source is, and what cannot be measured without future instrumentation. It is documentation and read-only query recipes only.
+
+## Scope
+
+- **Documentation-only.** No telemetry, dashboards, instrumentation, collectors, or new runtime infrastructure are introduced by Phase 4.
+- **Read-only and manual.** All recipes read existing GitHub, board, provider, and local state under authorized access. Nothing is automated or scheduled.
+- **No attribution claims.** Per-agent, per-task, and per-PR token or dollar attribution is not available today and is not inferred from aggregate data.
+- **No productivity score.** Agent or human productivity scores are rejected as a metric; use outcome evidence (rework, gate failures, escaped defects) instead.
+- **Cost and model tables are not duplicated here.** See [`docs/opencode-tutorial.md`](opencode-tutorial.md) for modes, `/credit`, `/usage`, and budget details, and [`.opencode/budget.json`](../.opencode/budget.json) for the local budget configuration values.
+
+## Decision-use map
+
+| Engineering decision | Existing source | Reliability / availability | Limitations / notes |
+| --- | --- | --- | --- |
+| Are approvals current and SHA-bound? | PR conversation comments via `gh pr view` | High only when comment format and current-SHA matching are enforced | Comments are not GitHub review approvals. Match the current `headRefOid` against the exact `Code Reviewer` / `Principal Developer` verdict formats. Handle pagination and carry-over, override, and `Request Changes` cases manually. |
+| What is the current PR state and head SHA? | `gh pr view`, `gh pr list` | High, read-only | Reflects current state only; re-check after every push. |
+| Where is work blocked, owned, or prioritized? | Current board snapshot in `gnovoab/ai-task-board` via `task-coordinator` | High for the current snapshot | Historical transitions are unreliable from a snapshot. |
+| Are review loops or rework excessive? | PR comments, commits, timestamps | Partial | Squash/rebase rewrites history; verdict comments follow a manual format; API and timeline limits apply. |
+| How long to first review or approval? | PR comments, commits, timestamps | Partial proxy | Same caveats as rework counts; draft/ready transitions may require timeline API calls. |
+| What is remaining OpenRouter credit or free-request usage? | `scripts/check-credit.sh` (`/api/v1/key`, `/api/v1/credits`) | Heuristic / unverified | Account/key-level only; parser is heuristic and field shapes are unverified. No per-agent, per-task, or per-PR attribution. |
+| What is OpenCode Go subscription usage? | OpenCode TUI `/usage` 5-hour, weekly, and monthly meters | Manual only | Not collected by `scripts/check-credit.sh`, which only checks Go model availability. |
+| What budgets are configured locally? | Static `.opencode/budget.json` values | High for configured values | Configuration, not consumption tracking; local config cannot hard-block provider billing. |
+| How large is always-loaded context? | Deterministic `wc -l -w -c` measurements | High | Measures context size, not token cost. |
+| How did board items move over time or how long were they blocked? | Current board snapshot | Not reliably available | History would require board/API event access or future instrumentation. |
+| What did each agent/task/PR cost? | None | Not available today | Requires future telemetry and correlation IDs; deferred. |
+| What is end-to-end execution latency, retries, or wait time? | None | Not available today | Requires event telemetry; deferred. |
+| What is an agent productivity score? | None | Rejected | Not a metric; use outcome evidence instead. |
+
+## `scripts/check-credit.sh` measured status
+
+Status as of 2026-12-17, based on code inspection only. No balances, account or key IDs, API keys, raw API responses, or live values are recorded in this repository.
+
+- **Endpoints used:** `/api/v1/key` and `/api/v1/credits` on OpenRouter with the `OPENROUTER_API_KEY` from the environment or a local untracked `.env` file.
+- **Parsing is heuristic:** the script checks a small set of top-level candidate fields and otherwise prints `"Unavailable via API"`. Nested or unknown response shapes may be misparsed or may cause a raw value or object to be printed.
+- **Runtime verification is not claimed:** field-level runtime behavior requires authorized local access and was not executed or verified for this document. Treat displayed values as heuristic until verified locally by the owner.
+- **`api_budget_consumed` is not tracked locally:** the output is a placeholder (`Not tracked locally`). Provider-side spending caps remain the only hard enforcement layer.
+- **OpenCode Go status is not usage:** the script checks whether `opencode-go/` models are listed; it does not report subscription usage. Use `/usage` in the OpenCode TUI for live meters.
+- **Not modified in Phase 4:** `scripts/check-credit.sh` is unchanged.
+
+## Read-only query recipes
+
+All examples use placeholders only. Substitute placeholders locally; do not commit filled-in commands or their private output.
+
+### PR state and current head SHA
+
+```sh
+gh pr view <PR_NUMBER> --repo <OWNER>/<REPO> --json number,state,headRefName,headRefOid,baseRefName,mergeable,statusCheckRollup
+```
+
+### SHA-bound approval comments for the current head
+
+Read-only check of the current head SHA, then inspect PR conversation comments and match full SHAs manually (it does not fetch a last-changed timestamp):
+
+```sh
+gh pr view <PR_NUMBER> --repo <OWNER>/<REPO> --json headRefOid --jq .headRefOid
+gh pr view <PR_NUMBER> --repo <OWNER>/<REPO> --json comments --jq '.comments[].body'
+```
+
+- Verdicts live in PR conversation comments, not GitHub review approvals. The expected formats are `Code Reviewer: APPROVED @ <full head SHA>`, `Principal Developer: APPROVED @ <full head SHA>` (Tier 2 only), and `Request Changes`.
+- Match the full `headRefOid` exactly; any new push voids older approvals unless the carry-over rule in [`workflows/pr-review-loop.md`](../workflows/pr-review-loop.md) applies.
+- `gh pr view --json comments` may return a single page. For long threads, paginate conversation comments through the GitHub API and scan all pages.
+- Applied overrides of `Request Changes` and carry-over decisions are manual judgment calls; evaluate them against the workflow, not by comment counting alone.
+
+### Review-loop and rework proxies
+
+```sh
+gh pr view <PR_NUMBER> --repo <OWNER>/<REPO> --json commits --jq '.commits | length'
+gh pr view <PR_NUMBER> --repo <OWNER>/<REPO> --json comments --jq '.comments | length'
+gh pr view <PR_NUMBER> --repo <OWNER>/<REPO> --json commits,comments
+```
+
+Use commit and comment timestamps as rough proxies for review cycles, rework, and time to approval. Squash merges, rebases, and manual comment formatting limit accuracy.
+
+### Current board snapshot
+
+```sh
+gh project item-list <PROJECT_NUMBER> --owner <OWNER> --limit <LIMIT> --format json
+```
+
+- Read-only and current-state only; it does not return historical transitions or blocked durations.
+- The board is private. Do not commit board snapshots, issue numbers, titles, comments, or owner names. Keep any local snapshot untracked, restrict access, and delete it after use.
+
+### OpenRouter balance and key-level data
+
+```sh
+curl -sS -H "Authorization: Bearer ${OPENROUTER_API_KEY}" https://openrouter.ai/api/v1/credits
+curl -sS -H "Authorization: Bearer ${OPENROUTER_API_KEY}" https://openrouter.ai/api/v1/key
+```
+
+- Read the key from the environment; do not echo, copy, share, log, or commit the key. `curl -sS` writes raw responses to your local terminal for local inspection only; treat that output as sensitive, never copy, share, log, or commit raw responses, and redact before any export or retention.
+- Field shapes are unverified; inspect locally and redact before sharing or exporting any aggregate description.
+- These endpoints are account/key-level only and cannot attribute spend to an agent, task, or PR.
+
+### OpenCode Go subscription usage
+
+In the OpenCode TUI, run `/usage` and read the 5-hour rolling, weekly, and monthly meters. This is manual and separate from OpenRouter API balances; do not capture or commit secret-bearing output.
+
+## Privacy, access, and retention
+
+- Use authorized read-only access with least privilege. Do not create new tokens, CI secrets, or stored credentials for metrics.
+- Never commit private board or PR content, real issue/PR numbers, titles, comments, owner names, emails, account or key IDs, balances, API keys, or raw provider responses.
+- Share only placeholders or aggregate, redacted descriptions.
+- Local snapshots and query outputs remain untracked, have limited access, and are deleted after use.
+- Future telemetry is deferred to a separate proposal and explicit approval. Any such proposal must include a named decision gap, benefit case, correlation-ID design, privacy and secret review, access and retention rules, and Security Reviewer sign-off.
+
+## Cannot measure today and explicit deferral
+
+The following are unavailable and out of scope for Phase 4:
+
+- Per-agent, per-task, or per-PR token and dollar attribution.
+- Automatic reconciliation with provider billing.
+- Historical board transitions and blocked-duration metrics.
+- End-to-end execution latency, retries, and wait-time metrics.
+- Local API budget consumption tracking.
+- Any agent productivity score.
+
+Phase 4 does not add custom telemetry, dashboards, or instrumentation. Custom telemetry requires the separate proposal and approval process described above.
