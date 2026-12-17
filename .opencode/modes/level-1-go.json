@@ -1,0 +1,45 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "agents": {
+    "title": {
+      "model": "openrouter/nvidia/nemotron-3.5-lightning:free"
+    },
+    "summary": {
+      "model": "openrouter/nvidia/nemotron-3.5-lightning:free"
+    },
+    "compaction": {
+      "model": "openrouter/nvidia/nemotron-3.5-lightning:free"
+    },
+    "architect": {
+      "model": "opencode-go/deepseek-v4.1-flash"
+    },
+    "security-reviewer": {
+      "model": "opencode-go/deepseek-v4.1-flash"
+    },
+    "enterprise-reviewer": {
+      "model": "opencode-go/deepseek-v4.1-flash"
+    },
+    "principal-developer": {
+      "model": "opencode-go/deepseek-v4.1-flash"
+    },
+    "backend-developer": {
+      "model": "opencode-go/deepseek-v4.1-flash"
+    },
+    "frontend-developer": {
+      "model": "opencode-go/deepseek-v4.1-flash"
+    },
+    "qa-engineer": {
+      "model": "opencode-go/deepseek-v4.1-flash"
+    },
+    "code-reviewer": {
+      "model": "opencode-go/deepseek-v4.1-flash"
+    }
+  },
+  "_meta": {
+    "level": 1,
+    "name": "OpenCode Go",
+    "description": "Everyday development, portfolio development and job hunting (~$10–$12/month inc. VAT).",
+    "target_monthly_cost_usd": 12
+  }
+}

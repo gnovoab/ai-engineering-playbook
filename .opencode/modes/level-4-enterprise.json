@@ -1,0 +1,45 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "openrouter/anthropic/claude-sonnet-5.5",
+  "agents": {
+    "title": {
+      "model": "openrouter/anthropic/claude-haiku-5.5"
+    },
+    "summary": {
+      "model": "openrouter/anthropic/claude-haiku-5.5"
+    },
+    "compaction": {
+      "model": "openrouter/anthropic/claude-haiku-5.5"
+    },
+    "architect": {
+      "model": "openrouter/anthropic/claude-fable-5.2"
+    },
+    "security-reviewer": {
+      "model": "openrouter/openai/gpt-6.3-astra"
+    },
+    "enterprise-reviewer": {
+      "model": "openrouter/anthropic/claude-fable-5.2"
+    },
+    "principal-developer": {
+      "model": "openrouter/anthropic/claude-opus-5.5"
+    },
+    "backend-developer": {
+      "model": "openrouter/anthropic/claude-sonnet-5.5"
+    },
+    "frontend-developer": {
+      "model": "openrouter/anthropic/claude-sonnet-5.5"
+    },
+    "qa-engineer": {
+      "model": "openrouter/anthropic/claude-sonnet-5.5"
+    },
+    "code-reviewer": {
+      "model": "openrouter/openai/gpt-6.2-sol"
+    }
+  },
+  "_meta": {
+    "level": 4,
+    "name": "Enterprise",
+    "description": "High-value contracts, critical systems and security-sensitive projects (~$350–$850/month estimate, not a guarantee of zero throttling).",
+    "target_monthly_cost_usd": 850
+  }
+}

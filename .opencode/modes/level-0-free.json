@@ -1,0 +1,45 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+  "agents": {
+    "title": {
+      "model": "openrouter/nvidia/nemotron-3.5-lightning:free"
+    },
+    "summary": {
+      "model": "openrouter/nvidia/nemotron-3.5-lightning:free"
+    },
+    "compaction": {
+      "model": "openrouter/nvidia/nemotron-3.5-lightning:free"
+    },
+    "architect": {
+      "model": "openrouter/z-ai/glm-5.3:free"
+    },
+    "security-reviewer": {
+      "model": "openrouter/z-ai/glm-5.3:free"
+    },
+    "enterprise-reviewer": {
+      "model": "openrouter/z-ai/glm-5.3:free"
+    },
+    "principal-developer": {
+      "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+    },
+    "backend-developer": {
+      "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+    },
+    "frontend-developer": {
+      "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+    },
+    "qa-engineer": {
+      "model": "openrouter/nvidia/nemotron-3.5-lightning:free"
+    },
+    "code-reviewer": {
+      "model": "openrouter/nvidia/nemotron-3.5-lightning:free"
+    }
+  },
+  "_meta": {
+    "level": 0,
+    "name": "Free",
+    "description": "Zero-cost cloud inference (subject to free-tier availability and rate limits). Target: $0/month.",
+    "target_monthly_cost_usd": 0
+  }
+}

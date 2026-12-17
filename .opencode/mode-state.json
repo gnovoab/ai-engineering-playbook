@@ -1,0 +1,8 @@
+{
+  "active_mode": 1,
+  "adaptive_mode": {
+    "enabled": true,
+    "base_mode": 1,
+    "escalations": []
+  }
+}
