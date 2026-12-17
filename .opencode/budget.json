@@ -1,0 +1,9 @@
+{
+  "monthly_api_budget_usd": 40,
+  "warning_threshold_pct": 75,
+  "warning_threshold_usd": 30,
+  "hard_api_budget_usd": 50,
+  "opencode_go_subscription_usd": 12,
+  "currency": "USD",
+  "notes": "Local config cannot hard-block upstream provider billing. Set provider-side spending caps in OpenRouter/Anthropic/OpenAI dashboards as the hard enforcement layer. OpenCode Go subscription (~$10-12/mo) tracked separately from pay-as-you-go API spend."
+}

@@ -179,6 +179,10 @@ Never weaken a gate to make a build pass. Suppress only with a written justifica
 - **No generated copies.** When a tool discovers config at a fixed path (`.opencode/agents/`, `.cursor/agents/`, `.cursor/rules/`), the adapter stays there as the only copy.
 - **Delete an adapter, keep the core.** Removing any tool integration must not break the definitions.
 
+## AI Cost/Quality Modes
+
+Five switchable levels (0–4) plus Adaptive Mode, controlled via `/mode` (Level 1 — OpenCode Go is default). Usage/balance checks via `/credit`. Full details: [`docs/opencode-tutorial.md#costquality-mode-profiles-adaptive-mode--usage-commands`](docs/opencode-tutorial.md#costquality-mode-profiles-adaptive-mode--usage-commands).
+
 ## Documentation
 
 - [`AGENTS.md`](AGENTS.md) — the operating model and policy
