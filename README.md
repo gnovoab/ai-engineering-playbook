@@ -212,3 +212,4 @@ Future material expansion of either always-loaded file requires justification in
 - [`docs/decisions/0002-task-board-web-read-only-architecture.md`](docs/decisions/0002-task-board-web-read-only-architecture.md) — read-only `task-board-web` visibility architecture and security posture
 - [`docs/opencode-tutorial.md`](docs/opencode-tutorial.md) — running the playbook with OpenCode subagents
 - [`docs/grok-cli-tutorial.md`](docs/grok-cli-tutorial.md) — running the playbook from the Grok CLI
+- [`docs/metrics.md`](docs/metrics.md) — decision-use map and read-only query recipes for what can and cannot be measured
