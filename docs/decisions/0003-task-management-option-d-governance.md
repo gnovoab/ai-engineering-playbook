@@ -35,7 +35,7 @@ The accepted [Task Management Architecture Reassessment](../task-management-arch
 
 ## Links
 
-- Board issue and PR: [gnovoab/ai-task-board#136](https://github.com/gnovoab/ai-task-board/issues/136); governance amendment PR opened from branch docs/task-management-governance-option-d.
+- Board issue and PR: [gnovoab/ai-task-board#136](https://github.com/gnovoab/ai-task-board/issues/136), [PR #52](https://github.com/gnovoab/ai-engineering-playbook/pull/52).
 - Related ADRs or specs: `ADR-0001`, `ADR-0002`, `ADR-0004`; [Task Management Architecture Reassessment](../task-management-architecture-reassessment.md).
 
 ## Supersession
