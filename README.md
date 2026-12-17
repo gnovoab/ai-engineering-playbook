@@ -183,6 +183,19 @@ Never weaken a gate to make a build pass. Suppress only with a written justifica
 
 Five switchable levels (0–4) plus Adaptive Mode, controlled via `/mode` (Level 1 — OpenCode Go is default). Usage/balance checks via `/credit`. Full details: [`docs/opencode-tutorial.md#costquality-mode-profiles-adaptive-mode--usage-commands`](docs/opencode-tutorial.md#costquality-mode-profiles-adaptive-mode--usage-commands).
 
+## Context Budget Baseline
+
+Always-loaded files are measured at the repository root with `wc -l -w -c`:
+
+| Always-loaded file | Before Phase 1 (lines / words / bytes) | After Phase 1 (lines / words / bytes) |
+| --- | ---: | ---: |
+| `AGENTS.md` | 117 / 2,003 / 15,053 | 127 / 2,142 / 16,168 |
+| `.cursor/rules/ai-engineering-core.mdc` (`alwaysApply: true`) | 27 / 255 / 1,812 | 27 / 255 / 1,812 (unchanged) |
+
+`.cursor/rules/backend-java-gradle.mdc` is file-scoped (`alwaysApply: false`) and is not always-loaded.
+
+Future material expansion of either always-loaded file requires justification in the PR and must move detailed procedures to on-demand workflows, skills, or docs.
+
 ## Documentation
 
 - [`AGENTS.md`](AGENTS.md) — the operating model and policy

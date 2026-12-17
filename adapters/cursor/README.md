@@ -117,8 +117,11 @@ Launch at the repository root. A shim's `agents/<stage>/<role>.md` path resolves
 ## Verify
 
 ```sh
+cursor --version                                  # or record Cursor IDE version from About if CLI unavailable
 find .cursor/agents -name '*.md' | wc -l          # 20
 grep -l '^readonly: true$' .cursor/agents/*.md    # the four reviewers
 ```
+
+Static `find`/`grep` checks verify shim files only; they do not prove runtime discovery.
 
 Ask the current chat to launch one role, for example `code-reviewer`. If that name is missing from its subagent list, start a new chat and ask again.

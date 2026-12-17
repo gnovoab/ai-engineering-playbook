@@ -86,6 +86,16 @@ When files overlap, resolve authority in this order:
 4. `.cursor/rules/` — Cursor-specific adapter detail only; references `AGENTS.md` rather than duplicating it.
 5. `.cursor/agents/` and `.opencode/agents/` — thin tool shims that load the matching file in `agents/`.
 
+## Canonical Content vs. Platform Adapters
+- `agents/<stage>/<role>.md` is the canonical role content; `AGENTS.md` is the policy and roster index; `skills/` and `workflows/` are authoritative procedures.
+- Native agent shims (`.opencode/agents/`, `.cursor/agents/`) hold platform-specific frontmatter, permissions, and model metadata plus a pointer to the canonical role file. `.cursor/rules/` holds native always-on/file-scoped guidance that points to the core without duplicating role bodies. Platform configuration stays in native configuration; never duplicate role bodies or add platform frontmatter to `agents/`.
+- See `adapters/README.md` for the canonical adapter contract and native discovery verification.
+
+## Source of Truth
+- **Live task state/ownership:** GitHub Projects `gnovoab/ai-task-board` via `task-coordinator`.
+- **SHA-bound review verdicts:** PR comments inspected with `gh pr view`; the human code owner retains merge authority.
+- **Durable framework decisions:** `docs/decisions/` ADRs once introduced by the approved roadmap; project-specific decisions remain in each project repository.
+
 ## Adapters (`adapters/`)
 Thin bridges that point individual AI tools at the core definitions. See `adapters/README.md` for install steps.
 - `adapters/cursor/` — docs for the native subagent shims in `.cursor/agents/` and rules in `.cursor/rules/` (no install step)
