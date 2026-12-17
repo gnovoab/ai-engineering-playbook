@@ -1,7 +1,7 @@
 # ADR-0002: Read-only task-board-web visibility architecture and security posture
 
 - **ID / Title:** `ADR-0002` — Read-only task-board-web visibility architecture and security posture
-- **Status:** `accepted`
+- **Status:** `superseded`
 - **Date:** 2026-12-17
 - **Owner:** Human code owner
 
@@ -40,4 +40,4 @@
 ## Supersession
 
 - Supersedes: none.
-- Superseded by: none.
+- Superseded by: ADR-0004.
