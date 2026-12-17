@@ -65,6 +65,7 @@ The 19 specialist shims use `mode: subagent`, so the primary agent launches them
 ## Verify
 
 ```sh
+opencode --version                                   # record installed version
 opencode debug agents | grep -c 'You are the \*\*'   # 20 adapter shims
 ```
 
@@ -73,5 +74,7 @@ Counting the shim body marker rather than `"mode": "subagent"` keeps built-in ag
 ```sh
 opencode debug agents | grep -q '"id": "code-reviewer"'
 ```
+
+Inspect `opencode debug agents` to confirm `project-coordinator` (`mode: primary`), `task-coordinator` (`mode: subagent`), and `code-reviewer` (`mode: subagent`, edit deny); static file checks do not prove runtime discovery.
 
 If a new shim is not picked up, run `/reload` in the TUI. No restart is needed.

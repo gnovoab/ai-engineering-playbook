@@ -2,6 +2,10 @@
 
 Adapters connect the tool-agnostic core (`AGENTS.md`, `agents/`, `skills/`, `workflows/`) to specific AI coding tools.
 
+## Canonical Adapter Contract
+
+`AGENTS.md` and `agents/` are the tool-agnostic core; `skills/` and `workflows/` are authoritative procedures. Native agent shims (`.opencode/agents/`, `.cursor/agents/`) are discovery adapters with platform metadata plus a pointer only — no duplicated role bodies, and no platform frontmatter in `agents/`. `.cursor/rules/` holds native always-on/file-scoped guidance that points to the core without duplicating role bodies. Platform routing stays in native configuration; launch at the repository root so relative pointers resolve. Use the platform adapter Verify commands for native discovery evidence; static file checks do not prove runtime compatibility.
+
 ## Rules
 - **Thin:** An adapter only points to the core. It never copies agent, skill, or workflow content.
 - **Single source of truth:** Edit definitions in the core. Adapters change only when a tool's file format or location changes.
