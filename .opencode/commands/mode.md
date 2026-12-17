@@ -15,7 +15,7 @@ Switches the active AI cost/quality mode profile. Runs `./scripts/set-mode.sh` w
 ## Modes
 
 | Level | Name | Description | Target Cost |
-|-------|------|-------------|-------------|
+| :--- | :--- | :--- | :--- |
 | 0 | Free | Zero-cost cloud inference (rate-limited) | $0/mo |
 | 1 | OpenCode Go | Everyday development, portfolio, job hunting | ~$10–12/mo |
 | 2 | Freelance | Personal commercial, freelance, small contracts | ~$20–35/mo |
@@ -57,6 +57,7 @@ Adaptive Mode keeps Level 1 as the base configuration while allowing selective p
 ## Implementation
 
 This command executes `./scripts/set-mode.sh $ARGUMENTS` which:
+
 1. Validates arguments
 2. Backs up both `./opencode.json` and `~/.config/opencode/opencode.json`
 3. Deep-merges the selected profile's model assignments (preserving permissions, plugins, provider catalogs)

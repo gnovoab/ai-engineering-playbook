@@ -17,7 +17,7 @@ Checks OpenRouter free tier usage, remaining credit balance, and OpenCode Go sub
 Displays a concise Markdown table with:
 
 | Field | Description |
-|-------|-------------|
+| :--- | :--- |
 | Active Mode | Current cost/quality level (0–4) |
 | Adaptive Mode | On/Off |
 | OpenRouter Free Requests | Used / 1,000 (or "Unavailable via API") |
@@ -31,6 +31,7 @@ Displays a concise Markdown table with:
 ## Implementation
 
 This command queries:
+
 - `https://openrouter.ai/api/v1/key` — for free tier usage (requests used today)
 - `https://openrouter.ai/api/v1/credits` — for remaining USD credit balance
 
