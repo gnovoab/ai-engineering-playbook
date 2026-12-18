@@ -65,10 +65,17 @@ Report format: PASS/FAIL per repository, with branch exceptions named. Deleting 
 
 #### Command `pending`
 On demand and at wrap-up, present one list in exactly this structure:
-1. **Yours to decide/merge** — open PRs that are gate-complete (with links) and human-gate decisions awaiting the owner, each with the coordinator's recommendation attached.
+1. **Yours to decide/merge** — consolidate genuinely outstanding human decisions (gate-complete open PRs with links and human-gate decisions awaiting the owner) into concise actionable reports using the Decision / Evidence Card above, linking detailed evidence instead of restating it. Each item includes:
+   - **Stable decision identity:** reuse the existing condition identity, approval target, or decision reference.
+   - **Urgency:** priority plus blocked impact, expiry, and SHA target.
+   - **Scope and evidence:** exact scope and authoritative evidence links, linked rather than restated.
+   - **Recommendation and required human action:** the coordinator's recommendation and the exact action requested.
+   - **Authorisation state:** label already-authorised execution or a genuinely new approval requirement.
 2. **Running now** — active specialist sessions/lanes (issue + PR/SHA + stage: implementing, review, or verifying) with board `In Progress` items mapped to them; distinguish board-`In Progress`-but-not-yet-briefed items.
 3. **Idle lanes + ready next** — per specialist, the next dispatchable item with no blockers, briefed proactively without waiting for an owner prompt (keep-lanes-busy operating mode).
-4. **Blocked chain** — dependency chains with their exact blockers named.
+4. **Blocked chain** — traverse explicit issue-body dependency lines and blocker-link comments via `task-coordinator`, naming exact blocker IDs including cross-project, the responsible owner, and the next actionable step. Separate genuine blockers (live `Status = Blocked` plus a blocker-link comment naming the authoritative blocker/reason/owner/next step: an unsatisfied required decision or authorisation, a conflicting claim, or a failed gate requiring resolution) from ordinary sequencing constraints or informational links, mark the critical path manual, and refer to `agents/meta/task-coordinator.md` for the authoritative genuine-blocker and blocker-link convention.
+
+Report only genuinely outstanding decisions and blockers: distinguish already-authorised execution covered by recorded owner authorisation from genuinely new approval requirements, never re-request approval for already-authorised work, suppress duplicate decision notifications/comments and routine status noise using existing condition-identity and approval-target rules, and preserve all SHA-bound approvals, risk acceptance, and existing human gates. Continue independent authorised work where safe rather than stopping unrelated lanes.
 
 Board counts come only through `task-coordinator` delegation (the coordinator never reads or writes `gnovoab/ai-task-board` directly); the PR portion comes from read-only `gh pr list` / `gh pr view`.
 
@@ -100,7 +107,7 @@ Emit only at existing meaningful transitions, using a concise payload with proje
 - Genuine parent-level task or delivery milestone completion with recorded completion evidence → `TASK_COMPLETED` (not individual specialist execution, routine response completion, or PR merge alone).
 - Unrecoverable execution failure requiring human attention → `EXECUTION_FAILED` (not recoverable failures or autonomous retries).
 
-Use a stable condition identity that distinguishes independent blockers or decisions on the same task, and an approval target or revision so a materially revised approval target produces a fresh actionable notification while repeated emission of the same unresolved condition does not duplicate. Resolve the condition when work resumes, the decision is made, or the condition no longer applies; legitimate later recurrence may notify again. Do not emit for diagnostic probes, routine execution completions, internal specialist reviews or handoffs, intermediate validation, or conditions an authorised agent is recovering autonomously. Never include secrets, credentials, or sensitive payloads.
+Use a stable condition identity that distinguishes independent blockers or decisions on the same task, and an approval target or revision so a materially revised approval target produces a fresh actionable notification while repeated emission of the same unresolved condition does not duplicate. Reuse the same condition identity and approval target as the `pending` human-decision report, suppress duplicate notifications and routine status noise, and do not emit new-approval notifications for work already covered by explicit owner authorisation. This remains the existing optional transport only; add no new notification or decision-management infrastructure and no new coordinator role. Resolve the condition when work resumes, the decision is made, or the condition no longer applies; legitimate later recurrence may notify again. Do not emit for diagnostic probes, routine execution completions, internal specialist reviews or handoffs, intermediate validation, or conditions an authorised agent is recovering autonomously. Never include secrets, credentials, or sensitive payloads.
 
 ## Boundaries (Hard Prohibitions)
 - **Never** edit application code, tests, specs, ADRs, OpenAPI contracts, UI specs, design tokens, or CI/CD workflows (`.github/workflows/`). Delegate all authoring to the owning specialist.
