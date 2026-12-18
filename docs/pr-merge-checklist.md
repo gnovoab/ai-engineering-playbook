@@ -12,6 +12,7 @@ Short operational checklist to avoid merge churn, stale approvals, and branch co
 
 - List the planned merge order up front in the coordinator's status update.
 - Verify each PR has `mergeStateStatus: CLEAN` and that the required `lint` and `secrets` checks are green on the exact head SHA.
+- For pilot-scoped tasks, verify the PR description carries the task reference, Alignment Tier, revision label, and private-board reference, and that the Code Reviewer verified the current agreement revision/digest supplied in the review dispatch brief is valid and matches approved scope (missing, stale, invalidated, digest-mismatched, or unexplained evidence or unapproved scope divergence is a Blocker).
 
 ## Approval freshness
 

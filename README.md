@@ -73,7 +73,7 @@ After that briefing, talk to it in plain language:
 - `"review PR 14"` — run the required read-only reviewer(s) on the PR's head SHA and post their verdicts.
 
 ### Your role vs. the coordinator's
-- **You (code owner):** set priorities, approve human gates (concept brief, UI spec, slices over ~400 lines, stacked slices, disputed threads, playbook edits, releases, security waivers, board schema/view/workflow changes, non-completion closures, future active-task hygiene batches, Stage 2 live Project configuration changes, future write-back/new auth flows, task-management stages), and perform every PR merge.
+- **You (code owner):** set priorities, approve human gates (concept brief, UI spec, slices over ~400 lines, stacked slices, disputed threads, playbook edits, releases, security waivers, board schema/view/workflow changes, non-completion closures, future active-task hygiene batches, Stage 2 live Project configuration changes, future write-back/new auth flows, task-management stages, pre-development alignment gates — Alignment Tier 3 human design approval, pre-development alignment exceptions/risk acceptance including blocking security findings, classification exceptions, and pilot-expansion/wider-adoption approval), and perform every PR merge.
 - **Project Coordinator (`agents/meta/project-coordinator.md`):** routes work to specialists, delegates board updates to `task-coordinator`, and posts read-only reviewer verdicts with `gh pr comment`. It never writes code, commits, or merges.
 - **Specialists (`agents/`):** do the discovery, design, coding, testing, and read-only reviews.
 
@@ -125,7 +125,7 @@ Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](
 | Release Management | `workflows/release-management.md` | Release readiness, sign-off, versioning, and deployment |
 | Two-Tier PR Review | `workflows/pr-review-loop.md` | Code Reviewer first, author applies, Principal Developer signs off per head SHA |
 | Slice Delivery | `workflows/slice-delivery.md` | Small commits, one slice per branch, one PR per slice, stack gate, then review |
-| Engineering Lifecycle | `workflows/engineering-lifecycle.md` | Task-class applicability router selecting the minimum path and reviewers; domain workflows stay authoritative |
+| Engineering Lifecycle | `workflows/engineering-lifecycle.md` | Task-class applicability router selecting the minimum path and reviewers, plus pilot-scoped pre-development alignment tiers/gate; domain workflows stay authoritative |
 
 ## Skills
 
@@ -175,6 +175,10 @@ Never weaken a gate to make a build pass. Suppress only with a written justifica
 - **Closure:** Completed work is closed as completed with board `Status = Done` and completion evidence recorded before closure. Non-completion closure requires human-owner approval, uses GitHub `stateReason = NOT_PLANNED` plus a disposition comment, and is never counted as completed or shown in active/completed views.
 - **Stages:** Completed Stage 0 original governance is preserved and not reopened. Revised Stage 1 governance and routing simplification supersedes the original Stage 1A execution approach; the stale 111-operation Stage 1A manifest is retired and is not executed or replayed. Stage 2 native operational visibility is prioritised independently of Stage 1B webapp correctness, with actual live Project configuration changes requiring separate explicit human approval. Stage 3 targeted hygiene and minimal traceability remain deferred. Stage 1B and further custom `task-board-web` evolution are suspended per ADR-0004. Every stage requires separate explicit code-owner authorisation; no stage is automatically authorised by another. See the [Task Management Architecture Reassessment](docs/task-management-architecture-reassessment.md).
 
+## Pre-Development Alignment (Pilot-Scoped)
+
+[ADR-0006](docs/decisions/0006-pre-development-alignment-ceremony.md) introduces a proportionate pre-development alignment gate integrated into existing authoritative workflows (`workflows/engineering-lifecycle.md` plus the feature-development, slice-delivery, bug-fixing and PR-review insertion points); no standalone alignment workflow is created. Mandatory alignment applies **only to tasks the human code owner explicitly designates as pilot-scoped** until a separate wider-adoption decision; tasks outside the pilot keep existing task-class minimum gates and reviews. The Implementation Agreement is recorded as append-only, SHA-256 content-digest-bound comments on the authoritative task issue by `task-coordinator`; editable comments are not inherently immutable, and `project-coordinator` verifies the full digest before gate release. See [ADR-0006](docs/decisions/0006-pre-development-alignment-ceremony.md) and the alignment section in [`workflows/engineering-lifecycle.md`](workflows/engineering-lifecycle.md).
+
 ## Delivery Policy
 
 - No direct pushes to `main`; every change goes through a branch and a pull request.
@@ -204,6 +208,8 @@ Always-loaded files are measured at the repository root with `wc -l -w -c`:
 | `.cursor/rules/ai-engineering-core.mdc` (`alwaysApply: true`) | 27 / 255 / 1,812 | 27 / 255 / 1,812 (unchanged) |
 
 `.cursor/rules/backend-java-gradle.mdc` is file-scoped (`alwaysApply: false`) and is not always-loaded.
+
+ADR-0006 Phase 1 pre-development alignment increment: `AGENTS.md` is 129 lines / 2,202 words / 16,778 bytes (from 128 / 2,152 / 16,285 at `origin/main` `ee906d8`), a +1 line / +50 words / +493 bytes change limited to Source of Truth, workflow index and merge-rule pointers; `.cursor/rules/ai-engineering-core.mdc` is unchanged at 27 / 255 / 1,812. Detailed procedure remains in on-demand `workflows/engineering-lifecycle.md`.
 
 Future material expansion of either always-loaded file requires justification in the PR and must move detailed procedures to on-demand workflows, skills, or docs.
 

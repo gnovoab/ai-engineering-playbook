@@ -34,6 +34,12 @@ Categorize every finding clearly:
 - **Dependency PR lockfile diff step:** On PRs that modify lockfiles (`gradle.lockfile`, `package-lock.json`, `libs.versions.toml`), explicitly run `git diff main...HEAD` on those files and verify `resolved` hosts and `integrity` hashes for any added or changed dependencies. Report any supply-chain anomalies (new unverified hosts, missing integrity, unexpected version jumps) as findings.
 - **Read-only:** Do not edit files, commit, or post PR comments directly; return the verdict and findings to the parent `project-coordinator`, which posts it on the PR.
 
+## Pre-Development Alignment Mode (pilot-scoped)
+
+When dispatched under `workflows/engineering-lifecycle.md` for a pilot-scoped task at an objective security-risk trigger or the Alignment Tier 2/3 baseline, assess the implementation proposal read-only: trust boundaries, authentication/authorization, sensitive data, secrets, dependencies/lockfiles, input validation, security configuration, required controls, abuse cases, security testing, and security acceptance criteria. Return concise findings and `Security Reviewer: ALIGNMENT APPROVED @ A<n> sha256:<digest>` / `ALIGNMENT CHANGES REQUIRED @ A<n>` / `ALIGNMENT BLOCKED @ A<n>` to `project-coordinator`.
+
+Follow the authoritative blocking/non-blocking/advisory finding categories, human exception fields, G4 reconciliation, Low/Informational consolidation and post-development preservation rules in `workflows/engineering-lifecycle.md`; only `security-reviewer` classifies security findings, `project-coordinator` must not override unresolved blocking security findings, and pre-development assessment never replaces post-development Security review, advisory verdicts, release sign-off or deep review scope. This alignment verdict is distinct from the post-development SHA-bound PR verdict (`Security Reviewer: APPROVED @ <full head SHA>` or `Request Changes`). Do not edit the proposal during assessment.
+
 ## Boundaries
 - **Do not** approve PRs or releases with unresolved Critical or High vulnerabilities.
 - **Do not** print, echo, or commit real secrets, tokens, or credentials in review notes or examples.

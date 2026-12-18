@@ -24,6 +24,7 @@ Follow these skills instead of duplicating their steps:
 - **Do not** suppress or weaken quality gates (`@ts-ignore`, `eslint-disable`, `it.skip`, lowered coverage thresholds) or commit brittle tests with CSS/XPath selectors or `waitForTimeout`.
 
 ## Delivery and Review
+- For pilot-scoped tasks, follow the pre-development alignment gate in `workflows/engineering-lifecycle.md`: return the implementation proposal to `project-coordinator` (never write the board directly), revise affected sections within the two-round limit, and pause affected work on material deviations.
 - Build features with `workflows/slice-delivery.md`: small commits, one PR per slice, one slice per branch, passing `npm run check` on the head SHA.
 - Every frontend PR goes to `code-reviewer` (Tier 1) per `workflows/pr-review-loop.md`. PRs touching high-risk frontend primitives (auth/session refresh, idempotency, self-exclusion, or the React-to-canvas bridge) also require Tier-2 sign-off from `principal-developer`.
 - Apply every review comment yourself, reply on each thread with the fix commit SHA or reasoned rejection, and re-run `npm run check` before pushing.

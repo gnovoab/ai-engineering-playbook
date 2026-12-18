@@ -54,7 +54,7 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 
 ## Steps
 
-1. **Plan the slice.** Read the spec, the OpenAPI contract (and `design/ui-spec.md` + `design/tokens.json` for frontend), and the pattern reference. List the commits you expect. Confirm the slice's semantics are pinned in the spec, acceptance criteria, OpenAPI contract, or the dispatch brief's **Pinned decisions**; if unpinned, **STOP-and-report to `project-coordinator` before coding** with options — do not invent semantics or provenance claims in code, PR, or commit text, and do not cite a decision without its recorded ID.
+1. **Plan the slice.** Read the spec, the OpenAPI contract (and `design/ui-spec.md` + `design/tokens.json` for frontend), and the pattern reference. List the commits you expect. Confirm the slice's semantics are pinned in the spec, acceptance criteria, OpenAPI contract, or the dispatch brief's **Pinned decisions**; if unpinned, **STOP-and-report to `project-coordinator` before coding** with options — do not invent semantics or provenance claims in code, PR, or commit text, and do not cite a decision without its recorded ID. For pilot-scoped tasks, confirm the pre-development alignment gate in `workflows/engineering-lifecycle.md` is approved (or a human-owner exception is recorded) before coding; the agreement cites the spec, contract, UI spec/tokens, pattern reference, and pinned decisions by reference.
 2. **Create the slice branch** from an up-to-date `main`.
 3. **Implement in small commits**, following the rules above. Keep the branch pushed so work is not lost.
 4. **Open the PR** when the slice is complete. Use a draft until the stack gate (`./gradlew check` or `npm run check`) is green on the head SHA. The description includes:
@@ -66,6 +66,7 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
    - what is deliberately not in this slice
    - stack gate result (`./gradlew check` or `npm run check`) on the head SHA
    - any quality-gate threshold, exclusion, scope, or configuration change with its justification
+   - for pilot-scoped tasks: task reference, Alignment Tier, agreement revision label, and private-board reference only (never agreement body, threat details, PII, or secrets)
    - open questions
 5. **Request the Code Reviewer review through `project-coordinator`** and follow `workflows/pr-review-loop.md` (plus `qa-engineer` per-slice live-browser and axe verification for frontend slices). Do not invoke reviewers directly; `project-coordinator` verifies the readiness evidence and dispatches the reviewer, which returns its SHA-bound verdict for `project-coordinator` to post with `gh pr comment`. An early advisory review may be requested through `project-coordinator` before completion, but it is not a formal approval.
 6. **Respond to review in new commits.** Use `fix(<scope>): <finding ID> <summary>`. Reply on each thread with the commit SHA, or with reasoning if you disagree. Do not force-push during review unless the reviewer agrees. Keep history visible to reviewers.
@@ -80,4 +81,5 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 - [ ] Pattern reference named and followed.
 - [ ] No suppressed gates, no weakened thresholds, no secrets; any quality-gate change is justified and reviewed.
 - [ ] Stack gate (`./gradlew check` or `npm run check`) green on the head SHA.
+- [ ] For pilot-scoped tasks, the pre-development alignment gate is approved (or a human-owner exception is recorded) and the PR references the task, Alignment Tier, and current agreement revision label.
 - [ ] Code Reviewer approval (and Principal Developer approval where required) recorded for the same SHA before merge; early advisory feedback is not approval.

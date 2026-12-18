@@ -37,7 +37,7 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 ## Steps
 
 ### 1. Open the PR
-- Open as draft. Description includes: linked `gnovoab/ai-task-board` issue(s) (board is source of truth; the PR must not be the sole home of remaining work), spec link, acceptance criteria covered, risk-proportionate traceability summary (applicable `REQ-###`/AC/security-boundary/contract IDs mapped to code and test evidence, reusing existing IDs without duplicating specs), commit list, pattern reference (the existing file the new code follows), measured production diff size against the applicable budget or code-owner-approved ceiling (default about 400 lines), any quality-gate threshold/exclusion/scope/configuration change with its justification, and the stack gate (`./gradlew check` or `npm run check`) result on the head SHA.
+- Open as draft. Description includes: linked `gnovoab/ai-task-board` issue(s) (board is source of truth; the PR must not be the sole home of remaining work), spec link, acceptance criteria covered, risk-proportionate traceability summary (applicable `REQ-###`/AC/security-boundary/contract IDs mapped to code and test evidence, reusing existing IDs without duplicating specs), commit list, pattern reference (the existing file the new code follows), measured production diff size against the applicable budget or code-owner-approved ceiling (default about 400 lines), any quality-gate threshold/exclusion/scope/configuration change with its justification, and the stack gate (`./gradlew check` or `npm run check`) result on the head SHA. For pilot-scoped tasks, also include the task reference, Alignment Tier, agreement revision label, and private-board reference only — never agreement body, threat details, PII, or secrets.
 - Mark ready for review when the stack gate is green on the head SHA and the readiness evidence above is complete; `project-coordinator` returns incomplete evidence to the author before formal review dispatch. Early advisory review may be requested before the PR is ready, but it is not approval.
 
 ### 2. Automated gate
@@ -53,6 +53,7 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 - Consolidate compatible findings into one remediation pass where practical; this does not prohibit legitimate later findings or corrections.
 - When risk triggers justify (dependencies/lockfiles, auth/session, secrets config, exposed endpoints, outbound clients), `project-coordinator` dispatches `security-reviewer` early alongside Tier 1 rather than waiting for Tier 1 completion; skip trivial changes with no security-relevant surface. Early security review does not guarantee zero later findings, and later pushes may surface new security findings that follow the same verdict and tracking rules.
 - Every unresolved finding (including Low/Informational) is tracked with an owner and disposition on `gnovoab/ai-task-board` via `project-coordinator` → `task-coordinator` (follow-up issue, waiver with human owner and expiry, or accepted-risk record), and related Low/Informational findings are consolidated into coherent follow-up issues instead of one issue per comment.
+- For pilot-scoped tasks, verify the PR description references the task, Alignment Tier, revision label, and private-board reference, and verify the current agreement revision/digest supplied by `project-coordinator` in the review dispatch brief is current (not stale, invalidated, or digest-mismatched) and matches approved scope. Missing, stale, invalidated, digest-mismatched, or unexplained mandatory agreement evidence — an actual diff touching a trigger path without matching declared scope, or any diff that diverges from approved scope without a recorded re-alignment or human exception — is a Blocker; escalate to the required alignment participant as triggered. Do not redo the pre-development assessment; preserve existing Principal/Security review scope.
 - Verdict: `Request Changes` while any Blocker is open; `Approve` when none are open.
 
 ### 4. Author applies the Code Reviewer findings
@@ -112,6 +113,7 @@ Merge to `main` only when all of these hold for the same head SHA:
 - The required status checks for the repository (see `AGENTS.md`, Branching & Pull Request Policy) are all green.
 - `Code Reviewer: APPROVED @ <SHA>` exists.
 - `Principal Developer: APPROVED @ <SHA>` exists when Tier 2 applies (a PR touching a high-risk path). Other PRs need only the Tier-1 Code Reviewer approval.
+- For pilot-scoped tasks, the Code Reviewer has verified a valid current pre-development agreement reference; a missing or invalid reference is a Blocker under the rule above.
 - No open Blocker, Critical, or High thread from either reviewer.
 
 Before the human merges, check that the head SHA matches the approvals:
@@ -132,4 +134,4 @@ Agents never merge.
 | Code owner | `main` | Merge commit |
 
 ## Exit Criteria
-- The merged head SHA has a green stack gate (`./gradlew check` or `npm run check`), a Code Reviewer approval, a Principal Developer approval when Tier 2 applies (a PR touching a high-risk path), zero open Blocker, Critical, or High threads, verified traceability and size evidence, and justified non-vacuous quality-gate configuration.
+- The merged head SHA has a green stack gate (`./gradlew check` or `npm run check`), a Code Reviewer approval, a Principal Developer approval when Tier 2 applies (a PR touching a high-risk path), zero open Blocker, Critical, or High threads, verified traceability and size evidence, justified non-vacuous quality-gate configuration, and (for pilot-scoped tasks) a valid current pre-development agreement reference.

@@ -48,6 +48,9 @@ A new feature request, user story, or business initiative.
 - **Feedback loop:** If QA finds gaps, loop back to Business Analyst, Architect, and API Designer to close them in the specs and OpenAPI contract *before* implementation starts.
 - **Gate:** Test matrix agreed, all QA-identified spec gaps resolved, and coverage thresholds confirmed before implementation starts.
 
+### 3a. Pre-Development Alignment (pilot-scoped)
+For tasks designated as pilot-scoped, the Developer submits an Implementation Agreement to `project-coordinator` after the requirements, Design, and Test Planning gates and before Implementation. Required specialists assess it per the `## Pre-development alignment` section of `workflows/engineering-lifecycle.md`; the gate reuses the approved requirements, acceptance criteria, OpenAPI/UI contracts, threat-model notes, test matrix, ADRs, and Implementation Plan by reference and does not re-approve them. Implementation starts only on the recorded alignment gate outcome (Alignment Tier 0 eligibility verification or Alignment Tier 1–3 alignment verdict) or a recorded human-owner exception.
+
 ### 4. Implementation (Backend Developer, Frontend Developer)
 - Implement in small, reviewable slices, one story or SDD increment at a time.
 - Write unit and integration tests alongside the code.

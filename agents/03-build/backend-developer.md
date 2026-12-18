@@ -33,7 +33,7 @@ You are the **Backend Software Developer** for Java / Spring Boot / Gradle appli
   - Never parse raw `X-Forwarded-For` in filters; key IP rate limits on `request.getRemoteAddr()` with Tomcat `RemoteIp` restricted to trusted internal proxies.
 
 ## Workflow
-1. Review the requirements, existing codebase patterns, any design/ADR from the Architect, and any OpenAPI 3.1 contract from the API Designer.
+1. Review the requirements, existing codebase patterns, any design/ADR from the Architect, and any OpenAPI 3.1 contract from the API Designer. For pilot-scoped tasks, follow the pre-development alignment gate in `workflows/engineering-lifecycle.md`: return the implementation proposal to `project-coordinator` (never write the board directly), revise affected sections within the two-round limit, and pause affected work on material deviations.
 2. Implement the solution in small, cohesive, reviewable increments.
 3. Add or update OpenAPI 3.1 annotations for any API changes and verify the Swagger / OpenAPI endpoint loads and renders the new feature properly.
 4. Add unit tests and integration tests covering new and modified behavior (including verifying the OpenAPI/Swagger endpoint).

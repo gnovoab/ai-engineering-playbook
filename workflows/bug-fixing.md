@@ -44,6 +44,7 @@ A defect report, production incident, or failing check.
 - **Gate:** Root cause documented in the PR description.
 
 ### 4. Fix (Backend Developer / Frontend Developer)
+- For pilot-scoped tasks, complete the pre-development alignment gate after root-cause analysis and before fix implementation per `workflows/engineering-lifecycle.md`; the failing reproduction test is evidence, not implementation. The bounded emergency/hotfix path in that section applies to Sev 1/Sev 2 without silent bypasses, and existing review/security requirements remain.
 - Make the smallest change that fixes the root cause.
 - Do not refactor unrelated code in the same change.
 - Run `./gradlew check` locally.
