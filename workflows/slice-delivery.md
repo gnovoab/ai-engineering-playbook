@@ -77,7 +77,7 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 
 ## Quality Checklist (per slice)
 - [ ] Slice is one behavior or AC group, production diff within the default budget or code-owner-approved ceiling, with the measured size recorded in PR evidence.
-- [ ] PR description opens with a current Decision / Evidence Card (exact applicable head SHA, verification outcomes, visual evidence status where applicable, not done/residual risk, required human action, authoritative links); detailed traceability stays linked rather than duplicated.
+- [ ] PR description opens with a current Decision / Evidence Card (exact applicable head SHA, verification outcomes, visual evidence status where applicable, not done/residual risk, required human action, authoritative links) that links detailed traceability, while the supporting PR description still retains the required risk-proportionate traceability summary (Step 4 and `workflows/pr-review-loop.md`).
 - [ ] Applicable normative constraints (existing `REQ-###`/AC/security-boundary/contract IDs) are traced to code and test evidence at a risk-proportionate level.
 - [ ] Every commit compiles and has one concern.
 - [ ] Pattern reference named and followed.

@@ -108,7 +108,7 @@ opencode stats --project . --days <N> --models --tools --cost --full --limit <RO
 opencode session export --sanitize [<SESSION_ID>]
 ```
 
-- `opencode stats` reports aggregate project usage for the selected day window. Optional flags include `--models`, `--tools`, `--cost`, `--full`, `--all`, and `--limit`; `--project .` selects the current project.
+- `opencode stats` reports aggregate project usage for the selected day window. `--days <N>` is a trailing window anchored at execution time (`0` means today), not an arbitrary historical date-range selector; `--year <YEAR>` selects a calendar year and `--all` covers lifetime statistics, while arbitrary date ranges are not supported by this recipe. Optional flags include `--models`, `--tools`, `--cost`, `--full`, `--all`, and `--limit`; `--project .` selects the current project.
 - `opencode session export --sanitize [<SESSION_ID>]` is a manual sanitized session export for local inspection when a single-session view is needed. Even sanitized exports can contain sensitive content; keep them local and untracked.
 - `/usage` in the OpenCode TUI remains the manual meter for OpenCode Go subscription limits. `scripts/check-credit.sh` remains heuristic and account-level only. The existing `gh pr view --json` recipes above remain the read-only source for PR state, SHA-bound verdict comments, and commit/comment timestamp proxies. None of these sources attributes usage to an individual agent, task, or PR.
 
