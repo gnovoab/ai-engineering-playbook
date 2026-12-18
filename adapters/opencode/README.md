@@ -64,7 +64,7 @@ The 19 specialist shims use `mode: subagent`, so the primary agent launches them
 
 ## Optional Notification-State Adapter
 
-If the local environment provides an `opencode-notify-state` command on `PATH`, a parent `project-coordinator` session may use it to emit and resolve the optional semantic notification states defined in `agents/meta/project-coordinator.md`. It is local delivery transport only, not task-board state or an approval source of truth; if the command is unavailable or fails, continue the engineering work normally.
+If the local environment provides an `opencode-notify-state` command on `PATH`, a parent `project-coordinator` session may use it to emit and resolve the optional semantic notification states defined in `agents/meta/project-coordinator.md`. The helper is an externally provided, optional local command; this adapter does not install or ship it. It is local delivery transport only, not task-board state or an approval source of truth; if the command is unavailable or fails, continue the engineering work normally.
 
 ```sh
 opencode-notify-state emit --project "<project>" --ref "<issue/pr/proposal>" \
