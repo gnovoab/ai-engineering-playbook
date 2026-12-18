@@ -21,9 +21,16 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 
 ### Slices
 - One slice = one behavior or one acceptance-criteria group (e.g. login by email or username; account lockout; refresh-token rotation; logout; self-exclusion check at login; deposit screen & states).
-- Guidance: keep the production diff under about 400 changed lines. If it grows past that, split the slice.
-- Measure it before review: `git diff --numstat main...HEAD`, summing added and deleted lines for production paths and excluding the stack's test paths from the table above.
-- The Code Reviewer checks this budget first. If the production diff is over about 400 lines, the reviewer requests a split and does not start the line-by-line review. The author splits the slice, or the code owner approves an exception in the PR.
+- Guidance: keep the production diff under about 400 changed lines. That default is the slice's size budget; the code owner may set a different approved ceiling in the dispatch brief or PR approval. If the slice grows past the applicable budget or ceiling, split it, or obtain explicit prior code-owner approval for an exception recorded in the PR. The existing exception authority is preserved.
+- Measure it before every push and before review: `git diff --numstat main...HEAD`, summing added and deleted lines for production paths and excluding the stack's test paths from the table above. Record the measured production size and the applicable budget or approved ceiling in the PR evidence.
+- The Code Reviewer checks this budget first. If the production diff is over the applicable budget or approved ceiling without a recorded code-owner exception, the reviewer requests a split and does not start the line-by-line review. The author splits the slice, or the code owner approves an exception in the PR.
+
+### Implementation Definition of Done
+- A slice is ready for formal review only when every applicable normative constraint is traced, proportionate to the change's risk, to code and test evidence. Traceable sources are existing IDs and sections: `REQ-###`/`WI-###`, acceptance-criteria IDs, spec and OpenAPI/UI contract sections, ADR decisions, and security boundaries. Reuse existing IDs and name or link the source section; do not duplicate specs, copy normative prose, or build an exhaustive prose mapping for trivial changes.
+- The traceability summary maps each applicable constraint (`REQ-###`, AC ID, security boundary, or named contract/ADR rule) to the code change and the test, check, or verification that proves it. Low-risk docs or trivial fixes may list applicable IDs and evidence inline; high-risk changes (high-risk paths, security boundaries, migrations, configuration or contract changes) list every applicable constraint that could regress.
+- A missing applicable mapping, missing test evidence, or unexplained gap returns the slice to the author before formal review dispatch (`project-coordinator` verifies readiness evidence first).
+- Early advisory reviews may be requested through `project-coordinator` before the slice is complete. Advisory feedback is not an approval, does not replace the formal SHA-bound review, and does not bypass readiness evidence.
+- Quality-gate changes are allowed only with a justification in the commit or PR explaining the root cause and why the change is needed; never weaken or disable a gate to make it pass. Threshold, exclusion, scope, or configuration changes also receive the gate-integrity review in `workflows/pr-review-loop.md`.
 - One slice per branch, named `feature/<spec>-<slice>` and created from `main`.
 - Slices are not stacked by default. The next slice starts from `main` after the previous PR merges. Stacking needs the code owner's approval.
 - Keep the working tree to the current slice. Do not leave another slice's work uncommitted in the same tree.
@@ -52,21 +59,25 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 3. **Implement in small commits**, following the rules above. Keep the branch pushed so work is not lost.
 4. **Open the PR** when the slice is complete. Use a draft until the stack gate (`./gradlew check` or `npm run check`) is green on the head SHA. The description includes:
    - spec link and acceptance-criteria IDs covered
+   - risk-proportionate traceability summary (applicable `REQ-###`/AC/security-boundary/contract IDs mapped to code and test evidence; existing IDs reused)
+   - measured production diff size and the applicable size budget or approved ceiling (default about 400 lines unless the code owner approved another ceiling)
    - commit list
    - pattern reference
    - what is deliberately not in this slice
    - stack gate result (`./gradlew check` or `npm run check`) on the head SHA
+   - any quality-gate threshold, exclusion, scope, or configuration change with its justification
    - open questions
-5. **Request the Code Reviewer review through `project-coordinator`** and follow `workflows/pr-review-loop.md` (plus `qa-engineer` per-slice live-browser and axe verification for frontend slices). Do not invoke reviewers directly; `project-coordinator` dispatches the reviewer and posts its SHA-bound verdict with `gh pr comment`.
+5. **Request the Code Reviewer review through `project-coordinator`** and follow `workflows/pr-review-loop.md` (plus `qa-engineer` per-slice live-browser and axe verification for frontend slices). Do not invoke reviewers directly; `project-coordinator` verifies the readiness evidence and dispatches the reviewer, which returns its SHA-bound verdict for `project-coordinator` to post with `gh pr comment`. An early advisory review may be requested through `project-coordinator` before completion, but it is not a formal approval.
 6. **Respond to review in new commits.** Use `fix(<scope>): <finding ID> <summary>`. Reply on each thread with the commit SHA, or with reasoning if you disagree. Do not force-push during review unless the reviewer agrees. Keep history visible to reviewers.
 7. **Hand off to the principal through `project-coordinator`** (only for slice PRs that touch a high-risk path) only after the Code Reviewer approves the head SHA. Ask `project-coordinator` to post `Ready for Principal sign-off @ <full head SHA>` and dispatch the Principal Developer.
 8. **Apply principal findings** the same way as step 6. Wait for `Principal Developer: APPROVED @ <SHA>` on the current head before the code owner merges.
 9. **After merge**, pull `main` and start the next slice from it.
 
 ## Quality Checklist (per slice)
-- [ ] Slice is one behavior or AC group, production diff under about 400 lines.
+- [ ] Slice is one behavior or AC group, production diff within the default budget or code-owner-approved ceiling, with the measured size recorded in PR evidence.
+- [ ] Applicable normative constraints (existing `REQ-###`/AC/security-boundary/contract IDs) are traced to code and test evidence at a risk-proportionate level.
 - [ ] Every commit compiles and has one concern.
 - [ ] Pattern reference named and followed.
-- [ ] No suppressed gates, no weakened thresholds, no secrets.
+- [ ] No suppressed gates, no weakened thresholds, no secrets; any quality-gate change is justified and reviewed.
 - [ ] Stack gate (`./gradlew check` or `npm run check`) green on the head SHA.
-- [ ] Code Reviewer approval (and Principal Developer approval where required) recorded for the same SHA before merge.
+- [ ] Code Reviewer approval (and Principal Developer approval where required) recorded for the same SHA before merge; early advisory feedback is not approval.

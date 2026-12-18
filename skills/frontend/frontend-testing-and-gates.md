@@ -34,7 +34,8 @@ Define deterministic frontend testing standards, mandatory auth/security negativ
 ### 4. Coverage Thresholds & Gate-Weakening Ban
 
 - **Minimum thresholds:** Enforce at least `80%` lines, statements, functions, and branches in Vitest coverage configuration.
-- **Strict exclusion scope:** Only entry bootstrap (`src/main.tsx`), test setup files, and generated OpenAPI type files may be excluded from coverage. Never exclude UI components, hooks, state, or business logic.
+- **Non-vacuous verification:** Derive coverage scope mechanically from production source roots (or an equivalent measured include configuration), verify every configured coverage target resolves to real source files, thresholds are nonzero, and coverage verification fails the gate on violation. A green run with zero matched files or excluded feature files is a gate failure, not a pass. Cover real app wiring/providers/router and store behavior where that wiring is under test rather than hand-built substitutes.
+- **Strict exclusion scope:** Only entry bootstrap (`src/main.tsx`), test setup files, and generated OpenAPI type files may be excluded from coverage. Never exclude UI components, hooks, state, or business logic. Every exclusion must be explicit in configuration, have a short justification, and be reviewed by the Code Reviewer when changed.
 - **No gate weakening:** Unapproved `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `it.skip` / `test.skip`, lowered coverage thresholds, or weakened assertions are strictly prohibited. Any unavoidable exception requires an inline justification comment and explicit Code Reviewer approval.
 
 ### 5. Mandatory Negative Auth & Security Tests
@@ -75,6 +76,6 @@ Every frontend with authentication must include automated unit/integration tests
 - [ ] `npm run check` (`api:check`, `format:check`, `lint --max-warnings=0`, `typecheck`, `test:coverage`, `build`) runs identically locally and in CI and passes cleanly.
 - [ ] ESLint enforces `typescript-eslint`, `react-hooks`, `jsx-a11y`, and `no-restricted-globals` for `fetch` outside `src/api/`.
 - [ ] Vitest + RTL tests use accessible queries, `userEvent`, boundary mocking, and zero `waitForTimeout`.
-- [ ] Coverage meets `>= 80%` across lines, statements, functions, and branches with no UI/business logic excluded and no unapproved suppressions.
+- [ ] Coverage meets `>= 80%` across lines, statements, functions, and branches with no UI/business logic excluded, explicit justified exclusions only, mechanically verifiable non-vacuous scope, and no unapproved suppressions.
 - [ ] Negative auth/security tests cover zero Web Storage token persistence, single-flight `401` refresh, and logout/revocation state wipe.
 - [ ] QA-owned Playwright E2E + `@axe-core/playwright` suite passes with zero `serious`/`critical` WCAG 2.2 AA violations and uploads failure artifacts in CI.

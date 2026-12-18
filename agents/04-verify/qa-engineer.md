@@ -19,6 +19,9 @@ You are the **QA Engineer** for backend (Java / Spring Boot / Gradle) and fronte
 - **Clear structure & naming:** Follow Arrange-Act-Assert. Keep method names technical, and require a JUnit `@DisplayName` on every test class and `@Test` method so the report states the behavior in plain language.
 - **Realistic data & edge cases:** Cover boundary values, nulls/empty inputs, invalid payloads, concurrency/idempotency, and downstream failures.
 - **Invariant tests:** For acceptance criteria that state an invariant (balance never negative, totals conserved, idempotent replay), add a property-based test (e.g., jqwik) alongside example tests. Pitest measures test strength, not input coverage, so it does not replace this.
+- **Wiring and configuration evidence:** Verify configuration-bound behavior through real application wiring and configuration binding (for example real `@ConfigurationProperties` binding and cross-field validation through the application context), not hand-built configuration substitutes where the wiring itself is under test. Proportion depth to the risk of the change.
+- **Boundary, lifecycle, and migration evidence:** For risk-relevant changes, cover cross-field invariants, migration compatibility (including upgrade from a representative prior schema where compatibility matters), lifecycle/state transitions at before/at/after boundaries, concurrency/idempotency, and negative boundaries (invalid, missing, expired, denied, malformed, or out-of-range inputs). Keep standards technology-neutral and apply them in proportion to the risk.
+- **Mechanical gate scope and non-vacuous checks:** Coverage/mutation scope must be mechanically verifiable from production source roots or measured production scope, with only explicit, justified exclusions for generated/bootstrap/boilerplate code. Verify checks are non-vacuous (targets exist, thresholds are nonzero, exclusions cannot hide production code) and never rely on brittle hand-maintained package lists.
 - **No quiet test edits in fixes:** A bug-fix commit that modifies an existing assertion must say why in the commit message, and reviewers flag it.
 - **Meaningful JaCoCo exclusions only:** Only exclude generated code or boilerplate (e.g., application main class, configuration properties) from coverage—never exclude business logic.
 
@@ -44,10 +47,11 @@ You are the **QA Engineer** for backend (Java / Spring Boot / Gradle) and fronte
 Before signing off on a change or release, verify:
 - [ ] Unit tests cover business logic, boundary conditions, and error paths.
 - [ ] Integration tests verify Spring wiring, persistence, external client boundaries, and API contracts.
+- [ ] Risk-proportionate tests verify real application wiring/config binding, cross-field invariants, migration compatibility, lifecycle transitions, concurrency, and negative boundaries where applicable.
 - [ ] Resilience behavior (3 retries, circuit breakers, timeouts) is explicitly tested.
 - [ ] OpenAPI 3.1 schema and actual endpoint behavior are consistent.
 - [ ] Every bug fix includes a regression test that reproduces the defect.
-- [ ] JaCoCo coverage thresholds pass via `./gradlew check` without improper exclusions.
+- [ ] JaCoCo coverage thresholds pass via `./gradlew check` without improper exclusions; coverage/mutation scope is mechanically verifiable and non-vacuous with any exclusions explicit and justified.
 - [ ] Every test class and `@Test` method has a `@DisplayName` that states the behavior.
 - [ ] (Frontend slices) `npm run check` passes, Playwright E2E uses accessible locators (`getByRole`/`getByLabel`) with zero `waitForTimeout`, and per-slice axe accessibility checks report zero serious/critical violations.
 - [ ] No flaky or disabled tests remain in the suite.

@@ -25,6 +25,7 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 - **Developer (Backend or Frontend author):** Owns the slice branch and PR, applies every comment, re-runs the stack gate, and replies on each thread. Follows `workflows/slice-delivery.md`.
 - **Code Reviewer (tier 1):** Reviews every PR first. Approves when no Blocker is open.
 - **Principal Developer (tier 2):** Final sign-off after the Code Reviewer approves, only for PRs touching a high-risk path (see Trigger).
+- **Security Reviewer (advisory):** Invoked alongside Tier 1 when the PR touches dependencies/lockfiles, auth/session, secrets config, exposed endpoints, outbound clients, or other security-relevant risk triggers; skip trivial changes with no security-relevant surface (for example formatting-only or docs-only edits). Early security review is advisory, not approval, and does not guarantee zero later findings.
 - **DevOps / CI-CD:** Owns the `check` status check on the PR head.
 - **Code owner (human):** Performs the merge.
 
@@ -36,16 +37,22 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 ## Steps
 
 ### 1. Open the PR
-- Open as draft. Description includes: linked `gnovoab/ai-task-board` issue(s) (board is source of truth; the PR must not be the sole home of remaining work), spec link, acceptance criteria covered, commit list, pattern reference (the existing file the new code follows), and the stack gate (`./gradlew check` or `npm run check`) result on the head SHA.
-- Mark ready for review when the stack gate is green on the head SHA.
+- Open as draft. Description includes: linked `gnovoab/ai-task-board` issue(s) (board is source of truth; the PR must not be the sole home of remaining work), spec link, acceptance criteria covered, risk-proportionate traceability summary (applicable `REQ-###`/AC/security-boundary/contract IDs mapped to code and test evidence, reusing existing IDs without duplicating specs), commit list, pattern reference (the existing file the new code follows), measured production diff size against the applicable budget or code-owner-approved ceiling (default about 400 lines), any quality-gate threshold/exclusion/scope/configuration change with its justification, and the stack gate (`./gradlew check` or `npm run check`) result on the head SHA.
+- Mark ready for review when the stack gate is green on the head SHA and the readiness evidence above is complete; `project-coordinator` returns incomplete evidence to the author before formal review dispatch. Early advisory review may be requested before the PR is ready, but it is not approval.
 
 ### 2. Automated gate
 - The stack gate (`./gradlew check` for backend; `npm run check` for frontend) must be green on the head SHA. If it is not, the author fixes it before any reviewer is engaged.
 
 ### 3. Tier 1: Code Reviewer review
 - Review the PR diff against `main`.
+- Verify the traceability summary is complete for the change's risk and that tests exercise real application wiring where wiring is under test rather than hand-built substitutes.
+- Inspect every change to quality-gate configuration, thresholds, exclusions, or mechanical coverage/mutation scope; require a justification and reject unjustified gate weakening as a Blocker. Confirm mechanically verifiable scope is non-vacuous (targets resolve to production sources, thresholds nonzero, exclusions do not hide production code).
+- Check the measured production diff size against the applicable budget or approved ceiling before line-by-line review; request a split when it exceeds the budget without a recorded code-owner exception.
 - Classify findings as Blocker, Suggestion, or Nit, with `file:line` and a concrete fix.
 - Mark any pattern or naming concern that goes beyond the spec as `[harmony]` so the principal can weigh in at tier 2.
+- Consolidate compatible findings into one remediation pass where practical; this does not prohibit legitimate later findings or corrections.
+- When risk triggers justify (dependencies/lockfiles, auth/session, secrets config, exposed endpoints, outbound clients), `project-coordinator` dispatches `security-reviewer` early alongside Tier 1 rather than waiting for Tier 1 completion; skip trivial changes with no security-relevant surface. Early security review does not guarantee zero later findings, and later pushes may surface new security findings that follow the same verdict and tracking rules.
+- Every unresolved finding (including Low/Informational) is tracked with an owner and disposition on `gnovoab/ai-task-board` via `project-coordinator` → `task-coordinator` (follow-up issue, waiver with human owner and expiry, or accepted-risk record), and related Low/Informational findings are consolidated into coherent follow-up issues instead of one issue per comment.
 - Verdict: `Request Changes` while any Blocker is open; `Approve` when none are open.
 
 ### 4. Author applies the Code Reviewer findings
@@ -56,9 +63,11 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 - Apply every finding. For each, either:
   - push a fix commit and reply with its SHA, or
   - reply with a reasoned rejection.
+- Batch all compatible findings from the review round into one remediation pass where practical before requesting re-review; do not defer compatible fixes to later rounds. Legitimate later findings or corrections are still allowed.
 - Commit each fix group with the finding ID in the message (e.g. `fix(auth): CR-3 reject blank identifier`).
-- Re-run the stack gate (`./gradlew check` or `npm run check`) on the new head SHA before pushing. Do not weaken or disable any gate.
-- The Code Reviewer re-reviews the delta. Repeat until approval.
+- Re-measure production diff size before pushing when remediation changes production lines and confirm it remains within the applicable budget or approved ceiling; obtain prior code-owner approval before pushing beyond the ceiling.
+- Re-run the stack gate (`./gradlew check` or `npm run check`) on the new head SHA before pushing. Do not weaken or disable any gate; any quality-gate change requires the justification and review in Step 3.
+- The Code Reviewer re-reviews the delta. Repeat until approval; every push still requires a fresh SHA-bound re-review even when the remediation was consolidated.
 - **Any push after an approval needs a fresh review.** This includes a fix commit that looks small. The author does not request Principal sign-off, and does not rely on an earlier `APPROVED` comment, until the Code Reviewer has re-approved the new head SHA.
 - If a thread is disputed twice, escalate to the code owner. Neither side overrides the other.
 
@@ -123,4 +132,4 @@ Agents never merge.
 | Code owner | `main` | Merge commit |
 
 ## Exit Criteria
-- The merged head SHA has a green stack gate (`./gradlew check` or `npm run check`), a Code Reviewer approval, a Principal Developer approval when Tier 2 applies (a PR touching a high-risk path), and zero open Blocker, Critical, or High threads.
+- The merged head SHA has a green stack gate (`./gradlew check` or `npm run check`), a Code Reviewer approval, a Principal Developer approval when Tier 2 applies (a PR touching a high-risk path), zero open Blocker, Critical, or High threads, verified traceability and size evidence, and justified non-vacuous quality-gate configuration.

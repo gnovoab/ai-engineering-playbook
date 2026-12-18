@@ -26,7 +26,10 @@ Write fast, deterministic unit tests and realistic integration tests for Spring 
 - **Invariants and fixes:** For acceptance criteria that state an invariant (balance never negative, idempotent replay), add a property-based test alongside example tests (jqwik is an example, not a mandatory dependency). A bug-fix commit that modifies an existing assertion must say why in the commit message, and reviewers flag it.
 - **Shared setup:** Reuse Testcontainers through a shared base class, with containers started once per test suite.
 - **Test data:** Use builders or fixtures. No production data.
-- **Bean overrides:** Use `@MockitoBean` and `@MockitoSpyBean` (`@MockBean` and `@SpyBean` were removed in Spring Boot 4.0). Use `@TestBean` for fakes with real behavior, such as a fixed `Clock`. `@TestBean` replaces the bean without AOP proxies, so `@Transactional` and `@Retryable` do not apply to the override. Test those behaviors separately.
+- **Bean overrides:** Use `@MockitoBean` and `@MockitoSpyBean` (`@MockBean` and `@SpyBean` were removed in Spring Boot 4.0). Use `@TestBean` for fakes with real behavior, such as a fixed `Clock`. `@TestBean` replaces the bean without AOP proxies, so `@Transactional` and `@Retryable` do not apply to the override. Test those behaviors separately. A bean override proves only the collaboration contract; it does not prove the real bean wiring, configuration binding, or proxy behavior.
+- **Configuration binding and wiring:** Test `@ConfigurationProperties` binding, cross-field validation/invariants, and operating-envelope limits through real application wiring (the application context with real property sources, or `ApplicationContextRunner` for isolated binding failures). Hand-built configuration objects or overrides do not prove binding; do not substitute them where binding or startup wiring is under test.
+- **Migration compatibility:** For Flyway schema changes, use Testcontainers PostgreSQL to run the migration chain and verify resulting constraints, backfills, and query behavior. Where existing data can exist, include a seeded prior-version/legacy-schema upgrade test that proves the new migration remains compatible.
+- **Lifecycle and boundary tests:** For leases, expiry, state machines, and multi-step lifecycle flows, assert before/at/after transition boundaries deterministically (expiry, renewal, crash/recovery, terminal states) against real persistence where it matters, including rejected invalid transitions. Cover negative boundaries (expired/revoked credentials, missing ownership, out-of-range values, exhausted limits) proportionately to risk.
 - **Testcontainers:** Declare each container as `@Bean @ServiceConnection` in a shared `@TestConfiguration(proxyBeanMethods = false)` class. Use `@DynamicPropertySource` only for properties `@ServiceConnection` cannot supply.
 
 ## Steps
@@ -37,6 +40,9 @@ Write fast, deterministic unit tests and realistic integration tests for Spring 
    - Start the application context with Testcontainers.
    - Call the endpoint with `RestTestClient` (`@AutoConfigureRestTestClient`).
    - Verify persistence and outbound calls (WireMock).
+   - Exercise real `@ConfigurationProperties` binding and cross-field validation through application wiring, not a hand-built configuration object.
+   - For schema changes, run Flyway migrations against Testcontainers PostgreSQL, including a seeded prior-schema upgrade when compatibility matters.
+   - Cover lifecycle transitions at before/at/after boundaries and negative boundaries proportionate to risk.
 5. **Verify the Swagger endpoint** in an integration test: `/v3/api-docs` returns 200 and contains the new operation.
 6. **Cover resilience behavior** (retry, circuit open, timeout) using the Resilience Patterns skill.
 7. **Write concurrency integration tests** for any lock-protected or multi-step flow (e.g., brute-force bursts, concurrent refresh token rotation, self-exclusion racing an external compliance call, and cross-flow lock ordering) using `CountDownLatch` and deterministic gates—never `Thread.sleep`.
@@ -50,6 +56,9 @@ Write fast, deterministic unit tests and realistic integration tests for Spring 
 ## Definition of Done
 - [ ] Unit tests cover business logic, edge cases, and error paths.
 - [ ] Integration tests cover the full request path and external boundaries.
+- [ ] Configuration binding and cross-field validation are tested through real application wiring, not hand-built substitutes or overrides.
+- [ ] Schema changes include Flyway migration compatibility tests against Testcontainers where applicable.
+- [ ] Lifecycle transitions at before/at/after boundaries and negative boundaries are covered proportionate to risk.
 - [ ] Concurrency integration tests verify parallel bursts, single-winner mutations, TOCTOU windows, and lock ordering against real PostgreSQL where applicable.
 - [ ] Swagger endpoint test confirms the feature is documented.
 - [ ] Every test class and `@Test` method has a `@DisplayName` that states the behavior.
