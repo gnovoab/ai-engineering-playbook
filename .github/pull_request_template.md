@@ -1,5 +1,13 @@
-## Summary
-<!-- What changed and why. Link the requirement, ADR, or issue. -->
+## Decision / Evidence Card
+<!-- Concise top-level card. Put detailed traceability behind the authoritative evidence links instead of repeating it here. Write "None" for a decision or human action only when the linked evidence shows none is needed. -->
+- **What changed:** <!-- One or two sentences; link the requirement, ADR, or issue. -->
+- **Decision required (if any):** <!-- Decision and options, or "None" when justified by linked evidence. -->
+- **Applicable head SHA:** <!-- Exact full applicable head SHA; update after every push. -->
+- **Verification evidence and outcomes:** <!-- Relevant checks, tests, and reviews with pass/fail outcome on this SHA. -->
+- **Visual evidence:** <!-- For user-visible changes: before/after screenshot or short recording where relevant and available (prefer existing QA/Playwright/local preview evidence with synthetic or sanitised data), or `No visible change`, `Not applicable`, or `Visual evidence not captured — <reason/limitation>`. Proportionate only, not a gate: do not add browser runs solely for this field; if new capture would materially increase verification effort, record the limitation instead of adding proof obligations. Never include secrets, PII, real customer data, or raw sensitive logs. -->
+- **Authoritative evidence links:** <!-- Links to traceability, spec, PR comments, CI checks, board issue, and supporting sections. -->
+- **Not done / residual risk:** <!-- Deliberately out of scope, follow-ups, known limitations, or "None" only when justified. -->
+- **Required human action (if any):** <!-- Such as merge decision, or "None" when justified by linked evidence. -->
 
 ## Linked Work
 <!-- Required: link the gnovoab/ai-task-board issue(s). Remaining work and follow-ups live on the board. -->

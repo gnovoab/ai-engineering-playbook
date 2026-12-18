@@ -21,6 +21,7 @@ This document records what existing evidence can answer today, how reliable each
 | How long to first review or approval? | PR comments, commits, timestamps | Partial proxy | Same caveats as rework counts; draft/ready transitions may require timeline API calls. |
 | What is remaining OpenRouter credit or free-request usage? | `scripts/check-credit.sh` (`/api/v1/key`, `/api/v1/credits`) | Heuristic / unverified | Account/key-level only; parser is heuristic and field shapes are unverified. No per-agent, per-task, or per-PR attribution. |
 | What is OpenCode Go subscription usage? | OpenCode TUI `/usage` 5-hour, weekly, and monthly meters | Manual only | Not collected by `scripts/check-credit.sh`, which only checks Go model availability. |
+| How much OpenCode usage did a project consume in a window? | `opencode stats --json --project . --days <N>` (manual) | Measured project/day aggregate | Cannot attribute to an individual task, agent, or PR; overlapping sessions or windows cannot be subtracted. Raw output stays local and untracked. |
 | What budgets are configured locally? | Static `.opencode/budget.json` values | High for configured values | Configuration, not consumption tracking; local config cannot hard-block provider billing. |
 | How large is always-loaded context? | Deterministic `wc -l -w -c` measurements | High | Measures context size, not token cost. |
 | How did board items move over time or how long were they blocked? | Current board snapshot | Not reliably available | History would require board/API event access or future instrumentation. |
@@ -96,6 +97,30 @@ curl -sS -H "Authorization: Bearer ${OPENROUTER_API_KEY}" https://openrouter.ai/
 ### OpenCode Go subscription usage
 
 In the OpenCode TUI, run `/usage` and read the 5-hour rolling, weekly, and monthly meters. This is manual and separate from OpenRouter API balances; do not capture or commit secret-bearing output.
+
+### Manual window-bounded OpenCode usage measurement
+
+Use existing native OpenCode commands manually, for a fixed window, rather than adding collection or automation:
+
+```sh
+opencode stats --json --project . --days <N>
+opencode stats --project . --days <N> --models --tools --cost --full --limit <ROWS>
+opencode session export --sanitize [<SESSION_ID>]
+```
+
+- `opencode stats` reports aggregate project usage for the selected day window. `--days <N>` is a trailing window anchored at execution time (`0` means today), not an arbitrary historical date-range selector; `--year <YEAR>` selects a calendar year and `--all` covers lifetime statistics, while arbitrary date ranges are not supported by this recipe. Optional flags include `--models`, `--tools`, `--cost`, `--full`, `--all`, and `--limit`; `--project .` selects the current project.
+- `opencode session export --sanitize [<SESSION_ID>]` is a manual sanitized session export for local inspection when a single-session view is needed. Even sanitized exports can contain sensitive content; keep them local and untracked.
+- `/usage` in the OpenCode TUI remains the manual meter for OpenCode Go subscription limits. `scripts/check-credit.sh` remains heuristic and account-level only. The existing `gh pr view --json` recipes above remain the read-only source for PR state, SHA-bound verdict comments, and commit/comment timestamp proxies. None of these sources attributes usage to an individual agent, task, or PR.
+
+Classify every reported number:
+- **Measured aggregate:** direct output from a read-only source for its stated scope and window (for example a project/day `opencode stats` window or account-level `/usage` meter).
+- **Window-bounded estimate:** a manual comparison of non-overlapping measured windows, labelled with project and exact window dates, confidence limits, and caveats.
+- **Proxy:** indirect indicators such as commit/comment counts or elapsed time; directional only.
+- **Unavailable:** per-agent, per-task, and per-PR attribution and other gaps listed below.
+
+`opencode stats` is a project/day aggregate. Overlapping or parallel sessions cannot reliably be attributed to individual tasks, agents, or PRs, and subtracting one overlapping session's or window's output from another is invalid. When comparing periods, record the policy/configuration version and timing for each window (dates, framework/model version, active agents or budget settings) and state any material change instead of comparing across it.
+
+Privacy: raw `opencode stats` output, raw session exports, prompts, tool output, and any sensitive evidence stay local and untracked; sanitize or redact before inspection or retention. Never commit raw outputs, prompts, secrets, PII, customer data, or sensitive logs.
 
 ## Privacy, access, and retention
 

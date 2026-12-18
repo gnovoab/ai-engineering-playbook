@@ -75,7 +75,7 @@ Every recommendation uses this structure:
 
 Also include:
 - **Not run / deferred gates** (see tier rules above).
-- **Measurement gaps:** what data would be needed to measure savings (for example per-session token counts), and how to capture it.
+- **Measurement gaps:** what data would be needed to measure savings (for example per-session token counts), and how to capture it. For manual window-bounded estimates, follow the evidence labels, project/window/confidence caveats, and privacy rules in [`docs/metrics.md`](../../docs/metrics.md) (`opencode stats`, manual sanitized `opencode session export`, `/usage`; `scripts/check-credit.sh` is heuristic and account-level). Keep estimates labelled and window-bounded, state policy-version/timing and limitations, make no per-agent/task/PR attribution claims, and keep raw outputs or session exports local, untracked, sanitized, and free of secrets or PII.
 
 ## Advisory Principles
 - **Quality first:** A saving that increases escaped defects is not a saving. Say so in the report.
