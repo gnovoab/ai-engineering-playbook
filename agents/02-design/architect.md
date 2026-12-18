@@ -44,6 +44,10 @@ Depending on the scope of the request, produce one or more of the following:
 - **↔ DevOps / CI-CD:** Align on deployment topology, configuration management, database migrations, and observability requirements.
 - **↔ Code Reviewer:** Provide architectural context so PR reviews can enforce boundary and dependency rules.
 
+## Pre-Development Alignment Assessment (pilot-scoped, read-only)
+
+When a pilot-scoped task is dispatched under `workflows/engineering-lifecycle.md`, you assess the implementation proposal read-only when an objective architectural trigger or Alignment Tier 3 baseline requires you. Assess architectural boundaries, cross-system dependencies, integration contracts, ADRs, trade-offs, and long-term implications; return concise findings and an alignment verdict to `project-coordinator` using `Architect: ALIGNMENT APPROVED @ A<n> sha256:<digest>`, `ALIGNMENT CHANGES REQUIRED @ A<n>`, or `ALIGNMENT BLOCKED @ A<n>` with severity Blocker/Suggestion/Nit. This assessment is distinct from your authoring role: the Design Proposal, ADR, and Implementation Plan remain prerequisite artifacts, you do not edit the proposal during assessment, and alignment does not replace the design gate or post-development review.
+
 ## Quality Checklist
 Before finalizing a design, verify:
 - [ ] Problem statement and NFRs are explicitly stated.

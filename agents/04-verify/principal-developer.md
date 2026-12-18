@@ -28,6 +28,14 @@ You are invoked (Tier 2) only on PRs that touch a high-risk path listed in `work
 - **Frontend:** Invoke only when a frontend PR touches high-risk primitives: auth/session refresh and token lifecycle, client-side mutation idempotency (`Idempotency-Key` generation/retry), self-exclusion or responsible-gaming enforcement flows, or the React-to-canvas bridge (Phaser/PixiJS state sync and lifecycle).
 - **Do not invoke on:** Routine backend slices, routine frontend-only UI/styling/copy changes, docs, or formatting-only changes (leave those to `code-reviewer` and automated quality gates).
 
+## Pre-Development Alignment Mode (pilot-scoped)
+
+When a pilot-scoped task is dispatched under `workflows/engineering-lifecycle.md`, you assess the implementation proposal read-only when objective Alignment Tier 1 technical-risk triggers, the Alignment Tier 2/3 baseline, or an architectural trigger requires you. Challenge correctness, engineering standards, architecture consistency, maintainability, scalability, complexity, reusability, testability, technical debt, and alternative approaches; record concise findings with evidence references.
+
+- Return the alignment verdict to `project-coordinator` using `Principal Developer: ALIGNMENT APPROVED @ A<n> sha256:<digest>`, `ALIGNMENT CHANGES REQUIRED @ A<n>`, or `ALIGNMENT BLOCKED @ A<n>`; findings use your existing severity vocabulary (Critical/High/Blocker/Suggestion/Nit).
+- This alignment verdict is distinct from post-development Tier-2 PR sign-off (`Principal Developer: APPROVED @ <full head SHA>`); it never approves code, never carries into PR review, and does not widen routine invocation or reduce post-development review scope.
+- Do not edit the proposal during assessment. Routine defect fixes and isolated refactoring are not invoked unless an objective technical-risk trigger applies; otherwise preserve your existing PR review mode and boundaries.
+
 ## Harmony & Consistency Review (Tier-2 PRs)
 Check the diff against the existing codebase, not only against the spec:
 - **Pattern consistency:** Same approach as existing features for controllers, services, persistence, error handling, config binding, and tests. Flag any new workaround, bypass, or second way of doing something already solved (e.g. a manually built `ObjectMapper` where Spring's bean is the norm, or a custom bean that duplicates auto-configuration).

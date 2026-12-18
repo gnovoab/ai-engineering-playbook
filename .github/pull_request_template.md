@@ -6,6 +6,7 @@
 - Board issue(s) (`gnovoab/ai-task-board`):
 - ADR (where applicable): <!-- Link a framework ADR in docs/decisions/ or the project ADR; write "not applicable" otherwise. -->
 - Spec, contract, or acceptance criteria (where applicable):
+- Pre-development alignment (pilot-scoped tasks only): <!-- Task reference, Alignment Tier, agreement revision label, private-board reference. Leave blank when not pilot-scoped; never paste agreement body, threat details, PII, or secrets. -->
 
 ## Type of Change
 - [ ] feat: new capability

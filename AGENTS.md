@@ -72,7 +72,7 @@ End-to-end collaboration between specialist agents is defined under `workflows/`
 | Release Management | `workflows/release-management.md` | Release readiness, sign-off, versioning, and deployment |
 | Two-Tier PR Review | `workflows/pr-review-loop.md` | Code Reviewer first, author applies, principal final sign-off per head SHA, human merges |
 | Slice Delivery | `workflows/slice-delivery.md` | Small commits, one slice per branch, one PR per slice, stack gate, then review |
-| Engineering Lifecycle | `workflows/engineering-lifecycle.md` | Task-class applicability router; lightweight paths; domain workflows remain authoritative |
+| Engineering Lifecycle | `workflows/engineering-lifecycle.md` | Task-class applicability router; pilot-scoped pre-development alignment tiers/gate; lightweight paths; domain workflows remain authoritative |
 
 ## Design Principle: Tool-Agnostic Core
 All definitions in `AGENTS.md`, `agents/`, `skills/`, and `workflows/` are **tool- and vendor-agnostic** plain Markdown. They must not rely on proprietary syntax, frontmatter, or features specific to Cursor, Claude, OpenAI, or any other AI coding tool.
@@ -95,6 +95,7 @@ When files overlap, resolve authority in this order:
 ## Source of Truth
 - **Live task state/ownership:** GitHub Projects `gnovoab/ai-task-board` via `task-coordinator`.
 - **SHA-bound review verdicts:** PR comments inspected with `gh pr view`; the human code owner retains merge authority.
+- **Pre-development agreement records (pilot-scoped):** append-only, digest-bound Implementation Agreement comments on the authoritative task issue via `task-coordinator`, distinct from post-development PR SHA-bound verdicts; procedure in `workflows/engineering-lifecycle.md`.
 - **Durable framework decisions:** `docs/decisions/` ADRs; project-specific decisions remain in each project repository.
 
 ## Adapters (`adapters/`)
@@ -112,7 +113,7 @@ Thin bridges that point individual AI tools at the core definitions. See `adapte
 - **Two-tier review:** Every PR follows `workflows/pr-review-loop.md`. The Code Reviewer reviews first and approves the head SHA. The Principal Developer gives final sign-off on the same SHA only when the PR touches a high-risk path listed in that workflow. Routine PRs need only the Code Reviewer approval. Read-only reviewers never edit files, never commit, and never submit GitHub review approvals: they return their findings and SHA-bound verdict (`Code Reviewer: APPROVED @ <head SHA>`, `Principal Developer: APPROVED @ <head SHA>`, or `Request Changes`) to the parent `project-coordinator`, which posts it on the PR with `gh pr comment`. The author applies every change. Approval is bound to the SHA, so any new push requires re-approval (for a clean merge from `main`, see the carry-over rule in `workflows/pr-review-loop.md`). Approval comments are checked by the owner before merge; they are not a required status check.
 - **Human decision:** The code owner performs every merge. Agents never merge. GitHub does not allow an author to approve their own pull request, so for a single-maintainer repository the required GitHub approval count stays at 0. The merge gate is the required status checks below, a completed agent pre-review, the Code Reviewer approval comment, and the Principal Developer approval comment when Tier 2 applies (all for the same head SHA). For PRs touching dependencies, auth/session, or exposed endpoints, the Security Reviewer returns a conditional, advisory SHA-bound verdict (`Security Reviewer: APPROVED @ <full head SHA>` or `Request Changes`), which is not part of the required merge gate. When a second maintainer joins, raise the required approvals to 1 and update this section.
 - **Required status checks:** In the `projects/<project>/` service repositories, the `backend`, `frontend`, and `security` checks must be green before merge; `./gradlew check` (backend) and `npm run check` (frontend) remain the local quality gates there. The framework root repository builds no service, so there the required checks are the checks its own `.github/workflows/` defines (for example a documentation/lint job and a secret-scan job), which branch protection on `main` enforces once that workflow has landed on `main`.
-- **Merge rule:** Only merge when every Blocker and Critical or High finding from the pre-review is resolved, unless the documented override path in `workflows/pr-review-loop.md` is followed and recorded on the PR.
+- **Merge rule:** Only merge when every Blocker and Critical or High finding from the pre-review is resolved, unless the documented override path in `workflows/pr-review-loop.md` is followed and recorded on the PR. For pilot-scoped tasks, a missing, stale, invalidated, digest-mismatched, or unexplained mandatory pre-development agreement reference is a Blocker under this rule.
 
 ## General Engineering Guidelines
 - Keep changes focused, minimal, and well-tested.

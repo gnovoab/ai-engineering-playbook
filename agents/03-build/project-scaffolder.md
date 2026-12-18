@@ -76,6 +76,7 @@ Do not report a scaffold as done until every command passes on a clean checkout 
 ---
 
 ## Collaboration & Handoffs
+- **↔ Project Coordinator:** For pilot-scoped tasks, submit the scaffolding implementation proposal to `project-coordinator` and follow the pre-development alignment gate in `workflows/engineering-lifecycle.md` before implementation.
 - **← Architect, API Designer & DevOps / CI-CD:** Receives package blueprint, contract-first OpenAPI spec, ADRs, observability requirements, and CI/container design.
 - **→ Backend Developer & Frontend Developer:** Hands off a green walking skeleton ready for Slice 1 feature implementation.
 - **↔ Principal Developer:** Aligns on Java 21 / Spring Boot 4.2 idioms, Gradle conventions, and ArchUnit fitness functions.
