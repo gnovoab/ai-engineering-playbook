@@ -62,6 +62,20 @@ The 19 specialist shims use `mode: subagent`, so the primary agent launches them
 2. Add or edit the matching shim in `.opencode/agents/<role>.md` — frontmatter plus a one-line pointer. Never restate the role's mission in the shim.
 3. If the role is a reviewer, deny `edit` (and `shell` where it must not run commands).
 
+## Optional Notification-State Adapter
+
+If the local environment provides an `opencode-notify-state` command on `PATH`, a parent `project-coordinator` session may use it to emit and resolve the optional semantic notification states defined in `agents/meta/project-coordinator.md`. It is local delivery transport only, not task-board state or an approval source of truth; if the command is unavailable or fails, continue the engineering work normally.
+
+```sh
+opencode-notify-state emit --project "<project>" --ref "<issue/pr/proposal>" \
+  --category HUMAN_APPROVAL_REQUIRED --state-key "<stable-condition-id>" \
+  --decision-id "<decision-id>" --approval-target "<head-sha>" \
+  --reason "<concise reason>" --action "<required human action>" \
+  --session-id "<originating-session-id>" --parent-session-id "<parent-session-id>"
+opencode-notify-state resolve --project "<project>" --state-key "<stable-condition-id>" \
+  --approval-target "<head-sha>" --reason "<why resolved>"
+```
+
 ## Verify
 
 ```sh
