@@ -25,6 +25,7 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 - **Developer (Backend or Frontend author):** Owns the slice branch and PR, applies every comment, re-runs the stack gate, and replies on each thread. Follows `workflows/slice-delivery.md`.
 - **Code Reviewer (tier 1):** Reviews every PR first. Approves when no Blocker is open.
 - **Principal Developer (tier 2):** Final sign-off after the Code Reviewer approves, only for PRs touching a high-risk path (see Trigger).
+- **Security Reviewer (advisory):** Invoked alongside Tier 1 when the PR touches dependencies/lockfiles, auth/session, secrets config, exposed endpoints, outbound clients, or other security-relevant risk triggers; skip trivial changes with no security-relevant surface (for example formatting-only or docs-only edits). Early security review is advisory, not approval, and does not guarantee zero later findings.
 - **DevOps / CI-CD:** Owns the `check` status check on the PR head.
 - **Code owner (human):** Performs the merge.
 
@@ -50,6 +51,8 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 - Classify findings as Blocker, Suggestion, or Nit, with `file:line` and a concrete fix.
 - Mark any pattern or naming concern that goes beyond the spec as `[harmony]` so the principal can weigh in at tier 2.
 - Consolidate compatible findings into one remediation pass where practical; this does not prohibit legitimate later findings or corrections.
+- When risk triggers justify (dependencies/lockfiles, auth/session, secrets config, exposed endpoints, outbound clients), `project-coordinator` dispatches `security-reviewer` early alongside Tier 1 rather than waiting for Tier 1 completion; skip trivial changes with no security-relevant surface. Early security review does not guarantee zero later findings, and later pushes may surface new security findings that follow the same verdict and tracking rules.
+- Every unresolved finding (including Low/Informational) is tracked with an owner and disposition on `gnovoab/ai-task-board` via `project-coordinator` → `task-coordinator` (follow-up issue, waiver with human owner and expiry, or accepted-risk record), and related Low/Informational findings are consolidated into coherent follow-up issues instead of one issue per comment.
 - Verdict: `Request Changes` while any Blocker is open; `Approve` when none are open.
 
 ### 4. Author applies the Code Reviewer findings
