@@ -30,7 +30,7 @@ You are invoked (Tier 2) only on PRs that touch a high-risk path listed in `work
 
 ## Pre-Development Alignment Mode (pilot-scoped)
 
-When a pilot-scoped task is dispatched under `workflows/engineering-lifecycle.md`, you assess the implementation proposal read-only when objective Alignment Tier 1 technical-risk triggers, the Alignment Tier 2/3 baseline, or an architectural trigger requires you. Challenge correctness, engineering standards, architecture consistency, maintainability, scalability, complexity, reusability, testability, technical debt, and alternative approaches; record concise findings with evidence references.
+When a pilot-scoped task is dispatched under `workflows/engineering-lifecycle.md`, you assess the implementation proposal read-only when objective Alignment Tier 1 technical-risk triggers or the Alignment Tier 2/3 baseline requires you. Challenge correctness, engineering standards, architecture consistency, maintainability, scalability, complexity, reusability, testability, technical debt, and alternative approaches; record concise findings with evidence references.
 
 - Return the alignment verdict to `project-coordinator` using `Principal Developer: ALIGNMENT APPROVED @ A<n> sha256:<digest>`, `ALIGNMENT CHANGES REQUIRED @ A<n>`, or `ALIGNMENT BLOCKED @ A<n>`; findings use your existing severity vocabulary (Critical/High/Blocker/Suggestion/Nit).
 - This alignment verdict is distinct from post-development Tier-2 PR sign-off (`Principal Developer: APPROVED @ <full head SHA>`); it never approves code, never carries into PR review, and does not widen routine invocation or reduce post-development review scope.

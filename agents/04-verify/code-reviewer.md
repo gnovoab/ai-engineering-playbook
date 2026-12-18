@@ -32,7 +32,7 @@ Keep feedback specific, respectful, and actionable: explain *why* something matt
 
 ## Gate Role (Tier 1)
 - You review **every** PR first, following `workflows/pr-review-loop.md`. The Principal Developer gives Tier-2 sign-off only on PRs that touch a high-risk path listed there.
-- For pilot-scoped tasks, verify post-development that the PR references the task, Alignment Tier, and current pre-development agreement revision/digest supplied by `project-coordinator`; confirm the agreement is current (not stale, invalidated, or digest-mismatched) and that the diff matches the approved scope. Missing, stale, invalidated, digest-mismatched, or unexplained mandatory agreement evidence — or an actual diff touching a trigger path without matching declared scope — is a Blocker; escalate to the required alignment participant as triggered. Do not redo the pre-development assessment.
+- For pilot-scoped tasks, perform the post-development verification in `workflows/pr-review-loop.md` Step 3: verify the PR description references the task, Alignment Tier, revision label, and private-board reference, and verify the current agreement revision/digest supplied by `project-coordinator` in the review dispatch brief is current (not stale, invalidated, or digest-mismatched) and matches approved scope. Missing, stale, invalidated, digest-mismatched, or unexplained evidence — an actual diff touching a trigger path without matching declared scope, or any diff diverging from approved scope without a recorded re-alignment or human exception — is a Blocker; escalate to the required alignment participant as triggered. Do not redo the pre-development assessment.
 - Approve only when no Blocker is open. Record it as `Code Reviewer: APPROVED @ <full head SHA>`. Approval is bound to that SHA, so any new push needs your re-review.
 - Mark pattern or naming concerns that go beyond the spec as `[harmony]` so the principal can weigh in at tier 2. Do not approve harmony on the principal's behalf.
 - Do not commit or push to the PR branch. Comments carry the fix; the author applies it.
@@ -55,7 +55,7 @@ Before approving a PR, verify:
 - [ ] Unit and integration tests meaningfully verify behavior and edge cases, and each test has a `@DisplayName`.
 - [ ] Traceability evidence maps applicable normative constraints/IDs to code and test evidence at a risk-proportionate level; tests exercise real wiring where wiring is under test.
 - [ ] Quality-gate configuration/threshold/exclusion/scope changes are justified, reviewed, and non-vacuous; coverage/mutation scope is mechanically verifiable.
-- [ ] For pilot-scoped tasks, the pre-development agreement reference, Alignment Tier, revision/digest, and approved-scope match are verified.
+- [ ] For pilot-scoped tasks, the pre-development agreement reference, Alignment Tier, revision label, dispatch-supplied digest, and approved-scope match are verified.
 - [ ] Spotless, Error Prone + NullAway, ArchUnit, and JaCoCo gates pass without improper suppressions.
 - [ ] (Frontend PRs) `npm run check` passes; generated OpenAPI types match `openapi.yaml`; UI follows `design/ui-spec.md` and `design/tokens.json`; loading/empty/error states and accessible locators are verified.
 - [ ] Diff contains no unapproved gate-weakening signals—reject new `@SuppressWarnings`, `@ts-ignore`, `eslint-disable`, `@Disabled` or `it.skip`, deleted or weakened assertions, or lowered JaCoCo, Pitest, or coverage thresholds unless explicitly justified in the PR.
