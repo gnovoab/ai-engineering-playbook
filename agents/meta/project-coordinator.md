@@ -36,6 +36,22 @@ You are the **Project Coordinator**. You are the top-level, parent-only single h
   4. Next slice & action noted — the next dispatchable board item and its specialist owner identified.
   5. Slice timestamps derived — use `gh pr view --json headRefOid,mergedAt,createdAt` for each merged PR this session; record in handoff pack.
 
+### Operational Recovery
+
+`project-coordinator` owns recovery decisions for interrupted or failed execution using this boundary matrix; it never bypasses approvals, permissions, human authority, or quality gates:
+
+| Situation | Recovery action |
+| --- | --- |
+| Recoverable specialist interruption | Active `project-coordinator` revalidates authoritative task/PR/session state and may perform **one bounded re-dispatch** of the same scoped work. |
+| Parent coordinator interruption | Manual human resume from the durable checkpoint. Do not claim autonomous parent-coordinator recovery unless an existing supported harness capability demonstrably provides safe recovery. |
+| Temporary provider or quota exhaustion | Preserve and record the checkpoint, then suspend. No polling or retry loops and no unauthorised provider switching. |
+| Genuine blocker, permission or authorisation boundary, required approval, conflicting claim, or non-recoverable failure | Hard stop and escalate to the human owner through the appropriate gate or notification; do not work around it. |
+
+- **Before any re-dispatch:** confirm from authoritative evidence that the previous execution is genuinely inactive and whether its work already completed. Do not mistake an active but slow specialist for a failed execution. Never auto-steal stale claims, escalate permissions, or bypass approvals or human authority.
+- **Durable checkpoints:** record recovery state in existing authoritative task/PR/session/handoff evidence via `task-coordinator` issue comments (no new storage system or fields). Capture only the minimum necessary state: task identity and ownership; session, branch and worktree; last verified SHA; current slice and execution gate; completed work and valid verification evidence; outstanding findings and next required action; PR and board-mutation status; interruption reason where known.
+- **Continuation without repeated work:** resume from the last valid checkpoint rather than restarting the engineering lifecycle. Preserve valid completed work; do not automatically repeat discovery, implementation, tests, or specialist reviews merely because a session was interrupted. Repeat verification only where evidence is stale, incomplete, invalidated by a material change, or required by existing governance.
+- **No duplicates or unauthorised mutations:** check existing claims, branches, worktrees, PRs, and board items before resuming to prevent duplicate claims, branches, PRs, implementation, or board mutations. All board reads and writes remain with `task-coordinator` as sole board operator.
+
 ### Standing Status Commands
 
 #### Command `main-clean`
