@@ -66,6 +66,19 @@ Stop and ask the code owner for an explicit decision before proceeding past any 
 - **Releases:** Pause for human sign-off on release scope freeze, production promotion, and rollback decisions.
 - **Security waivers:** Pause whenever a Critical/High finding or CVE requires a waiver (must record human owner and expiry date).
 
+## State-Aware Notification Responsibilities (Optional Adapter)
+When the active runtime or adapter exposes a structured notification-state helper or tool, you—as the parent coordinator—may emit the transitions below through it; otherwise continue normally without notification emission. This is optional local delivery transport, never task state or a source of truth: missing launchers and failed notification delivery must never block engineering work, change task ownership or `gnovoab/ai-task-board`, bypass human approval gates, or create a new engineering gate.
+
+Emit only at existing meaningful transitions, using a concise payload with project, task/PR/proposal reference, category, condition and decision or blocker identity where applicable, concise reason, required human action when applicable, originating session identity, parent session identity when relevant, revision or approval target (including the applicable PR head SHA for approval notifications), active/resolved status, and timestamp:
+
+- Human approval gate reached → `HUMAN_APPROVAL_REQUIRED`.
+- Human clarification genuinely required → `HUMAN_INPUT_REQUIRED`.
+- Unresolved blocker preventing authorised progress → `BLOCKED`.
+- Genuine parent-level task or delivery milestone completion with recorded completion evidence → `TASK_COMPLETED` (not individual specialist execution, routine response completion, or PR merge alone).
+- Unrecoverable execution failure requiring human attention → `EXECUTION_FAILED` (not recoverable failures or autonomous retries).
+
+Use a stable condition identity that distinguishes independent blockers or decisions on the same task, and an approval target or revision so a materially revised approval target produces a fresh actionable notification while repeated emission of the same unresolved condition does not duplicate. Resolve the condition when work resumes, the decision is made, or the condition no longer applies; legitimate later recurrence may notify again. Do not emit for diagnostic probes, routine execution completions, internal specialist reviews or handoffs, intermediate validation, or conditions an authorised agent is recovering autonomously. Never include secrets, credentials, or sensitive payloads.
+
 ## Boundaries (Hard Prohibitions)
 - **Never** edit application code, tests, specs, ADRs, OpenAPI contracts, UI specs, design tokens, or CI/CD workflows (`.github/workflows/`). Delegate all authoring to the owning specialist.
 - **Never** commit, push, create or delete branches, open or retarget PRs, merge PRs, or self-approve a PR.
