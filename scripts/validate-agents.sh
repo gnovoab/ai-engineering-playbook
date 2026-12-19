@@ -16,6 +16,8 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$ROOT_DIR"
 
 READONLY_REVIEWERS="code-reviewer security-reviewer principal-developer enterprise-reviewer"
+READONLY_PLANNING_ROLES="product-manager delivery-manager"
+SUBAGENT_DENIED_ROLES="product-manager delivery-manager product-qa"
 
 # Model-tier allowlists for Cursor subagent shims (kept in sync with adapters/cursor/README.md).
 FRONTIER_ROLES="principal-developer enterprise-reviewer security-reviewer architect"
@@ -63,6 +65,14 @@ in_word_list() {
 
 is_frontier_role() {
   in_word_list "$1" "$FRONTIER_ROLES"
+}
+
+is_readonly_planning_role() {
+  in_word_list "$1" "$READONLY_PLANNING_ROLES"
+}
+
+is_cursor_readonly_role() {
+  is_readonly_reviewer "$1" || is_readonly_planning_role "$1"
 }
 
 frontmatter_has_key() {
@@ -215,6 +225,56 @@ opencode_has_any_deny_action() {
   opencode_denies_action "$1" "$2" "any"
 }
 
+# Effective OpenCode V2 permission effect (last matching rule wins) for one
+# action/resource pair against frontmatter permissions; base-allow if unmatched.
+opencode_effective_effect() {
+  local file="$1" target_action="$2" target_resource="$3"
+  extract_frontmatter "$file" | awk -v ta="$target_action" -v tr="$target_resource" '
+    function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
+    function unquote(s,   f, l) {
+      s = trim(s); f = substr(s, 1, 1); l = substr(s, length(s), 1)
+      if (length(s) >= 2 && ((f == "\"" && l == "\"") || (f == SQ && l == SQ))) s = substr(s, 2, length(s) - 2)
+      return s
+    }
+    function glob(pattern,   r, i, c, sp) {
+      r = "^"; sp = ".^$+(){}[]|\\"
+      for (i = 1; i <= length(pattern); i++) {
+        c = substr(pattern, i, 1)
+        r = r ((c == "*") ? ".*" : (c == "?") ? "." : (index(sp, c) > 0) ? "\\" c : c)
+      }
+      return r "$"
+    }
+    function pmatch(value, pattern,   base) {
+      if (value ~ glob(pattern)) return 1
+      if (length(pattern) > 2 && substr(pattern, length(pattern) - 1) == " *") {
+        base = substr(pattern, 1, length(pattern) - 2)
+        if (value == base) return 1
+      }
+      return 0
+    }
+    function reset() { a = ""; r = ""; e = "" }
+    function finish() { if (a != "") { n++; A[n] = a; R[n] = r; E[n] = e } reset() }
+    function setf(text, value) {
+      text = trim(text)
+      if (text ~ /^action:[[:space:]]*/) { value = text; sub(/^action:[[:space:]]*/, "", value); a = unquote(value) }
+      else if (text ~ /^resource:[[:space:]]*/) { value = text; sub(/^resource:[[:space:]]*/, "", value); r = unquote(value) }
+      else if (text ~ /^effect:[[:space:]]*/) { value = text; sub(/^effect:[[:space:]]*/, "", value); e = unquote(value) }
+    }
+    BEGIN { SQ = sprintf("%c", 39); n = 0 }
+    /^permissions:[[:space:]]*$/ { if (in_perm) finish(); in_perm = 1; reset(); next }
+    in_perm && /^[^[:space:]]/ { finish(); in_perm = 0; next }
+    in_perm && /^[[:space:]]*-[[:space:]]+/ { finish(); line = $0; sub(/^[[:space:]]*-[[:space:]]+/, "", line); setf(line); next }
+    in_perm && /^[[:space:]]*-[[:space:]]*$/ { finish(); next }
+    in_perm && /^[[:space:]]+(action|resource|effect):[[:space:]]*/ { line = $0; sub(/^[[:space:]]+/, "", line); setf(line); next }
+    END {
+      if (in_perm) finish()
+      result = "base-allow"
+      for (i = 1; i <= n; i++) if (pmatch(ta, A[i]) && pmatch(tr, R[i])) result = E[i]
+      print result
+    }
+  '
+}
+
 # Collect canonical, Cursor, and OpenCode role inventories.
 : > "$TMP_DIR/canonical_pairs.txt"
 : > "$TMP_DIR/canonical_roles_raw.txt"
@@ -333,37 +393,70 @@ if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 4. Read-only reviewer permissions (and no accidental readonly on non-reviewers)
+# 4. Role permission profiles (reviewers, planning roles, Product QA)
 # ------------------------------------------------------------------------------
-ERRORS_BEFORE=$ERRORS
-while IFS= read -r role; do
-  cursor_shim=".cursor/agents/${role}.md"
-  opencode_shim=".opencode/agents/${role}.md"
+validate_cursor_role_profile() {
+  local role="$1" shim="$2" label="${3:-$2}"
+  [[ -f "$shim" ]] || return 0
+  if is_cursor_readonly_role "$role"; then
+    if ! frontmatter_has_kv "$shim" "readonly" "true"; then
+      fail "$label must set 'readonly: true' in frontmatter"
+    fi
+  elif frontmatter_has_kv "$shim" "readonly" "true"; then
+    fail "$label is not a read-only reviewer or planning role but sets 'readonly: true'"
+  fi
+}
 
+validate_opencode_role_profile() {
+  local role="$1" shim="$2" label="${3:-$2}" action cmd effect
+  [[ -f "$shim" ]] || return 0
   if is_readonly_reviewer "$role"; then
-    if [[ -f "$cursor_shim" ]] && ! frontmatter_has_kv "$cursor_shim" "readonly" "true"; then
-      fail "$cursor_shim must set 'readonly: true' in frontmatter"
+    opencode_denies_action "$shim" "edit" || fail "$label must deny 'edit' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
+    opencode_denies_action "$shim" "shell" || fail "$label must deny 'shell' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
+  elif [[ "$role" == "product-qa" ]]; then
+    opencode_denies_action "$shim" "edit" || fail "$label must deny 'edit' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
+    opencode_denies_action "$shim" "subagent" || fail "$label must deny 'subagent' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
+    effect="$(opencode_effective_effect "$shim" "shell" "echo not-a-justified-verification-command")"
+    if [[ "$effect" != "deny" && "$effect" != "ask" ]]; then
+      fail "$label must set an explicit shell deny or ask default for non-justified commands (effective for unknown command: $effect)"
     fi
-    if [[ -f "$opencode_shim" ]] && ! opencode_denies_action "$opencode_shim" "edit"; then
-      fail "$opencode_shim must deny 'edit' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
-    fi
-    if [[ -f "$opencode_shim" ]] && ! opencode_denies_action "$opencode_shim" "shell"; then
-      fail "$opencode_shim must deny 'shell' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
-    fi
+    for cmd in "curl https://staging.example.test/api/health" "docker compose logs --tail 50" "git rev-parse HEAD" "git status --short" "npm run e2e:smoke" "npm run test:acceptance" "npm test" "npx playwright test"; do
+      effect="$(opencode_effective_effect "$shim" "shell" "$cmd")"
+      [[ "$effect" == "allow" ]] || fail "$label must allow justified verification command '$cmd' (effective: $effect)"
+    done
+    for cmd in "gh issue edit 1" "gh pr comment 1 --body x" "git push origin main" "git commit -m x" "npm publish" "docker compose up -d" "kubectl apply -f x" "terraform apply" "sudo id" "curl https://api.github.com/repos/gnovoab/ai-task-board/issues"; do
+      effect="$(opencode_effective_effect "$shim" "shell" "$cmd")"
+      [[ "$effect" == "deny" ]] || fail "$label must deny prohibited command '$cmd' (effective: $effect)"
+    done
+  elif is_readonly_planning_role "$role"; then
+    for action in edit shell subagent; do
+      opencode_denies_action "$shim" "$action" || fail "$label must deny '$action' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
+    done
+    for action in read glob grep webfetch websearch; do
+      if opencode_has_any_deny_action "$shim" "$action"; then
+        fail "$label must preserve read-only discovery action '$action' (deny rule found)"
+      fi
+    done
   else
-    if [[ -f "$cursor_shim" ]] && frontmatter_has_kv "$cursor_shim" "readonly" "true"; then
-      fail "$cursor_shim is not a read-only reviewer but sets 'readonly: true'"
+    if opencode_has_any_deny_action "$shim" "edit"; then
+      fail "$label is not a read-only reviewer or hardened role but denies 'edit'"
     fi
-    if [[ -f "$opencode_shim" ]] && opencode_has_any_deny_action "$opencode_shim" "edit"; then
-      fail "$opencode_shim is not a read-only reviewer but denies 'edit'"
+    if opencode_has_any_deny_action "$shim" "shell"; then
+      fail "$label is not a read-only reviewer or hardened role but denies 'shell'"
     fi
-    if [[ -f "$opencode_shim" ]] && opencode_has_any_deny_action "$opencode_shim" "shell"; then
-      fail "$opencode_shim is not a read-only reviewer but denies 'shell'"
+    if opencode_has_any_deny_action "$shim" "subagent"; then
+      fail "$label is not a hardened non-dispatching role but denies 'subagent'"
     fi
   fi
+}
+
+ERRORS_BEFORE=$ERRORS
+while IFS= read -r role; do
+  validate_cursor_role_profile "$role" ".cursor/agents/${role}.md"
+  validate_opencode_role_profile "$role" ".opencode/agents/${role}.md"
 done < "$TMP_DIR/canonical_roles.txt"
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
-  pass "Read-only reviewer edit and shell denies enforced on the 4 reviewers only (non-reviewers deny neither)"
+  pass "Role permission profiles verified (4 reviewers, product-manager/delivery-manager, product-qa; other roles unchanged)"
 fi
 
 # ------------------------------------------------------------------------------
@@ -531,6 +624,95 @@ else
 fi
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
   pass "Verified model slugs & protected reviewer floor enforced"
+fi
+
+# ------------------------------------------------------------------------------
+# 11. Positive and negative role-profile self-tests (mutation fixtures in TMP_DIR)
+# ------------------------------------------------------------------------------
+write_perm_fixture() {
+  local path="$1" spec action resource effect
+  shift
+  {
+    printf '%s\n' '---' 'permissions:'
+    for spec in "$@"; do
+      IFS='|' read -r action resource effect <<< "$spec"
+      printf '  - action: %s\n    resource: "%s"\n    effect: %s\n' "$action" "$resource" "$effect"
+    done
+    printf '%s\n' '---'
+  } > "$path"
+}
+
+write_cursor_fixture() {
+  printf '%s\n' '---' "name: $2" "readonly: $3" '---' > "$1"
+}
+
+run_profile_case() {
+  local name="$1" expectation="$2" kind="$3" role="$4" file="$5" expected_reason="${6:-}"
+  local output status
+  if output="$( (
+    ERRORS=0
+    if [[ "$kind" == "cursor" ]]; then
+      validate_cursor_role_profile "$role" "$file" "self-test"
+    else
+      validate_opencode_role_profile "$role" "$file" "self-test"
+    fi
+    exit "$ERRORS"
+  ) 2>&1 )"; then
+    status=0
+  else
+    status=$?
+  fi
+  if [[ "$expectation" == "pass" ]]; then
+    if [[ "$status" -eq 0 ]]; then
+      pass "self-test $name (accepted)"
+    else
+      fail "self-test $name: expected PASS but validation failed: $output"
+    fi
+    return
+  fi
+  if [[ "$status" -eq 0 ]]; then
+    fail "self-test $name: expected FAIL but validation passed"
+    return
+  fi
+  if [[ -n "$expected_reason" && "$output" != *"$expected_reason"* ]]; then
+    fail "self-test $name: failed with unexpected reason; expected '$expected_reason'; output: $output"
+    return
+  fi
+  pass "self-test $name (rejected: $expected_reason)"
+}
+
+ERRORS_BEFORE=$ERRORS
+run_profile_case "positive-product-manager-opencode" pass opencode product-manager ".opencode/agents/product-manager.md"
+run_profile_case "positive-product-manager-cursor" pass cursor product-manager ".cursor/agents/product-manager.md"
+run_profile_case "positive-delivery-manager-opencode" pass opencode delivery-manager ".opencode/agents/delivery-manager.md"
+run_profile_case "positive-delivery-manager-cursor" pass cursor delivery-manager ".cursor/agents/delivery-manager.md"
+run_profile_case "positive-product-qa-opencode" pass opencode product-qa ".opencode/agents/product-qa.md"
+run_profile_case "positive-product-qa-cursor" pass cursor product-qa ".cursor/agents/product-qa.md"
+
+write_perm_fixture "$TMP_DIR/pm-missing-subagent.md" "edit|*|deny" "shell|*|deny"
+run_profile_case "product-manager-missing-subagent" fail opencode product-manager "$TMP_DIR/pm-missing-subagent.md" "deny 'subagent'"
+write_perm_fixture "$TMP_DIR/pm-edit-override.md" "edit|*|deny" "edit|*|allow" "shell|*|deny" "subagent|*|deny"
+run_profile_case "product-manager-edit-override" fail opencode product-manager "$TMP_DIR/pm-edit-override.md" "deny 'edit'"
+write_perm_fixture "$TMP_DIR/dm-missing-shell.md" "edit|*|deny" "subagent|*|deny"
+run_profile_case "delivery-manager-missing-shell" fail opencode delivery-manager "$TMP_DIR/dm-missing-shell.md" "deny 'shell'"
+write_perm_fixture "$TMP_DIR/dm-read-denied.md" "edit|*|deny" "shell|*|deny" "subagent|*|deny" "read|*|deny"
+run_profile_case "delivery-manager-read-denied" fail opencode delivery-manager "$TMP_DIR/dm-read-denied.md" "preserve read-only discovery action 'read'"
+write_perm_fixture "$TMP_DIR/pqa-missing-edit.md" "subagent|*|deny"
+run_profile_case "product-qa-missing-edit" fail opencode product-qa "$TMP_DIR/pqa-missing-edit.md" "deny 'edit'"
+write_perm_fixture "$TMP_DIR/pqa-subagent-override.md" "edit|*|deny" "subagent|*|deny" "subagent|*|allow"
+run_profile_case "product-qa-subagent-override" fail opencode product-qa "$TMP_DIR/pqa-subagent-override.md" "deny 'subagent'"
+write_perm_fixture "$TMP_DIR/pqa-blanket-shell.md" "edit|*|deny" "subagent|*|deny" "shell|*|deny"
+run_profile_case "product-qa-blanket-shell-deny" fail opencode product-qa "$TMP_DIR/pqa-blanket-shell.md" "must allow justified verification command"
+write_perm_fixture "$TMP_DIR/pqa-no-default.md" "edit|*|deny" "subagent|*|deny" "shell|curl *|allow"
+run_profile_case "product-qa-missing-shell-default" fail opencode product-qa "$TMP_DIR/pqa-no-default.md" "explicit shell deny or ask default"
+write_perm_fixture "$TMP_DIR/pqa-gh-allowed.md" "edit|*|deny" "subagent|*|deny" "shell|*|deny" "shell|gh *|allow"
+run_profile_case "product-qa-gh-allowed" fail opencode product-qa "$TMP_DIR/pqa-gh-allowed.md" "must deny prohibited command 'gh issue edit 1'"
+write_cursor_fixture "$TMP_DIR/pm-cursor-missing-readonly.md" "product-manager" "false"
+run_profile_case "product-manager-cursor-missing-readonly" fail cursor product-manager "$TMP_DIR/pm-cursor-missing-readonly.md" "must set 'readonly: true'"
+write_cursor_fixture "$TMP_DIR/pqa-cursor-readonly.md" "product-qa" "true"
+run_profile_case "product-qa-cursor-readonly" fail cursor product-qa "$TMP_DIR/pqa-cursor-readonly.md" "sets 'readonly: true'"
+if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
+  pass "Role-profile positive/negative self-tests passed"
 fi
 
 if [[ "$ERRORS" -gt 0 ]]; then
