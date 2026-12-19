@@ -1,0 +1,199 @@
+{
+  "incident_id": "TOOLING-FRAMEWORK-COMPACTION-20261219-01",
+  "schema_version": 1,
+  "recorded_at_utc": "2026-12-19T23:44:00Z",
+  "sanitised": true,
+  "session": {
+    "id": "ses_d720d1c09ffezbvBm23NcQ2FKH",
+    "title": "FRAMEWORK",
+    "agent": "project-coordinator",
+    "model": "opencode-go/deepseek-v4.1-flash",
+    "workspace": "/Users/gnovoab/Development/ai-engineering-playbook"
+  },
+  "cause_classification": "auto-compaction context degradation (multi-factor; model, compression ratio, summarisation instructions, missing durable checkpoints)",
+  "compaction_event": {
+    "seq": 7092,
+    "time_utc": "2026-12-19T23:01:47Z",
+    "status": "completed",
+    "reason": "auto",
+    "model": {
+      "id": "nvidia/nemotron-3.5-lightning:free",
+      "providerID": "openrouter"
+    },
+    "input_tokens": 1297594,
+    "output_tokens": 4823,
+    "reasoning_tokens": 1398,
+    "cost": 0,
+    "keepID": "msg_29079dd3b001IEHtAUS603Hopv",
+    "keepID_seq": 6877,
+    "keepID_time_utc": "2026-12-19T22:43:55Z",
+    "messages_up_to_keep": 981,
+    "messages_after_keep_before_compaction": 32,
+    "summary_chars": 8803,
+    "summary_sha256": "7b3fb2620d2a83c93a7243fbdb2c47f91fc0a958c7f3f35fd1f16fafaa50a471",
+    "summary_text": "# Software Factory Evolution Summary\n\n## Objective\nSoftware Factory completion by 31 December 2026, enabling professional client engagements from early January 2027. No additional authorisation for unrestricted architectural expansion.\n\n## Completed Work\n- **#77** (#194 guidance adoption): merge-ready, awaiting human merge; Tier-2 principal approval recorded\n- **#79 (#214) Human Assurance Reviewer**: merged and verified via #215; canonical roster with 24 roles, 34 self-tests pass; credential provisioning completed; pilot implementation complete\n- **#78** (#206) declarative E2 component index/overlay merged\n- **#80** client engagement playbook (PR #80): code-reviewer/principal/science reviews all passed; 1 file, 203 lines merged\n- **PR #70-#76**: 7 context lifecycle PRs merged/synced; 20/20 tests pass on integrated candidate; R4/R6 remediation pending; #211 open for blockers\n- **PR #77** (#194): Tier-2 Principal approval recorded at 22:03Z; main (`688b4d4d...`) updated\n- **PR #78** (#206): merge-ready, awaiting human merge\n- **PR #71**: carried over via clean-merge from `b620042\u2026` + main `688b4d4\u2026`; approval recorded\n- **#208**: handbook branch updated per template, pending #77 merge then rebase\n- **#215** pilot: approved for bounded delegated merge execution; prerequisites documented\n- **#216**: Claude portability dependency on #214 merge; #216 records dependency; #77/#79/#78 merge prerequisites\n- **#196**: record complete; PRs #70-#76 open; 20/20 tests pass on integrated candidate; R1-R6 remain pending in #211\n- **#196**: owner accepts isolated integration but not final merge approval; #211 pending\n\n## Blocked/Locked Work\n\n- **#215**: pilot accepted but credential/lifecycle amendment pending; #216 dependency on #214/#77 merge\n- **#206**: Tier-2 principal confirmation pending\n- **#211**: R1\u2013R6 activation blockers open; no live activation authorised; plan pending in #211\n- **#95/#96**: preview harness/merge pending; #95 has HOLD status (provider limitation)\n- **#95**: gate failures (#34, rate-limit); unresolved before merge\n- **#215**: credential lifecycle amendment with temporary `sub` scope limited; `do not run shell` not enforced; `sandbox` guard incomplete\n- **#216**: Claude portability dependency on #214 merge; #77/#79 merge prerequisites\n- **#214**: permanently merged review record; model routing to `adapters/claude/agents/human-assurance-reviewer.md`; no new provider/subscription\n\n## Active Workstreams\n\n### FRAMEWORK Paths\n- **PR #77** (#194): merged pending human merge\n- **PR #79** (#214): Human Assurance Reviewer role - `APPROVED @ e34f13bf\u2026` after re-review; credential protections implemented; L1\u2013L3 deficiencies noted but not blocking; staged guard self-test added\n- **PR #78** (#206): merge-ready, awaiting human merge\n- **PR #80**: engagement playbook; reviewed/recorded; awaiting merge\n- **PR #70\u2013#76**: 7 context lifecycle slices, all `OPEN`, 20/20 tests pass on integrated candidate; `#211` R1\u2013R6 blockers pending; main merge #77 `#79` first\n- **#71\u2013#76**: Code Reviewer approvals recorded; `#74` has Tier-2 Principal approval\n\n### CASINO\n- **#94/#93/#93**: pending Human Assurance review (`#213` comment 7875089271; 6215 bytes; SHA-256 `a1909ab1f9d3ee30ca50784f142cc1bbea4f1c16279071d7e676c6428e68cd96`; `fb097dd9\u2026` full package)\n- **#94**: `4b1abde21dfd0c0fe20bb223a8773ed3ef28d584` - `APPROVED` after independent review (Critical: owner acceptance of `#91` \"Available \u2192 Page not found\" pending)\n- **#93**: `2ca572421fab0babb09e73fa7574c66a55162c75` - `APPROVED` at 22:19:18Z; football safety controls\n- **#96**: `#31` Slice 1 (`cb5f529b1c98db0930a10ad9965d9205ff0eb126`); 168/400 non-test lines; pending integration with `#95`/#`96` merger; `#34` Option (i) mandatory\n- **#95**: preview harness `#199` open at `1251c5e6355f6127ca98252339c3b8b9638f7ba9` with Principal Developer `Request Changes` remediation\n- **#31 wallet UI slices**: 2 forms in progress; `#31` in Slices 2/3 after Slice 1 merge\n- **CASINO parallel development**: 54 sessions, 4.96M input/704k output/947k reasoning tokens; 54 sessions; quota 75% weekly, 80% 5-hour, 99% monthly; no billing/quota metrics; sandbox sandbox `denyWrite` on `.claude/`, `.claude/agents`, `AGENTS.md`\n- **Parallel burst**: 134.8 session-min in 69.9m wall (~1.93x compression), 3 backend lanes concurrent\n\n## Key Decisions and Requirements\n\n1. **#215 pilot**: `#77 \u2192 #79 \u2192 #78` merge in strict order; restricted execution with digest-bound approval records; `#215` remains pilot scope only\n2. **December readiness**: 31 Dec contingent on #77/#79/#78 merges + owner decisions\n3. **Commercial readiness**: contingent on owner decisions, credential/quota, and CASINO resolution\n4. **No new expenditure, provisioning, or unapproved runtime activation**\n\n## Blockers and Open Issues\n\n1. **PR #82**: Code Reviewer APPROVED, Principal Developer/Reviewer Review pending; `/.claude/agents/` shims wired; sandbox `denyWrite` enforced; `ro-guard.py` `fullmatch` pattern noted; no new features/credential changes\n2. **#211 R1\u2013R6**: remain open pending explicit activation conditions\n3. **#34**: gap (`#34` Option (i) mandatory before non-local/public exposure; `#34` mandatory #34 Option (i) mandatory; mandatory P1 follow-up\n4. **#91**: held until #116/#117 or safe navigation guard\n5. **#34**: gap remains pending (`/api/v1/wallets/me/withdrawals` rate-limit/`429`/headers mismatch, QA gap noted)\n6. **#146 observation**: CASINO data within `adapters/claude/agents/`\n7. **Phase 0**: sandbox/sandbox/metro restrictions; sandbox-notice (`onFailure: block`); sandbox `denyWrite`; review guard (L1\u2013L3) conditional\n\n## CASINO Operations\n- **#94**: merged under CASINO; `#91` held pending safe navigation/visibility; `#93` accepted in principle\n- **#95**: preview harness, pending; **#96**: conditional; `#34` mandatory\n- **#91** held pending review; **#34** mandatory P1 follow-up; `#213` package provisional/HOLD\n- **CASINO evidence**: portable 1.93x session-time compression; zero file intersections; human intervention 11h39m; author-reported tokens: 4.96M input, 704k output\n\n## Template Template\n- `#215` template: `#DME-215-20261219-B2-01` and `#DME-215-20261219-B2-02` etc.; stage-gated approval; ownership `gnovoab`/`process-analyst`; pilot scope limited; `#215` linked to `#179` and `#215`\n- `#216` comments: #216 (`7875109148`, `7875344570`, `#216` comments `#7874920872/#7875344570`)\n- `#179`: 23 comments, `#215` `#216` `#205` `#204` records; `#179` body hash `3e0123a7920de30e00ed22eb7a06622c759b4d634ffb9b7107e847c5edb6b8d0` unchanged; `#179` body hash `a1909ab1f9d3ee30ca50784f142cc1bbea4f1c16279071d7e676c6428e68cd96`; comments `18 \u2192 31`; `#179` body unchanged but updated with `#179` consolidated snapshot\n- #179 summary: December completion objectives; #215 pilot, #216 Claude portability, #214 Human Assurance, #211/context lifecycle reconciliation, #196 pending `#215` completion\n\n## Files Changed\n- PR #80: 203 lines (1 file); PR #82: 681 changed lines (47 files)\n- PR #80 merged cleanly; PR #76 merged 360 lines; #76 body metadata updated; PR #71 `#211` carry-over; #215 stage-3 record\n- #215 comments 5\u21927, #216 8\u219211, #214 6\u21927, #179 26\u219232; comment count tracking; no other PRs/bodies modified\n\nThe template content has been recorded on #216 and #179 as required; the user's #215 amendment is in process.\n\n## Immediate Next Steps\n1. **Owner decisions**: commercial-readiness, credential/lifecycle/expense approval; PR #76 merged; #82 remediation complete; PR #77/#79/#78 merge\n2. **Dependencies**: #77\u2192#79\u2192#78 merge order; #216 dependency on #214/#215; #211 reconciliation \n3. **Product QA**: `#94`/#`93` accepted in principle; #91 held; #34 mandatory P1 follow-up\n4. **CASINO**: `#91` hold pending; #94/#93 merge pending; `#34` Option (i) mandatory before non-local/public exposure\n5. **January 2026**: contingent internal readiness target; not permission to report unsupported completion\n\nThe user has accepted the December completion summary with specified contingencies and prerequisites.\n\n## File Templates: #216/179/#215 carryover notes recorded; #82 PR reviewed; #76 merged and verified; #71, #72, #73, #74, #75, #78 carry-over verified; #215 stage-3 record `#179` snapshot; #216 #215 comprehensive documentation; #206/`#212` non-blocking follow-ups; `#211` R1-R6/terminal attachment incidents.\n\n**Current State**: `#215` pending, `#216` pending, `#214` Done, `#211` pending, `#212` pending, `#208` pending, **#76** open/verified, **#76** `#77`/`#79`/`#78` pending merges, **#196** `#194`/`#194` merged, **#146** observation, **#146** `#146`, **#91** held, **#34** mandatory P1, **#95**/#`#199`/#`200`/#`116/#`117`; `#215` comments: 18\u219231; `#179` 26\u219232; `#215` 3\u21924; **#216** 5\u21928; `#179` 23\u219231; **#214** Done; **#207** Done; **#183**/`#183` Done; **#173**/`#149` blocked/unchanged."
+  },
+  "missing_recent_requirement_keyword_counts": {
+    "#192": 0,
+    "AT-01": 0,
+    "AT-19": 0,
+    "Self-Management": 0,
+    "Product and Delivery Ownership": 0,
+    "Consolidated Requirements": 0,
+    "Product Manager": 0,
+    "Delivery Manager": 0,
+    "Product QA": 1,
+    "batch": 0,
+    "M1-A": 0
+  },
+  "contradictory_state_examples": [
+    "#77: merge-ready, awaiting human merge (summary) while later merged at e6197200/main",
+    "#78: both merged and merge-ready awaiting human merge in different summary sections",
+    "#70-#76: described as merged/synced and also all OPEN in different summary sections",
+    "#95/#96: described as pending/HOLD"
+  ],
+  "timeline_evidence": {
+    "last_idle_before_compaction": "2026-12-19T22:56:11Z",
+    "busy_since": "2026-12-19T22:57:50Z",
+    "owner_msg_7053_time": "2026-12-19T22:57:50Z",
+    "compaction_time": "2026-12-19T23:01:47Z",
+    "owner_msg_7114_time": "2026-12-19T23:10:20Z",
+    "operator_observation_time": "2026-12-19T23:11:55Z",
+    "owner_msg_7354_time": "2026-12-19T23:25:29Z",
+    "owner_msg_7578_time": "2026-12-19T23:34:27Z",
+    "regrounding_message_delivered": "2026-12-19T23:37:00Z",
+    "recovery_duration_seconds_compaction_to_regrounding": 2113,
+    "incomplete_dispatch_evidence": {
+      "no_child_sessions_created_between": "2026-12-19T22:47:34Z..23:15:02Z",
+      "last_child_activity_before_compaction": "2026-12-19T22:58:21Z",
+      "no_framework_jobs_running": true,
+      "note": "At observation 23:14-23:15Z message seq 7137 had streaming subagent tool parts with empty inputs and no child session rows; later 23:15Z child dispatches appeared after recovery."
+    },
+    "recent_owner_instructions_retained": [
+      {
+        "seq": 6633,
+        "time_utc": "2026-12-19T22:34:14.970000+00:00",
+        "sender": "OWNER",
+        "first_lines": "We are deviating from the agreed Software Factory delivery objective. "
+      },
+      {
+        "seq": 6686,
+        "time_utc": "2026-12-19T22:37:05.065000+00:00",
+        "sender": "OWNER",
+        "first_lines": "Perform a comprehensive requirements-to-board reconciliation of the existing Software Factory programme. "
+      },
+      {
+        "seq": 6718,
+        "time_utc": "2026-12-19T22:38:40.560000+00:00",
+        "sender": "COORDINATOR",
+        "first_lines": "From CASINO Project Coordinator (session ses_d715c9c37ffej4GTFwY3TWv3Jh) to FRAMEWORK Project Coordinator (session ses_d720d1c09ffezbvBm23NcQ2FKH). Condition/idempotency: CASINO-PRODUCT-ROADMAP-CONTEXT-20261219-01."
+      },
+      {
+        "seq": 6746,
+        "time_utc": "2026-12-19T22:39:33.936000+00:00",
+        "sender": "COORDINATOR",
+        "first_lines": "From CASINO Project Coordinator (session ses_d715c9c37ffej4GTFwY3TWv3Jh) to FRAMEWORK Project Coordinator (session ses_d720d1c09ffezbvBm23NcQ2FKH). Condition/idempotency: CASINO-PR96-ASSURANCE-ADDENDUM-20261219-01."
+      },
+      {
+        "seq": 6771,
+        "time_utc": "2026-12-19T22:40:09.340000+00:00",
+        "sender": "OWNER",
+        "first_lines": "# Software Factory Evolution \u2014 Consolidated Requirements Baseline and Delivery Plan "
+      },
+      {
+        "seq": 6830,
+        "time_utc": "2026-12-19T22:42:38.277000+00:00",
+        "sender": "OWNER",
+        "first_lines": "# Permanent Software Factory Product and Delivery Ownership "
+      },
+      {
+        "seq": 6852,
+        "time_utc": "2026-12-19T22:43:36.410000+00:00",
+        "sender": "COORDINATOR",
+        "first_lines": "From CASINO Project Coordinator (session ses_d715c9c37ffej4GTFwY3TWv3Jh) to FRAMEWORK Project Coordinator (session ses_d720d1c09ffezbvBm23NcQ2FKH). Condition/idempotency: CASINO-PR96-ASSURANCE-ADDENDUM-20261219-01 reply "
+      },
+      {
+        "seq": 6876,
+        "time_utc": "2026-12-19T22:43:55.285000+00:00",
+        "sender": "OWNER",
+        "first_lines": "# Activate Software Factory Self-Management \u2014 Live Acceptance Pilot "
+      },
+      {
+        "seq": 6912,
+        "time_utc": "2026-12-19T22:45:52.126000+00:00",
+        "sender": "COORDINATOR",
+        "first_lines": "From CASINO Project Coordinator (session ses_d715c9c37ffej4GTFwY3TWv3Jh) to FRAMEWORK Project Coordinator (session ses_d720d1c09ffezbvBm23NcQ2FKH). Condition/idempotency: CASINO-REQUIREMENTS-RECONCILIATION-PREVIEW-FEEDBA"
+      },
+      {
+        "seq": 6913,
+        "time_utc": "2026-12-19T22:45:52.126000+00:00",
+        "sender": "OWNER",
+        "first_lines": "Claude PR #82 has been remediated at exact head 7d55030932d064a8cd9f0d5d707363629145c0fb. "
+      },
+      {
+        "seq": 7053,
+        "time_utc": "2026-12-19T22:57:50.275000+00:00",
+        "sender": "OWNER",
+        "first_lines": "Accept the supplied Claude AT-01\u2013AT-19 matrix as independent Product QA input for the Software Factory self-management pilot. "
+      },
+      {
+        "seq": 7114,
+        "time_utc": "2026-12-19T23:10:20.590000+00:00",
+        "sender": "OWNER",
+        "first_lines": "Delivery decision: Claude Code is authorised to own the Control Centre M1-A implementation workstream under existing issue #192. "
+      },
+      {
+        "seq": 7271,
+        "time_utc": "2026-12-19T23:18:06.288000+00:00",
+        "sender": "OWNER",
+        "first_lines": "Permanent owner communication requirement \u2014 applies across all Software Factory runtimes. "
+      },
+      {
+        "seq": 7354,
+        "time_utc": "2026-12-19T23:25:29.992000+00:00",
+        "sender": "OWNER",
+        "first_lines": "\ud83d\udfe2 DELIVERED \u2014 Claude has implemented Control Centre M1-A. "
+      },
+      {
+        "seq": 7578,
+        "time_utc": "2026-12-19T23:34:27.574000+00:00",
+        "sender": "OWNER",
+        "first_lines": "# Runtime Evaluation \u2014 Independent Execution Model "
+      }
+    ]
+  },
+  "recovery_timing_and_overhead": {
+    "detection_to_regrounding_elapsed": "approx 25 minutes of TOOLING observation/recovery window (23:11:55Z-23:37:00Z)",
+    "operator_overhead": "read-only monitoring, evidence preservation, queued re-grounding; no interruption/restart/session rotation; no extra inference-heavy comparison",
+    "quota_impact": "no additional metered spend; recovery used existing OpenCode Go subscription allowanced session turns; no direct per-incident token attribution claimed",
+    "owner_intervention": "owner reported failure and accepted recovery; routine owner action not required after re-grounding"
+  },
+  "attribution_assessment": [
+    "compaction model used: openrouter/nvidia/nemotron-3.5-lightning:free (likely contributor; not sole cause)",
+    "compression: ~1,297,594 input tokens to 4,823 output tokens (very aggressive; 8803-char summary)",
+    "summarisation instructions/format: status/Completed Work sections mixed stale historical claims and omitted required recent instructions and durability context",
+    "durable operational checkpoints: absent structured authoritative task/PR/instruction state; compaction relied on transcript history, allowing stale state retention and loss of recent owner requirements",
+    "not quota or provider failure: Go Plus quota available; no provider errors in window; resume_attempts=0"
+  ],
+  "subscription_capacity_observation": {
+    "observed_at_utc": "2026-12-19T23:42:39Z",
+    "source": "TOOLING quota_status tool (opencode-go console source)",
+    "opencode_go_five_hour": {
+      "percent_left": 88,
+      "resets_utc": "2026-12-20T00:50:53Z"
+    },
+    "opencode_go_weekly": {
+      "percent_left": 67,
+      "resets_utc": "2026-12-21T00:00:00Z"
+    },
+    "opencode_go_monthly": {
+      "percent_left": 96,
+      "resets_utc": "2027-01-19T18:43:08Z"
+    },
+    "note": "Quota reset dates are not subscription expiry dates; plan tier not re-verified by this meter."
+  },
+  "evidence_source_paths": [
+    "~/.local/share/opencode/opencode.db (session_v2, session_message, session_part, job)",
+    "~/.local/share/opencode/log/opencode.log"
+  ]
+}

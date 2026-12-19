@@ -49,6 +49,9 @@ validation support for issue #196 (and #203 support).
 | `docs/context-lifecycle/e4-native-event-validation.md` | #76 | Smallest native event-driven mechanism, verified external-event gap, and coordinator procedure. |
 | `docs/context-lifecycle/permission-hardening-validation.md` | #76 | Read-only/isolated #203 validation plan, inspected-base facts, bypass analysis, rollback/verification. |
 | `docs/context-lifecycle/evidence/` | #75 | Sanitized durable evidence records (no credentials, prompts, or raw provider errors). |
+| `scripts/context-lifecycle/controller/durable-checkpoint.mjs`, `tests/durable-checkpoint.test.mjs` | #211 | Durable operational checkpoint validation/serialisation and mandatory FRAMEWORK compaction-failure regression fixture; pure contract, no live activation. |
+| `docs/context-lifecycle/durable-operational-checkpoint.md` | #211 | Durable checkpoint contract, separate compaction-factor attribution evaluation and acceptance limits. |
+| `docs/context-lifecycle/evidence/framework-compaction-incident-2026-12-19.json` | #211 | Durable sanitized FRAMEWORK compaction incident evidence, missing requirements, contradictory state, incomplete dispatch and capacity snapshot. |
 
 ## Verified vs procedural controls
 
@@ -61,7 +64,7 @@ validation support for issue #196 (and #203 support).
 | Exact session-ID resolution | Partial fixture only (R2 #211) | Validates exact `ses_...` ID/title/agent/directory and optional archived boolean; refuses title-only; auto-attach disabled. Does not verify `time.archived`, model, required checks, native attachment, CLI options/timeout. |
 | Proactive threshold checkpoint trigger / safe rotation | Procedural; not implemented/claimed | No safe automatic threshold rotation demonstrated; rotation gate remains coordinator procedure. |
 | Context-aware dispatch and bounded callback consolidation | Procedural | Workflow-level bounds; no complete proactive dispatch enforcement or safe veto claimed. |
-| Durable checkpoint authoring and ownership rotation gate | Procedural | Existing authoritative evidence via `task-coordinator`; controller only consumes caller-supplied durable state. |
+| Durable checkpoint authoring and ownership rotation gate | Pure contract/fixture; live activation gated | Durable operational checkpoint validation, serialisation and coverage checks added for #211; persistence remains in existing authoritative evidence and no live controller/storage/rotation activation is claimed. |
 | Background worker continuity | Incident evidence + reconciliation-plan fixture only | FRAMEWORK detach incident records server-side continuation; fixture only suppresses checkpoint redelivery when metadata says delivered; no controlled live continuity test. |
 | External approval/PR/CI/deployment event authority | Procedural; unsupported natively | No authenticated native OpenCode source without approved MCP/push integration; fixture ignores external claims; events never grant scope/permissions. |
 | Rollback execution and effective-runtime verification | Plan fixture only | `buildRollbackPlan` declares non-destructive steps; effective plugin disablement/rollback execution/verification not tested; requires separate approved change. |
