@@ -4,7 +4,7 @@
 #   1. Canonical agents/*/*.md have no YAML frontmatter and no platform keys.
 #   2. Every Git-tracked path matches scripts/framework-root-manifest.txt using
 #      `git ls-files -z` (exact/prefix semantics, exact-only native config,
-#      projects/.gitkeep as the sole projects/ exception).
+#      projects/.keep and stations/.keep as the sole workspace exceptions).
 #   3. Defined relative path references in the fixed framework document set
 #      resolve safely (extract -> reject malformed/unsafe -> normalize/contain ->
 #      existence -> symlink escape -> report).
@@ -39,7 +39,8 @@ Default:
   Validate the repository root:
   - canonical agents/*/*.md have no YAML frontmatter or platform-specific keys
   - every Git-tracked path matches scripts/framework-root-manifest.txt
-    (exact/prefix rules; exact native config; projects/.gitkeep only)
+    (exact/prefix rules; exact native config; projects/.keep and
+    stations/.keep only)
   - path references in AGENTS.md, README.md, adapters/README.md,
     docs/decisions/README.md, and docs/metrics.md (when present) resolve
 
@@ -192,9 +193,13 @@ parse_manifest() {
 
     if [[ "$kind" == "exact" ]]; then
       case "$path" in
-        projects/.gitkeep) ;;
+        projects/.keep|stations/.keep) ;;
         projects|projects/*)
-          fail "$label:$lineno: unauthorized exact entry under projects/ (only projects/.gitkeep is permitted): $path"
+          fail "$label:$lineno: unauthorized exact entry under projects/ (only projects/.keep is permitted): $path"
+          continue
+          ;;
+        stations|stations/*)
+          fail "$label:$lineno: unauthorized exact entry under stations/ (only stations/.keep is permitted): $path"
           continue
           ;;
       esac
@@ -210,7 +215,11 @@ parse_manifest() {
           continue
           ;;
         projects/|projects/*)
-          fail "$label:$lineno: prefix for projects/ is not allowed (only exact projects/.gitkeep is permitted): $path"
+          fail "$label:$lineno: prefix for projects/ is not allowed (only exact projects/.keep is permitted): $path"
+          continue
+          ;;
+        stations/|stations/*)
+          fail "$label:$lineno: prefix for stations/ is not allowed (only exact stations/.keep is permitted): $path"
           continue
           ;;
       esac
@@ -264,19 +273,25 @@ validate_manifest_with_tracked_file() {
 
   parse_manifest "$manifest_file" "$label"
 
-  # Dedicated projects/ exclusion check runs BEFORE general manifest matching:
-  # only projects/.gitkeep is permitted under projects/.
+  # Dedicated workspace exclusion checks run BEFORE general manifest matching:
+  # only projects/.keep and stations/.keep are permitted under their trees.
   while IFS= read -r path || [[ -n "$path" ]]; do
     [[ -z "$path" ]] && continue
-    if [[ "$path" == projects/* && "$path" != "projects/.gitkeep" ]]; then
-      fail "$label: tracked path under projects/ is not allowed (only projects/.gitkeep is permitted): $path"
+    if [[ "$path" == projects/* && "$path" != "projects/.keep" ]]; then
+      fail "$label: tracked path under projects/ is not allowed (only projects/.keep is permitted): $path"
+    fi
+    if [[ "$path" == stations/* && "$path" != "stations/.keep" ]]; then
+      fail "$label: tracked path under stations/ is not allowed (only stations/.keep is permitted): $path"
     fi
   done < "$tracked_file"
 
   # Every tracked path must match an exact entry or an approved prefix entry.
   while IFS= read -r path || [[ -n "$path" ]]; do
     [[ -z "$path" ]] && continue
-    if [[ "$path" == projects/* && "$path" != "projects/.gitkeep" ]]; then
+    if [[ "$path" == projects/* && "$path" != "projects/.keep" ]]; then
+      continue
+    fi
+    if [[ "$path" == stations/* && "$path" != "stations/.keep" ]]; then
       continue
     fi
     matched=0
@@ -839,7 +854,8 @@ write_valid_tracked_list() {
   write_tracked_file "$out" \
     "AGENTS.md" \
     "README.md" \
-    "projects/.gitkeep" \
+    "projects/.keep" \
+    "stations/.keep" \
     ".opencode/agents/project-coordinator.md" \
     ".opencode/modes/level-0-free.json" \
     ".cursor/rules/ai-engineering-core.mdc" \
@@ -920,15 +936,25 @@ run_self_test() {
   run_manifest_case "manifest-prefix-native" "fail" "$fixture_dir/manifest-prefix-native.fixture" "$tracked" "native configuration path is not allowed"
   run_manifest_case "manifest-prefix-cursor" "fail" "$fixture_dir/manifest-prefix-cursor.fixture" "$tracked" "native configuration path is not allowed"
   run_manifest_case "manifest-prefix-projects" "fail" "$fixture_dir/manifest-prefix-projects.fixture" "$tracked" "prefix for projects/ is not allowed"
+  run_manifest_case "manifest-prefix-stations" "fail" "$fixture_dir/manifest-prefix-stations.fixture" "$tracked" "prefix for stations/ is not allowed"
 
-  write_tracked_file "$tracked" "projects/.gitkeep"
-  run_manifest_case "manifest-projects-gitkeep-exception" "pass" "$fixture_dir/manifest-projects-exact.fixture" "$tracked"
+  write_tracked_file "$tracked" "projects/.keep"
+  run_manifest_case "manifest-projects-keep-exception" "pass" "$fixture_dir/manifest-projects-exact.fixture" "$tracked"
 
-  write_tracked_file "$tracked" "projects/.gitkeep" "projects/other/file.txt"
+  write_tracked_file "$tracked" "projects/.keep" "projects/other/file.txt"
   run_manifest_case "manifest-projects-unauthorized-tracked" "fail" "$fixture_dir/manifest-projects-exact.fixture" "$tracked" "tracked path under projects/ is not allowed"
 
   write_tracked_file "$tracked" "projects/other/file.md"
   run_manifest_case "manifest-projects-unauthorized-exact" "fail" "$fixture_dir/manifest-projects-exact-unauthorized.fixture" "$tracked" "unauthorized exact entry under projects/"
+
+  write_tracked_file "$tracked" "stations/.keep"
+  run_manifest_case "manifest-stations-keep-exception" "pass" "$fixture_dir/manifest-stations-exact.fixture" "$tracked"
+
+  write_tracked_file "$tracked" "stations/.keep" "stations/other/file.txt"
+  run_manifest_case "manifest-stations-unauthorized-tracked" "fail" "$fixture_dir/manifest-stations-exact.fixture" "$tracked" "tracked path under stations/ is not allowed"
+
+  write_tracked_file "$tracked" "stations/other/file.md"
+  run_manifest_case "manifest-stations-unauthorized-exact" "fail" "$fixture_dir/manifest-stations-exact-unauthorized.fixture" "$tracked" "unauthorized exact entry under stations/"
 
   # --- Canonical agent fixtures ---------------------------------------------
   run_agent_case "canonical-agent-valid" "pass" "$fixture_dir/canonical-agent-valid.fixture"
