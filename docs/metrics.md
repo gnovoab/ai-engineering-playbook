@@ -155,6 +155,7 @@ Keep these ledgers separate; never sum or net them, infer one from another, or c
 
 - Do not optimize for agent activity, session count, token burn, message volume, or ticket count. Use outcome evidence and existing quality, security, review, release, and human approval gates as constraints; concurrency and spend never weaken them.
 - Match parallel dispatch and investment to verified value, dependency and critical-path analysis, context/quota/resource limits, and review capacity. Do not maximize concurrency for activity; sequence or stop work on quota, context, quality, security, or capacity constraints.
+- **Minimum effective handoffs:** Evaluate handoff effectiveness with existing proxies already described here (review rounds and rework proxies) rather than speculative telemetry, and report role coverage separately from per-task team size so smaller teams are not rewarded for skipped roles or weakened independence.
 - No speculative telemetry, new dashboards, continuous profiling, cache warming, artificial workloads, or synthetic activity to improve a number. Any new telemetry still requires the separate named-gap proposal and approval process under Privacy, access, and retention.
 - Record whether a measure reflects the target operating model or current verified constraints. Do not compare across changed policy, model, or configuration versions without stating the change and its timing.
 

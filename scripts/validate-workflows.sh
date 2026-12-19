@@ -461,6 +461,12 @@ run_self_test() {
     fail "workflow contract self-test"
   fi
 
+  if python3 "$SCRIPT_DIR/validate-component-overlays.py" --self-test; then
+    pass "component index and overlay self-test"
+  else
+    fail "component index and overlay self-test"
+  fi
+
   if [[ "$ERRORS" -eq 0 ]]; then
     printf '\nWorkflow validator self-test PASSED.\n'
   fi
@@ -487,6 +493,11 @@ case "${1:-}" in
       pass "validated workflow contracts"
     else
       fail "workflow contract validation failed"
+    fi
+    if python3 "$SCRIPT_DIR/validate-component-overlays.py"; then
+      pass "validated component index and overlays"
+    else
+      fail "component index and overlay validation failed"
     fi
     ;;
   *)

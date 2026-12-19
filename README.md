@@ -12,7 +12,7 @@ The point is reproducibility. Instead of re-inventing prompts in every session, 
 
 ```text
 AGENTS.md              Entry point: context, roster, policy, baseline standards
-agents/                23 specialist roles, grouped by lifecycle stage
+agents/                24 specialist roles, grouped by lifecycle stage
 skills/                Step-by-step procedures by domain (skills/backend/, skills/frontend/, skills/product/)
 workflows/             End-to-end collaboration and review loops
 adapters/              Thin bridges to specific tools (no role content copied)
@@ -121,7 +121,7 @@ OpenCode discovers `AGENTS.md` and `.opencode/agents/` by walking up from where 
 | **01 Discovery** | `idea-validator`, `business-analyst`, `product-manager` |
 | **02 Design** | `architect`, `api-designer`, `product-designer` |
 | **03 Build** | `project-scaffolder`, `backend-developer`, `frontend-developer`, `devops-cicd` |
-| **04 Verify** | `qa-engineer`, `product-qa`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer` |
+| **04 Verify** | `qa-engineer`, `product-qa`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer`, `human-assurance-reviewer` |
 | **Meta** | `project-coordinator`, `delivery-manager`, `process-analyst`, `ai-cost-optimizer`, `upgrade-advisor`, `playbook-curator`, `task-coordinator` |
 
 Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](AGENTS.md) — edit them there, not here.
@@ -195,8 +195,8 @@ Never weaken a gate to make a build pass. Suppress only with a written justifica
 
 - No direct pushes to `main`; every change goes through a branch and a pull request.
 - Branch names: `feature/<name>`, `fix/<name>`, `release/<version>`, `chore/<name>`.
-- Agents pre-review and record findings. They never merge, and never submit a GitHub review approval: the Code Reviewer records a SHA-bound approval comment on every PR, and the Principal Developer on PRs touching a high-risk path (required at merge only when Tier 2 applies).
-- The code owner merges, and any new push requires re-approval.
+- Agents pre-review and record findings. They never merge except mechanical exact-head normal merges expressly delegated under the recorded, unexpired bounded "Pilot — Delegated Capability Merge Execution" procedure in [`workflows/pr-review-loop.md`](workflows/pr-review-loop.md), and never submit a GitHub review approval: the Code Reviewer records a SHA-bound approval comment on every PR, and the Principal Developer on PRs touching a high-risk path (required at merge only when Tier 2 applies).
+- The code owner merges by default, and any new push requires re-approval.
 - See [`workflows/pr-review-loop.md`](workflows/pr-review-loop.md) for the full loop.
 
 ## Design Principles
@@ -227,12 +227,15 @@ ADR-0007 consolidated platform architecture increment: `AGENTS.md` is 130 lines 
 
 ADR-0008 organisational roles and operating-model increment: `AGENTS.md` is 142 lines / 2,603 words / 20,596 bytes (from 130 / 2,283 / 17,573 at `origin/main` `0bbaccd9`), a +12 line / +320 word / +3,023 byte change limited to three roster rows, two skills-table rows, one concise three-vertical policy bullet, the engineering-lifecycle workflow description, and one outcome-measurement guideline; `.cursor/rules/ai-engineering-core.mdc` is unchanged at 27 / 255 / 1,812. Detailed operating-model, role, skill, coordinator, and measurement procedures remain in on-demand files.
 
+Human Assurance Reviewer role increment: `AGENTS.md` is 144 lines / 2,702 words / 21,611 bytes (from 142 / 2,603 / 20,596 at `origin/main` `688b4d4d`), a +2 line / +99 word / +1,015 byte change limited to the roster row and reviewer-routing bullet; `.cursor/rules/ai-engineering-core.mdc` is 27 lines / 267 words / 1,948 bytes (from 27 / 255 / 1,812), a +12 word / +136 byte change limited to the read-only reviewer sentence adding the human-assurance reviewer, no-shell/no-subagent constraints, and verdict routing pointer. Detailed role boundaries remain in on-demand `agents/04-verify/human-assurance-reviewer.md`.
+
 Future material expansion of either always-loaded file requires justification in the PR and must move detailed procedures to on-demand workflows, skills, or docs.
 
 ## Documentation
 
 - [`AGENTS.md`](AGENTS.md) — the operating model and policy
 - [`docs/human/README.md`](docs/human/README.md) — canonical human handbook (authority, workspace layout, coordinator identity, communication, context/lifecycle, recovery, security)
+- [`docs/declarative/README.md`](docs/declarative/README.md) — reusable component index, reference product overlay, and effective-policy validation
 - [`docs/decisions/0007-consolidated-platform-architecture.md`](docs/decisions/0007-consolidated-platform-architecture.md) — accepted consolidated platform architecture, canonical workspace structure, coordinator authority, Platform Operator compatibility, security target, communication protocol, and context/lifecycle policy
 - [`docs/decisions/0008-organisational-roles-and-operating-model.md`](docs/decisions/0008-organisational-roles-and-operating-model.md) — accepted organisational roles, three-vertical operating model, native-first context lifecycle safety, and outcome-measurement governance
 - [`docs/decisions/0001-task-management-board-governance.md`](docs/decisions/0001-task-management-board-governance.md) — task-management board, ownership, closure, concurrency and stage-governance decision (superseded by ADR-0003; historical)
