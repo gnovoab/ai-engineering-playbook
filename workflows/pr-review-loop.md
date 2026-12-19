@@ -109,7 +109,7 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 - After the merge, the fix PR is an urgent follow-up. Its Tier-1 re-review on the new SHA is still required, and the original `Request Changes` verdict remains on record — no silent overwrite.
 
 ### 7. Merge (human only)
-Merge to `main` only when all of these hold for the same head SHA:
+Human merge is the default; the sole exception is the unexpired bounded pilot procedure below. Merge to `main` only when all of these hold for the same head SHA:
 - The required status checks for the repository (see `AGENTS.md`, Branching & Pull Request Policy) are all green.
 - `Code Reviewer: APPROVED @ <SHA>` exists.
 - `Principal Developer: APPROVED @ <SHA>` exists when Tier 2 applies (a PR touching a high-risk path). Other PRs need only the Tier-1 Code Reviewer approval.
@@ -126,17 +126,17 @@ Agents never merge except under the bounded pilot procedure below.
 
 ### Pilot — Delegated Capability Merge Execution
 
-Human merge remains the default. This bounded pilot is the only exception to "agents never merge" and applies **only** within an append-only, unexpired owner approval record on the private tracking issue `gnovoab/ai-task-board#215`, linked from `gnovoab/ai-task-board#179` and from each in-scope PR. The owner approval record must state the exact repository, base SHA, ordered PR numbers with exact head SHAs, expiry no later than 24 hours after its timestamp, authorised action (normal merge commits only, in the stated order, then evidence reporting), explicit exclusions, and risk acceptances or "none". It must include the canonical payload SHA-256 digest, comment ID, permalink, author, and timestamp. Without a valid record, no delegation exists and human merge remains required.
+Human merge remains the default. This bounded pilot is the only exception to "agents never merge" and applies **only** within an append-only, unexpired owner approval record on the private tracking issue `gnovoab/ai-task-board#215`, linked from `gnovoab/ai-task-board#179` and from each in-scope PR. The owner approval record must state the exact repository, base SHA, ordered PR numbers with exact head SHAs, expiry no later than 24 hours after its timestamp, authorised action (normal merge commits only, in the stated order, then evidence reporting), explicit exclusions, and risk acceptances or "none". It must include the full SHA-256 digest of the canonical payload using the canonical-form rule in `agents/meta/task-coordinator.md` and `workflows/engineering-lifecycle.md` (decoded GitHub `body` field encoded as UTF-8 with CRLF normalized to LF; no trailing newline added or stripped), plus comment ID, permalink, author, and timestamp. Digest verification compares the full digest, never a prefix. Without a valid record, no delegation exists and human merge remains required.
 
 Under a valid record, `project-coordinator` may perform only mechanical exact-head normal merges, in order, after live pre-merge revalidation of all of the following:
-- Owner approval author, canonical payload digest match, expiry, and absence of a revocation comment.
+- Owner approval author, full canonical payload digest match (never a prefix), expiry, and absence of a revocation comment.
 - Each target PR is open, targets the approved base branch in the approved repository, and its live head SHA equals the approved head SHA.
 - Current `main` matches the expected pre-merge state for the next ordered PR; mergeability is clean with no conflicts and no need to update, sync, or rebase the branch.
 - Required checks for the repository are green on the exact head SHA, not pending, missing, failed, stale, or from another SHA.
 - SHA-bound reviews and assurance match the exact head SHA, with no `HOLD`, open `Request Changes`, stale carry-over, or open Blocker/Critical/High/unresolved finding.
 - The owner-provisioned dedicated least-privilege revocable execution credential is present and not revoked. Agents never create, broaden, or provision credentials.
 
-`project-coordinator` may not approve, override, alter, or post reviews/verdicts, edit branches, update/sync/rebase/force, bypass checks or protections, expand scope, use auto-merge, merge queue, daemon, scheduler, or a new agent, or merge outside the approved ordered set.
+`project-coordinator` may not approve, override, author, alter, or independently post new or changed reviews/verdicts (transmitting existing independent read-only reviewer findings and SHA-bound verdict comments to the PR remains permitted per Steps 3 and 5), edit branches, update/sync/rebase/force, bypass checks or protections, expand scope, use auto-merge, merge queue, daemon, scheduler, or a new agent, or merge outside the approved ordered set.
 
 **Stop conditions:** changed head or base SHA, changed scope or order, failed/pending/missing/stale checks, conflicts or branch behind/sync need, missing/expired/revoked/digest-mismatched approval, review/assurance mismatch or `HOLD`, unexpected `main` or repository state, branch protection or required-check change, ambiguous result, credential/authority anomaly, or anything outside the approved set. On any stop condition, perform no further mutation and report to the owner.
 
@@ -161,3 +161,5 @@ Under a valid record, `project-coordinator` may perform only mechanical exact-he
 ## Machine contract
 
 `workflows/pr-review-loop.contract.json` is a validated declarative sidecar of machine-checkable facts using JSON Schema 2020-12 at `workflows/schema/workflow-contract.schema.json`. This Markdown remains authoritative for purpose, rationale, and procedures; the sidecar references this file and does not replace authoritative prose. Static validation checks anchors, ownership, roles, graph, gates, and permission invariants, but is not runtime enforcement and does not prove prose completeness or replace review, security, or human gates.
+
+The validated sidecars (`workflows/pr-review-loop.contract.json` and `workflows/engineering-lifecycle.contract.json`) describe baseline human-only merge invariants (`agents never merge`, `project-coordinator` denies `merge`, human-only merge completion). The E1 schema and validator cannot express a bounded conditional override without weakening those default-deny invariants, so the sidecars do not model the owner-approved, unexpired bounded pilot exception; the authoritative pilot procedure in `### Pilot — Delegated Capability Merge Execution` governs that narrow exception, and the sidecars continue to describe baseline behaviour outside it. Contract/schema divergence for the bounded pilot is recorded as a linked follow-up on `gnovoab/ai-task-board#215` (via coordinator and `task-coordinator`) to reconcile the sidecars once the pilot boundary is settled.
