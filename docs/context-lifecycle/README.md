@@ -6,12 +6,14 @@ validation support for issue #196 (and #203 support).
 
 ## Status and boundary
 
-- **Approved and implemented in isolation:** bounded compaction interception,
-  failed-compaction event containment, prompt idempotency, durable checkpoint
-  continuity, exclusive successor ownership, archive/fencing, interrupted-transition
-  reconciliation, lost-response recovery, background-worker continuity verification,
-  exact-ID launcher/attachment resolution, deterministic safety tests, rollback
-  preparation, and E4 native-event prototype/validation.
+- **Implemented in isolation with disclosed limitations (not final merge approval):**
+  bounded compaction prototype, failed-compaction containment fixture, prompt
+  idempotency helper, checkpoint delivery helper, in-process ownership/reconciliation
+  plan fixtures, lost-response helper, exact-ID resolver fixture, control/rollback
+  plan fixtures, and E4 event-gate fixture. These are isolated code and injected-fake
+  tests, not live runtime, native attachment, or effective-rollback verification.
+  Remaining activation blockers R1–R6 are tracked in
+  [gnovoab/ai-task-board#211](https://github.com/gnovoab/ai-task-board/issues/211).
 - **Not activated:** live plugin enablement, persistent shared-runtime/global
   configuration, service reload/restart, and operational rollout remain separately
   gated explicit owner approvals coordinated through the Platform Operator
@@ -24,6 +26,10 @@ validation support for issue #196 (and #203 support).
   Code slices #70–#74 must merge before docs slices #75/#76; the docs PRs do not
   deliver the `scripts/context-lifecycle/` paths they reference, so unmerged main
   must not be read as containing those files until #70–#74 land.
+- **Evidence/CI scope:** tests use synthetic IDs and injected fakes/fixtures; CI
+  executes the context-lifecycle suite from PR #74's root workflow step. Full
+  20-test evidence is valid only after code slices #70–#74 merge; standalone #74
+  runs only its launcher test. No live activation or operational-readiness claim.
 - **No board mutation** occurred from this work; board state remains with
   `task-coordinator`.
 
@@ -32,11 +38,11 @@ validation support for issue #196 (and #203 support).
 | Artifact | Delivering slice | Purpose |
 | --- | --- | --- |
 | `scripts/context-lifecycle/controller/compaction.mjs`, `plugin/`, `tests/compaction.test.mjs` | #70 | Bounded compaction result, failed-compaction containment, isolated plugin prototype, deterministic tests. |
-| `scripts/context-lifecycle/controller/checkpoint.mjs`, `tests/checkpoint.test.mjs` | #71 | Idempotent checkpoint delivery, lost-response recovery, cross-session conflict stop. |
-| `scripts/context-lifecycle/controller/reconciliation.mjs`, `tests/reconciliation.test.mjs` | #72 | Ownership fencing, transition reconciliation, CASINO 46-child/background continuity. |
-| `scripts/context-lifecycle/controller/events.mjs`, `controller/rollback.mjs`, `tests/events-rollback.test.mjs` | #73 | Native event gate, external-event gap, control classification, rollback plan. |
-| `scripts/context-lifecycle/launcher/resolve-session.mjs` | #74 | Read-only exact-session-ID resolver/attachment identity verification (no title-only lookup, no auto-attach mutation). |
-| `scripts/context-lifecycle/tests/launcher.test.mjs` | #74 | Deterministic P0-4 resolver tests. |
+| `scripts/context-lifecycle/controller/checkpoint.mjs`, `tests/checkpoint.test.mjs` | #71 | Checkpoint delivery/message-ID/conflict helpers with injected-fake-transport fixtures; no live native transport test. |
+| `scripts/context-lifecycle/controller/reconciliation.mjs`, `tests/reconciliation.test.mjs` | #72 | In-process ownership ledger and reconciliation plan fixtures (synthetic 46-child IDs/background metadata; not live recovery/continuity verification). |
+| `scripts/context-lifecycle/controller/events.mjs`, `controller/rollback.mjs`, `tests/events-rollback.test.mjs` | #73 | Event-gate fixture, external-event gap, control classification, non-destructive rollback plan (not effective disablement/execution). |
+| `scripts/context-lifecycle/launcher/resolve-session.mjs` | #74 | Partial read-only exact-ID resolver fixture (no title-only lookup; does not verify native attachment, `time.archived`, model, or required checks). |
+| `scripts/context-lifecycle/tests/launcher.test.mjs` | #74 | Deterministic P0-4 partial resolver fixture test; root CI test/syntax step also delivered by #74. |
 | `scripts/context-lifecycle/spike/spike-plugin.js` | #74 | Sanitized reproducible S1 isolated spike plugin preserved from the temporary spike. |
 | `scripts/context-lifecycle/spike/README.md` | #74 | Isolated spike method, evidence boundaries, and sanitisation notes. |
 | `docs/context-lifecycle/s1-s5-acceptance-scenarios.md` | #76 | Durable S1–S5/P0/E4 acceptance scenarios including CASINO and FRAMEWORK incidents. |
@@ -49,16 +55,16 @@ validation support for issue #196 (and #203 support).
 | Control | Classification | Evidence / limitation |
 | --- | --- | --- |
 | Bounded compaction summary with no provider call | Technically enforced in isolated plugin | Native `compaction` hook proven in OpenCode 2.6.4; returns bounded summary. |
-| Failed-compaction event observation and idempotent archive action | Technically enforced in isolated plugin; live activation gated | Public event stream `session.compaction.failed`; default plugin mode is `observe` (no mutation); explicit `contain` archives once. |
-| Prompt idempotency and cross-session conflict stop | Technically enforced natively | Stable message ID replay returns original item; cross-session reuse returns 409 conflict. |
-| Event-ID deduplication and native event allowlist | Technically enforced in isolated gate | Deterministic event gate tests; unknown/external sources ignored. |
-| Exact session-ID resolution | Technically enforced in read-only resolver | Requires `ses_...` exact ID plus title/agent/directory/archived checks; refuses title-only lookup; auto-attach disabled. |
+| Failed-compaction event observation and archive attempt | Isolated plugin fixture; live activation gated | Public event stream observed in S1; default `observe` performs no mutation; `contain` calls fake-adapter archive once. Observe/archive-state truthfulness, archive failure handling, resource bounds/logging unverified (R3 #211). |
+| Prompt idempotency and cross-session conflict stop | Native behavior verified in S1 spike; delivery helper fixture | Stable message-ID replay/409 proven in S1; helper tests use injected fake transport, not live native conflict. |
+| Event-ID deduplication and native event allowlist | Isolated gate fixture only | Fixture dedups by event ID and rejects unknown/external types; no fail-closed gate composition or dedup-before-trust ordering (R1 #211). |
+| Exact session-ID resolution | Partial fixture only (R2 #211) | Validates exact `ses_...` ID/title/agent/directory and optional archived boolean; refuses title-only; auto-attach disabled. Does not verify `time.archived`, model, required checks, native attachment, CLI options/timeout. |
 | Proactive threshold checkpoint trigger / safe rotation | Procedural; not implemented/claimed | No safe automatic threshold rotation demonstrated; rotation gate remains coordinator procedure. |
 | Context-aware dispatch and bounded callback consolidation | Procedural | Workflow-level bounds; no complete proactive dispatch enforcement or safe veto claimed. |
 | Durable checkpoint authoring and ownership rotation gate | Procedural | Existing authoritative evidence via `task-coordinator`; controller only consumes caller-supplied durable state. |
-| Background worker continuity verification and attachment execution | Native behavior verified + procedural operation | Server-side background children/results persist across client detach; manual exact-ID attachment verification required. |
-| External approval/PR/CI/deployment event authority | Procedural; unsupported natively | No authenticated native OpenCode source without approved MCP/push integration; events never grant scope/permissions. |
-| Rollback execution and effective-runtime verification | Procedural | Prepared non-destructive rollback plan; execution requires separately approved change. |
+| Background worker continuity | Incident evidence + reconciliation-plan fixture only | FRAMEWORK detach incident records server-side continuation; fixture only suppresses checkpoint redelivery when metadata says delivered; no controlled live continuity test. |
+| External approval/PR/CI/deployment event authority | Procedural; unsupported natively | No authenticated native OpenCode source without approved MCP/push integration; fixture ignores external claims; events never grant scope/permissions. |
+| Rollback execution and effective-runtime verification | Plan fixture only | `buildRollbackPlan` declares non-destructive steps; effective plugin disablement/rollback execution/verification not tested; requires separate approved change. |
 
 ## Explicit limitations and acceptance criteria / future improvement conditions
 
@@ -88,14 +94,28 @@ validation support for issue #196 (and #203 support).
 - **Unsafe hooks not claimed.** `experimental.step` and `tool.execute.before` were
   not proven safe for proactive veto/dispatch denial and are not used by the
   isolated implementation.
+- **Remaining activation blockers #211 (deferred, not fixed here):**
+  - R1 ownership/pending-approval/active-child/authoritative-state verification,
+    fail-closed event gate, reconciliation exception handling, dedup-before-trust,
+    gate-plugin composition.
+  - R2 native `time.archived`/model/required-identity checks, CLI options/timeouts,
+    full P0-4 attachment verification.
+  - R3 containment state truthfulness, observe/archive-failure semantics, resource
+    bounds/logging.
+  - R4 CI/test-evidence honesty: root workflow step added in #74; full suite evidence
+    only after #70–#74 merge.
+  - R5 spike sanitisation/`SPIKE_LOG` validation, deterministic replay, synthetic-ID
+    and newline encoding hardening; stored evidence is sanitized manually, spike
+    plugin input handling remains unhardened and replay was not rerun here.
+  - R6 merge/admin metadata/carry-over accuracy; this pass corrects slice metadata
+    without changing merge authority.
 
 ## Rollback and activation approvals
 
-Rollback plan (`buildRollbackPlan`): disable the isolated plugin/config reference
-(separate approved change), preserve archived/fenced predecessor and successor
-histories without deletion/rewrite, and resume manual native recovery using
-exact-ID session attachment. No force-push, branch deletion, board mutation,
-permission change, or session deletion is part of rollback.
+Rollback plan fixture (`buildRollbackPlan`): declares disable-plugin/config
+(separate approved change), preserve-session IDs, and manual native recovery steps.
+It does **not** execute effective disablement or rollback verification; those
+require separately approved operational changes.
 
 Activation requires explicit owner approval for all of the following, with
 persistent runtime/configuration/permission changes coordinated through the
@@ -113,14 +133,14 @@ the coordinator role boundaries:
 
 ## Verification evidence
 
-- Deterministic tests (delivered by code slices #70–#74, which must merge before
-  these docs slices #75/#76): after those slices land, run
-  `node --test scripts/context-lifecycle/tests/*.test.mjs`. They cover bounded
-  compaction, containment, idempotency, lost response, conflict, ownership,
-  reconciliation with 46 CASINO children, background continuity, controls record,
-  rollback, E4 native/external events, and exact-ID resolution. Until then this
-  docs-only slice records intended evidence and does not claim the paths exist on
-  unmerged main.
+- Fixture/helper tests (delivered by code slices #70–#74, which must merge before
+  docs slices #75/#76; 20 tests total after all slices): run
+  `node --test scripts/context-lifecycle/tests/*.test.mjs`. Names state proof scope:
+  bounded compaction fixture, containment fake adapter, checkpoint fake transport,
+  in-process ownership/reconciliation plan fixtures, event-gate fixture, rollback
+  plan fixture, and partial exact-ID resolver fixture. No live activation/runtime
+  assurance is claimed.
 - Each code slice records its exact test/validator/Markdown-lint results in its own
   PR Decision/Evidence Card; spike evidence is recorded in
-  `docs/context-lifecycle/evidence/`.
+  `docs/context-lifecycle/evidence/` and remains historical/sanitized, not rerun
+  replay verification.
