@@ -227,6 +227,8 @@ ADR-0007 consolidated platform architecture increment: `AGENTS.md` is 130 lines 
 
 ADR-0008 organisational roles and operating-model increment: `AGENTS.md` is 142 lines / 2,603 words / 20,596 bytes (from 130 / 2,283 / 17,573 at `origin/main` `0bbaccd9`), a +12 line / +320 word / +3,023 byte change limited to three roster rows, two skills-table rows, one concise three-vertical policy bullet, the engineering-lifecycle workflow description, and one outcome-measurement guideline; `.cursor/rules/ai-engineering-core.mdc` is unchanged at 27 / 255 / 1,812. Detailed operating-model, role, skill, coordinator, and measurement procedures remain in on-demand files.
 
+Human Assurance Reviewer role increment: `AGENTS.md` is 144 lines / 2,702 words / 21,611 bytes (from 142 / 2,603 / 20,596 at `origin/main` `688b4d4d`), a +2 line / +99 word / +1,015 byte change limited to the roster row and reviewer-routing bullet; `.cursor/rules/ai-engineering-core.mdc` is 27 lines / 267 words / 1,948 bytes (from 27 / 255 / 1,812), a +12 word / +136 byte change limited to the read-only reviewer sentence adding the human-assurance reviewer, no-shell/no-subagent constraints, and verdict routing pointer. Detailed role boundaries remain in on-demand `agents/04-verify/human-assurance-reviewer.md`.
+
 Future material expansion of either always-loaded file requires justification in the PR and must move detailed procedures to on-demand workflows, skills, or docs.
 
 ## Documentation

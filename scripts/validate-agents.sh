@@ -17,7 +17,6 @@ cd "$ROOT_DIR"
 
 READONLY_REVIEWERS="code-reviewer security-reviewer principal-developer enterprise-reviewer human-assurance-reviewer"
 READONLY_PLANNING_ROLES="product-manager delivery-manager"
-SUBAGENT_DENIED_ROLES="product-manager delivery-manager product-qa human-assurance-reviewer"
 
 # Model-tier allowlists for Cursor subagent shims (kept in sync with adapters/cursor/README.md).
 FRONTIER_ROLES="principal-developer enterprise-reviewer security-reviewer architect human-assurance-reviewer"
@@ -73,6 +72,20 @@ is_readonly_planning_role() {
 
 is_cursor_readonly_role() {
   is_readonly_reviewer "$1" || is_readonly_planning_role "$1"
+}
+
+validate_cursor_no_shell_constraint() {
+  local file="$1" label="${2:-$1}"
+  if [[ ! -f "$file" ]] || ! extract_body "$file" | grep -Eiq 'must not run shell|never run shell|no shell'; then
+    fail "$label must state the no-shell constraint"
+  fi
+}
+
+validate_cursor_no_subagent_constraint() {
+  local file="$1" label="${2:-$1}"
+  if [[ ! -f "$file" ]] || ! extract_body "$file" | grep -Eiq 'must not dispatch subagents|never dispatch subagents|must not launch subagents|no subagent'; then
+    fail "$label must state the no-subagent constraint"
+  fi
 }
 
 frontmatter_has_key() {
@@ -468,7 +481,7 @@ if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 5. Enterprise Reviewer shell restriction
+# 5. Reviewer shell/subagent restrictions in Cursor and OpenCode shims
 # ------------------------------------------------------------------------------
 ERRORS_BEFORE=$ERRORS
 if [[ -f ".opencode/agents/enterprise-reviewer.md" ]]; then
@@ -477,12 +490,14 @@ if [[ -f ".opencode/agents/enterprise-reviewer.md" ]]; then
   fi
 fi
 if [[ -f ".cursor/agents/enterprise-reviewer.md" ]]; then
-  if ! extract_body ".cursor/agents/enterprise-reviewer.md" | grep -Eiq 'must not run shell|do not run shell|no shell'; then
-    fail ".cursor/agents/enterprise-reviewer.md must state the no-shell constraint"
-  fi
+  validate_cursor_no_shell_constraint ".cursor/agents/enterprise-reviewer.md"
+fi
+if [[ -f ".cursor/agents/human-assurance-reviewer.md" ]]; then
+  validate_cursor_no_shell_constraint ".cursor/agents/human-assurance-reviewer.md"
+  validate_cursor_no_subagent_constraint ".cursor/agents/human-assurance-reviewer.md"
 fi
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
-  pass "Enterprise Reviewer shell restriction enforced in Cursor and OpenCode shims"
+  pass "Reviewer shell/subagent restrictions enforced in Cursor and OpenCode shims"
 fi
 
 # ------------------------------------------------------------------------------
@@ -661,6 +676,10 @@ run_profile_case() {
     ERRORS=0
     if [[ "$kind" == "cursor" ]]; then
       validate_cursor_role_profile "$role" "$file" "self-test"
+    elif [[ "$kind" == "cursor-no-shell" ]]; then
+      validate_cursor_no_shell_constraint "$file" "self-test"
+    elif [[ "$kind" == "cursor-no-subagent" ]]; then
+      validate_cursor_no_subagent_constraint "$file" "self-test"
     else
       validate_opencode_role_profile "$role" "$file" "self-test"
     fi
@@ -711,6 +730,12 @@ write_perm_fixture "$TMP_DIR/har-read-denied.md" "edit|*|deny" "shell|*|deny" "s
 run_profile_case "human-assurance-reviewer-read-denied" fail opencode human-assurance-reviewer "$TMP_DIR/har-read-denied.md" "preserve read-only inspection action 'read'"
 write_cursor_fixture "$TMP_DIR/har-cursor-missing-readonly.md" "human-assurance-reviewer" "false"
 run_profile_case "human-assurance-reviewer-cursor-missing-readonly" fail cursor human-assurance-reviewer "$TMP_DIR/har-cursor-missing-readonly.md" "must set 'readonly: true'"
+run_profile_case "positive-human-assurance-reviewer-cursor-shell-prompt" pass cursor-no-shell human-assurance-reviewer ".cursor/agents/human-assurance-reviewer.md"
+run_profile_case "positive-human-assurance-reviewer-cursor-subagent-prompt" pass cursor-no-subagent human-assurance-reviewer ".cursor/agents/human-assurance-reviewer.md"
+sed 's/must not run shell commands/read only/' ".cursor/agents/human-assurance-reviewer.md" > "$TMP_DIR/har-cursor-missing-shell-phrase.md"
+run_profile_case "human-assurance-reviewer-cursor-missing-shell-phrase" fail cursor-no-shell human-assurance-reviewer "$TMP_DIR/har-cursor-missing-shell-phrase.md" "must state the no-shell constraint"
+sed 's/must not dispatch subagents/read only/' ".cursor/agents/human-assurance-reviewer.md" > "$TMP_DIR/har-cursor-missing-subagent-phrase.md"
+run_profile_case "human-assurance-reviewer-cursor-missing-subagent-phrase" fail cursor-no-subagent human-assurance-reviewer "$TMP_DIR/har-cursor-missing-subagent-phrase.md" "must state the no-subagent constraint"
 write_perm_fixture "$TMP_DIR/er-missing-shell.md" "edit|*|deny"
 run_profile_case "enterprise-reviewer-missing-shell" fail opencode enterprise-reviewer "$TMP_DIR/er-missing-shell.md" "deny 'shell'"
 write_cursor_fixture "$TMP_DIR/cr-cursor-missing-readonly.md" "code-reviewer" "false"
