@@ -14,7 +14,7 @@ The following are **protected**. You may analyse them for cost, but you must nev
 - `principal-developer` sign-off on PRs touching a high-risk path (wallet/ledger, locking/concurrency, auth/session, distributed state, high-risk frontend primitives), as listed in `workflows/pr-review-loop.md`.
 - `security-reviewer` on PRs touching dependencies, auth/session, or exposed endpoints.
 - `enterprise-reviewer` at phase or milestone gates.
-- Human merge decision. Agents never merge.
+- Human merge decision by default. Agents never merge except mechanical exact-head normal merges expressly delegated under the recorded, unexpired bounded "Pilot — Delegated Capability Merge Execution" procedure in `workflows/pr-review-loop.md`.
 
 ## Core Responsibilities
 
@@ -23,7 +23,7 @@ Map each agent to a model tier. Use tool-agnostic tiers, not vendor model names:
 
 | Tier | Use for | Agents (current roster) |
 | --- | --- | --- |
-| **Frontier** | Deep audit where a missed defect is expensive: concurrency, data integrity, security, architecture, milestone gates | `principal-developer`, `enterprise-reviewer`, `architect`, `security-reviewer` |
+| **Frontier** | Deep audit where a missed defect is expensive: concurrency, data integrity, security, architecture, milestone gates, independent Human Assurance | `principal-developer`, `enterprise-reviewer`, `human-assurance-reviewer`, `architect`, `security-reviewer` |
 | **Standard** | Design, implementation, and reviews where correctness matters but patterns are known | `backend-developer`, `frontend-developer`, `code-reviewer`, `qa-engineer`, `api-designer`, `product-designer`, `business-analyst`, `product-manager`, `delivery-manager`, `product-qa`, `devops-cicd`, `project-coordinator`, `project-scaffolder`, `process-analyst`, `upgrade-advisor`, `playbook-curator`, `idea-validator`, `ai-cost-optimizer` |
 | **Economy** | Mechanical bookkeeping and summaries with no quality judgement | `task-coordinator` |
 

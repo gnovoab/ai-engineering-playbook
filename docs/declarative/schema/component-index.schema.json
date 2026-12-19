@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:gnovoab:component-index:1.0",
+  "title": "Reusable component index (E2)",
+  "type": "object", "additionalProperties": false,
+  "required": ["$schema", "schemaVersion", "frameworkVersion", "components"],
+  "properties": {
+    "$schema": {"const": "./schema/component-index.schema.json"}, "schemaVersion": {"const": "1.0"},
+    "frameworkVersion": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "components": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/component"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"}, "semver": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "component": {"type": "object", "additionalProperties": false, "required": ["id", "kind", "category", "version", "source", "dependsOn", "compatibility", "status", "mandatory"], "properties": {
+      "id": {"$ref": "#/$defs/id"}, "kind": {"enum": ["workflow", "role", "skill", "procedure", "guide"]},
+      "category": {"enum": ["governance", "security", "engineering-delivery", "independent-reviews", "product-management", "product-qa", "deployment-infra-sre", "context-lifecycle", "human-acceptance", "recovery"]},
+      "version": {"$ref": "#/$defs/semver"}, "source": {"type": "string", "pattern": "^(workflows|agents|skills|docs)/[A-Za-z0-9._/-]+\\.md$"},
+      "dependsOn": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/id"}}, "compatibility": {"type": "string", "pattern": "^>=[0-9]+\\.[0-9]+\\.[0-9]+ <[0-9]+\\.[0-9]+\\.[0-9]+$"},
+      "status": {"enum": ["active", "deprecated"]}, "mandatory": {"type": "boolean"}
+    }}
+  }
+}
