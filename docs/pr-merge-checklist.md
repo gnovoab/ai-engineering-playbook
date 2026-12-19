@@ -7,6 +7,7 @@ Short operational checklist to avoid merge churn, stale approvals, and branch co
 - Keep at most one open PR per shared hot-spot file at a time (`AGENTS.md`, `workflows/`, `scripts/coordinate.sh`).
 - Cut every new branch from the latest `origin/main`.
 - Note in each PR description which shared files the PR touches.
+- Material behavioural or operational changes include corresponding human documentation updates ([`docs/human/README.md`](human/README.md) or the relevant linked tutorial) or state why none is needed; docs-only updates keep the existing lightweight path.
 
 ## Before a batch of merges
 

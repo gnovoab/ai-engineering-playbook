@@ -4,6 +4,8 @@ This tutorial shows how to run the AI engineering framework in OpenCode, where e
 
 OpenCode reads `AGENTS.md` as project instructions and discovers `.opencode/agents/` natively, so there is nothing to install beyond OpenCode itself.
 
+Operating as the human code owner? The [Human Handbook](human/README.md) is the canonical entry point for quick start, who to ask, owner visibility, and current/target capability status; this tutorial covers installing, launching, and running roles in OpenCode.
+
 ## Step 1: Install and Connect
 
 ```bash

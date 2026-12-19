@@ -6,7 +6,7 @@ The point is reproducibility. Instead of re-inventing prompts in every session, 
 
 > **Start with [`AGENTS.md`](AGENTS.md).** It is the entry point: project context, the full role roster, the skills and workflows index, and the delivery policy. This README is only a map.
 >
-> **Working as the human owner? Start with [`docs/human/README.md`](docs/human/README.md).** It is the canonical handbook for authority, workspace layout, coordinator identity/titles, communication, context/compaction, recovery, and security boundaries.
+> **Working as the human owner? Start with [`docs/human/README.md`](docs/human/README.md).** It is the canonical handbook for quick start and who to ask, authority, workspace layout, coordinator identity/titles, operational visibility and Control Centre status, Human Assurance state, communication, context/compaction, recovery, and security boundaries.
 
 ## Repository Layout
 
@@ -232,7 +232,7 @@ Future material expansion of either always-loaded file requires justification in
 ## Documentation
 
 - [`AGENTS.md`](AGENTS.md) — the operating model and policy
-- [`docs/human/README.md`](docs/human/README.md) — canonical human handbook (authority, workspace layout, coordinator identity, communication, context/lifecycle, recovery, security)
+- [`docs/human/README.md`](docs/human/README.md) — canonical human handbook (quick start and who to ask, authority, workspace layout, coordinator identity, operational visibility and Control Centre status, Human Assurance state, communication, context/lifecycle, recovery, security)
 - [`docs/decisions/0007-consolidated-platform-architecture.md`](docs/decisions/0007-consolidated-platform-architecture.md) — accepted consolidated platform architecture, canonical workspace structure, coordinator authority, Platform Operator compatibility, security target, communication protocol, and context/lifecycle policy
 - [`docs/decisions/0008-organisational-roles-and-operating-model.md`](docs/decisions/0008-organisational-roles-and-operating-model.md) — accepted organisational roles, three-vertical operating model, native-first context lifecycle safety, and outcome-measurement governance
 - [`docs/decisions/0001-task-management-board-governance.md`](docs/decisions/0001-task-management-board-governance.md) — task-management board, ownership, closure, concurrency and stage-governance decision (superseded by ADR-0003; historical)

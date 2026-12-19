@@ -4,6 +4,8 @@ This guide explains the different ways to interact with the specialist agents in
 
 All patterns below work across tools (Cursor, OpenCode, Grok CLI, Claude Code, Codex) because the role definitions in `agents/` are plain Markdown.
 
+Operating as the human code owner? Start with the [Human Handbook](human/README.md) for quick start, who to ask, owner visibility, and current/target capability status; this tutorial covers how to interact with roles once you are in a session.
+
 ---
 
 ## 1. Dedicated Session ("Act as ...")
