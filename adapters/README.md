@@ -16,9 +16,9 @@ Adapters connect the tool-agnostic core (`AGENTS.md`, `agents/`, `skills/`, `wor
 
 | Tool | Folder | What It Provides | Install Step |
 | --- | --- | --- | --- |
-| Cursor | `.cursor/agents/`, `.cursor/rules/` | 23 shims (22 subagents plus 1 parent-only `project-coordinator`; reviewers set `readonly: true`) plus an always-on core rule and a file-scoped backend rule. Docs in `adapters/cursor/` | None required |
+| Cursor | `.cursor/agents/`, `.cursor/rules/` | 23 shims (22 subagents plus 1 parent-only `project-coordinator`; reviewers and `product-manager`/`delivery-manager` set `readonly: true`; `product-qa` stays writable) plus an always-on core rule and a file-scoped backend rule. Docs in `adapters/cursor/` | None required |
 | Claude Code | `adapters/claude/` | `CLAUDE.md` that imports `AGENTS.md`, plus a read-only `enterprise-reviewer` subagent (tools limited to `Read, Grep, Glob`) | Copy `adapters/claude/CLAUDE.md` to the repository root and `adapters/claude/agents/*.md` to `.claude/agents/` |
-| OpenCode | `.opencode/agents/` | Native shims for all 23 roles in `agents/` (22 subagents plus 1 parent-only `project-coordinator` with `mode: primary`; all four read-only reviewers deny `edit` and `shell`). OpenCode discovers this path, so it is both source and install target | None required |
+| OpenCode | `.opencode/agents/` | Native shims for all 23 roles in `agents/` (22 subagents plus 1 parent-only `project-coordinator` with `mode: primary`; four read-only reviewers deny `edit`/`shell`; `product-manager`/`delivery-manager` deny `edit`/`shell`/`subagent`; `product-qa` denies `edit`/`subagent` with scoped shell approve/deny rules). OpenCode discovers this path, so it is both source and install target | None required |
 | Grok CLI | No adapter required | Documentation only. Grok reads `AGENTS.md` as project rules; see [`docs/grok-cli-tutorial.md`](../docs/grok-cli-tutorial.md) | None required |
 | OpenAI Codex | `adapters/openai/` | Documentation only. Codex reads `AGENTS.md` directly | None required |
 
@@ -26,8 +26,8 @@ Adapters connect the tool-agnostic core (`AGENTS.md`, `agents/`, `skills/`, `wor
 
 Each adapter maps the same core role constraints onto the controls its host tool supports; `./scripts/validate-agents.sh` verifies these invariants in CI:
 
-- **Cursor (`.cursor/agents/`):** Frontmatter sets `readonly: true` on the 4 read-only reviewers (`code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer`). Because Cursor frontmatter has no separate shell-deny or primary/subagent mode field, the no-shell constraint on `enterprise-reviewer` and the parent-only / no-nesting rule on `project-coordinator` are enforced via shim prompt instructions.
-- **OpenCode (`.opencode/agents/`):** Frontmatter enforces execution mode (`mode: primary` on `project-coordinator`; `mode: subagent` on all other 22 roles) and explicit `permissions:` deny rules (`action: edit` and `action: shell`, each with `effect: deny`, on all 4 read-only reviewers).
+- **Cursor (`.cursor/agents/`):** Frontmatter sets `readonly: true` on the 4 read-only reviewers and `product-manager`/`delivery-manager`; `product-qa` is intentionally writable. Because Cursor frontmatter has no granular shell-deny, subagent-deny, or primary/subagent mode field, the no-shell/no-dispatch constraints, `product-qa` boundaries, and the parent-only / no-nesting rule on `project-coordinator` are enforced via shim prompt instructions; true isolation requires environment and credential controls.
+- **OpenCode (`.opencode/agents/`):** Frontmatter enforces execution mode (`mode: primary` on `project-coordinator`; `mode: subagent` on all other 22 roles) and explicit `permissions:` rules (`edit`/`shell` deny on all 4 read-only reviewers; `edit`/`shell`/`subagent` deny on `product-manager` and `delivery-manager`; `edit`/`subagent` deny plus default-deny scoped shell allowlist/high-risk denies on `product-qa`). Shell patterns are defense-in-depth, not a secure sandbox; effective runtime verification remains a separate post-merge gate.
 - **Claude Code (`adapters/claude/agents/`):** Limits the `enterprise-reviewer` subagent via an explicit read-only tool allowlist (`Read, Grep, Glob`).
 
 ## Project Coordinator Launcher (`scripts/coordinate.sh`)
