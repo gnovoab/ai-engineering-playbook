@@ -8,7 +8,7 @@ This is the adapter for Cursor, including Grok running inside Cursor. The `grok`
 
 ### Subagents (`.cursor/agents/<role>.md`)
 
-20 thin shims (19 subagents plus 1 parent-only `project-coordinator`), one per role in `agents/`. Each shim's body only points at the core file:
+23 thin shims (22 subagents plus 1 parent-only `project-coordinator`), one per role in `agents/`. Each shim's body only points at the core file:
 
 ```markdown
 ---
@@ -42,7 +42,7 @@ Subagent shims pin `model:` explicitly so Frontier reviewers never silently inhe
 | Tier | Cursor `model:` slug | Agents |
 | --- | --- | --- |
 | **Frontier** | `claude-opus-5-5-high` | `principal-developer`, `enterprise-reviewer`, `security-reviewer`, `architect` |
-| **Standard** | `claude-sonnet-5-5-medium` | All other 14 subagents |
+| **Standard** | `claude-sonnet-5-5-medium` | All other 17 subagents |
 | **Economy** | `grok-4.7-low` | `task-coordinator` (verified by the live 3-operation smoke test, [gnovoab/ai-task-board#50](https://github.com/gnovoab/ai-task-board/issues/50); `-fast` variant deprecated 2026-12-16) |
 | **Parent-only** | *(omit `model:`)* | `project-coordinator` (runs as the parent session, not a subagent) |
 
@@ -118,7 +118,7 @@ Launch at the repository root. A shim's `agents/<stage>/<role>.md` path resolves
 
 ```sh
 cursor --version                                  # or record Cursor IDE version from About if CLI unavailable
-find .cursor/agents -name '*.md' | wc -l          # 20
+find .cursor/agents -name '*.md' | wc -l          # 23
 grep -l '^readonly: true$' .cursor/agents/*.md    # the four reviewers
 ```
 

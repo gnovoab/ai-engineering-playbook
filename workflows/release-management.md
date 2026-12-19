@@ -14,6 +14,9 @@ A scheduled release window, or a set of accepted changes ready to ship.
 - **Architect:** Confirms no unapproved architectural or contract-breaking changes are included.
 - **API Designer:** Confirms API changes are backward compatible or versioned, with deprecation notices in place.
 - **Business Analyst:** Confirms included features meet acceptance criteria and writes release notes for stakeholders.
+- **Product Manager:** Provides release opportunity, outcome, and human product-experience evaluation criteria; non-coordinating, with human release authority.
+- **Product QA:** Provides independent product acceptance evidence for customer journeys at the applicable verification level and freshness; controlled non-production execution only; never replaces QA Engineer regression or Security/Code review.
+- **Delivery Manager:** Integrates delivery readiness, dependencies, handover, and end-to-end outcome verification; non-coordinating, without dispatch or board writes.
 - **Backend Developer / Frontend Developer:** Resolve blockers and provide change summaries.
 
 ## Release Types
@@ -37,6 +40,7 @@ A scheduled release window, or a set of accepted changes ready to ship.
 - Run the full regression suite and the release candidate's integration tests.
 - Confirm JaCoCo thresholds and that no tests are disabled.
 - Verify the OpenAPI 3.1 spec matches the implementation for all changed endpoints.
+- Product QA provides independent product acceptance evidence at the applicable verification level, fresh for the release candidate artifact and environment; record stale or missing evidence as a gap. Product acceptance of one scope does not block unrelated engineering work.
 - **Gate:** Regression passes. No open Sev 1 or Sev 2 defects. Sign-off recorded.
 
 ### 4. Security Sign-Off (Security Reviewer)
@@ -57,13 +61,15 @@ A scheduled release window, or a set of accepted changes ready to ship.
 - **Gate:** Release notes and API docs approved.
 
 ### 7. Staged Deployment (DevOps / CI-CD, QA Engineer)
+- Confirm operational readiness and integrated handover with Delivery Manager and DevOps / CI-CD before production promotion: runbook, observability and alerts, rollback path, and readiness evidence.
 - Promote the same artifact through staging, then production, changing only configuration.
 - Use rolling, blue/green, or canary rollout with automated health checks.
-- QA Engineer runs smoke tests after each environment deployment.
+- QA Engineer runs smoke tests after each environment deployment. Product QA uses only controlled non-production access and never receives production access, deployment, secret, or administrative rights.
 - **Gate:** Smoke tests pass in each environment. Health probes stay green.
 
 ### 8. Post-Release Monitoring (DevOps / CI-CD, QA Engineer)
 - Monitor error rates, latency, saturation, and business metrics for the agreed observation window.
+- Verify outcomes against acceptance criteria, Product Manager success and human product-experience criteria, and Delivery Manager end-to-end outcome verification.
 - If a threshold breaches, execute the rollback plan.
 - **Gate:** Observation window passes. Release marked complete.
 
@@ -78,8 +84,10 @@ A scheduled release window, or a set of accepted changes ready to ship.
 | Business Analyst | DevOps / CI-CD | Frozen scope list |
 | Architect, API Designer | DevOps / CI-CD | Change review approval |
 | QA Engineer | Security Reviewer, DevOps / CI-CD | Regression sign-off |
+| Product QA | Delivery Manager, Product Manager | Independent product acceptance evidence and freshness status |
 | Security Reviewer | DevOps / CI-CD | Security sign-off |
 | DevOps / CI-CD | QA Engineer | Release candidate artifact |
+| Delivery Manager | DevOps / CI-CD, Business Analyst | Integrated delivery readiness, handover, and outcome verification |
 | Business Analyst, API Designer | Stakeholders | Release notes and published API spec |
 | DevOps / CI-CD | All | Deployment and monitoring record |
 

@@ -3,7 +3,7 @@
 **Owners:** Backend Developer (authoring), QA Engineer (strategy and coverage), DevOps / CI-CD (CI execution)
 
 ## Purpose
-Write fast, deterministic unit tests and realistic integration tests for Spring Boot services so that every feature and bug fix is verified at the right level.
+Write fast, deterministic unit tests and realistic integration tests for Spring Boot services so that every feature and bug fix is verified at the right level. Product QA independently verifies integrated product journeys and reuses these suites without replacing QA Engineer technical test ownership (see [Product QA Journey Assurance](../product/product-qa-journey-assurance.md)).
 
 ## When to Use
 - Implementing any feature or bug fix.

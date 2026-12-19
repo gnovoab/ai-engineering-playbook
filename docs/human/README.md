@@ -12,11 +12,25 @@ Canonical human entry point for operating `gnovoa-ai-space` / `ai-engineering-pl
 | Project / station coordinator | Single human entry point for its assigned project, station, or workspace; parent-only; owns workflow progression and dispatch; one-level delegation; exclusive coordinator authority. |
 | Platform Operator (`TOOLING`) | Global on-demand runtime/tooling role; runtime and configuration operations only; distinct from project/station coordinators; not their parent and never takes over delivery. Current native ID `tooling-coordinator`. |
 | `task-coordinator` | Sole operator of GitHub Projects in `gnovoab/ai-task-board`; coordinators delegate all board reads and writes. |
+| Product Manager | Continuously owns product strategy, discovery, customer value, capability completeness, roadmap, journeys, priorities, UX direction, feedback, and readiness recommendations; event-triggered, non-coordinating; no dispatch, board writes, or code edits; human retains priority and release authority. |
+| Delivery Manager | Actively owns integrated delivery planning and control: decomposition, competencies and resources, collaborative pre-planning, critical path, parallel execution, dependencies, milestones, replanning, risks/blockers, handover, and outcome verification; non-coordinating; does not dispatch subagents or write the board. |
+| Product QA | Independently verifies running integrated products from the customer perspective and provides product acceptance evidence; controlled non-production execution only; does not replace QA Engineer technical regression or SHA-bound/security review; product acceptance does not block unrelated engineering. |
 | Specialists | Discovery, design, build, verify, and meta work within their canonical role; reviewers are read-only and never edit, commit, merge, or approve on GitHub. |
 
 - **Exclusive coordinator authority:** no generic `build`, `general`, or orchestrator fallback; specialists do not gain orchestration authority.
 - **No routine human operations target:** the human owner focuses on decisions, gates, merge/release, and risk; routine coordination, board operations, and cross-coordinator messaging are delegated, not manually relayed.
 - Preserve one-level delegation, SHA-bound independent review, existing security/quality gates, and human authority at all times.
+
+## Three-vertical operating model
+
+- **Continuous parallel verticals:** Engineering; Product Management and Assurance; Infrastructure and Service Reliability run continuously in parallel, not as sequential phases, with explicit ownership, artifact version, dependency, and authority boundaries. Product acceptance does not block unrelated engineering, and operations participates before deployment.
+- **Collaborative pre-planning:** participation is proportionate to actual requirements and required planning outputs, includes early Product QA and operations preparation, and resolves conflicts before affected implementation; minor changes do not invoke every specialist.
+- **Parallel-first execution:** dependency analysis, critical path, explicit ownership, worktree/interface isolation, admission control, safe concurrent dispatch, event-triggered activation of newly unblocked work, failure isolation, independent verification, bounded consolidation, and context/quota-aware scheduling. Sequential work requires a genuine dependency, safety, security, integration, resource, quota, or context reason; concurrency is not maximised for activity.
+- **Competency coverage:** for substantial initiatives only, recorded in the existing planning or Implementation Agreement record, not a tracker.
+- **Evidence milestones:** nine logical non-status checkpoints (outcome and problem; requirements and acceptance; design and contract; delivery plan and readiness; implementation and engineering verification; independent review and security; product acceptance; operational readiness and handover; outcome and experience verification) are defined in [engineering-lifecycle](../../workflows/engineering-lifecycle.md). They are not board statuses, fields, labels, or a new tracker.
+- **Delivery readiness and handover:** the integrated delivery record references existing plans and evidence, fresh product acceptance evidence, operational readiness, residual risks, and handover; the human owner retains release authority.
+- **Product roadmap, capability hierarchy, and visibility governance:** Product Manager owns direction in existing project artifacts; visibility is explicit, with no secrets, PII, or private board content and no external publication without human approval.
+- **Authority preserved:** `project-coordinator` retains exclusive dispatch, `task-coordinator` remains sole board operator, Platform Operator (`TOOLING`) remains separate runtime support, and [ADR-0008](../decisions/0008-organisational-roles-and-operating-model.md) records the governance.
 
 ## Canonical workspace layout
 
@@ -81,6 +95,8 @@ ai-engineering-playbook/
 - Keep context lean: load the active role, relevant skill/workflow, and scoped files; link evidence instead of restating it.
 - Rotation target and safety gate: never rotate on idle alone; verify parent and children are inactive/completed, no pending input/permissions/approvals, authoritative board/PR state is checked, identity is certain, and a checkpoint is present. Minimal successor context target is about 500–1,500 tokens.
 - Preserve multi-day quota measurement in [`docs/metrics.md`](../metrics.md); distinguish provider-reported quota, metered/subscription cost, cache, output, reasoning, specialist, recovery, and outcome evidence. Do not infer precise attribution from overlapping sessions.
+- **Failed compaction:** treat a known-failing compaction as a stop condition; never retry it in a loop, restart the service, or change provider to work around it. Preserve a checkpoint from authoritative evidence and follow the coordinator procedure.
+- **Native-first context lifecycle safety (native procedural capability, not runtime automation):** failed-compaction detection and anti-retry containment; proactive bounded checkpoints; objective continuity from authoritative evidence; context-aware dispatch; bounded callback consolidation; durable specialist evidence references; safe successor creation; exclusive ownership and fencing; idempotent checkpoint delivery; terminal identity and attachment continuity, including attaching the correct successor after a client relaunch; interrupted-recovery reconciliation; rollback; and recovery evidence. Escalate only for genuine integrity or unrecoverable operational decisions. The canonical procedure is in [`agents/meta/project-coordinator.md`](../../agents/meta/project-coordinator.md) (`### Context Lifecycle Safety Procedure (native-first)`). No custom daemon, orchestrator, polling loop, service restart, provider change, automatic recovery, or automatic title repair is implemented or authorised; any runtime mechanism requires separate consolidated owner approval coordinated through Platform Operator (`TOOLING`).
 - No new telemetry, cache warming, provider migration, or artificial workload is introduced.
 
 ## Recovery and reporting (Package 2 summary)
@@ -110,8 +126,11 @@ Typical coordinator requests: `"what's next?"`, `"start <slice>"`, and `"review 
 | --- | --- |
 | Run OpenCode, launch a role, manage modes/usage | [`docs/opencode-tutorial.md`](../opencode-tutorial.md) |
 | Choose dedicated session vs subagent vs parallel runs | [`docs/using-agents-tutorial.md`](../using-agents-tutorial.md) |
-| Measure context, cycle time, and limits | [`docs/metrics.md`](../metrics.md) |
+| Measure context, cycle time, outcomes, and limits | [`docs/metrics.md`](../metrics.md) |
 | Follow merge checklist and SHA-bound approvals | [`docs/pr-merge-checklist.md`](../pr-merge-checklist.md) |
+| Product QA journey assurance and evidence freshness | [`skills/product/product-qa-journey-assurance.md`](../../skills/product/product-qa-journey-assurance.md) |
+| JVM performance and observability standards | [`skills/backend/jvm-performance-and-observability.md`](../../skills/backend/jvm-performance-and-observability.md) |
+| Organisational roles and operating-model governance | [ADR-0008](../decisions/0008-organisational-roles-and-operating-model.md) |
 | Task-board governance and routing | [`docs/project-registry.md`](../project-registry.md) and [ADR-0003](../decisions/0003-task-management-option-d-governance.md) |
 | Framework ADR policy and template | [`docs/decisions/README.md`](../decisions/README.md) |
 | Role roster and operating policy | [`AGENTS.md`](../../AGENTS.md) |

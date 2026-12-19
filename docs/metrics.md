@@ -122,6 +122,42 @@ Classify every reported number:
 
 Privacy: raw `opencode stats` output, raw session exports, prompts, tool output, and any sensitive evidence stay local and untracked; sanitize or redact before inspection or retention. Never commit raw outputs, prompts, secrets, PII, customer data, or sensitive logs.
 
+## Outcome measures and investment guardrails
+
+Measure outcomes, not activity. Label every reported result with one of these evidence labels:
+
+- **Verified:** direct authoritative evidence for its stated scope and window (for example green checks on a specific SHA, merged PR evidence, a trusted current board snapshot, a Product QA evidence entry bound to an artifact/version/environment, or a provider meter for its stated account and window).
+- **Proxy:** indirect or partial indicator (for example commit/comment counts, elapsed time, available aggregate usage, or untested estimates); directional only, never presented as proof.
+- **Unavailable:** not measurable with current evidence; record the gap instead of guessing.
+
+Where the usage/cost labels above apply, a direct read-only source is a measured aggregate (Verified), a manual comparison of non-overlapping windows is a window-bounded estimate (Proxy), and missing attribution is Unavailable. Never upgrade a Proxy to Verified without authoritative evidence.
+
+| Outcome area | Candidate outcome measures | Evidence labels and existing sources |
+| --- | --- | --- |
+| **Engineering** | Change failure and rework, escaped defects, gate failures, late-caught review findings, cycle time to approved SHA, quality-gate health | Verified from PR/SHA/CI and review evidence; review-loop timestamps Proxy; per-agent attribution Unavailable |
+| **Product** | Customer journey acceptance, evidence freshness and gaps, validated customer outcomes, feedback themes, capability completeness | Verified from Product QA journey evidence bound to artifact/environment and from approved specs; feedback trends and external analytics Proxy or Unavailable without an existing authorized source |
+| **Operations** | Service health, SLO/error/latency indicators, incident and rollback events, operational readiness and recovery verification | Verified from existing observability, incident, and runbook evidence within authorized access; availability or business-impact attribution limited or Unavailable |
+| **Delivery** | Evidence-milestone completeness, dependency and blocker age, parallel-lane progress, handover readiness, outcome verification | Verified from existing issue/PR/evidence references; elapsed times and lane counts Proxy; historical board transitions Unavailable |
+| **AI platform** | Provider quota and subscription meters, metered model usage, context size, specialist/recovery/outcome evidence | Verified only for each ledger's own scope and window; project/day `opencode stats` Verified at that scope; per-agent, per-task, and per-PR attribution Unavailable |
+
+### Separate cost, quota, and infrastructure ledgers
+
+Keep these ledgers separate; never sum or net them, infer one from another, or claim precise attribution across overlapping sessions:
+
+- **AI subscription ledger:** OpenCode Go `/usage` 5-hour, weekly, and monthly meters (manual).
+- **Provider quota/credit ledger:** provider-reported quota and OpenRouter key/credit API results via `scripts/check-credit.sh` (heuristic, account/key-level).
+- **Metered model usage ledger:** manual `opencode stats` project/day aggregate and provider-reported usage; label cache, output, reasoning, and specialist/recovery usage separately where the source reports them.
+- **Infrastructure ledger:** only from actual authorized provider or infrastructure billing evidence; otherwise Unavailable. Do not estimate.
+
+**Preserve the multi-day quota measurement exercise:** use manual fixed-window measurements across multiple days, recording dates, policy/model/configuration version, timing, and any material change. No continuous polling, new collectors, or artificial workloads; do not subtract or attribute across overlapping windows or sessions.
+
+### Resource-aware concurrency and investment guardrails
+
+- Do not optimize for agent activity, session count, token burn, message volume, or ticket count. Use outcome evidence and existing quality, security, review, release, and human approval gates as constraints; concurrency and spend never weaken them.
+- Match parallel dispatch and investment to verified value, dependency and critical-path analysis, context/quota/resource limits, and review capacity. Do not maximize concurrency for activity; sequence or stop work on quota, context, quality, security, or capacity constraints.
+- No speculative telemetry, new dashboards, continuous profiling, cache warming, artificial workloads, or synthetic activity to improve a number. Any new telemetry still requires the separate named-gap proposal and approval process under Privacy, access, and retention.
+- Record whether a measure reflects the target operating model or current verified constraints. Do not compare across changed policy, model, or configuration versions without stating the change and its timing.
+
 ## Privacy, access, and retention
 
 - Use authorized read-only access with least privilege. Do not create new tokens, CI secrets, or stored credentials for metrics.

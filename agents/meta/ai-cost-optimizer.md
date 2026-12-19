@@ -24,7 +24,7 @@ Map each agent to a model tier. Use tool-agnostic tiers, not vendor model names:
 | Tier | Use for | Agents (current roster) |
 | --- | --- | --- |
 | **Frontier** | Deep audit where a missed defect is expensive: concurrency, data integrity, security, architecture, milestone gates | `principal-developer`, `enterprise-reviewer`, `architect`, `security-reviewer` |
-| **Standard** | Design, implementation, and reviews where correctness matters but patterns are known | `backend-developer`, `frontend-developer`, `code-reviewer`, `qa-engineer`, `api-designer`, `product-designer`, `business-analyst`, `devops-cicd`, `project-coordinator`, `project-scaffolder`, `process-analyst`, `upgrade-advisor`, `playbook-curator`, `idea-validator`, `ai-cost-optimizer` |
+| **Standard** | Design, implementation, and reviews where correctness matters but patterns are known | `backend-developer`, `frontend-developer`, `code-reviewer`, `qa-engineer`, `api-designer`, `product-designer`, `business-analyst`, `product-manager`, `delivery-manager`, `product-qa`, `devops-cicd`, `project-coordinator`, `project-scaffolder`, `process-analyst`, `upgrade-advisor`, `playbook-curator`, `idea-validator`, `ai-cost-optimizer` |
 | **Economy** | Mechanical bookkeeping and summaries with no quality judgement | `task-coordinator` |
 
 Rules for tiering:

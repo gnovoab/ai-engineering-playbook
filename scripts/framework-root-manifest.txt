@@ -33,6 +33,7 @@ exact .cursor/agents/architect.md
 exact .cursor/agents/backend-developer.md
 exact .cursor/agents/business-analyst.md
 exact .cursor/agents/code-reviewer.md
+exact .cursor/agents/delivery-manager.md
 exact .cursor/agents/devops-cicd.md
 exact .cursor/agents/enterprise-reviewer.md
 exact .cursor/agents/frontend-developer.md
@@ -41,6 +42,8 @@ exact .cursor/agents/playbook-curator.md
 exact .cursor/agents/principal-developer.md
 exact .cursor/agents/process-analyst.md
 exact .cursor/agents/product-designer.md
+exact .cursor/agents/product-manager.md
+exact .cursor/agents/product-qa.md
 exact .cursor/agents/project-coordinator.md
 exact .cursor/agents/project-scaffolder.md
 exact .cursor/agents/qa-engineer.md
@@ -57,6 +60,7 @@ exact .opencode/agents/architect.md
 exact .opencode/agents/backend-developer.md
 exact .opencode/agents/business-analyst.md
 exact .opencode/agents/code-reviewer.md
+exact .opencode/agents/delivery-manager.md
 exact .opencode/agents/devops-cicd.md
 exact .opencode/agents/enterprise-reviewer.md
 exact .opencode/agents/frontend-developer.md
@@ -65,6 +69,8 @@ exact .opencode/agents/playbook-curator.md
 exact .opencode/agents/principal-developer.md
 exact .opencode/agents/process-analyst.md
 exact .opencode/agents/product-designer.md
+exact .opencode/agents/product-manager.md
+exact .opencode/agents/product-qa.md
 exact .opencode/agents/project-coordinator.md
 exact .opencode/agents/project-scaffolder.md
 exact .opencode/agents/qa-engineer.md

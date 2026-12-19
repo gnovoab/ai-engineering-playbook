@@ -4,7 +4,7 @@ OpenCode reads `AGENTS.md` as project instructions, then discovers agents native
 
 ## What It Provides
 
-`.opencode/agents/<role>.md` — 20 role shims (19 subagents plus 1 parent-only `project-coordinator` with `mode: primary`), one per role in `agents/`. Each is a thin shim:
+`.opencode/agents/<role>.md` — 23 role shims (22 subagents plus 1 parent-only `project-coordinator` with `mode: primary`), one per role in `agents/`. Each is a thin shim:
 
 ```markdown
 ---
@@ -40,7 +40,7 @@ Agent IDs are the file basenames, written kebab-case to mirror `agents/<stage>/<
 
 ## Why There Is No Copy Step
 
-Claude Code still ships files that are copied into `.claude/agents/`; Cursor and OpenCode are both discovered from their own directory and need no copy. OpenCode's config directory is already the install path, so copying would create a second copy of the same 20 files and a drift risk that only a manual diff would catch. Keeping one copy makes the shim the single source of truth for the adapter, and leaves the core definitions untouched.
+Claude Code still ships files that are copied into `.claude/agents/`; Cursor and OpenCode are both discovered from their own directory and need no copy. OpenCode's config directory is already the install path, so copying would create a second copy of the same 23 files and a drift risk that only a manual diff would catch. Keeping one copy makes the shim the single source of truth for the adapter, and leaves the core definitions untouched.
 
 ## Using It
 
@@ -51,7 +51,7 @@ Use the code-reviewer subagent to review my current changes.
 Use the enterprise-reviewer subagent for a 10-pillar audit of the current branch.
 ```
 
-The 19 specialist shims use `mode: subagent`, so the primary agent launches them — a subagent cannot be selected as the session's primary agent. `project-coordinator` uses `mode: primary` so it can run as the top-level coordinator session (for example via `opencode mini --agent project-coordinator --prompt "..."`; the full-screen TUI has no `--agent` flag). `agent.list` (`<leader>a`) shows what is configured.
+The 22 specialist shims use `mode: subagent`, so the primary agent launches them — a subagent cannot be selected as the session's primary agent. `project-coordinator` uses `mode: primary` so it can run as the top-level coordinator session (for example via `opencode mini --agent project-coordinator --prompt "..."`; the full-screen TUI has no `--agent` flag). `agent.list` (`<leader>a`) shows what is configured.
 
 ## Portability
 
@@ -84,7 +84,7 @@ opencode-notify-state resolve --project "<project>" --state-key "<stable-conditi
 
 ```sh
 opencode --version                                   # record installed version
-opencode debug agents | grep -c 'You are the \*\*'   # 20 adapter shims
+opencode debug agents | grep -c 'You are the \*\*'   # 23 adapter shims
 ```
 
 Counting the shim body marker rather than `"mode": "subagent"` keeps built-in agents out of the count; global agent shims you install add to the total. To assert one specific role:
