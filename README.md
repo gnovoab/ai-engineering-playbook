@@ -13,7 +13,7 @@ The point is reproducibility. Instead of re-inventing prompts in every session, 
 ```text
 AGENTS.md              Entry point: context, roster, policy, baseline standards
 agents/                23 specialist roles, grouped by lifecycle stage
-skills/                Step-by-step procedures (skills/backend/ and skills/frontend/)
+skills/                Step-by-step procedures by domain (skills/backend/, skills/frontend/, skills/product/)
 workflows/             End-to-end collaboration and review loops
 adapters/              Thin bridges to specific tools (no role content copied)
 scripts/               Thin, tool-agnostic preflight launchers (e.g. coordinate.sh)
@@ -225,7 +225,7 @@ ADR-0006 Phase 1 pre-development alignment increment: `AGENTS.md` is 129 lines /
 
 ADR-0007 consolidated platform architecture increment: `AGENTS.md` is 130 lines / 2,283 words / 17,575 bytes (from 129 / 2,202 / 16,778 at `origin/main` `f57004bb`), a +1 line / +81 words / +797 bytes change limited to the Project Context workspace/separation rules and a concise architecture/authority pointer; `.cursor/rules/ai-engineering-core.mdc` is unchanged at 27 / 255 / 1,812. Detailed contracts remain in on-demand [ADR-0007](docs/decisions/0007-consolidated-platform-architecture.md) and [`docs/human/README.md`](docs/human/README.md).
 
-ADR-0008 organisational roles and operating-model increment: `AGENTS.md` is 142 lines / 2,603 words / 20,598 bytes (from 130 / 2,283 / 17,575 at `origin/main` `40c51573`), a +12 line / +320 word / +3,023 byte change limited to three roster rows, two skills-table rows, one concise three-vertical policy bullet, the engineering-lifecycle workflow description, and one outcome-measurement guideline; `.cursor/rules/ai-engineering-core.mdc` is unchanged at 27 / 255 / 1,812. Detailed operating-model, role, skill, coordinator, and measurement procedures remain in on-demand files.
+ADR-0008 organisational roles and operating-model increment: `AGENTS.md` is 142 lines / 2,603 words / 20,596 bytes (from 130 / 2,283 / 17,573 at `origin/main` `0bbaccd9`), a +12 line / +320 word / +3,023 byte change limited to three roster rows, two skills-table rows, one concise three-vertical policy bullet, the engineering-lifecycle workflow description, and one outcome-measurement guideline; `.cursor/rules/ai-engineering-core.mdc` is unchanged at 27 / 255 / 1,812. Detailed operating-model, role, skill, coordinator, and measurement procedures remain in on-demand files.
 
 Future material expansion of either always-loaded file requires justification in the PR and must move detailed procedures to on-demand workflows, skills, or docs.
 
