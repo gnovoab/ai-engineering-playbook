@@ -4,7 +4,7 @@ OpenCode reads `AGENTS.md` as project instructions, then discovers agents native
 
 ## What It Provides
 
-`.opencode/agents/<role>.md` — 23 role shims (22 subagents plus 1 parent-only `project-coordinator` with `mode: primary`), one per role in `agents/`. Each is a thin shim:
+`.opencode/agents/<role>.md` — 24 role shims (23 subagents plus 1 parent-only `project-coordinator` with `mode: primary`), one per role in `agents/`. Each is a thin shim:
 
 ```markdown
 ---
@@ -32,17 +32,18 @@ Frontmatter carries only what OpenCode needs to route the subagent (`description
 | Agent | `edit` | `shell` | `subagent` |
 | --- | --- | --- | --- |
 | `code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer` | deny | deny | unset (base policy: allow) |
+| `human-assurance-reviewer` | deny | deny | deny |
 | `product-manager`, `delivery-manager` | deny | deny | deny |
 | `product-qa` | deny | scoped approval profile (default deny; narrow verification allows; explicit high-risk denies) | deny |
 | all other roles | unset (default base policy: allow) | unset (default base policy: allow) | unset (default base policy: allow) |
 
-OpenCode V2 subagents use their own permissions/base policy and do not inherit parent permissions; unset entries therefore follow the default base policy (allow). `product-manager` and `delivery-manager` retain read-only file and web discovery (`read`, `glob`, `grep`, `webfetch`, `websearch` follow base allow) for product/delivery planning; `edit`, `shell`, and `subagent` are denied. `product-qa` keeps shell for controlled non-production browser/API/journey verification: its ordered rules deny unjustified commands by default, allow a narrow verification allowlist (`curl`, Playwright, existing test/e2e scripts, git inspection, non-production log reads), and explicitly deny board/GitHub, publication, deployment, and admin commands. OpenCode shell patterns are static defense-in-depth, not a secure sandbox: alternative tools/commands, URLs, and credentials can bypass text matching, so true non-production isolation requires environment, least-privilege credential, and access-control boundaries. Repository edits do not change shared-runtime configuration; effective-config/runtime verification and rollback remain a separate post-merge gate.
+OpenCode V2 subagents use their own permissions/base policy and do not inherit parent permissions; unset entries therefore follow the default base policy (allow). `product-manager` and `delivery-manager` retain read-only file and web discovery (`read`, `glob`, `grep`, `webfetch`, `websearch` follow base allow) for product/delivery planning; `edit`, `shell`, and `subagent` are denied. `human-assurance-reviewer` denies `edit`, `shell`, and `subagent` while preserving read-only `read`/`grep`/`glob` discovery. `product-qa` keeps shell for controlled non-production browser/API/journey verification: its ordered rules deny unjustified commands by default, allow a narrow verification allowlist (`curl`, Playwright, existing test/e2e scripts, git inspection, non-production log reads), and explicitly deny board/GitHub, publication, deployment, and admin commands. OpenCode shell patterns are static defense-in-depth, not a secure sandbox: alternative tools/commands, URLs, and credentials can bypass text matching, so true non-production isolation requires environment, least-privilege credential, and access-control boundaries. Repository edits do not change shared-runtime configuration; effective-config/runtime verification and rollback remain a separate post-merge gate.
 
 Agent IDs are the file basenames, written kebab-case to mirror `agents/<stage>/<role>.md`.
 
 ## Why There Is No Copy Step
 
-Claude Code still ships files that are copied into `.claude/agents/`; Cursor and OpenCode are both discovered from their own directory and need no copy. OpenCode's config directory is already the install path, so copying would create a second copy of the same 23 files and a drift risk that only a manual diff would catch. Keeping one copy makes the shim the single source of truth for the adapter, and leaves the core definitions untouched.
+Claude Code still ships files that are copied into `.claude/agents/`; Cursor and OpenCode are both discovered from their own directory and need no copy. OpenCode's config directory is already the install path, so copying would create a second copy of the same 24 files and a drift risk that only a manual diff would catch. Keeping one copy makes the shim the single source of truth for the adapter, and leaves the core definitions untouched.
 
 ## Using It
 
@@ -53,7 +54,7 @@ Use the code-reviewer subagent to review my current changes.
 Use the enterprise-reviewer subagent for a 10-pillar audit of the current branch.
 ```
 
-The 22 specialist shims use `mode: subagent`, so the primary agent launches them — a subagent cannot be selected as the session's primary agent. `project-coordinator` uses `mode: primary` so it can run as the top-level coordinator session (for example via `opencode mini --agent project-coordinator --prompt "..."`; the full-screen TUI has no `--agent` flag). `agent.list` (`<leader>a`) shows what is configured.
+The 23 specialist shims use `mode: subagent`, so the primary agent launches them — a subagent cannot be selected as the session's primary agent. `project-coordinator` uses `mode: primary` so it can run as the top-level coordinator session (for example via `opencode mini --agent project-coordinator --prompt "..."`; the full-screen TUI has no `--agent` flag). `agent.list` (`<leader>a`) shows what is configured.
 
 ## Portability
 
@@ -66,7 +67,7 @@ The 22 specialist shims use `mode: subagent`, so the primary agent launches them
 
 1. Add or edit the role in `agents/<stage>/<role>.md` (core, tool-agnostic).
 2. Add or edit the matching shim in `.opencode/agents/<role>.md` — frontmatter plus a one-line pointer. Never restate the role's mission in the shim.
-3. If the role is a reviewer, deny `edit` and `shell`; for hardened planning and Product QA roles follow the permission matrix above.
+3. If the role is a reviewer, deny `edit` and `shell`; `human-assurance-reviewer` also denies `subagent` and preserves `read`/`grep`/`glob`. For hardened planning and Product QA roles follow the permission matrix above.
 
 ## Optional Notification-State Adapter
 
@@ -86,7 +87,7 @@ opencode-notify-state resolve --project "<project>" --state-key "<stable-conditi
 
 ```sh
 opencode --version                                   # record installed version
-opencode debug agents | grep -c 'You are the \*\*'   # 23 adapter shims
+opencode debug agents | grep -c 'You are the \*\*'   # 24 adapter shims
 ```
 
 Counting the shim body marker rather than `"mode": "subagent"` keeps built-in agents out of the count; global agent shims you install add to the total. To assert one specific role:

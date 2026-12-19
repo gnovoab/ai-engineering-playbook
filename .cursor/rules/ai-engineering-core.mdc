@@ -15,7 +15,7 @@ The top-level parent session operates as `project-coordinator` (`agents/meta/pro
 
 When a task maps to a specialist in the `AGENTS.md` roster, launch the matching subagent in `.cursor/agents/`. The shim reads the core role file in `agents/` and follows it. Do that work in the subagent.
 
-`code-reviewer`, `security-reviewer`, `principal-developer`, and `enterprise-reviewer` are read-only. The enterprise reviewer also must not run shell commands. A read-only reviewer returns its SHA-bound approval line to the parent (`project-coordinator`), which posts the comment. If you are already running as a subagent, do that role's work directly and do not launch another subagent.
+`code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer`, and `human-assurance-reviewer` are read-only. The enterprise reviewer and human-assurance reviewer must not run shell commands; human-assurance reviewer is non-coordinating, must not dispatch subagents, and returns its owner-readable decision package and exact verdict to the parent (`project-coordinator`), which posts the comment. If you are already running as a subagent, do that role's work directly and do not launch another subagent.
 
 ## Following Procedures
 - For a repeatable task, check `skills/` first. Backend skills are in `skills/backend/`; frontend skills are in `skills/frontend/`.
