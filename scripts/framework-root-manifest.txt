@@ -37,6 +37,7 @@ exact .cursor/agents/delivery-manager.md
 exact .cursor/agents/devops-cicd.md
 exact .cursor/agents/enterprise-reviewer.md
 exact .cursor/agents/frontend-developer.md
+exact .cursor/agents/human-assurance-reviewer.md
 exact .cursor/agents/idea-validator.md
 exact .cursor/agents/playbook-curator.md
 exact .cursor/agents/principal-developer.md
@@ -64,6 +65,7 @@ exact .opencode/agents/delivery-manager.md
 exact .opencode/agents/devops-cicd.md
 exact .opencode/agents/enterprise-reviewer.md
 exact .opencode/agents/frontend-developer.md
+exact .opencode/agents/human-assurance-reviewer.md
 exact .opencode/agents/idea-validator.md
 exact .opencode/agents/playbook-curator.md
 exact .opencode/agents/principal-developer.md
