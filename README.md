@@ -5,6 +5,8 @@ Tool-agnostic definitions of specialist AI roles, repeatable procedures, and del
 The point is reproducibility. Instead of re-inventing prompts in every session, each task maps to a role, a written procedure, and a set of gates. Everything here is plain Markdown, so the same playbook works whether you drive it from Cursor, Grok, Claude Code, OpenAI Codex, or OpenCode.
 
 > **Start with [`AGENTS.md`](AGENTS.md).** It is the entry point: project context, the full role roster, the skills and workflows index, and the delivery policy. This README is only a map.
+>
+> **Working as the human owner? Start with [`docs/human/README.md`](docs/human/README.md).** It is the canonical handbook for authority, workspace layout, coordinator identity/titles, communication, context/compaction, recovery, and security boundaries.
 
 ## Repository Layout
 
@@ -18,9 +20,10 @@ scripts/               Thin, tool-agnostic preflight launchers (e.g. coordinate.
 .opencode/agents/      Native OpenCode subagents (the adapter itself)
 .cursor/agents/        Native Cursor subagents (the adapter itself)
 .cursor/rules/         Native Cursor rules (the adapter itself)
-docs/                  Tutorials, ADRs, and task-management governance
+docs/                  Tutorials, ADRs, human handbook, and task-management governance
 .github/               CODEOWNERS and the PR template
-projects/<project>/    Your work, e.g. projects/jobber/ (gitignored)
+projects/              Independent project repositories (canonical marker projects/.keep)
+stations/              Independent station repositories (canonical marker stations/.keep)
 ```
 
 ## How to Use It
@@ -92,16 +95,23 @@ After that briefing, talk to it in plain language:
 
 ## Where Development Work Lives
 
-This repository is the framework. Real work goes in `projects/`, one folder per product or experiment:
+This repository is the framework. Workspace repositories live under `projects/` (software-engineering projects) and `stations/` (non-engineering/personal stations):
 
 ```text
-projects/
-  jobber/            (example) Gradle build, source, tests, Docker, docs for that product
+projects/                # canonical marker: projects/.keep
+  online-casino/         # independent repository
+  task-board-web/        # independent repository
+  job-radar/             # canonical name; created only when owner-onboarded
+stations/                # canonical marker: stations/.keep
+  medium-writing/        # independent repository
+  cv-writing/            # existing empty workspace marker directory
+  game-studio/           # canonical name; created only when owner-onboarded
 ```
 
 - **Root = framework.** Never put application code, build files, or project docs at the root.
-- **`projects/` = work.** Each project is self-contained and owns its own toolchain (and its own git repository if it needs history).
-- **Work stays local.** `projects/*` is gitignored except `.gitkeep`, so experiments never ship with the framework and the playbook stays portable.
+- **Each project or station is an independent repository** (`projects/<project>/`, `stations/<station>/`); the parent framework tracks canonical directory markers, not workspace contents, and does not relocate or recreate existing workspaces.
+- **No unused workspaces.** Existing workspace repositories and content are preserved. `projects/job-radar` and `stations/game-studio` are documented canonical names only until human owner onboarding.
+- **Parent portability.** Workspace contents and secrets never ship with the framework; the external `Development/stations` architecture is superseded. The canonical marker contract is `projects/.keep` and `stations/.keep`; marker/ignore/manifest/validator alignment is separate authorised work.
 OpenCode discovers `AGENTS.md` and `.opencode/agents/` by walking up from where you start, but paths named in a prompt resolve from your working directory — so launch at the root.
 
 ## Roles by Stage
@@ -211,11 +221,15 @@ Always-loaded files are measured at the repository root with `wc -l -w -c`:
 
 ADR-0006 Phase 1 pre-development alignment increment: `AGENTS.md` is 129 lines / 2,202 words / 16,778 bytes (from 128 / 2,152 / 16,285 at `origin/main` `ee906d8`), a +1 line / +50 words / +493 bytes change limited to Source of Truth, workflow index and merge-rule pointers; `.cursor/rules/ai-engineering-core.mdc` is unchanged at 27 / 255 / 1,812. Detailed procedure remains in on-demand `workflows/engineering-lifecycle.md`.
 
+ADR-0007 consolidated platform architecture increment: `AGENTS.md` is 130 lines / 2,283 words / 17,575 bytes (from 129 / 2,202 / 16,778 at `origin/main` `f57004bb`), a +1 line / +81 words / +797 bytes change limited to the Project Context workspace/separation rules and a concise architecture/authority pointer; `.cursor/rules/ai-engineering-core.mdc` is unchanged at 27 / 255 / 1,812. Detailed contracts remain in on-demand [ADR-0007](docs/decisions/0007-consolidated-platform-architecture.md) and [`docs/human/README.md`](docs/human/README.md).
+
 Future material expansion of either always-loaded file requires justification in the PR and must move detailed procedures to on-demand workflows, skills, or docs.
 
 ## Documentation
 
 - [`AGENTS.md`](AGENTS.md) — the operating model and policy
+- [`docs/human/README.md`](docs/human/README.md) — canonical human handbook (authority, workspace layout, coordinator identity, communication, context/lifecycle, recovery, security)
+- [`docs/decisions/0007-consolidated-platform-architecture.md`](docs/decisions/0007-consolidated-platform-architecture.md) — accepted consolidated platform architecture, canonical workspace structure, coordinator authority, Platform Operator compatibility, security target, communication protocol, and context/lifecycle policy
 - [`docs/decisions/0001-task-management-board-governance.md`](docs/decisions/0001-task-management-board-governance.md) — task-management board, ownership, closure, concurrency and stage-governance decision (superseded by ADR-0003; historical)
 - [`docs/decisions/0002-task-board-web-read-only-architecture.md`](docs/decisions/0002-task-board-web-read-only-architecture.md) — read-only `task-board-web` visibility architecture and security posture (superseded by ADR-0004; historical)
 - [`docs/decisions/0003-task-management-option-d-governance.md`](docs/decisions/0003-task-management-option-d-governance.md) — Option D task-management architecture, routing and scope-based coordination
