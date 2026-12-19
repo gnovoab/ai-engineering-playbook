@@ -6,7 +6,7 @@ import { CONTROL_CLASSIFICATION, buildRollbackPlan } from "../controller/rollbac
 const PRED = "ses_d76d673f8ffek2YlhlzsncOdQk";
 const SUCC = "ses_d715c9c37ffej4GTFwY3TWv3Jh";
 
-test("E4-1 native event gate deduplicates, reconciles authoritative state and never grants authority", async () => {
+test("E4-1 fixture: event gate deduplicates by event ID, calls injected authoritative reconcile, and never grants authority", async () => {
   let calls = 0;
   const gate = new NativeEventGate({
     authoritative: {
@@ -39,7 +39,7 @@ test("E4-1 native event gate deduplicates, reconciles authoritative state and ne
   assert.equal(forged.grantsAuthority, false);
 });
 
-test("E4-2 external approval/PR/CI/deployment events require an external authoritative source", async () => {
+test("E4-2 fixture: external event types are classified unverified and ignored; no authenticated external ingestion implemented", async () => {
   for (const type of ["approval.granted", "pr.merged", "ci.completed", "deployment.completed", "product-qa.verdict"]) {
     assert.equal(classifyEventSource({ id: "e", type }), "external-or-unverified");
   }
@@ -54,7 +54,7 @@ test("E4-2 external approval/PR/CI/deployment events require an external authori
   assert.equal(called, false);
 });
 
-test("E4-1 event failure is contained without retry loop and non-owner is rejected", async () => {
+test("E4-1 fixture: handler failure is contained without retry and duplicate event ignored", async () => {
   let calls = 0;
   const gate = new NativeEventGate({
     authoritative: { async reconcile() { return { valid: true, currentOwner: true }; } },
@@ -71,14 +71,14 @@ test("E4-1 event failure is contained without retry loop and non-owner is reject
   assert.equal(calls, 1);
 });
 
-test("S5-4 record classifies technical vs procedural controls and does not claim proactive rotation", () => {
+test("S5-4 fixture: control classification lists technical/procedural controls and not-claimed items", () => {
   assert.ok(CONTROL_CLASSIFICATION.technicallyEnforced.length > 0);
   assert.ok(CONTROL_CLASSIFICATION.procedural.length > 0);
   assert.ok(CONTROL_CLASSIFICATION.notClaimed.includes("complete proactive dispatch enforcement"));
   assert.ok(CONTROL_CLASSIFICATION.notClaimed.includes("safe automatic threshold rotation"));
 });
 
-test("S5-5 rollback preparation preserves histories without deletion or shared-runtime mutation", () => {
+test("S5-5 fixture: rollback plan declares non-destructive steps and session IDs; effective disablement/execution unverified", () => {
   const plan = buildRollbackPlan({
     pluginConfigRef: "scripts/context-lifecycle/plugin",
     sessions: [{ id: PRED }, { id: SUCC }],
