@@ -30,10 +30,11 @@ Frontmatter carries only what Cursor needs to route the subagent (`name`, `descr
 
 | Agent | `readonly` |
 | --- | --- |
-| `code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer` | `true` |
+| `code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer`, `product-manager`, `delivery-manager` | `true` |
+| `product-qa` | omit (writable; prompt-only non-editing/no-dispatch boundary) |
 | all other roles | omit (writable) |
 
-`readonly: true` blocks edits and state-changing shell commands. Cursor has no permission that hard-denies every shell command. The enterprise reviewer shim therefore also instructs the subagent not to run shell. That instruction is a prompt constraint. OpenCode enforces the edit and shell deny boundary for all four read-only reviewers with permission denies.
+`readonly: true` blocks edits and state-changing shell commands. Cursor has no granular permission that hard-denies every shell command or subagent dispatch. The enterprise reviewer and `product-manager`/`delivery-manager` shims therefore also instruct the subagent not to run shell (and planning roles not to dispatch); that instruction is a prompt constraint. `product-manager`/`delivery-manager` are compatible with `readonly: true` because they return artifacts in their report without file writes or state-changing shell. `product-qa` is intentionally not `readonly: true` because controlled non-production browser/API/journey verification needs shell; it relies on prompt boundaries plus OpenCode's scoped shell profile and environment/credential controls, not a Cursor sandbox. OpenCode enforces the edit and shell deny boundary for all four read-only reviewers and the planning/Product QA profiles with permission denies.
 
 ### Model Tiers
 
@@ -111,7 +112,7 @@ Launch at the repository root. A shim's `agents/<stage>/<role>.md` path resolves
 2. Add or edit the matching shim in `.cursor/agents/<role>.md` — frontmatter plus a pointer. Never restate the role's mission in the shim.
 3. Add the equivalent shim under `.opencode/agents/` using that adapter's frontmatter (`mode: subagent` plus the reviewer `edit`/`shell` denies); see [`adapters/opencode/README.md`](../opencode/README.md).
 4. Set `model:` to the tier slug from the Model Tiers table above (omit `model:` only for parent-only `project-coordinator`).
-5. If the role is a reviewer, set `readonly: true`.
+5. Set `readonly: true` for reviewers and the planning roles (`product-manager`, `delivery-manager`); never set it on `product-qa`.
 6. Add the role to the roster in `AGENTS.md` (only update `.cursor/rules/ai-engineering-core.mdc` when adding a new read-only reviewer).
 
 ## Verify
@@ -119,7 +120,7 @@ Launch at the repository root. A shim's `agents/<stage>/<role>.md` path resolves
 ```sh
 cursor --version                                  # or record Cursor IDE version from About if CLI unavailable
 find .cursor/agents -name '*.md' | wc -l          # 23
-grep -l '^readonly: true$' .cursor/agents/*.md    # the four reviewers
+grep -l '^readonly: true$' .cursor/agents/*.md    # the four reviewers plus product-manager and delivery-manager
 ```
 
 Static `find`/`grep` checks verify shim files only; they do not prove runtime discovery.
