@@ -13,8 +13,10 @@ on unmerged main.
 
 - Isolated server used temporary HOME/config/DB/workspace; shared service was not
   restarted or mutated. Spike plugin is preserved at
-  `scripts/context-lifecycle/spike/spike-plugin.js`; sanitized evidence is at
-  `docs/context-lifecycle/evidence/s1-capability-spike-2026-12-19.json`.
+  `scripts/context-lifecycle/spike/spike-plugin.js`; sanitized historical summary is
+  at `docs/context-lifecycle/evidence/s1-capability-spike-2026-12-19.json`
+  (manual sanitisation; `SPIKE_LOG`/newline/synthetic-ID handling unhardened,
+  deterministic replay not rerun here — R5 #211).
 - **Bounded compaction hook proven:** `ctx.session.hook("compaction")` ran for
   compaction; returning a bounded result (`summary`, metadata) skipped the provider
   compaction request and produced a completed compaction record. Session outcome
@@ -82,8 +84,8 @@ on unmerged main.
   had returned to the OpenCode home/default Build view and was not attached to the
   session. Shared service remained healthy; background child sessions continued
   server-side (task-coordinator child still running; devops child completed with a
-  pending synthetic result), proving background worker continuity and no need for
-  service restart.
+  pending synthetic result), consistent with server-side background continuity
+  (incident evidence only; no controlled live continuity test) and no service restart.
 - Native session picker filtered by exact session ID restored the single correct
   session to the existing window/tab without creating a new session or duplicating
   windows. After attachment, the existing devops synthetic result was consumed
@@ -92,79 +94,69 @@ on unmerged main.
 
 ## Acceptance scenarios to implement and pass
 
-Mapping to deterministic tests in `scripts/context-lifecycle/tests/`:
+Mapping to deterministic tests in `scripts/context-lifecycle/tests/`. Scope labels
+below distinguish fixture/helper tests, incident-evidence-only history, planned/
+unavailable checks, and partial coverage; R1–R6 activation blockers remain in #211
+and `docs/context-lifecycle/README.md`.
 
 - **P0-1 WebSocket timeout / client detach:** drop client event stream; assert
   shared service PID/version unchanged, session row/outcome/history intact, child
   jobs remain server-side, and no replacement session is created. (Native/procedural
   incident evidence; no live test performed in isolated suite.)
-- **P0-2 Lost response / duplicate retry:** send with fixed message `id`; drop
-  response; retry once with same `id`; assert same durable ID and inbox/message
-  count unaffected; cross-session reuse rejected 409. Tests: lost-response recovery
-  and cross-session conflict stop.
-- **P0-3 Background worker continuity:** isolated background child completes after
-  clients detach; reattach; assert job state and synthetic result delivered once with
-  no duplicate dispatch or re-execution. Test: background continuity preserves
-  children and one synthetic result without redelivery. Incident: FRAMEWORK devops
-  synthetic result consumed once.
-- **P0-4 Exact-session reattachment:** attach using native session picker filtered
-  by exact session ID (never title alone); assert session ID/agent/model/workspace/
-  visible title match; history/inbox preserved; no model call from attachment. Test:
-  `launcher.test.mjs` exact-ID resolver verifies identity and refuses title-only or
-  mismatches. Incident: FRAMEWORK detachment restore.
-- **P0-5 Interrupted recovery reconciliation:** simulate crash between successor
-  creation/checkpoint queue and predecessor archive; reconcile by exact checkpoint/
-  message ID, complete archive once, never create second successor, preserve
-  evidence. Tests: reconciliation completes each step once and preserves 46 CASINO
-  children; ambiguous candidates or active predecessor stop without mutation.
-- **S5-1 Failed-compaction containment:** bounded compaction hook returns result
-  without provider call; if `session.compaction.failed` occurs, predecessor is
-  fenced/archived once, never re-compacted/retried; successor reconciliation
-  idempotent. Tests: bounded compaction result, contain mode archive once, observe
-  mode no mutation (delivered by #70; merge code slices #70–#74 before docs). Incidents:
-  CASINO template failure and FRAMEWORK output-token-limit compaction failures
-  (sanitized incident evidence `docs/context-lifecycle/evidence/incident-recovery-2026-12-19.json`).
-- **S5-2 Proactive threshold/checkpoint:** at safe threshold create canonical
-  successor/title, queue deterministic bounded checkpoint with `resume:false`,
-  verify once-only consumption and no duplicate ownership. **Gap:** proactive
-  threshold trigger/safe threshold rotation not implemented or claimed; only
-  ownership fence/exclusive owner and explicit checkpoint delivery are tested.
-- **S5-3 Specialist evidence preservation:** child reports remain readable after
-  parent detach/failure/successor; checkpoint references existing evidence; no
-  parent-memory dependence. Test: 46 CASINO children preserved in reconciliation;
-  incident: 4 completed preview children and all 46 preserved, no rerun. CASINO
-  successful recovery scenario explicitly asserts all 46 child results preserved
-  and successor sole ownership.
-- **S5-4 Context-aware dispatch/callback limits:** validate whether
-  `tool.execute.before` can safely reject subagent dispatch under pressure; if not,
-  implement workflow-level dispatch bounds only. **Gap:** not safely demonstrated;
+- **P0-2 Lost response / duplicate retry:** fixture helper retries same message ID
+  once after injected transport failure and stops on injected conflict; not a live
+  native 409/lost-response test. Acceptance against native admission remains
+  unimplemented (Unavailable).
+- **P0-3 Background worker continuity:** fixture only — reconciliation plan
+  suppresses checkpoint redelivery when metadata is already marked delivered; no
+  live background continuation test. FRAMEWORK detach incident is incident evidence
+  only (synthetic result consumed once), not a controlled test.
+- **P0-4 Exact-session reattachment:** **Partial (R2 #211)** — resolver fixture
+  validates exact session ID/title/agent/workspace and optional archived boolean and
+  refuses title-only/mismatch. Native picker attachment, `time.archived`, model,
+  required identity checks, CLI options/timeout, and no-model-call attachment remain
+  unverified; FRAMEWORK restore is incident evidence only.
+- **P0-5 Interrupted recovery reconciliation:** fixture plan with synthetic 46 child
+  IDs returns verify-successor/deliver-checkpoint/archive-session actions and
+  archives/verifies once in plan; no live crashed-transition reconciliation or actual
+  46-child recovery executed. Ambiguous candidates/active predecessor produce a
+  stop plan only.
+- **S5-1 Failed-compaction containment:** S1 spike proved bounded compaction hook
+  skips provider call; containment fixture uses fake adapter (contain calls archive
+  once, observe no mutation). Failure truthfulness, observe/archive-failure semantics,
+  resource bounds/logging unverified (R3 #211); live activation gated. Incidents:
+  CASINO template failure and FRAMEWORK output-token-limit failures (sanitized
+  incident evidence `docs/context-lifecycle/evidence/incident-recovery-2026-12-19.json`).
+- **S5-2 Proactive threshold/checkpoint:** **Gap:** proactive threshold trigger,
+  safe threshold rotation, and cross-process ownership are not implemented/claimed;
+  only in-process ownership ledger and checkpoint-delivery helper fixtures exist.
+- **S5-3 Specialist evidence preservation:** fixture uses synthetic 46 child IDs in
+  plan evidence; CASINO 46-child/4-preview preservation is sanitized incident
+  evidence only, not an assertion of live recovery execution. Durable specialist
+  preservation contract remains procedural.
+- **S5-4 Context-aware dispatch/callback limits:** **Gap:** not safely demonstrated;
   procedural bounds only; no complete proactive dispatch enforcement claimed.
-- **S5-5 Rollback/containment:** disable controller/plugin, preserve archived/fenced
-  predecessor and successor histories, resume manual native recovery fallback; no
-  deletion/rewrite. Test: rollback plan preserves histories without deletion or
-  shared-runtime mutation.
-- **CASINO compaction-template successor recovery scenario:** predecessor failure
-  with template mismatch and 46 children (including 4 completed preview children)
-  -> archive once, no retry, canonical successor exact title/agent/workspace, durable
-  checkpoint, exclusive ownership, all 46 child results preserved/read-only, no
-  duplicate dispatch/rerun. Covered by containment, ownership, reconciliation tests
-  plus sanitized incident evidence.
-- **FRAMEWORK detachment scenario:** client detach/home default view -> server-side
-  sessions/children intact, no restart/replacement; exact-ID picker reattach ->
-  identity verified, pending synthetic result consumed exactly once, no duplicate
-  authorisation/child. Covered by launcher resolver (#74), background continuity
-  tests (#72), and sanitized incident evidence.
-- **FRAMEWORK output-token-limit recovery scenario:** two failed auto-compaction
-  attempts at the output token limit, no summary applied/retained, 39 preserved
-  specialist results not rerun, canonical successor with durable checkpoint, no
-  service restart. Covered by sanitized incident evidence
-  (`framework-output-token-limit-compaction-failure`) and containment/ownership
-  tests (#70/#72).
-- **E4-1 Event activation safety:** authenticated signal + deduplication +
-  authoritative state reconciliation + exclusive ownership before action; events
-  never grant scope/credentials/permissions/approval authority. Test: native event
-  gate duplicate/authoritative/owner checks and no authority grant.
-- **E4-2 External events gap:** human approval/PR merge/CI/deployment/external
-  dependency/Product QA verdict require authoritative external signals; native
-  OpenCode events alone cannot ingest them without an approved supported integration.
-  Test: external event classification ignored as untrusted source.
+- **S5-5 Rollback/containment:** rollback plan fixture declares non-destructive
+  steps and session IDs; effective plugin disablement, rollback execution, and
+  effective-runtime verification are not tested (R3 #211; separate approval needed).
+- **CASINO compaction-template successor recovery scenario:** sanitized incident
+  evidence records predecessor template failure, 46 preserved children (4 preview),
+  canonical successor, durable checkpoint, exclusive ownership, no rerun. Fixture
+  tests cover plan/containment helpers only; no end-to-end automated replay verified.
+- **FRAMEWORK detachment scenario:** sanitized incident evidence records detach/
+  exact-ID restore, one-time synthetic-result consumption, no duplicate child; tests
+  cover partial resolver fixture (#74) and plan fixture (#72), not controlled
+  end-to-end live detachment/reattachment.
+- **FRAMEWORK output-token-limit recovery scenario:** sanitized incident evidence
+  records two failed auto-compaction attempts, no summary applied/retained, 39
+  preserved specialist results not rerun, canonical successor/checkpoint, no restart;
+  containment/ownership tests are fixtures only.
+- **E4-1 Event activation safety:** **Partial/fixture (R1 #211)** — event-gate
+  fixture dedups by event ID, calls injected `authoritative.reconcile`, contains
+  handler failure, and never grants authority. Authoritative queries, owner/pending/
+  approval/active-child checks, fail-closed gate composition, dedup-before-trust
+  ordering, reconcile exception handling, and live activation remain unimplemented/
+  unverified.
+- **E4-2 External events gap:** classification fixture ignores external event types;
+  authenticated external human approval/PR/CI/deployment/dependency/Product QA
+  ingestion remains unimplemented without approved integration.

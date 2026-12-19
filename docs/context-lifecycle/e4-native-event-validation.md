@@ -7,8 +7,13 @@ already verified OpenCode 2.6.4 capabilities. No live activation, credential
 expansion, persistent configuration change, broker, daemon, polling loop, or
 provider migration. The prototype is `NativeEventGate` in the isolated
 `scripts/context-lifecycle/controller/events.mjs` code slice linked to #196, with
-deterministic tests in the same slice (delivered by #73; merge code slices #70–#74
-before docs slices #75/#76, as this docs PR does not add those paths).
+deterministic fixture tests in the same slice (delivered by #73; merge code slices
+from #70–#74 before docs slices #75/#76, as this docs PR does not add those paths).
+**Proof scope:** fixture tests dedup by event ID, call an injected `reconcile`,
+reject external types, contain handler failure, and never grant authority. They do
+not implement authoritative state queries, owner/pending/approval/child checks,
+fail-closed gate-plugin composition, dedup-before-trust ordering, or reconcile
+exception handling (R1 #211).
 
 ## Verified native capabilities
 
@@ -27,7 +32,7 @@ before docs slices #75/#76, as this docs PR does not add those paths).
 - Events are server-side notifications/reconciliation signals, not an authority
   transport: there is no event-supplied permission, scope, or approval grant.
 
-## Smallest native-supported event mechanism
+## Smallest native-supported event mechanism (target contract)
 
 1. Allowlist a small set of native session event types relevant to lifecycle
    containment (`session.compaction.failed`, `session.compaction.started`,
@@ -87,9 +92,9 @@ webhook receiver, daemon, polling service, or credential expansion.
 
 ## Evidence
 
-- Deterministic tests (delivered by #73; merge code slices #70–#74 before docs):
-  `E4-1 native event gate deduplicates, reconciles authoritative state and never
-  grants authority`; `E4-2 external approval/PR/CI/deployment events require an
-  external authoritative source`.
+- Deterministic fixture tests (delivered by #73; merge code slices #70–#74 before
+  docs): event-gate dedup/injected-reconcile/no-authority fixture; external event
+  classification fixture. These are fixture-only proofs, not live event activation
+  or full authoritative verification (R1 #211).
 - S1 spike evidence: sanitized `docs/context-lifecycle/evidence/s1-capability-spike-2026-12-19.json`.
 - Limitations and activation approvals: `docs/context-lifecycle/README.md`.
