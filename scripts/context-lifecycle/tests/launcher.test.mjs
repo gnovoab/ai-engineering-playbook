@@ -5,7 +5,7 @@ import { resolveExactSession, assertExactSessionID } from "../launcher/resolve-s
 const SUCC = "ses_d715c9c37ffej4GTFwY3TWv3Jh";
 const PRED = "ses_d76d673f8ffek2YlhlzsncOdQk";
 
-test("P0-4 exact-ID launcher resolver verifies identity and refuses title-only or mismatches", () => {
+test("P0-4 partial fixture: resolver validates exact ID/title/agent/workspace/optional archived boolean and refuses title-only/mismatch; native attachment/time.archived/model checks unverified", () => {
   assert.throws(() => assertExactSessionID("CASINO"), /title-only resolution is refused/);
   const session = {
     id: SUCC,
