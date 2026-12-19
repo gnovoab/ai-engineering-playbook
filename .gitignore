@@ -65,6 +65,8 @@ replay_pid*
 Thumbs.db
 ._*
 
-# ----- Local projects (keep AI space portable) -----
+# ----- Local workspaces (keep AI space portable) -----
 projects/*
-!projects/.gitkeep
+!projects/.keep
+stations/*
+!stations/.keep
