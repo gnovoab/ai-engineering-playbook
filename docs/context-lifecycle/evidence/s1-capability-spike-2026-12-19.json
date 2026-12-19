@@ -1,0 +1,66 @@
+{
+  "recordType": "sanitized-capability-spike-evidence",
+  "recordedAt": "2026-12-19",
+  "issue": 196,
+  "runtime": {
+    "version": "2.6.4",
+    "isolation": "temporary HOME/config/database/workspace and private server port; shared service untouched"
+  },
+  "sanitization": {
+    "sanitized": true,
+    "excluded": ["credentials", "passwords", "raw provider errors", "session prompts", "personal data"]
+  },
+  "artifacts": {
+    "spikePlugin": "scripts/context-lifecycle/spike/spike-plugin.js",
+    "spikePluginReadme": "scripts/context-lifecycle/spike/README.md"
+  },
+  "capabilities": [
+    {
+      "id": "bounded-compaction-hook",
+      "status": "proven",
+      "summary": "Compaction session hook returned a bounded summary result; provider compaction request skipped; completed compaction record retained; session outcome healthy where no other failure intervened."
+    },
+    {
+      "id": "native-event-stream",
+      "status": "proven",
+      "summary": "Server-side event subscription delivered native session event types.",
+      "observedTypes": [
+        "session.created",
+        "session.archived",
+        "session.inbox.enqueued",
+        "session.inbox.delivered",
+        "session.execution.started",
+        "session.execution.succeeded",
+        "session.execution.failed",
+        "session.compaction.started",
+        "session.compaction.failed",
+        "session.compaction.ended"
+      ]
+    },
+    {
+      "id": "prompt-idempotency",
+      "status": "proven",
+      "summary": "Same message ID replay in the same session returned the original item with inbox count unchanged; reuse in another session returned HTTP 409 ConflictError."
+    },
+    {
+      "id": "inbox-successor-fencing",
+      "status": "proven",
+      "summary": "resume:false queued one inbox item with zero messages; archive update set archived flag idempotently; successor creation preserved title, agent, and location."
+    },
+    {
+      "id": "compaction-probe-caution",
+      "status": "observed-risk",
+      "summary": "Issuing compaction as a probe on a session with pending input delivered that prompt and triggered normal model execution. Recovery code must never use compaction as a probe on pending-input sessions."
+    },
+    {
+      "id": "proactive-veto-hooks",
+      "status": "not-proven-safe",
+      "summary": "experimental.step and tool.execute.before were not proven safe for proactive veto or dispatch denial; not used or claimed."
+    }
+  ],
+  "limitations": [
+    "No live plugin activation or persistent shared-runtime change was performed.",
+    "Proactive threshold rotation and complete proactive dispatch enforcement are not claimed.",
+    "External human/approval/PR/CI/deployment events have no authenticated native OpenCode event source."
+  ]
+}

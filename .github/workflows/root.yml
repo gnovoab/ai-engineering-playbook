@@ -47,6 +47,15 @@ jobs:
         run: ./scripts/validate-framework.sh
       - name: Validate deterministic evaluation fixtures
         run: ./scripts/validate-evaluation-fixtures.sh
+      # Context-lifecycle suite expands as code slices #70-#74 merge; each slice stays <400 lines.
+      - name: Validate context lifecycle tests and syntax
+        run: |
+          set -euo pipefail
+          find scripts/context-lifecycle -type f -name '*.mjs' -print0 | xargs -0 -r -n1 node --check
+          if [ -f scripts/context-lifecycle/plugin/index.js ]; then
+            node --check scripts/context-lifecycle/plugin/index.js
+          fi
+          node --test scripts/context-lifecycle/tests/*.test.mjs
 
   secrets:
     name: secrets
