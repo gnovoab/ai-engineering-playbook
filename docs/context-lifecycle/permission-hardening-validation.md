@@ -10,18 +10,21 @@ before docs slices #75/#76.
 
 ## Current effective facts (read-only inspection)
 
-- **Inspection basis:** read-only inspection on 2026-12-19 against framework base
-  `origin/main` `71abf6a80fc51826238f80c58bdb3eef8638e4b5`. Canonical permission
-  hardening is being implemented in open PR #69 (#203), so the facts below are a
-  point-in-time snapshot of that inspected base, not an unqualified statement about
-  future/merged main or current runtime after #69.
+- **Inspection basis:** read-only inspection on 2026-12-19 against prior framework
+  base `origin/main` `71abf6a80fc51826238f80c58bdb3eef8638e4b5`. PR #69 (#203)
+  merged into `origin/main` at
+  `688b4d4dbe54c779a357973f1c53039957b9be77` on 2026-12-19T16:29:13Z. The facts
+  below are retained as historical evidence of that prior inspected base
+  `71abf6a8`, not a statement about current `origin/main` or live runtime;
+  current-main permission facts are superseded by merged PR #69/#203 (`688b4d4`).
 - Repo `opencode.json` and project `.opencode/agents/*.md` were inspected without
   mutation at that base. `product-manager`, `delivery-manager`, and `product-qa`
   shims had **no permission rules** at inspected base `71abf6a8`; their
   non-coordinating boundaries were instruction-only. Effective policy therefore
   inherited the OpenCode V2 base policy (broad `*` allow plus `.env` ask defaults),
-  i.e., allow-all practical permissions. This snapshot is superseded for merged main
-  by open PR #69/#203 once landed.
+  i.e., allow-all practical permissions. This historical snapshot of prior base
+  `71abf6a8` is superseded for current `origin/main` (`688b4d4d`) by merged PR
+  #69/#203 (`688b4d4dbe54c779a357973f1c53039957b9be77`).
 - The four reviewer roles (`code-reviewer`, `security-reviewer`,
   `principal-developer`, `enterprise-reviewer`) deny `edit:*` and `shell:*` in
   project shims; global `reviewer` also denies `edit:*`/`shell:*`; global

@@ -138,7 +138,7 @@ and `docs/context-lifecycle/README.md`.
   procedural bounds only; no complete proactive dispatch enforcement claimed.
 - **S5-5 Rollback/containment:** rollback plan fixture declares non-destructive
   steps and session IDs; effective plugin disablement, rollback execution, and
-  effective-runtime verification are not tested (R3 #211; separate approval needed).
+  effective-runtime verification are not tested (#211; separate approval needed).
 - **CASINO compaction-template successor recovery scenario:** sanitized incident
   evidence records predecessor template failure, 46 preserved children (4 preview),
   canonical successor, durable checkpoint, exclusive ownership, no rerun. Fixture
