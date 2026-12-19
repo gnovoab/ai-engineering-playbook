@@ -38,7 +38,7 @@ This reconciliation is narrow. It changes only the `ADR-0004` suspension and def
 
 ## Links
 
-- Board issue and PR: [gnovoab/ai-task-board#192](https://github.com/gnovoab/ai-task-board/issues/192), [PR TBD](https://github.com/gnovoab/ai-engineering-playbook/pulls).
+- Board issue and PR: [gnovoab/ai-task-board#192](https://github.com/gnovoab/ai-task-board/issues/192), [PR #65](https://github.com/gnovoab/ai-engineering-playbook/pull/65).
 - Related ADRs or specs: `ADR-0002`, `ADR-0003`, `ADR-0004`, `ADR-0007`; [Task Management Architecture Reassessment](../task-management-architecture-reassessment.md).
 
 ## Supersession
