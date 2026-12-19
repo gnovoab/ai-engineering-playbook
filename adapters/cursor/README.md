@@ -33,7 +33,7 @@ Frontmatter carries only what Cursor needs to route the subagent (`name`, `descr
 | `code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer` | `true` |
 | all other roles | omit (writable) |
 
-`readonly: true` blocks edits and state-changing shell commands. Cursor has no permission that hard-denies every shell command. The enterprise reviewer shim therefore also instructs the subagent not to run shell. That instruction is a prompt constraint. OpenCode enforces this shell boundary for the enterprise reviewer with a permission deny.
+`readonly: true` blocks edits and state-changing shell commands. Cursor has no permission that hard-denies every shell command. The enterprise reviewer shim therefore also instructs the subagent not to run shell. That instruction is a prompt constraint. OpenCode enforces the edit and shell deny boundary for all four read-only reviewers with permission denies.
 
 ### Model Tiers
 
