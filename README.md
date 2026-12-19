@@ -12,8 +12,8 @@ The point is reproducibility. Instead of re-inventing prompts in every session, 
 
 ```text
 AGENTS.md              Entry point: context, roster, policy, baseline standards
-agents/                20 specialist roles, grouped by lifecycle stage
-skills/                Step-by-step procedures (skills/backend/ and skills/frontend/)
+agents/                23 specialist roles, grouped by lifecycle stage
+skills/                Step-by-step procedures by domain (skills/backend/, skills/frontend/, skills/product/)
 workflows/             End-to-end collaboration and review loops
 adapters/              Thin bridges to specific tools (no role content copied)
 scripts/               Thin, tool-agnostic preflight launchers (e.g. coordinate.sh)
@@ -118,11 +118,11 @@ OpenCode discovers `AGENTS.md` and `.opencode/agents/` by walking up from where 
 
 | Stage | Roles |
 | --- | --- |
-| **01 Discovery** | `idea-validator`, `business-analyst` |
+| **01 Discovery** | `idea-validator`, `business-analyst`, `product-manager` |
 | **02 Design** | `architect`, `api-designer`, `product-designer` |
 | **03 Build** | `project-scaffolder`, `backend-developer`, `frontend-developer`, `devops-cicd` |
-| **04 Verify** | `qa-engineer`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer` |
-| **Meta** | `project-coordinator`, `process-analyst`, `ai-cost-optimizer`, `upgrade-advisor`, `playbook-curator`, `task-coordinator` |
+| **04 Verify** | `qa-engineer`, `product-qa`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer` |
+| **Meta** | `project-coordinator`, `delivery-manager`, `process-analyst`, `ai-cost-optimizer`, `upgrade-advisor`, `playbook-curator`, `task-coordinator` |
 
 Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](AGENTS.md) — edit them there, not here.
 
@@ -135,7 +135,7 @@ Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](
 | Release Management | `workflows/release-management.md` | Release readiness, sign-off, versioning, and deployment |
 | Two-Tier PR Review | `workflows/pr-review-loop.md` | Code Reviewer first, author applies, Principal Developer signs off per head SHA |
 | Slice Delivery | `workflows/slice-delivery.md` | Small commits, one slice per branch, one PR per slice, stack gate, then review |
-| Engineering Lifecycle | `workflows/engineering-lifecycle.md` | Task-class applicability router selecting the minimum path and reviewers, plus pilot-scoped pre-development alignment tiers/gate; domain workflows stay authoritative |
+| Engineering Lifecycle | `workflows/engineering-lifecycle.md` | Task-class applicability router, three-vertical operating model, collaborative pre-planning, parallel-first execution, nine evidence milestones, and pilot-scoped pre-development alignment tiers/gate; domain workflows stay authoritative |
 
 ## Skills
 
@@ -147,9 +147,11 @@ Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](
 | OpenAPI 3.1 Documentation | `skills/backend/openapi-documentation.md` |
 | Spring Boot Testing | `skills/backend/spring-boot-testing.md` |
 | Concurrency & Security Hardening | `skills/backend/concurrency-and-security-hardening.md` |
+| JVM Performance & Observability | `skills/backend/jvm-performance-and-observability.md` |
 | Design System & UX Standards | `skills/frontend/design-system-and-ux-standards.md` |
 | OpenAPI, Auth, and State | `skills/frontend/openapi-auth-and-state.md` |
 | Frontend Testing & Gates | `skills/frontend/frontend-testing-and-gates.md` |
+| Product QA Journey Assurance | `skills/product/product-qa-journey-assurance.md` |
 
 ## Using It With Your Tool
 
@@ -223,6 +225,8 @@ ADR-0006 Phase 1 pre-development alignment increment: `AGENTS.md` is 129 lines /
 
 ADR-0007 consolidated platform architecture increment: `AGENTS.md` is 130 lines / 2,283 words / 17,575 bytes (from 129 / 2,202 / 16,778 at `origin/main` `f57004bb`), a +1 line / +81 words / +797 bytes change limited to the Project Context workspace/separation rules and a concise architecture/authority pointer; `.cursor/rules/ai-engineering-core.mdc` is unchanged at 27 / 255 / 1,812. Detailed contracts remain in on-demand [ADR-0007](docs/decisions/0007-consolidated-platform-architecture.md) and [`docs/human/README.md`](docs/human/README.md).
 
+ADR-0008 organisational roles and operating-model increment: `AGENTS.md` is 142 lines / 2,603 words / 20,596 bytes (from 130 / 2,283 / 17,573 at `origin/main` `0bbaccd9`), a +12 line / +320 word / +3,023 byte change limited to three roster rows, two skills-table rows, one concise three-vertical policy bullet, the engineering-lifecycle workflow description, and one outcome-measurement guideline; `.cursor/rules/ai-engineering-core.mdc` is unchanged at 27 / 255 / 1,812. Detailed operating-model, role, skill, coordinator, and measurement procedures remain in on-demand files.
+
 Future material expansion of either always-loaded file requires justification in the PR and must move detailed procedures to on-demand workflows, skills, or docs.
 
 ## Documentation
@@ -230,6 +234,7 @@ Future material expansion of either always-loaded file requires justification in
 - [`AGENTS.md`](AGENTS.md) — the operating model and policy
 - [`docs/human/README.md`](docs/human/README.md) — canonical human handbook (authority, workspace layout, coordinator identity, communication, context/lifecycle, recovery, security)
 - [`docs/decisions/0007-consolidated-platform-architecture.md`](docs/decisions/0007-consolidated-platform-architecture.md) — accepted consolidated platform architecture, canonical workspace structure, coordinator authority, Platform Operator compatibility, security target, communication protocol, and context/lifecycle policy
+- [`docs/decisions/0008-organisational-roles-and-operating-model.md`](docs/decisions/0008-organisational-roles-and-operating-model.md) — accepted organisational roles, three-vertical operating model, native-first context lifecycle safety, and outcome-measurement governance
 - [`docs/decisions/0001-task-management-board-governance.md`](docs/decisions/0001-task-management-board-governance.md) — task-management board, ownership, closure, concurrency and stage-governance decision (superseded by ADR-0003; historical)
 - [`docs/decisions/0002-task-board-web-read-only-architecture.md`](docs/decisions/0002-task-board-web-read-only-architecture.md) — read-only `task-board-web` visibility architecture and security posture (superseded by ADR-0004; historical)
 - [`docs/decisions/0003-task-management-option-d-governance.md`](docs/decisions/0003-task-management-option-d-governance.md) — Option D task-management architecture, routing and scope-based coordination

@@ -8,7 +8,9 @@ A new feature request, user story, or business initiative.
 
 ## Participants
 - **Idea Validator:** Stress-tests the idea, verifies feasibility/constraints, right-sizes the stack, and produces the Concept Brief.
+- **Product Manager:** Owns continuous product direction, capability priorities, customer journeys, and outcome criteria; non-coordinating, with human priority and release authority.
 - **Business Analyst:** Owns requirements, SDD/ODD plan, and acceptance criteria.
+- **Delivery Manager:** Owns integrated delivery planning, dependencies, parallel execution recommendations, handover, and end-to-end outcome verification; non-coordinating, without dispatch or board writes.
 - **Architect:** Owns design, boundaries, NFRs, and ADRs.
 - **API Designer:** Owns the OpenAPI 3.1 contract (when the feature exposes or changes an API).
 - **Product Designer:** Owns `design/ui-spec.md` and `design/tokens.json` (when the feature has a UI).
@@ -16,6 +18,7 @@ A new feature request, user story, or business initiative.
 - **Frontend Developer:** Implements UI changes (when applicable).
 - **Security Reviewer:** Reviews trust boundaries, auth, and data handling.
 - **QA Engineer:** Owns the test strategy and verification.
+- **Product QA:** Independently verifies customer journeys and product acceptance from the customer perspective; controlled non-production execution only; does not replace QA Engineer technical regression or SHA-bound review.
 - **Code Reviewer:** Reviews each change before merge.
 - **DevOps / CI-CD:** Keeps pipelines, environments, and deployment ready.
 
@@ -28,6 +31,7 @@ A new feature request, user story, or business initiative.
 
 ### 1. Requirements (Business Analyst)
 - Work **one capability at a time** (vertical refinement) rather than dumping an entire phase in one giant pass.
+- Product Manager provides capability direction, journey priorities, and outcome criteria; Business Analyst owns detailed requirements and acceptance criteria.
 - Write the requirements document and human-readable solution overview.
 - Produce the SDD or ODD development plan with Given-When-Then acceptance criteria.
 - Flag compliance and PII requirements to the Security Reviewer.
@@ -69,22 +73,26 @@ For tasks designated as pilot-scoped, the Developer submits an Implementation Ag
 - Run the full suite and confirm acceptance criteria are met.
 - Confirm JaCoCo thresholds (backend), `npm run check` coverage thresholds (frontend), per-slice Playwright E2E and axe WCAG 2.2 AA accessibility checks (frontend), and that no tests are skipped or flaky.
 - Verify end-to-end behavior against the acceptance criteria, including negative and resilience scenarios.
+- Product QA independently verifies running integrated customer journeys at the applicable verification level with evidence fresh for the bound artifact and environment; product acceptance does not replace QA Engineer verification or SHA-bound review.
 - **Gate:** Acceptance criteria verified. Sign-off recorded.
 
 ### 7. Delivery (DevOps / CI-CD)
 - Confirm the pipeline runs the full quality gate and produces an immutable artifact.
+- Confirm operational readiness and handover with Delivery Manager and DevOps / CI-CD: runbook, monitoring and alerts, rollback path, and readiness evidence.
 - Deploy through the environment chain with health checks and a tested rollback path.
 - Confirm logs, metrics, and traces appear for the new feature (see the Observability Setup skill).
 - **Gate:** Feature live, monitored, and documented.
 
 ### 8. Acceptance (Business Analyst)
-- Confirm the outcome against the ODD success metrics or SDD acceptance criteria.
+- Confirm the outcome against the ODD success metrics or SDD acceptance criteria, including Product Manager outcome criteria, Product QA acceptance evidence, and Delivery Manager end-to-end verification.
 - Update the requirements and plan with the final state and any follow-up items.
 
 ## Handoff Summary
 | From | To | Artifact |
 | --- | --- | --- |
+| Product Manager | Business Analyst, Product Designer | Product direction, capability priorities, journeys, and outcome criteria |
 | Business Analyst | Architect, API Designer | Requirements document and SDD/ODD plan |
+| Delivery Manager | Project Coordinator, DevOps / CI-CD | Integrated delivery plan, readiness, handover, and outcome verification |
 | Architect | Backend Developer, API Designer | Design, ADRs, module boundaries, NFRs |
 | API Designer | Backend Developer, Frontend Developer | Approved OpenAPI 3.1 contract |
 | Product Designer | Frontend Developer | Approved `design/ui-spec.md` and `design/tokens.json` |
@@ -93,7 +101,9 @@ For tasks designated as pilot-scoped, the Developer submits an Implementation Ag
 | Frontend Developer | Code Reviewer, QA Engineer | Pull request with passing `npm run check` |
 | Code Reviewer | Backend Developer | Review result (Approve or Request Changes) |
 | QA Engineer | DevOps / CI-CD | Verification sign-off |
-| DevOps / CI-CD | Business Analyst | Deployment record and monitoring confirmation |
+| Product QA | Delivery Manager, Product Manager | Independent product acceptance evidence and journey gaps |
+| DevOps / CI-CD | Business Analyst, Delivery Manager | Deployment record, monitoring confirmation, and handover |
+| Delivery Manager | Project Coordinator, Business Analyst | End-to-end outcome verification summary |
 
 ## Exit Criteria
 - Acceptance criteria verified.

@@ -37,6 +37,7 @@ You own exactly two design artifacts per project (under `projects/<project>/`):
 
 ## Collaboration & Handoffs
 - **← Business Analyst:** Consumes user journeys, requirements, and Given-When-Then acceptance criteria.
+- **↔ Product Manager:** Receives product direction, UX direction, and experience criteria; Product Designer owns `design/ui-spec.md` and `design/tokens.json`.
 - **↔ API Designer:** Aligns UI data needs, error states, and contract gaps; never edits `openapi.yaml` directly.
 - **→ Code Owner (Human Sign-Off Gate):** Obtains explicit human approval on `design/ui-spec.md` and `design/tokens.json` before frontend implementation starts.
 - **→ Frontend Developer:** Hands off approved `design/ui-spec.md` and `design/tokens.json` for slice implementation.

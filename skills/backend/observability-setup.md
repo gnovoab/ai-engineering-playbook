@@ -3,7 +3,7 @@
 **Owners:** Backend Developer (instrumentation), DevOps / CI-CD (exporters, dashboards, alerts), Security Reviewer (data hygiene)
 
 ## Purpose
-Make every service observable through structured logs, metrics, and distributed traces that correlate with each other and never expose sensitive data.
+Make every service observable through structured logs, metrics, and distributed traces that correlate with each other and never expose sensitive data. For measurement-first performance analysis, JVM/GC/thread/lock/pool/query/latency/async diagnostics, instrumentation-versus-telemetry stages, and evidence-bound baselines, see [JVM Performance & Observability](jvm-performance-and-observability.md); this skill remains the primary home for instrumentation conventions.
 
 ## When to Use
 - Adding a new service, endpoint, or external integration.

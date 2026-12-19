@@ -40,15 +40,15 @@ Use the api-designer subagent to write the OpenAPI 3.1 contract for that plan.
 Use the backend-developer subagent to implement the first acceptance criterion with unit and integration tests.
 ```
 
-The 20 agents (19 subagents plus 1 parent-only primary `project-coordinator`), by stage:
+The 23 agents (22 subagents plus 1 parent-only primary `project-coordinator`), by stage:
 
 | Stage | Agents |
 | --- | --- |
-| 01 Discovery | `idea-validator`, `business-analyst` |
+| 01 Discovery | `idea-validator`, `business-analyst`, `product-manager` |
 | 02 Design | `architect`, `api-designer`, `product-designer` |
 | 03 Build | `project-scaffolder`, `backend-developer`, `frontend-developer`, `devops-cicd` |
-| 04 Verify | `qa-engineer`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer` |
-| Meta | `project-coordinator` (`mode: primary`), `process-analyst`, `ai-cost-optimizer`, `upgrade-advisor`, `playbook-curator`, `task-coordinator` |
+| 04 Verify | `qa-engineer`, `product-qa`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer` |
+| Meta | `project-coordinator` (`mode: primary`), `delivery-manager`, `process-analyst`, `ai-cost-optimizer`, `upgrade-advisor`, `playbook-curator`, `task-coordinator` |
 
 Subagents run in their own child session with fresh context, so give each one the files and constraints it needs. Specialist shims (`mode: subagent`) cannot be selected as your primary agent, whereas `project-coordinator` uses `mode: primary` as the top-level coordinator; `agent.list` (`<leader>a`) shows what is configured.
 
@@ -95,7 +95,7 @@ The full matrix is documented in [`adapters/opencode/README.md`](../adapters/ope
 ## Verify the Setup
 
 ```bash
-opencode debug agents | grep -c 'You are the \*\*'   # 20 on a clean setup; global agents add to the total
+opencode debug agents | grep -c 'You are the \*\*'   # 23 on a clean setup; global agents add to the total
 opencode debug agents | grep -q '"id": "code-reviewer"'
 ```
 

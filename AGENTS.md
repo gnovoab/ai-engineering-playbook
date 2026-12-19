@@ -6,6 +6,7 @@ Agent configuration for **gnovoa-ai-space**, a multi-project workspace with back
 - **Workspace:** `gnovoa-ai-space` — the framework lives at the repository root. Workspace work lives under `projects/<project>/` (software-engineering repositories) and `stations/<station>/` (non-engineering/personal station repositories). Each project or station is an independent repository; the parent framework tracks only canonical directory markers (`projects/.keep`, `stations/.keep`), never workspace contents. Canonical names exist only after owner onboarding; do not create unused workspaces or relocate/recreate existing repositories.
 - **Separation rule:** never create application code, build files, project docs, or artifacts at the root. The root holds the framework (`AGENTS.md`, `agents/`, `skills/`, `workflows/`, `adapters/`, `scripts/`, `docs/`, `.opencode/agents/`, `.cursor/agents/`, `.cursor/rules/`, `README.md`, `.github/`, `.gitignore`, `.cursorignore`, `.cursorindexingignore`) plus tracked workspace directory markers only; `projects/<project>/` and `stations/<station>/` are independent workspace repositories, not framework content.
 - **Platform architecture and authority:** [ADR-0007](docs/decisions/0007-consolidated-platform-architecture.md) is the canonical architecture contract and [`docs/human/README.md`](docs/human/README.md) is the human handbook entry point. Project and station coordinators hold exclusive coordinator authority with no generic `build`/`general`/orchestrator fallback; the Platform Operator (visible `TOOLING`, current native ID `platform-operator`) is a distinct global runtime role, not a project/station coordinator.
+- **Three-vertical operating model:** Engineering, Product Management and Assurance, and Infrastructure and Service Reliability are continuous parallel verticals, not sequential phases. Product acceptance does not block unrelated engineering; operations participates before deployment. Organisational roles Product Manager, Delivery Manager, and Product QA are non-coordinating specialists (no subagent dispatch, no board writes, no code edits, no publication authority); `project-coordinator` retains exclusive dispatch, `task-coordinator` remains sole board operator, and independent SHA-bound review, CI/security gates, and human authority are unchanged. Canonical rules: [workflows/engineering-lifecycle.md](workflows/engineering-lifecycle.md) and [ADR-0008](docs/decisions/0008-organisational-roles-and-operating-model.md).
 - **Backend Defaults:** Java 21 (`--release 21`), Spring Boot 4.2.0, Gradle 9.9.3 via wrapper (`./gradlew`), base package `com.gnovoab.<project>`.
 - **Architecture:** Layered, organized by feature package (`controller` → `service` → domain records). Each feature stays in its own package so modules can be split later if needed.
 - **Profiles:** `dev` enables Swagger UI, `/v3/api-docs`, and Prometheus. `bootRun` activates `dev` by default. Deployed environments run without it.
@@ -18,6 +19,7 @@ Organized by lifecycle stage (**when you use them**). Delegate or adopt the appr
 | --- | --- | --- | --- |
 | **01 Discovery** | Idea Validator | `agents/01-discovery/idea-validator.md` | Idea validation, feasibility & constraint checks, concept briefs for handoff |
 | **01 Discovery** | Business Analyst | `agents/01-discovery/business-analyst.md` | Requirements, human-readable solution docs, SDD/ODD development plans |
+| **01 Discovery** | Product Manager | `agents/01-discovery/product-manager.md` | Continuous event-triggered product strategy, discovery, customer value, capability completeness, roadmap, journeys, priorities, feedback, and readiness recommendations; non-coordinating; human retains priority and release authority |
 | **02 Design** | Architect | `agents/02-design/architect.md` | System design, architecture decisions, ADRs, scalability |
 | **02 Design** | API Designer | `agents/02-design/api-designer.md` | Contract-first OpenAPI 3.1 design, endpoints, payloads, DX & backward compatibility |
 | **02 Design** | Product Designer | `agents/02-design/product-designer.md` | UI specs (`design/ui-spec.md`), design tokens (`design/tokens.json`), states & WCAG 2.2 AA a11y before frontend build |
@@ -26,11 +28,13 @@ Organized by lifecycle stage (**when you use them**). Delegate or adopt the appr
 | **03 Build** | Frontend Developer | `agents/03-build/frontend-developer.md` | Frontend implementation, UI components, accessibility, client-side testing |
 | **03 Build** | DevOps / CI-CD | `agents/03-build/devops-cicd.md` | Pipelines, containers, infrastructure, deployment |
 | **04 Verify** | QA Engineer | `agents/04-verify/qa-engineer.md` | Test strategy, unit/integration/contract tests, quality gates |
+| **04 Verify** | Product QA | `agents/04-verify/product-qa.md` | Independent customer-perspective verification of running integrated products, journeys, async/scheduled jobs, final business state, and failure/recovery; product acceptance evidence under controlled non-production execution only; not a SHA-bound review or technical QA replacement |
 | **04 Verify** | Security Reviewer | `agents/04-verify/security-reviewer.md` | Threat modeling, vulnerability review, OWASP & dependency checks |
 | **04 Verify** | Code Reviewer | `agents/04-verify/code-reviewer.md` | PR reviews, maintainability, style, best practices |
 | **04 Verify** | Principal Developer | `agents/04-verify/principal-developer.md` | Deep frontier-model audit for race conditions, multithreading, DB deadlocks, code smells & rare critical implementations |
 | **04 Verify** | Enterprise Agentic & Architecture Review Board | `agents/04-verify/enterprise-reviewer.md` | Principal-level 10-pillar enterprise review of code, specs, ADRs, DB, Gradle, CI/CD, UI & AI workflows |
 | **Meta** | Project Coordinator | `agents/meta/project-coordinator.md` | Parent-only single human entry point; owns workflow stage progression, dispatches specialists, delegates board operations to `task-coordinator`, and posts read-only reviewer verdicts |
+| **Meta** | Delivery Manager | `agents/meta/delivery-manager.md` | Active integrated delivery planning and control: decomposition, competencies/resources, collaborative pre-planning, critical path, parallel execution, dependencies, milestones, replanning, risks/blockers, handover, and outcome verification; non-coordinating |
 | **Meta** | Process Analyst | `agents/meta/process-analyst.md` | Critical evaluation of AI engineering processes, retrospectives, and cross-project comparisons |
 | **Meta** | AI Cost Optimizer | `agents/meta/ai-cost-optimizer.md` | Finds AI spend savings (model tier per agent, context budget, reviewer layering, workspace layout) and presents each with its quality trade-off and guardrail; never removes protected gates or required reviewers without owner approval |
 | **Meta** | Upgrade & Modernization Advisor | `agents/meta/upgrade-advisor.md` | Deprecation tracking, dependency/runtime currency, and incremental upgrade plans |
@@ -41,6 +45,7 @@ Organized by lifecycle stage (**when you use them**). Delegate or adopt the appr
 - **`code-reviewer`** — Every PR (standard model: correctness, readability, OpenAPI, test assertions).
 - **`principal-developer`** — PRs touching a high-risk path listed in `workflows/pr-review-loop.md` (frontier model: race conditions, multithreading, DB deadlocks, deep code smells, rare critical primitives).
 - **`enterprise-reviewer`** — Phase/milestone gates (frontier model: 10-pillar audit of specs, ADRs, Gradle, CI/CD, observability, UI & AI workflows).
+- **`product-qa`** — Independent product acceptance evidence from the customer perspective; not a SHA-bound PR review, not a replacement for QA Engineer technical regression or Security/Code/Principal review, and never a merge gate.
 
 ## Skills (`skills/`)
 Task-specific, step-by-step procedures live under `skills/`. When a task matches a skill, follow its instructions in full.
@@ -55,6 +60,7 @@ Task-specific, step-by-step procedures live under `skills/`. When a task matches
 | Spring Boot Testing | `skills/backend/spring-boot-testing.md` | Unit, slice, integration, and deterministic concurrency testing standards |
 | Concurrency & Security Hardening | `skills/backend/concurrency-and-security-hardening.md` | Row locking, lock ordering, TOCTOU closure, JPA cache hygiene, timing parity, proxy IPs, and fail-fast keys |
 | Project Scaffolding Lessons | `skills/backend/project-scaffolding-lessons.md` | Gradle 9, Docker/Testcontainers, IDE profiles, and repository hygiene lessons for walking skeletons |
+| JVM Performance & Observability | `skills/backend/jvm-performance-and-observability.md` | Measurement-first JVM/GC/container/thread/lock/pool/query/latency/async diagnostics, instrumentation stages, evidence-bound baselines, and safe synthetic monitoring |
 
 ### Frontend Skills (`skills/frontend/`)
 | Skill | File | Purpose |
@@ -62,6 +68,11 @@ Task-specific, step-by-step procedures live under `skills/`. When a task matches
 | Design System & UX Standards | `skills/frontend/design-system-and-ux-standards.md` | Design tokens, shared primitives, required states, WCAG 2.2 AA accessibility, and budgets |
 | OpenAPI, Auth, and State | `skills/frontend/openapi-auth-and-state.md` | Generated OpenAPI 3.1 types, server vs. local state, in-memory auth, idempotency, and canvas bridge |
 | Frontend Testing & Gates | `skills/frontend/frontend-testing-and-gates.md` | Unified `npm run check` gate, Vitest/RTL, QA-owned Playwright/axe, and auth negative tests |
+
+### Product & Quality Skills (`skills/product/`)
+| Skill | File | Purpose |
+| --- | --- | --- |
+| Product QA Journey Assurance | `skills/product/product-qa-journey-assurance.md` | Customer journey catalogue, verification levels, evidence binding and freshness, controlled non-production execution, engineering automation reuse, and final business-state correctness |
 
 ## Workflows (`workflows/`)
 End-to-end collaboration between specialist agents is defined under `workflows/`:
@@ -73,7 +84,7 @@ End-to-end collaboration between specialist agents is defined under `workflows/`
 | Release Management | `workflows/release-management.md` | Release readiness, sign-off, versioning, and deployment |
 | Two-Tier PR Review | `workflows/pr-review-loop.md` | Code Reviewer first, author applies, principal final sign-off per head SHA, human merges |
 | Slice Delivery | `workflows/slice-delivery.md` | Small commits, one slice per branch, one PR per slice, stack gate, then review |
-| Engineering Lifecycle | `workflows/engineering-lifecycle.md` | Task-class applicability router; pilot-scoped pre-development alignment tiers/gate; lightweight paths; domain workflows remain authoritative |
+| Engineering Lifecycle | `workflows/engineering-lifecycle.md` | Task-class applicability router; three-vertical operating model; collaborative pre-planning; parallel-first execution; competency coverage; nine evidence milestones; pilot-scoped pre-development alignment tiers/gate; lightweight paths; domain workflows remain authoritative |
 
 ## Design Principle: Tool-Agnostic Core
 All definitions in `AGENTS.md`, `agents/`, `skills/`, and `workflows/` are **tool- and vendor-agnostic** plain Markdown. They must not rely on proprietary syntax, frontmatter, or features specific to Cursor, Claude, OpenAI, or any other AI coding tool.
@@ -120,6 +131,7 @@ Thin bridges that point individual AI tools at the core definitions. See `adapte
 - Keep changes focused, minimal, and well-tested.
 - Follow project conventions and existing patterns before introducing new abstractions.
 - Never commit secrets, credentials, or environment-specific tokens.
+- Measure outcomes with Verified, Proxy, or Unavailable evidence labels; no speculative telemetry, artificial workloads, agent-activity or ticket-count optimisation; see [docs/metrics.md](docs/metrics.md).
 
 ## Baseline Backend Standards
 - **Data Models:** Use Java `record`s for DTOs, API payloads, and immutable value objects.
