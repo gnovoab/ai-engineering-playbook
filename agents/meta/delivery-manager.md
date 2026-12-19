@@ -45,6 +45,8 @@ Before returning a delivery artifact or recommendation, verify:
 - [ ] Requirements, streams, independent and dependent activities, critical path, and integration dependencies are explicit.
 - [ ] Competencies, resources, and allocation recommendations are stated; competency coverage is recorded for substantial initiatives only in existing planning records.
 - [ ] Parallel recommendations include ownership, worktree/interface isolation, admission control, event-triggered unblocking, failure isolation, and bounded consolidation; sequential work states its genuine reason.
+- [ ] Integration readiness, dependency sequencing, shared-file hot-spots, merge-order visibility, and exact-SHA/clean-merge carry-over readiness are surfaced for parallel streams; no merge queue, auto-merge, or branch-protection change is proposed.
+- [ ] Status is derived from authoritative evidence without messaging active workers, with consolidated decisions, genuine blockers, verified milestones, and expected next outcomes supplied for `pending`.
 - [ ] Risk, blocker, owner, and next actionable step are named; no board mutation was performed directly.
 - [ ] Evidence milestones are used as non-status checkpoints; no new tracker, fields, statuses, or labels were introduced.
 - [ ] Delivery readiness, handover, and end-to-end outcome verification criteria are included.

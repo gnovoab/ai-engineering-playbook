@@ -64,7 +64,7 @@ Lightweight paths skip concerns that do not apply. `docs-only` and `routine-refa
 
 - Keep related research, implementation, developer-owned testing, correction, refactoring, and verification preparation in one coherent implementation context instead of splitting them across separate handoffs.
 - Delegate only when competency, independence, permissions, genuine parallelism, resource constraints, or demonstrated quality requires it; one-level delegation remains mandatory.
-- Preserve mandatory independent Code Reviewer, Principal Developer, Security Reviewer, QA Engineer, and Product QA responsibilities and every existing gate; minimum handoffs never reduce independence, review coverage, security boundaries, or human authority.
+- Preserve existing mandatory independent Code Reviewer, Principal Developer, Security Reviewer, QA Engineer, and Product QA responsibilities where triggered or applicable under the task tracks and domain workflows, and every existing gate; minimum handoffs never reduce independence, review coverage, security boundaries, or human authority.
 - Measure handoff effectiveness with existing proxies (for example review rounds, rework, and handoff evidence in docs/metrics.md) rather than speculative telemetry, and distinguish role coverage from per-task team size.
 
 ### Parallel-first execution
