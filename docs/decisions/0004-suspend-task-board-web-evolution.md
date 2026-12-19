@@ -1,7 +1,7 @@
 # ADR-0004: Suspend task-board-web visibility evolution
 
 - **ID / Title:** `ADR-0004` — Suspend task-board-web visibility evolution
-- **Status:** `accepted`
+- **Status:** `superseded`
 - **Date:** 2026-12-17
 - **Owner:** Human code owner
 
@@ -39,4 +39,4 @@
 ## Supersession
 
 - Supersedes: `ADR-0002`.
-- Superseded by: none.
+- Superseded by: ADR-0009 (narrow partial supersession: suspension of `task-board-web` evolution and deferred aggregation only; historical decision body preserved and remaining decisions remain in force).
