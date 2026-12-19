@@ -14,28 +14,35 @@ validation support for issue #196 (and #203 support).
   preparation, and E4 native-event prototype/validation.
 - **Not activated:** live plugin enablement, persistent shared-runtime/global
   configuration, service reload/restart, and operational rollout remain separately
-  gated owner approvals. No daemon, polling service, generic orchestrator, provider
-  migration, credential expansion, or broker was introduced.
-- **Implementation slices:** isolated controller/plugin/tests, launcher/spike, and
-  evidence/docs are delivered as coherent PR slices linked to #196, each based on
-  `origin/main` and each within the documented size budget. Durable docs/evidence
-  reference paths delivered by the code slices; merge code slices before relying on
-  links from this document.
+  gated explicit owner approvals coordinated through the Platform Operator
+  (`TOOLING`) for persistent runtime/config/permission changes. No daemon, polling
+  service, generic orchestrator, provider migration, credential expansion, or broker
+  was introduced.
+- **Implementation slices and merge order:** isolated controller/plugin/tests,
+  launcher/spike, and evidence/docs are delivered as coherent PR slices linked to
+  #196, each based on `origin/main` and each within the documented size budget.
+  Code slices #70–#74 must merge before docs slices #75/#76; the docs PRs do not
+  deliver the `scripts/context-lifecycle/` paths they reference, so unmerged main
+  must not be read as containing those files until #70–#74 land.
 - **No board mutation** occurred from this work; board state remains with
   `task-coordinator`.
 
 ## Artifact index
 
-| Artifact | Purpose |
-| --- | --- |
-| `scripts/context-lifecycle/launcher/resolve-session.mjs` | Read-only exact-session-ID resolver/attachment identity verification (no title-only lookup, no auto-attach mutation). |
-| `scripts/context-lifecycle/tests/launcher.test.mjs` | Deterministic P0-4 resolver tests. |
-| `scripts/context-lifecycle/spike/spike-plugin.js` | Sanitized reproducible S1 isolated spike plugin preserved from the temporary spike. |
-| `scripts/context-lifecycle/spike/README.md` | Isolated spike method, evidence boundaries, and sanitisation notes. |
-| `docs/context-lifecycle/s1-s5-acceptance-scenarios.md` | Durable S1–S5/P0/E4 acceptance scenarios including CASINO and FRAMEWORK incidents. |
-| `docs/context-lifecycle/e4-native-event-validation.md` | Smallest native event-driven mechanism, verified external-event gap, and coordinator procedure. |
-| `docs/context-lifecycle/permission-hardening-validation.md` | Read-only/isolated #203 validation plan, current effective facts, bypass analysis, rollback/verification. |
-| `docs/context-lifecycle/evidence/` | Sanitized durable evidence records (no credentials, prompts, or raw provider errors). |
+| Artifact | Delivering slice | Purpose |
+| --- | --- | --- |
+| `scripts/context-lifecycle/controller/compaction.mjs`, `plugin/`, `tests/compaction.test.mjs` | #70 | Bounded compaction result, failed-compaction containment, isolated plugin prototype, deterministic tests. |
+| `scripts/context-lifecycle/controller/checkpoint.mjs`, `tests/checkpoint.test.mjs` | #71 | Idempotent checkpoint delivery, lost-response recovery, cross-session conflict stop. |
+| `scripts/context-lifecycle/controller/reconciliation.mjs`, `tests/reconciliation.test.mjs` | #72 | Ownership fencing, transition reconciliation, CASINO 46-child/background continuity. |
+| `scripts/context-lifecycle/controller/events.mjs`, `controller/rollback.mjs`, `tests/events-rollback.test.mjs` | #73 | Native event gate, external-event gap, control classification, rollback plan. |
+| `scripts/context-lifecycle/launcher/resolve-session.mjs` | #74 | Read-only exact-session-ID resolver/attachment identity verification (no title-only lookup, no auto-attach mutation). |
+| `scripts/context-lifecycle/tests/launcher.test.mjs` | #74 | Deterministic P0-4 resolver tests. |
+| `scripts/context-lifecycle/spike/spike-plugin.js` | #74 | Sanitized reproducible S1 isolated spike plugin preserved from the temporary spike. |
+| `scripts/context-lifecycle/spike/README.md` | #74 | Isolated spike method, evidence boundaries, and sanitisation notes. |
+| `docs/context-lifecycle/s1-s5-acceptance-scenarios.md` | #76 | Durable S1–S5/P0/E4 acceptance scenarios including CASINO and FRAMEWORK incidents. |
+| `docs/context-lifecycle/e4-native-event-validation.md` | #76 | Smallest native event-driven mechanism, verified external-event gap, and coordinator procedure. |
+| `docs/context-lifecycle/permission-hardening-validation.md` | #76 | Read-only/isolated #203 validation plan, inspected-base facts, bypass analysis, rollback/verification. |
+| `docs/context-lifecycle/evidence/` | #75 | Sanitized durable evidence records (no credentials, prompts, or raw provider errors). |
 
 ## Verified vs procedural controls
 
@@ -90,23 +97,30 @@ histories without deletion/rewrite, and resume manual native recovery using
 exact-ID session attachment. No force-push, branch deletion, board mutation,
 permission change, or session deletion is part of rollback.
 
-Activation requires explicit owner approval for all of:
+Activation requires explicit owner approval for all of the following, with
+persistent runtime/configuration/permission changes coordinated through the
+Platform Operator (`TOOLING`) per ADR-0007 runtime-change authority, ADR-0008, and
+the coordinator role boundaries:
 
 1. Exact isolated plugin path/options and target workspace/profile; plugin not under
    `.opencode/plugins/` until activation is approved.
 2. Persistent shared-runtime/global config change scope, backup, and rollback
-   procedure.
+   procedure, coordinated through `TOOLING` with explicit owner approval.
 3. Service reload/restart authorization and no active-session/CASINO disruption
-   plan.
+   plan, coordinated through `TOOLING` with explicit owner approval.
 4. Effective-runtime verification and denied-operation/containment validation plan.
 5. Operational rollout/rollback authority and monitoring/evidence location.
 
 ## Verification evidence
 
-- Deterministic tests (code slices): `node --test scripts/context-lifecycle/tests/*.test.mjs`
-  cover bounded compaction, containment, idempotency, lost response, conflict,
-  ownership, reconciliation with 46 CASINO children, background continuity,
-  controls record, rollback, E4 native/external events, and exact-ID resolution.
-- Each slice records its exact test/validator/Markdown-lint results in its own PR
-  Decision/Evidence Card; spike evidence is recorded in
+- Deterministic tests (delivered by code slices #70–#74, which must merge before
+  these docs slices #75/#76): after those slices land, run
+  `node --test scripts/context-lifecycle/tests/*.test.mjs`. They cover bounded
+  compaction, containment, idempotency, lost response, conflict, ownership,
+  reconciliation with 46 CASINO children, background continuity, controls record,
+  rollback, E4 native/external events, and exact-ID resolution. Until then this
+  docs-only slice records intended evidence and does not claim the paths exist on
+  unmerged main.
+- Each code slice records its exact test/validator/Markdown-lint results in its own
+  PR Decision/Evidence Card; spike evidence is recorded in
   `docs/context-lifecycle/evidence/`.

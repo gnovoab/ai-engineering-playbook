@@ -38,6 +38,66 @@
       ]
     },
     {
+      "id": "framework-output-token-limit-compaction-failure",
+      "scope": "FRAMEWORK project coordinator",
+      "trigger": {
+        "kind": "failed-compaction",
+        "mode": "auto",
+        "count": 2,
+        "error": "Compaction summary reached the output token limit",
+        "outcome": "failed",
+        "events": [
+          {
+            "order": 1,
+            "recordedAt": "2026-12-19 10:19:56",
+            "status": "failed",
+            "error": "Compaction summary reached the output token limit"
+          },
+          {
+            "order": 2,
+            "recordedAt": "2026-12-19 10:42:42",
+            "status": "failed",
+            "error": "Compaction summary reached the output token limit"
+          }
+        ],
+        "lastIdle": "2026-12-19 10:48:03",
+        "inboxEmpty": true,
+        "jobsEmpty": true,
+        "pendingPermissions": 0,
+        "activeChildren": 0,
+        "contextUsage": {
+          "measuredTokens": 837862,
+          "windowTokens": 1000000,
+          "compactionTriggerTokens": 850000,
+          "compactionCount": 0,
+          "compacted": false
+        },
+        "noFailedSummaryRetained": true,
+        "noPersistedAssistantResponseAfter": "2026-12-19 10:19:30",
+        "historicalPackagesOutputFoundInRetainedPostFailureHistory": false
+      },
+      "containment": {
+        "failedCompactionRetried": false,
+        "predecessorArchivedAndFenced": true,
+        "historyPreservedReadOnly": true
+      },
+      "recovery": {
+        "successorTitlePreserved": true,
+        "successorAgentPreserved": true,
+        "successorWorkspacePreserved": true,
+        "exclusiveSuccessorOwnership": true,
+        "durableCheckpointUsed": true,
+        "preservedSpecialistResultCount": 39,
+        "specialistResultsRerun": false,
+        "serviceRestarted": false
+      },
+      "acceptanceLessons": [
+        "Output-token-limit compaction failure is a containment trigger like any other failed compaction.",
+        "Do not retry failed compaction; preserve all 39 specialist results read-only and never rerun completed specialists.",
+        "Reconstruct from durable evidence because no summary was applied and no failed summary was retained; recover via canonical successor without service restart."
+      ]
+    },
+    {
       "id": "framework-client-detachment",
       "scope": "FRAMEWORK project coordinator",
       "trigger": {
