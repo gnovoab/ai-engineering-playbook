@@ -953,6 +953,9 @@ run_self_test() {
   write_tracked_file "$tracked" "stations/.keep" "stations/other/file.txt"
   run_manifest_case "manifest-stations-unauthorized-tracked" "fail" "$fixture_dir/manifest-stations-exact.fixture" "$tracked" "tracked path under stations/ is not allowed"
 
+  write_tracked_file "$tracked" "stations/other/file.md"
+  run_manifest_case "manifest-stations-unauthorized-exact" "fail" "$fixture_dir/manifest-stations-exact-unauthorized.fixture" "$tracked" "unauthorized exact entry under stations/"
+
   # --- Canonical agent fixtures ---------------------------------------------
   run_agent_case "canonical-agent-valid" "pass" "$fixture_dir/canonical-agent-valid.fixture"
   run_agent_case "canonical-agent-frontmatter" "fail" "$fixture_dir/canonical-agent-frontmatter.fixture" "YAML frontmatter"
