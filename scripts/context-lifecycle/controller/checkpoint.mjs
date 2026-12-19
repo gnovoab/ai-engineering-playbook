@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 
 const MAX_DELIVERY_ATTEMPTS = 2;
+const SESSION_ID_PATTERN = /^ses_[A-Za-z0-9]+$/;
 
 export function checkpointMessageID(checkpointID) {
   if (typeof checkpointID !== "string" || checkpointID.length === 0) {
@@ -54,11 +55,19 @@ export class IdempotentCheckpointDelivery {
   }
 
   async deliver({ checkpoint, sessionID }) {
-    if (typeof sessionID !== "string" || !sessionID.startsWith("ses_")) throw new Error("exact sessionID is required");
+    if (typeof sessionID !== "string" || !SESSION_ID_PATTERN.test(sessionID)) {
+      throw new Error("exact native session ID (ses_...) is required");
+    }
+    const text = renderCheckpoint(checkpoint);
     const messageID = checkpointMessageID(checkpoint.checkpointID);
     const prior = this.records.get(checkpoint.checkpointID);
-    if (prior?.status === "delivered") return { ...prior, duplicateSuppressed: true };
     if (prior && prior.sessionID !== sessionID) throw new Error("checkpoint ownership conflict: prior session differs");
+    if (prior?.status === "conflict") {
+      const error = new Error(prior.error ?? "checkpoint delivery conflict");
+      error.code = "CONFLICT";
+      throw error;
+    }
+    if (prior?.status === "delivered") return { ...prior, duplicateSuppressed: true };
     let attempts = 0;
     let lastError;
     while (attempts < this.maxAttempts) {
@@ -67,7 +76,7 @@ export class IdempotentCheckpointDelivery {
         const item = await this.transport.sendPrompt({
           sessionID,
           id: messageID,
-          text: renderCheckpoint(checkpoint),
+          text,
         });
         const record = { checkpointID: checkpoint.checkpointID, messageID, sessionID, status: "delivered", item, attempts };
         this.records.set(checkpoint.checkpointID, record);

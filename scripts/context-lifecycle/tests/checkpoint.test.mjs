@@ -8,6 +8,7 @@ import {
 
 const PRED = "ses_d76d673f8ffek2YlhlzsncOdQk";
 const SUCC = "ses_d715c9c37ffej4GTFwY3TWv3Jh";
+const OTHER = "ses_other00000000000000000000000";
 const CHECKPOINT = {
   checkpointID: "casino-preview-20261219",
   task: "#187",
@@ -42,6 +43,11 @@ test("P0-2/S5-3 checkpoint delivery is idempotent by checkpoint identity", async
   assert.equal(sent.length, 1);
   assert.equal(sent[0].id, checkpointMessageID(CHECKPOINT.checkpointID));
   assert.match(renderCheckpoint(CHECKPOINT), /interruptionReason: compaction-template-failure/);
+  await assert.rejects(
+    () => delivery.deliver({ checkpoint: CHECKPOINT, sessionID: OTHER }),
+    /checkpoint ownership conflict/,
+  );
+  assert.equal(sent.length, 1);
 });
 
 test("P0-2 lost-response recovery retries the same message ID once without duplication", async () => {
@@ -76,6 +82,34 @@ test("P0-2 cross-session message-ID reuse is a conflict stop with no retry", asy
   await assert.rejects(() => delivery.deliver({ checkpoint: CHECKPOINT, sessionID: SUCC }), /conflicts/);
   assert.equal(attempts, 1);
   assert.equal(delivery.records.get(CHECKPOINT.checkpointID).status, "conflict");
+  await assert.rejects(() => delivery.deliver({ checkpoint: CHECKPOINT, sessionID: SUCC }), /conflicts/);
+  assert.equal(attempts, 1);
+  assert.equal(delivery.records.get(CHECKPOINT.checkpointID).attempts, 1);
+});
+
+test("S5-3 exact session IDs and deterministic validation fail before transport retry", async () => {
+  let attempts = 0;
+  const delivery = new IdempotentCheckpointDelivery({
+    transport: {
+      async sendPrompt() {
+        attempts += 1;
+        return {};
+      },
+    },
+  });
+  await assert.rejects(
+    () => delivery.deliver({ checkpoint: CHECKPOINT, sessionID: "CASINO" }),
+    /exact native session ID/,
+  );
+  await assert.rejects(
+    () => delivery.deliver({ checkpoint: CHECKPOINT, sessionID: "ses_bad-id" }),
+    /exact native session ID/,
+  );
+  await assert.rejects(
+    () => delivery.deliver({ checkpoint: { ...CHECKPOINT, nextAction: "" }, sessionID: SUCC }),
+    /nextAction is required/,
+  );
+  assert.equal(attempts, 0);
 });
 
 test("S5-3 checkpoint rendering is bounded, deterministic and requires core fields", () => {
