@@ -6,7 +6,7 @@ const PRED = "ses_d76d673f8ffek2YlhlzsncOdQk";
 const SUCC = "ses_d715c9c37ffej4GTFwY3TWv3Jh";
 const CHECKPOINT_ID = "casino-preview-20261219";
 
-test("S5-2 exclusive successor ownership and fencing reject stale or duplicate owners", () => {
+test("S5-2 fixture: ownership ledger rejects stale/duplicate owners in-process; cross-process fencing unverified", () => {
   const ledger = new ExclusiveOwnershipLedger();
   ledger.claim("casino", PRED, "condition-1");
   ledger.fence("casino", PRED, "condition-1");
@@ -16,7 +16,7 @@ test("S5-2 exclusive successor ownership and fencing reject stale or duplicate o
   assert.throws(() => ledger.claim("casino", "ses_other", "condition-2"), /ownership conflict/);
 });
 
-test("P0-5 interrupted transition reconciliation completes each step once and preserves 46 CASINO children", () => {
+test("P0-5 fixture: reconciliation plan returns verify/deliver/archive actions and preserves synthetic 46-child IDs; no live recovery verified", () => {
   const children = Array.from({ length: 46 }, (_, index) => ({ id: `ses_child_${index + 1}` }));
   const record = {
     conditionID: "casino-rotation-1",
@@ -60,7 +60,7 @@ test("P0-5 interrupted transition reconciliation completes each step once and pr
   assert.deepEqual(after.actions.map((action) => action.type), ["verify-successor", "verify-checkpoint", "verify-archived"]);
 });
 
-test("P0-5 ambiguous successor candidates or active predecessor stop without mutation", () => {
+test("P0-5 fixture: ambiguous successor candidates or active predecessor stop without planned mutation", () => {
   const record = {
     conditionID: "condition-2",
     checkpointID: "cp-2",
@@ -90,7 +90,7 @@ test("P0-5 ambiguous successor candidates or active predecessor stop without mut
   assert.equal(ambiguous.actions.length, 0);
 });
 
-test("P0-3 background worker continuity preserves children and one synthetic result without redelivery", () => {
+test("P0-3 fixture: reconciliation plan suppresses checkpoint redelivery when metadata marked delivered; no live background continuity verified", () => {
   const record = {
     conditionID: "framework-recovery-1",
     checkpointID: "framework-cp",
