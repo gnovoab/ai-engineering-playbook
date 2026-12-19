@@ -27,14 +27,16 @@ It is the single source of truth for the mission, scope, standards, and output f
 You are read-only. Report findings and proposed fixes; never edit files.
 ```
 
-Frontmatter carries only what OpenCode needs to route the subagent (`description`, `mode`, and reviewer permissions). The mission, checklists, and output formats stay in the core file, which the shim reads at run time.
+Frontmatter carries only what OpenCode needs to route the subagent (`description`, `mode`, and `permissions`). The mission, checklists, and output formats stay in the core file, which the shim reads at run time.
 
-| Agent | `edit` | `shell` |
-| --- | --- | --- |
-| `code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer` | deny | deny |
-| all other roles | unset (default base policy: allow) | unset (default base policy: allow) |
+| Agent | `edit` | `shell` | `subagent` |
+| --- | --- | --- | --- |
+| `code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer` | deny | deny | unset (base policy: allow) |
+| `product-manager`, `delivery-manager` | deny | deny | deny |
+| `product-qa` | deny | scoped approval profile (default deny; narrow verification allows; explicit high-risk denies) | deny |
+| all other roles | unset (default base policy: allow) | unset (default base policy: allow) | unset (default base policy: allow) |
 
-OpenCode V2 subagents use their own permissions/base policy and do not inherit parent permissions; unset `edit` and `shell` entries therefore follow the default base policy (allow).
+OpenCode V2 subagents use their own permissions/base policy and do not inherit parent permissions; unset entries therefore follow the default base policy (allow). `product-manager` and `delivery-manager` retain read-only file and web discovery (`read`, `glob`, `grep`, `webfetch`, `websearch` follow base allow) for product/delivery planning; `edit`, `shell`, and `subagent` are denied. `product-qa` keeps shell for controlled non-production browser/API/journey verification: its ordered rules deny unjustified commands by default, allow a narrow verification allowlist (`curl`, Playwright, existing test/e2e scripts, git inspection, non-production log reads), and explicitly deny board/GitHub, publication, deployment, and admin commands. OpenCode shell patterns are static defense-in-depth, not a secure sandbox: alternative tools/commands, URLs, and credentials can bypass text matching, so true non-production isolation requires environment, least-privilege credential, and access-control boundaries. Repository edits do not change shared-runtime configuration; effective-config/runtime verification and rollback remain a separate post-merge gate.
 
 Agent IDs are the file basenames, written kebab-case to mirror `agents/<stage>/<role>.md`.
 
@@ -64,7 +66,7 @@ The 22 specialist shims use `mode: subagent`, so the primary agent launches them
 
 1. Add or edit the role in `agents/<stage>/<role>.md` (core, tool-agnostic).
 2. Add or edit the matching shim in `.opencode/agents/<role>.md` — frontmatter plus a one-line pointer. Never restate the role's mission in the shim.
-3. If the role is a reviewer, deny `edit` and `shell`.
+3. If the role is a reviewer, deny `edit` and `shell`; for hardened planning and Product QA roles follow the permission matrix above.
 
 ## Optional Notification-State Adapter
 
