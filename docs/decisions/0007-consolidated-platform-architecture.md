@@ -1,0 +1,176 @@
+# ADR-0007: Consolidated platform architecture
+
+- **ID / Title:** `ADR-0007` — Consolidated platform architecture
+- **Status:** `accepted`
+- **Date:** 2026-12-19
+- **Owner:** Human code owner
+
+## Context
+
+The human code owner accepted the native-first three-layer platform architecture on 2026-12-19 with mandatory corrections D1–D8, recorded on the consolidated tracking issue [gnovoab/ai-task-board#178](https://github.com/gnovoab/ai-task-board/issues/178). The framework freeze is lifted only for the explicitly authorised scope on that issue; all other framework changes remain frozen pending separate authorisation. This ADR records the canonical architecture decision for that scope and is delivered with the human handbook and canonical pointers in one documentation PR.
+
+The accepted architecture builds on existing framework governance and preserves prior accepted decisions and completed work: [ADR-0003](0003-task-management-option-d-governance.md), [ADR-0004](0004-suspend-task-board-web-evolution.md), [ADR-0005](0005-governance-prevention-g1-g6.md), [ADR-0006](0006-pre-development-alignment-ceremony.md) (inactive, unchanged), and merged PRs [#57](https://github.com/gnovoab/ai-engineering-playbook/pull/57), [#58](https://github.com/gnovoab/ai-engineering-playbook/pull/58), and [#59](https://github.com/gnovoab/ai-engineering-playbook/pull/59). #172 remains Done; #173 remains Blocked; #149 remains unchanged; Packages 4–5 remain unauthorised; ADR-0006 remains inactive.
+
+This ADR records **documented target contracts**. Runtime-enforced capabilities and current implementation state are distinguished explicitly: documenting a contract does not implement a runtime helper, automatic recovery, agent isolation, or a rename. Any persistent runtime change requires one separate consolidated owner approval coordinated through TOOLING.
+
+## Decision
+
+### D1 — Accepted native-first three-layer architecture
+
+Adopt three layers without replacing the existing platform or adding infrastructure:
+
+1. **FRAMEWORK (governance and canonical architecture):** `gnovoa-ai-space` / `ai-engineering-playbook` holds the tool-agnostic playbook, canonical roles, skills, workflows, adapters, validators, policies, and ADRs.
+2. **TOOLING (Platform Operator and runtime):** a global on-demand operational role owns runtime, configuration, providers, quotas, plugins, diagnostics, and session management. It retains the visible identity `TOOLING`; the current native agent ID is `tooling-coordinator`.
+3. **Project and station coordinators plus specialists:** each workspace scope uses its coordinator as the single human entry point and existing specialist roles through one-level delegation.
+
+Mandatory corrections and preserved boundaries:
+
+- No platform replacement, master orchestrator, custom speculative helpers, plugins, brokers, monitoring, provider migration, or new runtime infrastructure.
+- Preserve the custom tool-agnostic playbook, native coordinators, one-level delegation, `task-coordinator` as sole board operator, GitHub Projects (`gnovoab/ai-task-board`), SHA-bound independent review, security/quality gates, and human merge/release/risk authority.
+- Preserve existing runtime, configuration, permissions, model routing, and active sessions; this ADR makes no runtime or configuration change.
+- Preserve #172 Done, #173 Blocked, #149 unchanged, Packages 4–5 unauthorised, and ADR-0006 inactive.
+
+### D2 — Canonical workspace structure
+
+The canonical workspace layout is:
+
+```text
+ai-engineering-playbook/
+  projects/
+    .keep
+    online-casino/
+    task-board-web/
+    job-radar/
+  stations/
+    .keep
+    medium-writing/
+    cv-writing/
+    game-studio/
+```
+
+- `projects/` holds software-engineering workspace repositories; `stations/` holds non-engineering/personal station repositories.
+- Every project and station is an **independent repository**. The parent framework tracks only canonical directory markers (`projects/.keep`, `stations/.keep`), never workspace contents.
+- The external `Development/stations` architecture is superseded; no separate external stations root is used.
+- Existing workspaces, repositories, and content are preserved: do not relocate, recreate, or overwrite them.
+- Unused workspaces are not created until human owner onboarding. `projects/job-radar` and `stations/game-studio` are documented canonical names only until onboarded.
+- Verified existing state at decision time: `projects/online-casino` and `projects/task-board-web` are independent repositories; `stations/medium-writing` is an independent repository; `stations/cv-writing` is an existing empty workspace marker directory. No external `Development/stations` directory exists.
+- Current ignore files, tracked markers, manifest, and validators still reflect the pre-D2 state (`projects/.gitkeep` only); aligning them is separate authorised work and is not performed by this documentation ADR.
+
+### D3 — Coordinator lifecycle
+
+- Autonomous coordinator lifecycle management remains the architectural target, not the current implementation.
+- Manual parent-coordinator recovery from a durable checkpoint is the interim safety limitation defined by Package 2 (PR #58), not a permanent model.
+- Preserve Package 2 restrictions unchanged until a safe replacement is separately validated and approved: one bounded specialist re-dispatch after verifying inactivity/completion, manual parent resume, provider/quota suspension without loops, hard-stop escalation, existing-evidence checkpoints, and no duplicate or unauthorised mutations.
+- Native-first remains mandatory. Introduce a minimal continuity mechanism only if verified gaps justify it; do not implement a custom helper, broker, database, or new storage now.
+- Do not claim automatic coordinator recovery, autonomous lifecycle management, or automatic title/identity repair is implemented.
+
+### D4 — Authority, Platform Operator, and canonical native agent ID
+
+- **Exclusive coordinator authority:** Project, station, and framework coordinators are the exclusive coordinators for their assigned workspace scope. Generic `build`, `general`, or orchestrator fallback is prohibited; specialists do not gain orchestration authority. One-level delegation remains mandatory.
+- **Platform Operator:** A global operational role distinct from project/station coordinators, retaining visible identity `TOOLING`. It owns runtime/tooling operations, never takes over project/station delivery or their authority, and remains on demand. Current native agent ID: `tooling-coordinator` (global agent file, `mode: primary`, subagent permission allowlist restricted to `implementer`/`reviewer`).
+- **Canonical native agent ID `platform-operator` compatibility assessment:** `platform-operator` is the desired canonical native agent ID contract, but the rename is **not performed** now. Current ID `tooling-coordinator` remains in use pending a safe migration because it is bound to the protected TOOLING session binding history and `agent-switched` events, the global agent file and permissions, references/configuration, session/title mappings, and validation.
+- **Future migration requirements:** Before any rename, provide a compatibility alias/dual-registration or supported session re-binding plan that preserves existing session history and the visible `TOOLING` identity; prove permission parity and independent review; migrate references/config/session-title mappings; validate discovery and permissions; provide backup and rollback; and obtain explicit human owner approval. Documentation-only closure or an unsafe rename is prohibited.
+
+### D5 — Security target
+
+- Prioritize the verified reviewer permission discrepancy as the narrow runtime correction: project `code-reviewer`, `principal-developer`, and `security-reviewer` currently deny `edit` but retain `shell`, while `enterprise-reviewer` and the global `reviewer` already deny both `edit` and `shell`. The target is to add `shell` deny for the three project reviewers while preserving existing `edit` deny and all enterprise/global restrictions; coordination with TOOLING uses the normal PR/review path, with effective-config verification, source ownership, backup/rollback, denied-operation and read-only capability validation, no drift, and no active-session disruption.
+- Broader default-deny is a staged target: validate it error-free without breaking legitimate workflows, with the target contract clearly distinguished from current implementation state.
+- No broader permission change, unrestricted approval, gate weakening, or active-session disruption is authorised by this ADR.
+
+### D6 — Native authorised coordinator communication protocol
+
+Cross-coordinator communication uses only supported native session prompt/API surfaces; no broker, plugin, or custom messaging helper is added.
+
+- **Allowlist and verification:** Permit messaging only between approved coordinator identities/targets; verify the exact session ID, workspace, and agent before sending.
+- **Structured envelope:** Include sender, purpose, task/PR/decision/condition reference, urgency, requested action, scope, and idempotency/condition ID.
+- **Delivery control:** Use bounded retries and idempotency, suppress duplicates and loops, and remain quota-aware.
+- **Authority preservation:** Do not use routine human relay. The receiver's authority, approval gates, and workspace boundaries remain unchanged; never bypass approvals or mutate another workspace.
+- **Evidence and safety:** Record consequential messages in existing authoritative evidence; fail safe to the human owner/TOOLING; include no secrets or PII.
+- **Current state:** This is a target protocol using existing native capabilities; no new communication mechanism is implemented or claimed.
+
+### D7 — Context, compaction, and session lifecycle
+
+- Use native summary compaction defaults unless a provider-specific benefit and portability are verified; no cache warming, new telemetry, or artificial workloads.
+- Preserve multi-day quota measurement and distinguish provider-reported quota, metered/subscription cost, cache, output, reasoning, specialist, recovery, and outcome evidence. Do not claim precise attribution from overlapping sessions.
+- Apply context-efficiency practices: load only the active role, relevant skill/workflow, and scoped files; link detailed evidence instead of restating it; avoid duplicating policies across shims and docs.
+- Target minimal successor context around 500–1,500 tokens (a guideline, not a hard limit).
+- Session rotation triggers and safety gate: never rotate on idle time alone; before rotation verify the parent and all children are inactive/completed, no pending input, permissions, or approvals exist, authoritative board/PR state is checked, coordinator identity is certain, and a durable checkpoint is present.
+- Documented targets remain separate from implemented runtime helpers.
+
+### D8 — Canonical human handbook
+
+- Entry point: [`docs/human/README.md`](../human/README.md), linked from the root [README.md](../../README.md).
+- Supporting docs are created only where useful; reuse existing tutorials, metrics guidance, decision records, registries, and checklists rather than duplicating them.
+- The handbook is concise, uses placeholders instead of secrets/PII/private board issue or session IDs, and distinguishes target contracts from current runtime-enforced capabilities.
+
+### Workspace and agent isolation contract
+
+- **Workspace classes:** framework root (`ai-engineering-playbook` / `gnovoa-ai-space`); project repositories under `projects/`; station repositories under `stations/`. Each workspace is an independent repository; the framework parent tracks only canonical directory markers.
+- **Explicit configuration inheritance:** OpenCode configuration resolves global then project (`.opencode` profile) with explicit overrides; inheritance must be explicit and intentional, not accidental permission widening.
+- **Default-deny target:** staged default-deny for tools and subagents is the target, validated without breaking legitimate workflows; permissions are not hard policy guarantees.
+- **Permissions versus hard policies:** runtime permissions are scoped technical controls; human gates, merge/release/risk authority, SHA-bound review, board ownership, and gate preservation remain mandatory procedural policies regardless of permissions.
+- **External directory restriction:** restrict out-of-workspace access to explicit, least-privilege cases and validate before widening; do not use broad approvals.
+- **Reviewer read-only target:** all four reviewers deny `edit`; `enterprise-reviewer` and global `reviewer` deny `shell`; the three project reviewers are targeted for `shell` deny as in D5. No reviewer may commit, merge, or submit GitHub approvals.
+- **Coordinator/subagent allowlists:** coordinators and subagents receive only verified allowlisted targets (for example Platform Operator subagents limited to `implementer`/`reviewer`); no generic fallback or broad delegation.
+- **Gate protection:** never weaken, skip, or broadly approve gates, permissions, reviews, or human authority to make automation work.
+- **Runtime change authority:** any persistent runtime, configuration, or permission change requires one consolidated explicit owner approval coordinated through TOOLING with verification, backup, rollback, and no active-session disruption.
+
+### Current implementation state and enforcement
+
+The following are **documented target contracts**, not implemented runtime capabilities:
+
+- Automatic canonical title assignment, title restoration on resume/recovery/rotation, and the autonomous coordinator lifecycle helper.
+- Default-deny runtime isolation and external-directory restriction beyond existing configuration.
+- Native authorised cross-coordinator communication mechanism.
+- `platform-operator` native agent ID rename; `tooling-coordinator` remains current.
+- Workspace marker/ignore/manifest/validator alignment to `projects/.keep` and `stations/.keep`.
+- Project reviewer `shell` deny runtime correction (D5); current project shims deny `edit` only while enterprise/global reviewers deny both.
+- Automatic parent-coordinator recovery; Package 2 manual resume applies.
+
+Enforcement of this ADR is procedural through canonical role/workflow instructions, independent review, existing validators/CI, and human governance. Runtime mechanisms require separate owner-approved changes; do not claim implementation merely because it is documented.
+
+## Acceptance criteria and validation
+
+- Corrected accepted ADR-0007 exists and covers D1–D8, the workspace/agent isolation contract, Platform Operator and `platform-operator` compatibility assessment, and target-versus-current-state distinction.
+- `docs/human/README.md` exists, is linked from `README.md`, and covers the authority model, canonical workspace map, canonical labels/title contract, communication, identity/resume, context/compaction/quota, recovery, security, common tasks, and existing documentation links.
+- `AGENTS.md`, `README.md`, and `agents/meta/project-coordinator.md` contain concise canonical pointers and workspace/authority guidance without duplicating detailed procedures or adding runtime changes.
+- Changed files are limited to the five authorised files; validation passes: `bash -n scripts/*.sh`, `./scripts/validate-agents.sh`, `./scripts/validate-workflows.sh`, `./scripts/validate-framework.sh`, and `npx --yes markdownlint-cli2@0.24.2 "**/*.md" "#node_modules"`.
+- Existing gates, roles, permissions, runtime configuration, active sessions, #172/#173/#149 status, Packages 4–5, and ADR-0006 state are preserved.
+
+## Risks and limitations
+
+- Documentation does not enforce runtime behavior; target contracts may be misread as implemented unless the target/current distinction is maintained.
+- Reviewer shell access, default-deny isolation, identity/title handling, and cross-coordinator messaging remain pending separate runtime validation and owner approval.
+- Native APIs and session behavior can change; future runtime work must verify behavior rather than assume this ADR.
+- Workspace marker/validator alignment and onboarding of `projects/job-radar`/`stations/game-studio` remain separate owner actions.
+- Manual parent recovery remains the interim limitation and may require human resume after interruption.
+- No new telemetry, cache warming, provider migration, or artificial workload is introduced; measurement uses existing evidence with attribution limits.
+
+## Alternatives considered
+
+- **Platform replacement or master orchestrator:** rejected; would discard the custom tool-agnostic playbook, native coordinators, and existing governance.
+- **Generic `build`/`general`/orchestrator fallback:** rejected; violates exclusive coordinator authority and blurs project/station boundaries.
+- **Custom broker, plugin, identity helper, or new storage:** rejected; speculative infrastructure without a verified gap.
+- **Unsafe `tooling-coordinator` to `platform-operator` rename:** rejected for now; would risk protected session history, permissions, and visible identity.
+- **External `Development/stations` layout:** superseded; canonical workspace layout lives under the framework root with independent repositories.
+- **Status quo on reviewer shell permissions and broad approvals:** rejected; target read-only enforcement is least privilege.
+
+## Consequences
+
+- Establishes one canonical architecture and handbook reference while preserving the existing playbook, coordinators, board operations, review gates, and human authority.
+- Makes current runtime gaps and target contracts explicit, reducing the risk of claiming unimplemented automation.
+- Keeps the five-file documentation change reversible by reverting this PR; no data migration, directory move, or runtime state change.
+- Future runtime changes (reviewer shell deny, title/lifecycle helper, `platform-operator` migration, marker alignment) require separate approved work.
+
+## Links
+
+- Consolidated tracking issue: [gnovoab/ai-task-board#178](https://github.com/gnovoab/ai-task-board/issues/178).
+- Related completed or blocked records: [#172](https://github.com/gnovoab/ai-task-board/issues/172) (Done), [#173](https://github.com/gnovoab/ai-task-board/issues/173) (Blocked), [#149](https://github.com/gnovoab/ai-task-board/issues/149) (unchanged); PRs [#57](https://github.com/gnovoab/ai-engineering-playbook/pull/57), [#58](https://github.com/gnovoab/ai-engineering-playbook/pull/58), [#59](https://github.com/gnovoab/ai-engineering-playbook/pull/59).
+- Related ADRs: [ADR-0003](0003-task-management-option-d-governance.md), [ADR-0004](0004-suspend-task-board-web-evolution.md), [ADR-0005](0005-governance-prevention-g1-g6.md), [ADR-0006](0006-pre-development-alignment-ceremony.md).
+- Canonical handbook: [`docs/human/README.md`](../human/README.md). Decision policy/template: [`docs/decisions/README.md`](README.md) and [`docs/decisions/0000-template.md`](0000-template.md).
+- Existing operational docs: [`docs/opencode-tutorial.md`](../opencode-tutorial.md), [`docs/using-agents-tutorial.md`](../using-agents-tutorial.md), [`docs/metrics.md`](../metrics.md), [`docs/pr-merge-checklist.md`](../pr-merge-checklist.md), and [`docs/project-registry.md`](../project-registry.md).
+
+## Supersession
+
+- Supersedes: none.
+- Superseded by: none.
