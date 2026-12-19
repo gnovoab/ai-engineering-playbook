@@ -86,7 +86,7 @@ This works well in scripts and pre-commit hooks. Non-interactive runs still hono
 
 ## Permissions
 
-The `code-reviewer`, `security-reviewer`, and `principal-developer` shims deny the `edit` tool but keep `shell` for inspection; `enterprise-reviewer` denies both. Their read-only behaviour is therefore instruction-enforced rather than permission-enforced, and "agents never merge" is likewise a workflow policy, not a permission guarantee.
+All four read-only reviewer shims (`code-reviewer`, `security-reviewer`, `principal-developer`, and `enterprise-reviewer`) deny both the `edit` and `shell` tools. Their read-only behaviour is therefore permission-enforced for `edit` and `shell`, and "agents never merge" is likewise a workflow policy, not a permission guarantee. Read-only inspection uses the supplied context and evidence; if shell or diff access is unavailable, state that limitation instead of trying to work around it.
 
 The full matrix is documented in [`adapters/opencode/README.md`](../adapters/opencode/README.md). Change a permission in `.opencode/agents/<role>.md`, never in the core role file.
 

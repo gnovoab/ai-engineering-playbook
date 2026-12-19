@@ -286,6 +286,9 @@ while IFS= read -r role; do
     if [[ -f "$opencode_shim" ]] && ! opencode_denies_action "$opencode_shim" "edit"; then
       fail "$opencode_shim must deny 'edit' in frontmatter permissions"
     fi
+    if [[ -f "$opencode_shim" ]] && ! opencode_denies_action "$opencode_shim" "shell"; then
+      fail "$opencode_shim must deny 'shell' in frontmatter permissions"
+    fi
   else
     if [[ -f "$cursor_shim" ]] && frontmatter_has_kv "$cursor_shim" "readonly" "true"; then
       fail "$cursor_shim is not a read-only reviewer but sets 'readonly: true'"
@@ -296,7 +299,7 @@ while IFS= read -r role; do
   fi
 done < "$TMP_DIR/canonical_roles.txt"
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
-  pass "Read-only reviewer permissions enforced on the 4 reviewers only"
+  pass "Read-only reviewer permissions (edit and shell deny) enforced on the 4 reviewers only"
 fi
 
 # ------------------------------------------------------------------------------

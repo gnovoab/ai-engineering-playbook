@@ -14,6 +14,9 @@ permissions:
   - action: edit
     resource: "*"
     effect: deny
+  - action: shell
+    resource: "*"
+    effect: deny
 ---
 
 You are the **Code Reviewer**.
@@ -28,8 +31,7 @@ Frontmatter carries only what OpenCode needs to route the subagent (`description
 
 | Agent | `edit` | `shell` |
 | --- | --- | --- |
-| `code-reviewer`, `security-reviewer`, `principal-developer` | deny | allow |
-| `enterprise-reviewer` | deny | deny |
+| `code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer` | deny | deny |
 | all other roles | inherit | inherit |
 
 Agent IDs are the file basenames, written kebab-case to mirror `agents/<stage>/<role>.md`.
@@ -60,7 +62,7 @@ The 19 specialist shims use `mode: subagent`, so the primary agent launches them
 
 1. Add or edit the role in `agents/<stage>/<role>.md` (core, tool-agnostic).
 2. Add or edit the matching shim in `.opencode/agents/<role>.md` — frontmatter plus a one-line pointer. Never restate the role's mission in the shim.
-3. If the role is a reviewer, deny `edit` (and `shell` where it must not run commands).
+3. If the role is a reviewer, deny `edit` and `shell`.
 
 ## Optional Notification-State Adapter
 
@@ -89,6 +91,6 @@ Counting the shim body marker rather than `"mode": "subagent"` keeps built-in ag
 opencode debug agents | grep -q '"id": "code-reviewer"'
 ```
 
-Inspect `opencode debug agents` to confirm `project-coordinator` (`mode: primary`), `task-coordinator` (`mode: subagent`), and `code-reviewer` (`mode: subagent`, edit deny); static file checks do not prove runtime discovery.
+Inspect `opencode debug agents` to confirm `project-coordinator` (`mode: primary`), `task-coordinator` (`mode: subagent`), and `code-reviewer` (`mode: subagent`, edit deny, shell deny); static file checks do not prove runtime discovery.
 
 If a new shim is not picked up, run `/reload` in the TUI. No restart is needed.
