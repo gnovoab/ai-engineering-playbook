@@ -1,0 +1,3 @@
+# Framework policy fixture
+
+- **Operating model and authority:** Three-vertical operating model (Engineering; Product Management and Assurance; Infrastructure and Service Reliability); TOOLING is runtime-only (current native ID `tooling-coordinator`).
