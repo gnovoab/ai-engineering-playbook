@@ -1,0 +1,72 @@
+{
+  "recordType": "sanitized-incident-recovery-evidence",
+  "recordedAt": "2026-12-19",
+  "issue": 196,
+  "sanitized": true,
+  "excluded": ["session prompts", "raw logs", "credentials", "personal data"],
+  "incidents": [
+    {
+      "id": "casino-compaction-template-failure",
+      "scope": "CASINO project coordinator",
+      "trigger": {
+        "kind": "failed-compaction",
+        "count": 2,
+        "error": "Compaction summary did not match the required template",
+        "outcome": "failed"
+      },
+      "containment": {
+        "failedCompactionRetried": false,
+        "predecessorArchivedAndFenced": true,
+        "historyPreservedReadOnly": true
+      },
+      "recovery": {
+        "successorTitlePreserved": true,
+        "successorAgentPreserved": true,
+        "successorWorkspacePreserved": true,
+        "exclusiveSuccessorOwnership": true,
+        "durableCheckpointUsed": true,
+        "preservedChildResultCount": 46,
+        "completedPreviewChildCount": 4,
+        "completedPreviewRoles": ["product-manager", "product-qa", "delivery-manager", "task-coordinator"],
+        "childResultsRerun": false,
+        "syntheticResultsConsolidated": true
+      },
+      "acceptanceLessons": [
+        "Template/format compaction failure is a containment trigger like any other failed compaction.",
+        "Preserve all 46 child results read-only and consolidate existing synthetic results instead of rerunning work.",
+        "Reconcile by exact checkpoint/ownership and prevent duplicate successor or child dispatch."
+      ]
+    },
+    {
+      "id": "framework-client-detachment",
+      "scope": "FRAMEWORK project coordinator",
+      "trigger": {
+        "kind": "client-detachment",
+        "observed": "TUI window returned to OpenCode home/default view and was not attached to the completed parent session"
+      },
+      "continuity": {
+        "sharedServiceHealthy": true,
+        "serviceRestarted": false,
+        "sessionReplaced": false,
+        "backgroundChildrenContinuedServerSide": true,
+        "runningChildPreserved": "task-coordinator child remained running",
+        "completedChildPreserved": "devops child completed with pending synthetic result"
+      },
+      "recovery": {
+        "nativeSessionPickerFilteredByExactSessionID": true,
+        "singleExactMatchSelected": true,
+        "existingWindowAndTabReused": true,
+        "newSessionCreated": false,
+        "duplicateWindowOrTabCreated": false,
+        "existingSyntheticResultConsumedExactlyOnce": true,
+        "originalAuthorisationResent": false,
+        "duplicateChildDispatched": false
+      },
+      "acceptanceLessons": [
+        "Client detachment does not imply server-side session failure or child loss.",
+        "Exact session-ID picker resolution restores the correct session without replacement or restart.",
+        "Existing background results are consumed once; never resend authorisation or duplicate children."
+      ]
+    }
+  ]
+}
