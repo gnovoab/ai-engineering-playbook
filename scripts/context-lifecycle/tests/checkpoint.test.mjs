@@ -27,7 +27,7 @@ const CHECKPOINT = {
   evidenceReferences: ["issue:187", "session:predecessor"],
 };
 
-test("P0-2/S5-3 checkpoint delivery is idempotent by checkpoint identity", async () => {
+test("P0-2/S5-3 fixture: delivery helper deduplicates same checkpoint ID via same message ID and blocks cross-session replay; no live native transport verified", async () => {
   const sent = [];
   const transport = {
     async sendPrompt(input) {
@@ -50,7 +50,7 @@ test("P0-2/S5-3 checkpoint delivery is idempotent by checkpoint identity", async
   assert.equal(sent.length, 1);
 });
 
-test("P0-2 lost-response recovery retries the same message ID once without duplication", async () => {
+test("P0-2 fixture: delivery helper retries same message ID once after injected transport error; no live native lost-response test", async () => {
   const accepted = new Map();
   let attempts = 0;
   const transport = {
@@ -68,7 +68,7 @@ test("P0-2 lost-response recovery retries the same message ID once without dupli
   assert.equal(accepted.size, 1);
 });
 
-test("P0-2 cross-session message-ID reuse is a conflict stop with no retry", async () => {
+test("P0-2 fixture: injected conflict is terminal and not retried", async () => {
   let attempts = 0;
   const transport = {
     async sendPrompt() {
@@ -87,7 +87,7 @@ test("P0-2 cross-session message-ID reuse is a conflict stop with no retry", asy
   assert.equal(delivery.records.get(CHECKPOINT.checkpointID).attempts, 1);
 });
 
-test("S5-3 exact session IDs and deterministic validation fail before transport retry", async () => {
+test("S5-3 fixture: exact session-ID pattern and deterministic validation fail before injected transport call", async () => {
   let attempts = 0;
   const delivery = new IdempotentCheckpointDelivery({
     transport: {
@@ -112,13 +112,13 @@ test("S5-3 exact session IDs and deterministic validation fail before transport 
   assert.equal(attempts, 0);
 });
 
-test("S5-3 checkpoint rendering is bounded, deterministic and requires core fields", () => {
+test("S5-3 fixture: checkpoint rendering is bounded, deterministic and requires core fields", () => {
   assert.equal(renderCheckpoint(CHECKPOINT), renderCheckpoint(CHECKPOINT));
   assert.throws(() => renderCheckpoint({ ...CHECKPOINT, nextAction: "" }), /nextAction is required/);
   assert.ok(renderCheckpoint(CHECKPOINT).length <= 6000);
 });
 
-test("P0-2 expired delivery attempt is bounded and returns failure without looping", async () => {
+test("P0-2 fixture: injected repeated failure is bounded (3 attempts) without looping", async () => {
   let attempts = 0;
   const delivery = new IdempotentCheckpointDelivery({
     maxAttempts: 3,
