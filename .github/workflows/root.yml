@@ -45,6 +45,8 @@ jobs:
         run: ./scripts/validate-workflows.sh
       - name: Validate framework manifest and references
         run: ./scripts/validate-framework.sh
+      - name: Validate deterministic evaluation fixtures
+        run: ./scripts/validate-evaluation-fixtures.sh
 
   secrets:
     name: secrets
