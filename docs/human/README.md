@@ -2,7 +2,7 @@
 
 Canonical human entry point for operating `gnovoa-ai-space` / `ai-engineering-playbook`. This handbook summarizes authority, workspace layout, coordinator identity, communication, context and lifecycle, recovery, and security boundaries; the detailed architecture contract is [ADR-0007](../decisions/0007-consolidated-platform-architecture.md). Use placeholders such as `<session-id>`, `<issue-number>`, and `<head-sha>` in examples; never paste secrets, credentials, PII, private board content, or real session IDs into tracked docs or chats.
 
-**Target versus current state:** sections marked as target contracts are design decisions, not implemented runtime capabilities. No automatic recovery, automatic title/lifecycle helper, native cross-coordinator messaging helper, default-deny isolation, `platform-operator` rename, or project reviewer shell-deny is claimed as implemented here; any persistent runtime change requires separate consolidated owner approval through TOOLING.
+**Target versus current state:** sections marked as target contracts are design decisions, not claimed implemented runtime capabilities. Automatic recovery, automatic title/lifecycle helper, native cross-coordinator messaging helper, default-deny isolation, `platform-operator` rename, and other target items are not implemented or claimed by this handbook; any persistent runtime change requires separate consolidated owner approval through TOOLING. Canonical marker/validator alignment is delivered by separate PR [#60](https://github.com/gnovoab/ai-engineering-playbook/pull/60) and project reviewer shell deny by separate PR [#61](https://github.com/gnovoab/ai-engineering-playbook/pull/61), pending human merge and effective-config verification; this handbook records target contracts without itself applying runtime changes and does not claim runtime enforcement until those PRs are merged and verified.
 
 ## Authority model
 
@@ -38,7 +38,7 @@ ai-engineering-playbook/
 - Each project or station is an **independent repository**; the parent framework tracks only canonical directory markers (`projects/.keep`, `stations/.keep`), never workspace contents.
 - Existing workspaces and content are preserved; do not relocate, recreate, or overwrite them. Unused workspaces are not created until owner onboarding; `projects/job-radar` and `stations/game-studio` are documented canonical names only until onboarded.
 - Current verified state: `projects/online-casino` and `projects/task-board-web` are independent repositories; `stations/medium-writing` is an independent repository; `stations/cv-writing` is an existing empty workspace marker directory. The superseded external `Development/stations` architecture is not used.
-- Marker/ignore/manifest/validator alignment is separate authorised work and is not changed by this handbook.
+- Canonical marker/ignore/manifest/validator alignment is delivered by separate PR [#60](https://github.com/gnovoab/ai-engineering-playbook/pull/60), pending human merge; this handbook records the target layout without applying marker, ignore, manifest, or validator changes.
 
 ## Coordinator identity and canonical titles
 
@@ -95,7 +95,7 @@ ai-engineering-playbook/
 ## Security, permissions, and isolation
 
 - **Target default-deny:** staged default-deny and explicit external-directory restriction are targets, not current implementation. Permissions are scoped technical controls; human gates, merge/release/risk authority, SHA-bound review, board ownership, and gate preservation are hard policies that still apply regardless of permissions.
-- **Reviewer read-only target:** all reviewers deny `edit`; `enterprise-reviewer` and global `reviewer` deny `shell`; project `code-reviewer`, `principal-developer`, and `security-reviewer` currently allow `shell` and are targeted for `shell` deny. Reviewers never commit, merge, or submit GitHub approvals.
+- **Reviewer read-only target:** all reviewers deny `edit`; `enterprise-reviewer` and global `reviewer` deny `shell`; project `code-reviewer`, `principal-developer`, and `security-reviewer` are targeted for `shell` deny. The canonical shim correction is in separate PR [#61](https://github.com/gnovoab/ai-engineering-playbook/pull/61), pending human merge; verify effective runtime config after merge before relying on enforcement. Reviewers never commit, merge, or submit GitHub approvals.
 - **Allowlists:** coordinators and subagents use verified allowlisted targets; Platform Operator subagents allow only `implementer`/`reviewer`; no generic fallback or broad delegation.
 - **Explicit config inheritance:** global and project `.opencode` profiles resolve explicitly; do not widen permissions through ambiguous inheritance or broad approvals.
 - **No weakening:** never weaken, skip, or broadly approve gates, permissions, reviews, or human authority.

@@ -54,7 +54,7 @@ ai-engineering-playbook/
 - Existing workspaces, repositories, and content are preserved: do not relocate, recreate, or overwrite them.
 - Unused workspaces are not created until human owner onboarding. `projects/job-radar` and `stations/game-studio` are documented canonical names only until onboarded.
 - Verified existing state at decision time: `projects/online-casino` and `projects/task-board-web` are independent repositories; `stations/medium-writing` is an independent repository; `stations/cv-writing` is an existing empty workspace marker directory. No external `Development/stations` directory exists.
-- Current ignore files, tracked markers, manifest, and validators still reflect the pre-D2 state (`projects/.gitkeep` only); aligning them is separate authorised work and is not performed by this documentation ADR.
+- Canonical marker/ignore/manifest/validator alignment to `projects/.keep` and `stations/.keep` is delivered separately by PR [#60](https://github.com/gnovoab/ai-engineering-playbook/pull/60), pending human merge; this documentation ADR records the target workspace contract and does not itself apply marker, ignore, manifest, or validator changes.
 
 ### D3 — Coordinator lifecycle
 
@@ -73,7 +73,7 @@ ai-engineering-playbook/
 
 ### D5 — Security target
 
-- Prioritize the verified reviewer permission discrepancy as the narrow runtime correction: project `code-reviewer`, `principal-developer`, and `security-reviewer` currently deny `edit` but retain `shell`, while `enterprise-reviewer` and the global `reviewer` already deny both `edit` and `shell`. The target is to add `shell` deny for the three project reviewers while preserving existing `edit` deny and all enterprise/global restrictions; coordination with TOOLING uses the normal PR/review path, with effective-config verification, source ownership, backup/rollback, denied-operation and read-only capability validation, no drift, and no active-session disruption.
+- Prioritize the verified reviewer permission discrepancy as the narrow runtime correction: project `code-reviewer`, `principal-developer`, and `security-reviewer` deny `edit` and are targeted for `shell` deny, while `enterprise-reviewer` and the global `reviewer` deny both `edit` and `shell`. The project reviewer `shell` deny correction is delivered by separate PR [#61](https://github.com/gnovoab/ai-engineering-playbook/pull/61), pending human merge and effective-config verification, while preserving existing `edit` deny and all enterprise/global restrictions; coordination with TOOLING uses the normal PR/review path, with effective-config verification, source ownership, backup/rollback, denied-operation and read-only capability validation, no drift, and no active-session disruption.
 - Broader default-deny is a staged target: validate it error-free without breaking legitimate workflows, with the target contract clearly distinguished from current implementation state.
 - No broader permission change, unrestricted approval, gate weakening, or active-session disruption is authorised by this ADR.
 
@@ -117,15 +117,18 @@ Cross-coordinator communication uses only supported native session prompt/API su
 
 ### Current implementation state and enforcement
 
-The following are **documented target contracts**, not implemented runtime capabilities:
+The following remain **documented target contracts**, not claimed runtime capabilities:
 
 - Automatic canonical title assignment, title restoration on resume/recovery/rotation, and the autonomous coordinator lifecycle helper.
 - Default-deny runtime isolation and external-directory restriction beyond existing configuration.
 - Native authorised cross-coordinator communication mechanism.
 - `platform-operator` native agent ID rename; `tooling-coordinator` remains current.
-- Workspace marker/ignore/manifest/validator alignment to `projects/.keep` and `stations/.keep`.
-- Project reviewer `shell` deny runtime correction (D5); current project shims deny `edit` only while enterprise/global reviewers deny both.
 - Automatic parent-coordinator recovery; Package 2 manual resume applies.
+
+Separately delivered corrections pending human merge and verification:
+
+- Canonical marker/ignore/manifest/validator alignment to `projects/.keep` and `stations/.keep` is delivered by separate PR [#60](https://github.com/gnovoab/ai-engineering-playbook/pull/60), pending human merge; this ADR and handbook record the target contract without applying those changes.
+- Project reviewer `shell` deny correction (D5) is delivered by separate PR [#61](https://github.com/gnovoab/ai-engineering-playbook/pull/61), pending human merge and effective-config verification; do not claim runtime enforcement until merged and verified. Existing `edit` deny and enterprise/global reviewer restrictions are preserved.
 
 Enforcement of this ADR is procedural through canonical role/workflow instructions, independent review, existing validators/CI, and human governance. Runtime mechanisms require separate owner-approved changes; do not claim implementation merely because it is documented.
 
@@ -140,9 +143,9 @@ Enforcement of this ADR is procedural through canonical role/workflow instructio
 ## Risks and limitations
 
 - Documentation does not enforce runtime behavior; target contracts may be misread as implemented unless the target/current distinction is maintained.
-- Reviewer shell access, default-deny isolation, identity/title handling, and cross-coordinator messaging remain pending separate runtime validation and owner approval.
+- Default-deny isolation, identity/title handling, and cross-coordinator messaging remain pending separate runtime validation and owner approval; project reviewer `shell` deny is delivered by separate PR [#61](https://github.com/gnovoab/ai-engineering-playbook/pull/61) pending human merge and effective-config verification.
 - Native APIs and session behavior can change; future runtime work must verify behavior rather than assume this ADR.
-- Workspace marker/validator alignment and onboarding of `projects/job-radar`/`stations/game-studio` remain separate owner actions.
+- Workspace marker/validator alignment is delivered by separate PR [#60](https://github.com/gnovoab/ai-engineering-playbook/pull/60) pending human merge; onboarding of `projects/job-radar`/`stations/game-studio` remains separate owner action.
 - Manual parent recovery remains the interim limitation and may require human resume after interruption.
 - No new telemetry, cache warming, provider migration, or artificial workload is introduced; measurement uses existing evidence with attribution limits.
 
@@ -160,11 +163,11 @@ Enforcement of this ADR is procedural through canonical role/workflow instructio
 - Establishes one canonical architecture and handbook reference while preserving the existing playbook, coordinators, board operations, review gates, and human authority.
 - Makes current runtime gaps and target contracts explicit, reducing the risk of claiming unimplemented automation.
 - Keeps the five-file documentation change reversible by reverting this PR; no data migration, directory move, or runtime state change.
-- Future runtime changes (reviewer shell deny, title/lifecycle helper, `platform-operator` migration, marker alignment) require separate approved work.
+- Remaining runtime changes (title/lifecycle helper, `platform-operator` migration) require separate approved work; marker alignment (PR #60) and project reviewer shell deny (PR #61) are delivered separately and require human merge and, for reviewer permissions, effective-config verification.
 
 ## Links
 
-- Consolidated tracking issue: [gnovoab/ai-task-board#178](https://github.com/gnovoab/ai-task-board/issues/178).
+- Consolidated tracking issue: [gnovoab/ai-task-board#178](https://github.com/gnovoab/ai-task-board/issues/178). ADR PR: [#62](https://github.com/gnovoab/ai-engineering-playbook/pull/62).
 - Related completed or blocked records: [#172](https://github.com/gnovoab/ai-task-board/issues/172) (Done), [#173](https://github.com/gnovoab/ai-task-board/issues/173) (Blocked), [#149](https://github.com/gnovoab/ai-task-board/issues/149) (unchanged); PRs [#57](https://github.com/gnovoab/ai-engineering-playbook/pull/57), [#58](https://github.com/gnovoab/ai-engineering-playbook/pull/58), [#59](https://github.com/gnovoab/ai-engineering-playbook/pull/59).
 - Related ADRs: [ADR-0003](0003-task-management-option-d-governance.md), [ADR-0004](0004-suspend-task-board-web-evolution.md), [ADR-0005](0005-governance-prevention-g1-g6.md), [ADR-0006](0006-pre-development-alignment-ceremony.md).
 - Canonical handbook: [`docs/human/README.md`](../human/README.md). Decision policy/template: [`docs/decisions/README.md`](README.md) and [`docs/decisions/0000-template.md`](0000-template.md).
