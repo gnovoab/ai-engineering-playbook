@@ -95,10 +95,10 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
   - If `main`'s changes touch a Tier-2 path that the PR also touches, the Principal Developer does a quick delta check before the approval carries over.
 - Full tier 1 and tier 2 re-review is required if the PR's own changes differ from the approved diff, if any conflict is resolved, or if any file is edited beyond the merge commit.
 - The merge commit itself does not need a new review. The owner notes the carry-over in the PR description.
-- Agents still never merge. The code owner merges.
+- Agents still never merge except under the recorded unexpired pilot procedure below. The code owner merges.
 
 ### Override: merging with an open `Request Changes` verdict
-- Merging despite an open `Request Changes` verdict is the code owner's prerogative. Agents still never merge; the code owner merges.
+- Merging despite an open `Request Changes` verdict is the code owner's prerogative. Agents still never merge except under the recorded unexpired pilot procedure below; the code owner merges.
 - Before the merge, the coordinator records the override on the PR with `gh pr comment`:
   - The head SHA (checked with `gh pr view <number> --json headRefOid --jq .headRefOid`) against the latest approval comments.
   - The open Blocker, Critical, or High finding IDs being overridden.
@@ -122,7 +122,29 @@ gh pr view <number> --json headRefOid --jq .headRefOid
 ```
 Compare the result with the newest `Code Reviewer: APPROVED @` comment and, when Tier 2 applies, the newest `Principal Developer: APPROVED @` comment. If a required approval names an older SHA, the merge is blocked until the reviewer approves the current head.
 See [docs/pr-merge-checklist.md](../docs/pr-merge-checklist.md) for the operational merge checklist.
-Agents never merge.
+Agents never merge except under the bounded pilot procedure below.
+
+### Pilot — Delegated Capability Merge Execution
+
+Human merge remains the default. This bounded pilot is the only exception to "agents never merge" and applies **only** within an append-only, unexpired owner approval record on the private tracking issue `gnovoab/ai-task-board#215`, linked from `gnovoab/ai-task-board#179` and from each in-scope PR. The owner approval record must state the exact repository, base SHA, ordered PR numbers with exact head SHAs, expiry no later than 24 hours after its timestamp, authorised action (normal merge commits only, in the stated order, then evidence reporting), explicit exclusions, and risk acceptances or "none". It must include the canonical payload SHA-256 digest, comment ID, permalink, author, and timestamp. Without a valid record, no delegation exists and human merge remains required.
+
+Under a valid record, `project-coordinator` may perform only mechanical exact-head normal merges, in order, after live pre-merge revalidation of all of the following:
+- Owner approval author, canonical payload digest match, expiry, and absence of a revocation comment.
+- Each target PR is open, targets the approved base branch in the approved repository, and its live head SHA equals the approved head SHA.
+- Current `main` matches the expected pre-merge state for the next ordered PR; mergeability is clean with no conflicts and no need to update, sync, or rebase the branch.
+- Required checks for the repository are green on the exact head SHA, not pending, missing, failed, stale, or from another SHA.
+- SHA-bound reviews and assurance match the exact head SHA, with no `HOLD`, open `Request Changes`, stale carry-over, or open Blocker/Critical/High/unresolved finding.
+- The owner-provisioned dedicated least-privilege revocable execution credential is present and not revoked. Agents never create, broaden, or provision credentials.
+
+`project-coordinator` may not approve, override, alter, or post reviews/verdicts, edit branches, update/sync/rebase/force, bypass checks or protections, expand scope, use auto-merge, merge queue, daemon, scheduler, or a new agent, or merge outside the approved ordered set.
+
+**Stop conditions:** changed head or base SHA, changed scope or order, failed/pending/missing/stale checks, conflicts or branch behind/sync need, missing/expired/revoked/digest-mismatched approval, review/assurance mismatch or `HOLD`, unexpected `main` or repository state, branch protection or required-check change, ambiguous result, credential/authority anomaly, or anything outside the approved set. On any stop condition, perform no further mutation and report to the owner.
+
+**Partial completion and audit:** if execution stops after a merge or with an ambiguous result, reconcile actual repository state (PR merged status, merge-commit SHA and ancestry, actual `main` head, required checks) and report; do not blindly retry. Resume only under the same unexpired unchanged approval record or a fresh owner approval record. Record the ordered state table plus merge evidence, issue completion, and revocation records through `task-coordinator`. Audit fields are the record metadata, revalidation results, ordered state table, merge SHAs, check outcomes, verification results, and revocation records; never secrets, credentials, or PII.
+
+**Post-merge verification and rollback:** after each merge verify the PR is merged, the merge commit is a normal merge commit, its SHA is an ancestor of actual `main`, and required checks on resulting `main` are green. Rollback is owner revocation (revocation comment and credential revocation) followed by the normal governance revert path and human-only merging; no force reset, history rewrite, or protection change. Any revert executed by delegation requires a fresh owner approval record.
+
+**Initial pilot scope:** `FRAMEWORK` only, PR #77 → #79 → #78, exact head SHAs as listed in the owner approval record. All other PRs and contexts — including #70–#76, PR #80 (accepted in principle but excluded from execution scope), other repositories, and any PR not explicitly listed in the unexpired record — are excluded unless the owner later approves them in a new record.
 
 ## Handoff Summary
 | From | To | Artifact |

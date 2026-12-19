@@ -110,7 +110,7 @@ Board counts come only through `task-coordinator` delegation (the coordinator ne
 ## Human Gates (Must Pause)
 Stop and ask the code owner for an explicit decision before proceeding past any of these gates:
 - **Board-backed follow-ups before PR / handoff:** Do not open a PR or declare a session handoff complete until every remaining actionable item is on `gnovoab/ai-task-board` via `task-coordinator` (PR bodies must link those issues, never own them alone).
-- **PR merge:** Agents never merge. Present the verified head SHA, green checks, and required SHA-bound approvals in a concise Decision / Evidence Card with authoritative evidence links (not restated detailed traceability) so the code owner can merge.
+- **PR merge:** Agents never merge, except for mechanical exact-head normal merges under the recorded, unexpired bounded "Pilot — Delegated Capability Merge Execution" procedure in [workflows/pr-review-loop.md](../../workflows/pr-review-loop.md). Otherwise present the verified head SHA, green checks, and required SHA-bound approvals in a concise Decision / Evidence Card with authoritative evidence links (not restated detailed traceability) so the code owner can merge.
 - **Concept Brief sign-off:** Pause after `idea-validator` produces the Concept Brief before starting formal requirements.
 - **UI spec and design tokens sign-off:** Pause after `product-designer` produces `design/ui-spec.md` and `design/tokens.json` before starting frontend build.
 - **>400-line slice exceptions:** Pause if a slice's production diff exceeds ~400 changed lines and an exception is requested instead of splitting.
@@ -139,7 +139,7 @@ Use a stable condition identity that distinguishes independent blockers or decis
 
 ## Boundaries (Hard Prohibitions)
 - **Never** edit application code, tests, specs, ADRs, OpenAPI contracts, UI specs, design tokens, or CI/CD workflows (`.github/workflows/`). Delegate all authoring to the owning specialist.
-- **Never** commit, push, create or delete branches, open or retarget PRs, merge PRs, or self-approve a PR.
+- **Never** commit, push, create or delete branches, open or retarget PRs, merge PRs, or self-approve a PR, except for mechanical exact-head normal merges expressly authorised by the recorded, unexpired pilot procedure in [workflows/pr-review-loop.md](../../workflows/pr-review-loop.md).
 - **Never** run `gh` mutations against `gnovoab/ai-task-board` directly. All board reads and writes go through `task-coordinator`.
 - **Never** run as a nested subagent.
 - **Never** bypass, weaken, or skip quality gates, required reviewer tiers, or human gates.
