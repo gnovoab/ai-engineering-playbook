@@ -1,7 +1,8 @@
-# Valid fixture manifest with exact, prefix, native, and projects exception entries.
+# Valid fixture manifest with exact, prefix, native, and workspace marker entries.
 exact AGENTS.md
 exact README.md
-exact projects/.gitkeep
+exact projects/.keep
+exact stations/.keep
 exact .opencode/agents/project-coordinator.md
 exact .opencode/modes/level-0-free.json
 exact .cursor/rules/ai-engineering-core.mdc

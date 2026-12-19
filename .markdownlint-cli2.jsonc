@@ -29,7 +29,8 @@
   },
   "ignores": [
     "node_modules/**",
-    // This path is gitignored and never present in CI; ignored here so a local run matches CI.
-    "projects/**"
+    // These paths are gitignored and never present in CI; ignored here so a local run matches CI.
+    "projects/**",
+    "stations/**"
   ]
 }
