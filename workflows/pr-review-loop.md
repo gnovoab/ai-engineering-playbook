@@ -135,3 +135,7 @@ Agents never merge.
 
 ## Exit Criteria
 - The merged head SHA has a green stack gate (`./gradlew check` or `npm run check`), a Code Reviewer approval, a Principal Developer approval when Tier 2 applies (a PR touching a high-risk path), zero open Blocker, Critical, or High threads, verified traceability and size evidence, justified non-vacuous quality-gate configuration, and (for pilot-scoped tasks) a valid current pre-development agreement reference.
+
+## Machine contract
+
+`workflows/pr-review-loop.contract.json` is a validated declarative sidecar of machine-checkable facts using JSON Schema 2020-12 at `workflows/schema/workflow-contract.schema.json`. This Markdown remains authoritative for purpose, rationale, and procedures; the sidecar references this file and does not duplicate prose. Static validation is not runtime enforcement and never replaces review, security, or human gates.

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Validates workflows/engineering-lifecycle.md: required exact headings, required
-# task-track tokens, and explicit relative Markdown references under workflows/ or agents/.
+# Validates workflows/engineering-lifecycle.md (required exact headings, required
+# task-track tokens, explicit relative references under workflows/ or agents/) and
+# E1 workflow contract sidecars via scripts/validate-workflow-contracts.py
+# (JSON Schema 2020-12 constraints plus semantic, role, gate, and parity checks).
 #
 # Usage:
 #   scripts/validate-workflows.sh                 Validate workflows/engineering-lifecycle.md
@@ -28,12 +30,12 @@ usage() {
 Usage: scripts/validate-workflows.sh [--self-test] [--help]
 
 Default:
-  Validate only workflows/engineering-lifecycle.md relative to the repository root:
-  required exact headings, required task-track tokens, and relative Markdown
-  references under workflows/ or agents/.
+  Validate workflows/engineering-lifecycle.md relative to the repository root
+  (required headings, task-track tokens, references) and the E1 workflow
+  contract sidecars under workflows/*.contract.json.
 
-  --self-test   Run positive/negative fixtures under
-                scripts/fixtures/validate-workflows/ and a temporary symlink-escape check.
+  --self-test   Run positive/negative Markdown and contract fixtures under
+                scripts/fixtures/validate-workflows/ and symlink checks.
   --help        Show this help message.
 EOF
 }
@@ -257,11 +259,12 @@ validate_file() {
     if [[ -z "$reason" ]]; then
       case "$ref" in
         *.md) ;;
+        workflows/*.json) ;;
         *) reason="reference is not a Markdown (.md) path" ;;
       esac
     fi
     if [[ -z "$reason" ]]; then
-      if ! printf '%s\n' "$ref" | LC_ALL=C grep -Eq '^((workflows|agents)/)[A-Za-z0-9][A-Za-z0-9._/-]*\.md$'; then
+      if ! printf '%s\n' "$ref" | LC_ALL=C grep -Eq '^((workflows|agents)/[A-Za-z0-9][A-Za-z0-9._/-]*\.md|workflows/[A-Za-z0-9][A-Za-z0-9._/-]*\.json)$'; then
         reason="path contains invalid characters or segments"
       fi
     fi
@@ -452,6 +455,12 @@ run_self_test() {
   run_in_repo_symlink_escape_case
   run_symlinked_top_dir_case
 
+  if python3 "$SCRIPT_DIR/validate-workflow-contracts.py" --self-test; then
+    pass "workflow contract self-test"
+  else
+    fail "workflow contract self-test"
+  fi
+
   if [[ "$ERRORS" -eq 0 ]]; then
     printf '\nWorkflow validator self-test PASSED.\n'
   fi
@@ -473,6 +482,11 @@ case "${1:-}" in
   "")
     if validate_file "$ROOT_DIR" "workflows/engineering-lifecycle.md" "workflows/engineering-lifecycle.md"; then
       pass "validated workflows/engineering-lifecycle.md"
+    fi
+    if python3 "$SCRIPT_DIR/validate-workflow-contracts.py"; then
+      pass "validated workflow contracts"
+    else
+      fail "workflow contract validation failed"
     fi
     ;;
   *)
