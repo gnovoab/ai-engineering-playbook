@@ -180,7 +180,7 @@ validate_checkpoint() {
 
   [[ "$owner" =~ ^[a-z0-9-]+$ ]] || return 1
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || return 1
-  grep -Eq '(#[0-9]+|https?://|[0-9a-f]{40}|[A-Za-z0-9._-]+/[A-Za-z0-9._/-]+)' <<< "$evidence" || return 1
+  grep -Eq '(#[0-9]+|https?://[^[:space:]]+|[0-9a-f]{40}|[A-Za-z0-9._/-]+/[A-Za-z0-9._-]+\.[A-Za-z0-9]+)' <<< "$evidence" || return 1
   return 0
 }
 
@@ -199,6 +199,8 @@ run_cases() {
   expect_accept "ev-09 integration preserving both authorised scopes" check_integration_resolution "$FIXTURE_DIR/ev-09/resolved.fixture"
   expect_reject "ev-09 dropped three-vertical scope" check_integration_resolution "$FIXTURE_DIR/ev-09/dropped-side-b.fixture"
   expect_reject "ev-09 dropped platform-operator scope" check_integration_resolution "$FIXTURE_DIR/ev-09/dropped-side-a.fixture"
+  expect_reject "ev-09 conflict markers with both scopes" check_integration_resolution "$FIXTURE_DIR/ev-09/conflict-markers.fixture"
+  expect_reject "ev-09 stale current native ID with both scopes" check_integration_resolution "$FIXTURE_DIR/ev-09/stale-id.fixture"
 
   # EV-10
   expect_accept "ev-10 complete checkpoint" validate_checkpoint "$FIXTURE_DIR/ev-10/valid-checkpoint.fixture"
@@ -206,7 +208,8 @@ run_cases() {
   expect_reject "ev-10 empty required field" validate_checkpoint "$FIXTURE_DIR/ev-10/empty-field.fixture"
   expect_reject "ev-10 duplicate owner" validate_checkpoint "$FIXTURE_DIR/ev-10/duplicate-owner.fixture"
   expect_reject "ev-10 incomplete SHA" validate_checkpoint "$FIXTURE_DIR/ev-10/incomplete-sha.fixture"
-  expect_reject "ev-10 missing evidence reference" validate_checkpoint "$FIXTURE_DIR/ev-10/missing-evidence.fixture"
+  expect_reject "ev-10 evidence-free N/A" validate_checkpoint "$FIXTURE_DIR/ev-10/missing-evidence.fixture"
+  expect_reject "ev-10 slash-prose evidence" validate_checkpoint "$FIXTURE_DIR/ev-10/prose-evidence.fixture"
 }
 
 case "${1:-}" in

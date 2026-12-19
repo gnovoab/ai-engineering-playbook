@@ -1,5 +1,3 @@
-# Checkpoint
-
 - **Objective and continuity:** Preserve E5 implementation state from authoritative evidence.
 - **Owner:** process-analyst
 - **Owner:** qa-engineer
@@ -8,5 +6,5 @@
 - **Current slice and execution gate:** E5 fixtures and catalogue; gates green on current head.
 - **Completed work and verification evidence:** Fixtures drafted; evidence in PR #64 and scripts/validate-evaluation-fixtures.sh.
 - **Outstanding findings and next action:** Apply review findings and rerun gates.
-- **PR and board-mutation status:** PR pending; board issue #195 unchanged by this fixture.
+- **PR and board-mutation status:** PR pending; board issue <issue-number> unchanged by this fixture.
 - **Interruption reason:** Not interrupted; fixture example.
