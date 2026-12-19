@@ -18,6 +18,8 @@ Starts a top-level project-coordinator session after running read-only preflight
 Options:
   --cli <tool>   Override CLI detection (or set COORDINATE_CLI env var).
                  Supported: opencode, claude, codex, grok, agent, print.
+                 `claude` starts the native project-coordinator shim with the
+                 framework settings and agents attached (see adapters/claude/).
   -h, --help     Show this help message.
 EOF
 }
@@ -202,7 +204,20 @@ case "$CLI" in
     exec opencode mini --agent project-coordinator --prompt "$BOOTSTRAP_PROMPT"
     ;;
   claude)
-    exec claude "$BOOTSTRAP_PROMPT"
+    # Runs from the framework root like every other CLI here, so shim pointers resolve.
+    # Settings and agents travel with the launch because sessions started inside a nested
+    # projects/* repository do not read the framework settings or discover its agents.
+    # --agent selects the shim; no generic Claude session may act as coordinator.
+    if [[ "$ROOT_DIR" == *[\"\\]* ]]; then
+      echo "Error: framework root path contains a quote or backslash; cannot generate Claude settings." >&2
+      exit 1
+    fi
+    CLAUDE_SETTINGS="$(mktemp "${TMPDIR:-/tmp}/claude-settings.XXXXXX")"
+    trap 'rm -f "$CLAUDE_SETTINGS"' EXIT
+    TEMPLATE="$(cat "$ROOT_DIR/.claude/settings.json")"
+    printf '%s\n' "${TEMPLATE//__FRAMEWORK_ROOT__/$ROOT_DIR}" > "$CLAUDE_SETTINGS"
+    claude --agent project-coordinator --settings "$CLAUDE_SETTINGS" --add-dir="$ROOT_DIR" -- "$BOOTSTRAP_PROMPT"
+    exit $?
     ;;
   codex)
     exec codex "$BOOTSTRAP_PROMPT"

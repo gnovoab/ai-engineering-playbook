@@ -86,7 +86,7 @@ When opening the `project-coordinator` parent session in Cursor, **do not use `A
 
 ## Why There Is No Copy Step
 
-Cursor discovers project subagents only from fixed paths (`.cursor/agents/`, plus `.claude/agents/` and `.grok/agents/` for compatibility) and rules only from `.cursor/rules/*.mdc`. It never reads `adapters/cursor/` or `agents/`. Keeping the shims on the discovery path avoids a second copy that has to be kept in sync. `adapters/cursor/` holds this document only.
+Cursor discovers project subagents only from fixed paths (`.cursor/agents/`, plus `.claude/agents/` and `.grok/agents/` for compatibility; `.claude/agents/` shims carry Claude-specific `tools`, so keep Cursor resolving its own `.cursor/agents/` copy) and rules only from `.cursor/rules/*.mdc`. It never reads `adapters/cursor/` or `agents/`. Keeping the shims on the discovery path avoids a second copy that has to be kept in sync. `adapters/cursor/` holds this document only.
 
 ## Using It
 

@@ -160,7 +160,7 @@ Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](
 | **OpenCode** | Nothing. `.opencode/agents/` is discovered natively, so every role is available as a subagent. See [`adapters/opencode/`](adapters/opencode/README.md) and the [tutorial](docs/opencode-tutorial.md). |
 | **Grok CLI** | Nothing. Grok reads `AGENTS.md` as project rules. See the [tutorial](docs/grok-cli-tutorial.md). |
 | **Cursor** | Nothing. `.cursor/agents/` and `.cursor/rules/` are discovered natively. Open a new chat after a shim change. See [`adapters/cursor/`](adapters/cursor/README.md). |
-| **Claude Code** | Copy `adapters/claude/CLAUDE.md` to the repository root and `adapters/claude/agents/*.md` to `.claude/agents/`. |
+| **Claude Code** | Nothing. `.claude/agents/` is discovered natively; start the coordinator with `./scripts/coordinate.sh <project> --cli claude`. See [`adapters/claude/`](adapters/claude/README.md). |
 | **OpenAI Codex** | Nothing. Codex reads `AGENTS.md` from the repository root. |
 
 Adapters stay thin: they point at the core and never restate a role's mission. See [`adapters/README.md`](adapters/README.md).

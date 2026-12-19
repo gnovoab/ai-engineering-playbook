@@ -3,7 +3,7 @@
 #   - agents/*/*.md (canonical tool-agnostic roles)
 #   - .cursor/agents/*.md (Cursor shims)
 #   - .opencode/agents/*.md (OpenCode shims)
-#   - adapters/claude/CLAUDE.md (Claude adapter)
+#   - .claude/agents/*.md, .claude/settings.json, .claude/hooks/ro-guard.py (Claude Code shims)
 #   - AGENTS.md (canonical roster)
 #
 # Zero external dependencies beyond bash (3.2+) and standard POSIX utilities so it
@@ -556,17 +556,85 @@ if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 8. Claude adapter (adapters/claude/CLAUDE.md) exists and references AGENTS.md
+# 8. Claude Code adapter: .claude/agents shims, settings, staged guard, no CLAUDE.md
 # ------------------------------------------------------------------------------
 ERRORS_BEFORE=$ERRORS
-claude_adapter="adapters/claude/CLAUDE.md"
-if [[ ! -f "$claude_adapter" ]]; then
-  fail "Missing required Claude adapter file: $claude_adapter"
-elif ! grep -Fq "AGENTS.md" "$claude_adapter"; then
-  fail "$claude_adapter must reference AGENTS.md"
+CLAUDE_HAIKU_ROLES="idea-validator playbook-curator upgrade-advisor process-analyst"
+CLAUDE_READ_ONLY_ROLES="$READONLY_REVIEWERS $READONLY_PLANNING_ROLES product-qa"
+: > "$TMP_DIR/claude_roles.txt"
+for path in .claude/agents/*.md; do
+  [[ -f "$path" ]] && basename "$path" .md >> "$TMP_DIR/claude_roles.txt"
+done
+sort -u "$TMP_DIR/claude_roles.txt" -o "$TMP_DIR/claude_roles.txt"
+check_parity ".claude/agents" "$TMP_DIR/claude_roles.txt"
+
+# A root CLAUDE.md or CLAUDE.local.md would suppress native AGENTS.md loading.
+for forbidden in CLAUDE.md CLAUDE.local.md .claude/CLAUDE.md; do
+  [[ ! -e "$forbidden" ]] || fail "$forbidden must not exist (it suppresses native AGENTS.md loading in Claude Code)"
+done
+
+while IFS= read -r role; do
+  shim=".claude/agents/${role}.md"
+  [[ -f "$shim" ]] || continue
+  canonical_path="$(lookup_canonical_path "$role")"
+  frontmatter_has_kv "$shim" "name" "$role" || fail "$shim frontmatter missing exact 'name: $role'"
+  grep -Fq "$canonical_path" "$shim" || fail "$shim does not reference canonical path $canonical_path"
+  for forbidden_key in hooks mcpServers permissionMode isolation; do
+    ! frontmatter_has_key "$shim" "$forbidden_key" || fail "$shim must not set '$forbidden_key' (policy lives in .claude/settings.json)"
+  done
+  model="$(frontmatter_get_value "$shim" model)"
+  if in_word_list "$role" "$FRONTIER_ROLES"; then expected_model="opus"
+  elif in_word_list "$role" "$CLAUDE_HAIKU_ROLES"; then expected_model="haiku"
+  else expected_model="sonnet"; fi
+  [[ "$model" == "$expected_model" ]] || fail "$shim must set 'model: $expected_model' (found '${model:-none}')"
+  tools="$(frontmatter_get_value "$shim" tools)"
+  if [[ "$role" == "project-coordinator" ]]; then
+    others="$(grep -vx 'project-coordinator' "$TMP_DIR/canonical_roles.txt" | paste -sd, - | sed 's/,/, /g')"
+    [[ "$tools" == "Agent($others), Read, Grep, Glob, Bash" ]] || fail "$shim tools must be exactly the Agent allowlist of the other roles plus Read, Grep, Glob, Bash (no Edit/Write)"
+  elif in_word_list "$role" "$CLAUDE_READ_ONLY_ROLES"; then
+    [[ "$tools" == "Read, Grep, Glob" ]] || fail "$shim must be read-only: tools exactly 'Read, Grep, Glob' (found '$tools')"
+  elif [[ "$role" == "task-coordinator" ]]; then
+    [[ "$tools" == "Read, Grep, Glob, Bash" ]] || fail "$shim tools must be exactly 'Read, Grep, Glob, Bash' (no Edit/Write)"
+  else
+    case "$tools" in *Agent*) fail "$shim must not grant Agent (no nested dispatch)";; esac
+  fi
+done < "$TMP_DIR/claude_roles.txt"
+
+if ! command -v python3 >/dev/null 2>&1; then
+  fail "python3 is required to validate .claude/settings.json and the staged guard"
+else
+  python3 -B -I - ".claude/settings.json" <<'PY' || fail ".claude/settings.json violates the Claude runtime policy"
+import json, sys
+s = json.load(open(sys.argv[1])); p = s.get("permissions", {}); bad = []
+if s.get("model") != "sonnet": bad.append("model must be sonnet")
+if s.get("env", {}).get("CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH") != "1": bad.append("spawn depth must be capped at 1")
+if p.get("disableBypassPermissionsMode") != "disable": bad.append("bypass permissions mode must be disabled")
+for need in ("Agent(general-purpose)", "Agent(Explore)", "Agent(Plan)", "Edit(/.claude/**)", "Write(/.claude/**)",
+             "Bash(gh pr merge:*)", "Read(~/.ssh/**)", "Read(~/.aws/**)", "Read(~/.config/gh/**)", "Read(~/.claude.json)"):
+    if need not in p.get("deny", []): bad.append("missing deny " + need)
+if not s.get("sandbox", {}).get("enabled") or not any(".claude" in d for d in s["sandbox"].get("filesystem", {}).get("denyWrite", [])):
+    bad.append("sandbox must deny writes to .claude")
+if "hooks" in s: bad.append("guard hook is staged: wiring it needs Security Reviewer approval and a validator change")
+for b in bad: print("  - " + b, file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
+  python3 -B -I - ".claude/hooks/ro-guard.py" "scripts/fixtures/claude-guard/cases.txt" <<'PY' || fail "Claude guard self-test failed"
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("g", sys.argv[1]); g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
+n = bad = 0
+for line in open(sys.argv[2]):
+    if line.startswith("#") or not line.strip(): continue
+    want, agent, cmd = line.rstrip("\n").split("|", 2); n += 1
+    v = g.decide({"tool_name": "Bash", "agent_type": agent, "tool_input": {"command": cmd}})
+    got = "passthru" if v is None else v[0]
+    if got != want: bad += 1; print("  case %r %r: want %s got %s" % (agent, cmd, want, got), file=sys.stderr)
+    if got == "allow" and v[1] and not v[1].startswith("git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat "):
+        bad += 1; print("  case %r: git not hardened" % cmd, file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
 fi
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
-  pass "Claude adapter verified ($claude_adapter references AGENTS.md)"
+  pass "Claude Code adapter verified (24-role parity, read-only profiles, model routing, settings policy, staged guard, no CLAUDE.md)"
 fi
 
 # ------------------------------------------------------------------------------
