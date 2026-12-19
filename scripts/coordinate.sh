@@ -32,6 +32,15 @@ fi
 PROJECT=""
 CLI="${COORDINATE_CLI:-}"
 
+# Activation interlock for the Claude runtime. .claude/activation is protected from Claude sessions
+# (Edit deny + sandbox denyWrite) and changes only through a reviewed PR; see adapters/claude/README.md.
+claude_gate() {
+  if [[ "$(cat "$ROOT_DIR/.claude/activation" 2>/dev/null)" != "coordinator=enabled" ]]; then
+    echo "Error: Claude coordinator activation is disabled (.claude/activation). Merge/push containment (L4), sandbox risk acceptance and Phase 1 probes are still gated; see adapters/claude/README.md." >&2
+    exit 1
+  fi
+}
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -h|--help)
@@ -84,6 +93,8 @@ if [[ ! -f "$ROOT_DIR/AGENTS.md" || ! -f "$ROOT_DIR/agents/meta/project-coordina
 fi
 
 cd "$ROOT_DIR"
+
+if [[ "$CLI" == "claude" ]]; then claude_gate; fi
 
 # (a) Verify gh CLI and authentication (read-only)
 if ! command -v gh >/dev/null 2>&1; then
@@ -204,6 +215,7 @@ case "$CLI" in
     exec opencode mini --agent project-coordinator --prompt "$BOOTSTRAP_PROMPT"
     ;;
   claude)
+    claude_gate  # also covers auto-detection of claude when no other CLI is installed
     # Runs from the framework root like every other CLI here, so shim pointers resolve.
     # Settings and agents travel with the launch because sessions started inside a nested
     # projects/* repository do not read the framework settings or discover its agents.

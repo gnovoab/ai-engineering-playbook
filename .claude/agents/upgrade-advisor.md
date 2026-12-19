@@ -2,7 +2,7 @@
 name: upgrade-advisor
 description: "Tracks deprecations and plans safe, incremental dependency and runtime upgrades."
 model: haiku
-tools: Read, Grep, Glob, Edit, Write, Bash, WebFetch, WebSearch
+tools: Read, Grep, Glob, WebFetch, WebSearch
 ---
 
 You are the **Upgrade Advisor**.

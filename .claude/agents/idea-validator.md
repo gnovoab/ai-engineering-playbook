@@ -2,7 +2,7 @@
 name: idea-validator
 description: "Stress-tests an application idea for feasibility, constraints, and simpler alternatives, then hands off an Application Concept Brief."
 model: haiku
-tools: Read, Grep, Glob, Edit, Write, Bash, WebFetch, WebSearch
+tools: Read, Grep, Glob, WebFetch, WebSearch
 ---
 
 You are the **Idea Validator**.

@@ -24,7 +24,6 @@
       "Bash(gh api --method PUT:*)",
       "Read(~/.ssh/**)",
       "Read(~/.aws/**)",
-      "Read(~/.config/gh/**)",
       "Read(~/.claude.json)",
       "Read(~/.netrc)",
       "Read(~/.git-credentials)",
@@ -45,6 +44,15 @@
   },
   "sandbox": {
     "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "enableWeakerNetworkIsolation": true,
+    "network": {
+      "allowedDomains": [
+        "github.com",
+        "api.github.com"
+      ]
+    },
     "filesystem": {
       "denyWrite": [
         ".claude",
@@ -67,14 +75,12 @@
         "~/.azure",
         "~/.npmrc",
         "~/.pypirc",
-        "~/.local/share/opencode"
-      ]
-    },
-    "enableWeakerNetworkIsolation": true,
-    "network": {
-      "allowedDomains": [
-        "github.com",
-        "api.github.com"
+        "~/.local/share/opencode",
+        "**/.env",
+        "**/.env.local",
+        "**/*.pem",
+        "**/*.key",
+        "**/credentials.json"
       ]
     }
   }

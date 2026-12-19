@@ -598,11 +598,17 @@ while IFS= read -r role; do
   elif in_word_list "$role" "$READONLY_REVIEWERS product-qa"; then expected_tools="$CLAUDE_BASE_TOOLS"
   elif in_word_list "$role" "$READONLY_PLANNING_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS, WebFetch, WebSearch"
   elif [[ "$role" == "task-coordinator" ]]; then expected_tools="$CLAUDE_BASE_TOOLS, Bash"
-  elif in_word_list "$role" "$CLAUDE_WEB_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS, Edit, Write, Bash, WebFetch, WebSearch"
+  elif in_word_list "$role" "$CLAUDE_WEB_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS, WebFetch, WebSearch"  # advisory, non-mutating
+  elif in_word_list "$role" "$CLAUDE_HAIKU_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS"
   else expected_tools="$CLAUDE_BASE_TOOLS, Edit, Write, Bash"; fi
   [[ "$(frontmatter_get_value "$shim" tools)" == "$expected_tools" ]] || fail "$shim tools must be exactly '$expected_tools'"
 done < "$TMP_DIR/claude_roles.txt"
 
+# Activation interlock: the Claude coordinator launch stays disabled until a reviewed change flips this protected file.
+[[ "$(cat .claude/activation 2>/dev/null)" == "coordinator=disabled" ]] || fail ".claude/activation must read exactly 'coordinator=disabled' (enabling needs a reviewed change with L4 evidence or a recorded owner risk acceptance)"
+grep -Fq '.claude/activation' scripts/coordinate.sh || fail "scripts/coordinate.sh must gate --cli claude on .claude/activation"
+if claude_gate_out="$(./scripts/coordinate.sh workspace --cli claude 2>&1)"; then fail "scripts/coordinate.sh --cli claude must refuse while coordinator=disabled"
+elif ! grep -Fq 'activation' <<< "$claude_gate_out"; then fail "scripts/coordinate.sh --cli claude must explain the activation gate"; fi
 [[ -x .claude/hooks/ro-guard.py ]] || fail ".claude/hooks/ro-guard.py must be executable"
 for need in scripts/claude-settings.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
 
@@ -617,41 +623,28 @@ fi
 if ! command -v python3 >/dev/null 2>&1; then
   fail "python3 is required to validate .claude/settings.json and the staged guard"
 else
-  python3 -B -I - ".claude/settings.json" "$TMP_DIR/claude-settings.generated.json" "$ROOT_DIR" <<'PY' || fail ".claude/settings.json violates the Claude runtime policy"
-import json, sys
-tmpl = json.load(open(sys.argv[1])); gen = json.load(open(sys.argv[2])); root = sys.argv[3]
-p = tmpl.get("permissions", {}); deny = p.get("deny", []); sb = tmpl.get("sandbox", {}); fs = sb.get("filesystem", {}); bad = []
-if set(tmpl) != {"model", "env", "permissions", "sandbox"}: bad.append("unexpected top-level keys (a hooks block needs Security Reviewer approval and a validator change)")
-if set(p) != {"disableBypassPermissionsMode", "deny"}: bad.append("permissions may only hold disableBypassPermissionsMode and deny (no allow rules)")
-if tmpl.get("model") != "sonnet": bad.append("model must be sonnet")
-if tmpl.get("env") != {"CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1"}: bad.append("env must only cap spawn depth at 1")
-if p.get("disableBypassPermissionsMode") != "disable": bad.append("bypass permissions mode must be disabled")
-R = "__FRAMEWORK_ROOT__"
-need = ["Agent(general-purpose)", "Agent(Explore)", "Agent(Plan)", "Bash(gh pr merge:*)", "Bash(git push --force:*)", "Bash(git push -f:*)",
-        "Bash(git push origin main:*)", "Bash(git push origin +main:*)", "Bash(gh api -X PUT:*)"]
-for target in (".claude/**", "AGENTS.md", "agents/**"):  # relative (direct root launch) AND absolute (launcher) anchoring
-    need += ["Edit(/%s)" % target, "Edit(/%s/%s)" % (R, target)]
-for cred in ("~/.ssh/**", "~/.aws/**", "~/.config/gh/**", "~/.claude.json", "~/.netrc", "~/.git-credentials", "~/.gnupg/**", "~/.docker/config.json",
-             "~/.kube/**", "~/.config/gcloud/**", "~/.azure/**", "~/.npmrc", "~/.pypirc", "~/.local/share/opencode/**",
-             "**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
-    need.append("Read(%s)" % cred)
-bad += ["missing deny " + n for n in need if n not in deny]
-bad += ["Write() rules are not effective; use Edit(): " + d for d in deny if d.startswith("Write(")]
-bad += ["single-slash path is anchored at the settings file directory, not the framework root: " + d for d in deny
-        if d.startswith("Edit(/") and not d.startswith("Edit(/%s/" % R) and d not in ("Edit(/.claude/**)", "Edit(/AGENTS.md)", "Edit(/agents/**)")]
-if not sb.get("enabled"): bad.append("sandbox must be enabled")
-if set(sb) != {"enabled", "enableWeakerNetworkIsolation", "network", "filesystem"}: bad.append("unexpected sandbox keys")
-if sb.get("enableWeakerNetworkIsolation") is not True: bad.append("macOS TLS needs enableWeakerNetworkIsolation or gh fails inside the sandbox (observed)")
-if sb.get("network") != {"allowedDomains": ["github.com", "api.github.com"]}: bad.append("sandbox network must allow only GitHub hosts")
-for w in (".claude", "AGENTS.md", "agents", R + "/.claude", R + "/AGENTS.md", R + "/agents"):
-    if w not in fs.get("denyWrite", []): bad.append("sandbox denyWrite missing " + w)
-for r in ("~/.ssh", "~/.aws", "~/.netrc", "~/.git-credentials", "~/.gnupg", "~/.kube", "~/.npmrc"):
-    if r not in fs.get("denyRead", []): bad.append("sandbox denyRead missing " + r)
-if "~/.config/gh" in fs.get("denyRead", []): bad.append("sandbox denyRead must not hide ~/.config/gh (gh would stop working for coordinators)")
-text = json.dumps(gen)
-if R in text: bad.append("generated settings still contain the placeholder")
-for must in ("Edit(//%s/.claude/**)" % root.lstrip("/"), "Edit(//%s/AGENTS.md)" % root.lstrip("/"), "Edit(//%s/agents/**)" % root.lstrip("/")):
-    if must not in gen["permissions"]["deny"]: bad.append("generated settings missing absolute-anchored " + must)
+  python3 -B -I scripts/validate-claude-settings.py ".claude/settings.json" "$TMP_DIR/claude-settings.generated.json" "$ROOT_DIR" || fail ".claude/settings.json violates the Claude runtime policy"
+  # Committed negative self-tests: each mutated copy of the settings must be rejected.
+  python3 -B -I - "$TMP_DIR" "$ROOT_DIR" <<'PY' || fail "Claude settings negative self-tests failed"
+import json, subprocess, sys
+tmp, root = sys.argv[1], sys.argv[2]
+base = json.load(open(".claude/settings.json"))
+def drop(d): return lambda s: s["permissions"].__setitem__("deny", [x for x in s["permissions"]["deny"] if x != d])
+mutations = {
+  "drop agents/** deny": drop("Edit(/agents/**)"), "drop absolute .claude anchor": drop("Edit(/__FRAMEWORK_ROOT__/.claude/**)"),
+  "drop gh pr merge deny": drop("Bash(gh pr merge:*)"), "add Write rule": lambda s: s["permissions"]["deny"].append("Write(/.claude/**)"),
+  "add allow rule": lambda s: s["permissions"].__setitem__("allow", ["Bash(*)"]), "wire a hook": lambda s: s.__setitem__("hooks", {}),
+  "unsandboxed retry allowed": lambda s: s["sandbox"].__setitem__("allowUnsandboxedCommands", True),
+  "sandbox may start unavailable": lambda s: s["sandbox"].__setitem__("failIfUnavailable", False),
+  "sandbox off": lambda s: s["sandbox"].__setitem__("enabled", False), "empty denyRead": lambda s: s["sandbox"]["filesystem"].__setitem__("denyRead", []),
+  "drop workspace secret denyRead": lambda s: s["sandbox"]["filesystem"]["denyRead"].remove("**/*.pem"),
+  "drop denyWrite": lambda s: s["sandbox"]["filesystem"]["denyWrite"].remove("AGENTS.md"),
+}
+bad = []
+for name, mutate in mutations.items():
+    s = json.loads(json.dumps(base)); mutate(s); path = tmp + "/mut.json"; json.dump(s, open(path, "w"))
+    r = subprocess.run([sys.executable, "-B", "-I", "scripts/validate-claude-settings.py", path, path, root], capture_output=True)
+    if r.returncode == 0: bad.append("mutation accepted: " + name)
 for b in bad: print("  - " + b, file=sys.stderr)
 sys.exit(1 if bad else 0)
 PY

@@ -55,6 +55,7 @@ exact .cursor/rules/ai-engineering-core.mdc
 exact .cursor/rules/backend-java-gradle.mdc
 
 # Native Claude Code configuration (individually enumerated; no prefixes, wildcards, or globs)
+exact .claude/activation
 exact .claude/agents/ai-cost-optimizer.md
 exact .claude/agents/api-designer.md
 exact .claude/agents/architect.md
