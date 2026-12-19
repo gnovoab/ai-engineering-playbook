@@ -118,40 +118,101 @@ frontmatter_has_kv() {
   '
 }
 
+# Strict mode (default): target action must have a wildcard resource "*" deny
+# with no later allow/ask rule for that action (last-match-wins). Mode "any"
+# retains the non-reviewer check that rejects any deny rule for that action.
 opencode_denies_action() {
   local file="$1"
   local target="$2"
-  extract_frontmatter "$file" | awk -v target="$target" '
-    /^permissions:[[:space:]]*$/ { in_perm = 1; next }
+  local mode="${3:-strict}"
+  extract_frontmatter "$file" | awk -v target="$target" -v mode="$mode" '
+    function trim(s) {
+      sub(/^[[:space:]]+/, "", s)
+      sub(/[[:space:]]+$/, "", s)
+      return s
+    }
+    function strip_quotes(s, first, last) {
+      s = trim(s)
+      first = substr(s, 1, 1)
+      last = substr(s, length(s), 1)
+      if (length(s) >= 2 && ((first == "\"" && last == "\"") || (first == SQ && last == SQ))) {
+        s = substr(s, 2, length(s) - 2)
+      }
+      return s
+    }
+    function reset_item() {
+      action = ""; resource = ""; effect = ""
+    }
+    function finish_item() {
+      if (action == "") return
+      if (action == target && effect == "deny") {
+        any_deny = 1
+        if (resource == "*") {
+          wildcard_deny = 1
+          overridden = 0
+        }
+      } else if (action == target && (effect == "allow" || effect == "ask") && wildcard_deny) {
+        overridden = 1
+      }
+      reset_item()
+    }
+    function set_field(text, value) {
+      text = trim(text)
+      if (text ~ /^action:[[:space:]]*/) {
+        value = text
+        sub(/^action:[[:space:]]*/, "", value)
+        action = strip_quotes(value)
+      } else if (text ~ /^resource:[[:space:]]*/) {
+        value = text
+        sub(/^resource:[[:space:]]*/, "", value)
+        resource = strip_quotes(value)
+      } else if (text ~ /^effect:[[:space:]]*/) {
+        value = text
+        sub(/^effect:[[:space:]]*/, "", value)
+        effect = strip_quotes(value)
+      }
+    }
+    BEGIN { SQ = sprintf("%c", 39); in_perm = 0 }
+    /^permissions:[[:space:]]*$/ {
+      if (in_perm) finish_item()
+      in_perm = 1
+      reset_item()
+      next
+    }
     in_perm && /^[^[:space:]]/ {
-      if (action == target && effect == "deny") found = 1
-      action = ""; effect = ""; in_perm = 0
+      finish_item()
+      in_perm = 0
+      next
     }
     in_perm && /^[[:space:]]*-[[:space:]]+/ {
-      if (action == target && effect == "deny") found = 1
-      action = ""; effect = ""
+      finish_item()
       line = $0
       sub(/^[[:space:]]*-[[:space:]]+/, "", line)
-      if (line ~ /^action:[[:space:]]*/) {
-        action = line; sub(/^action:[[:space:]]*/, "", action); sub(/[[:space:]]*$/, "", action)
-      } else if (line ~ /^effect:[[:space:]]*/) {
-        effect = line; sub(/^effect:[[:space:]]*/, "", effect); sub(/[[:space:]]*$/, "", effect)
-      }
+      set_field(line)
       next
     }
-    in_perm && /^[[:space:]]+action:[[:space:]]*/ {
-      action = $0; sub(/^[[:space:]]+action:[[:space:]]*/, "", action); sub(/[[:space:]]*$/, "", action)
+    in_perm && /^[[:space:]]*-[[:space:]]*$/ {
+      finish_item()
       next
     }
-    in_perm && /^[[:space:]]+effect:[[:space:]]*/ {
-      effect = $0; sub(/^[[:space:]]+effect:[[:space:]]*/, "", effect); sub(/[[:space:]]*$/, "", effect)
+    in_perm && /^[[:space:]]+(action|resource|effect):[[:space:]]*/ {
+      line = $0
+      sub(/^[[:space:]]+/, "", line)
+      set_field(line)
       next
     }
     END {
-      if (action == target && effect == "deny") found = 1
-      exit (found ? 0 : 1)
+      if (in_perm) finish_item()
+      if (mode == "any") {
+        exit (any_deny ? 0 : 1)
+      }
+      exit ((wildcard_deny && !overridden) ? 0 : 1)
     }
   '
+}
+
+opencode_has_any_deny_action() {
+  opencode_denies_action "$1" "$2" "any"
 }
 
 # Collect canonical, Cursor, and OpenCode role inventories.
@@ -284,22 +345,25 @@ while IFS= read -r role; do
       fail "$cursor_shim must set 'readonly: true' in frontmatter"
     fi
     if [[ -f "$opencode_shim" ]] && ! opencode_denies_action "$opencode_shim" "edit"; then
-      fail "$opencode_shim must deny 'edit' in frontmatter permissions"
+      fail "$opencode_shim must deny 'edit' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
     fi
     if [[ -f "$opencode_shim" ]] && ! opencode_denies_action "$opencode_shim" "shell"; then
-      fail "$opencode_shim must deny 'shell' in frontmatter permissions"
+      fail "$opencode_shim must deny 'shell' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
     fi
   else
     if [[ -f "$cursor_shim" ]] && frontmatter_has_kv "$cursor_shim" "readonly" "true"; then
       fail "$cursor_shim is not a read-only reviewer but sets 'readonly: true'"
     fi
-    if [[ -f "$opencode_shim" ]] && opencode_denies_action "$opencode_shim" "edit"; then
+    if [[ -f "$opencode_shim" ]] && opencode_has_any_deny_action "$opencode_shim" "edit"; then
       fail "$opencode_shim is not a read-only reviewer but denies 'edit'"
+    fi
+    if [[ -f "$opencode_shim" ]] && opencode_has_any_deny_action "$opencode_shim" "shell"; then
+      fail "$opencode_shim is not a read-only reviewer but denies 'shell'"
     fi
   fi
 done < "$TMP_DIR/canonical_roles.txt"
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
-  pass "Read-only reviewer permissions (edit and shell deny) enforced on the 4 reviewers only"
+  pass "Read-only reviewer edit and shell denies enforced on the 4 reviewers only (non-reviewers deny neither)"
 fi
 
 # ------------------------------------------------------------------------------
@@ -308,7 +372,7 @@ fi
 ERRORS_BEFORE=$ERRORS
 if [[ -f ".opencode/agents/enterprise-reviewer.md" ]]; then
   if ! opencode_denies_action ".opencode/agents/enterprise-reviewer.md" "shell"; then
-    fail ".opencode/agents/enterprise-reviewer.md must deny 'shell' in frontmatter permissions"
+    fail ".opencode/agents/enterprise-reviewer.md must deny 'shell' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
   fi
 fi
 if [[ -f ".cursor/agents/enterprise-reviewer.md" ]]; then

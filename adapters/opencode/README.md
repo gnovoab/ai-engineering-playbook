@@ -32,7 +32,9 @@ Frontmatter carries only what OpenCode needs to route the subagent (`description
 | Agent | `edit` | `shell` |
 | --- | --- | --- |
 | `code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer` | deny | deny |
-| all other roles | inherit | inherit |
+| all other roles | unset (default base policy: allow) | unset (default base policy: allow) |
+
+OpenCode V2 subagents use their own permissions/base policy and do not inherit parent permissions; unset `edit` and `shell` entries therefore follow the default base policy (allow).
 
 Agent IDs are the file basenames, written kebab-case to mirror `agents/<stage>/<role>.md`.
 

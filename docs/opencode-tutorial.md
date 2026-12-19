@@ -79,7 +79,9 @@ cd projects/<project>
 `opencode run` executes a single prompt without opening the TUI:
 
 ```bash
-opencode run "Act as the code-reviewer subagent and review git -C projects/<project> diff."
+opencode run "Act as the code-reviewer subagent and review the diff supplied below.
+
+$(git -C projects/<project> diff)"
 ```
 
 This works well in scripts and pre-commit hooks. Non-interactive runs still honor permissions, so add `--auto` only in trusted contexts where a permission prompt would otherwise block the run.
