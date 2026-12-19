@@ -4,13 +4,24 @@ Read-only/isolated validation plan and findings supporting the canonical
 implementation dispatched to `playbook-curator` under #203. **No shared runtime
 configuration, permissions, plugin, credential, or service state was changed.**
 
+Docs-slice dependency: paths under `scripts/context-lifecycle/` referenced in the
+related acceptance/E4 documents are delivered by code slices #70–#74; merge #70–#74
+before docs slices #75/#76.
+
 ## Current effective facts (read-only inspection)
 
+- **Inspection basis:** read-only inspection on 2026-12-19 against framework base
+  `origin/main` `71abf6a80fc51826238f80c58bdb3eef8638e4b5`. Canonical permission
+  hardening is being implemented in open PR #69 (#203), so the facts below are a
+  point-in-time snapshot of that inspected base, not an unqualified statement about
+  future/merged main or current runtime after #69.
 - Repo `opencode.json` and project `.opencode/agents/*.md` were inspected without
-  mutation. `product-manager`, `delivery-manager`, and `product-qa` shims currently
-  have **no permission rules**; their non-coordinating boundaries are instruction-
-  only. Effective policy therefore inherits the OpenCode V2 base policy (broad
-  `*` allow plus `.env` ask defaults), i.e., allow-all practical permissions.
+  mutation at that base. `product-manager`, `delivery-manager`, and `product-qa`
+  shims had **no permission rules** at inspected base `71abf6a8`; their
+  non-coordinating boundaries were instruction-only. Effective policy therefore
+  inherited the OpenCode V2 base policy (broad `*` allow plus `.env` ask defaults),
+  i.e., allow-all practical permissions. This snapshot is superseded for merged main
+  by open PR #69/#203 once landed.
 - The four reviewer roles (`code-reviewer`, `security-reviewer`,
   `principal-developer`, `enterprise-reviewer`) deny `edit:*` and `shell:*` in
   project shims; global `reviewer` also denies `edit:*`/`shell:*`; global

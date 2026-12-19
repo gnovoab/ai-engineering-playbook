@@ -7,7 +7,8 @@ already verified OpenCode 2.6.4 capabilities. No live activation, credential
 expansion, persistent configuration change, broker, daemon, polling loop, or
 provider migration. The prototype is `NativeEventGate` in the isolated
 `scripts/context-lifecycle/controller/events.mjs` code slice linked to #196, with
-deterministic tests in the same slice.
+deterministic tests in the same slice (delivered by #73; merge code slices #70–#74
+before docs slices #75/#76, as this docs PR does not add those paths).
 
 ## Verified native capabilities
 
@@ -86,8 +87,9 @@ webhook receiver, daemon, polling service, or credential expansion.
 
 ## Evidence
 
-- Deterministic tests: `E4-1 native event gate deduplicates, reconciles
-  authoritative state and never grants authority`; `E4-2 external
-  approval/PR/CI/deployment events require an external authoritative source`.
+- Deterministic tests (delivered by #73; merge code slices #70–#74 before docs):
+  `E4-1 native event gate deduplicates, reconciles authoritative state and never
+  grants authority`; `E4-2 external approval/PR/CI/deployment events require an
+  external authoritative source`.
 - S1 spike evidence: sanitized `docs/context-lifecycle/evidence/s1-capability-spike-2026-12-19.json`.
 - Limitations and activation approvals: `docs/context-lifecycle/README.md`.
