@@ -78,6 +78,7 @@ exact .claude/agents/project-coordinator.md
 exact .claude/agents/project-scaffolder.md
 exact .claude/agents/qa-engineer.md
 exact .claude/agents/security-reviewer.md
+exact .claude/agents/platform-operator.md
 exact .claude/agents/task-coordinator.md
 exact .claude/agents/upgrade-advisor.md
 exact .claude/hooks/ro-guard.py

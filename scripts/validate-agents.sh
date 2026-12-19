@@ -18,6 +18,9 @@ cd "$ROOT_DIR"
 
 READONLY_REVIEWERS="code-reviewer security-reviewer principal-developer enterprise-reviewer human-assurance-reviewer"
 READONLY_PLANNING_ROLES="product-manager delivery-manager"
+# Global operational roles: canonical definition plus a shim only for runtimes that discover it from the repository.
+# Their OpenCode/Cursor native definitions are global files outside this repository (ADR-0007 D4), so no repo shim exists for them.
+GLOBAL_ROLES="platform-operator"
 
 # Model-tier allowlists for Cursor subagent shims (kept in sync with adapters/cursor/README.md).
 FRONTIER_ROLES="principal-developer enterprise-reviewer security-reviewer architect human-assurance-reviewer"
@@ -315,6 +318,10 @@ sort "$TMP_DIR/canonical_roles_raw.txt" > "$TMP_DIR/canonical_roles_sorted.txt"
 sort -u "$TMP_DIR/canonical_roles_sorted.txt" > "$TMP_DIR/canonical_roles.txt"
 sort -u "$TMP_DIR/cursor_roles.txt" -o "$TMP_DIR/cursor_roles.txt"
 sort -u "$TMP_DIR/opencode_roles.txt" -o "$TMP_DIR/opencode_roles.txt"
+: > "$TMP_DIR/native_roles.txt"
+while IFS= read -r role; do
+  in_word_list "$role" "$GLOBAL_ROLES" || printf '%s\n' "$role" >> "$TMP_DIR/native_roles.txt"
+done < "$TMP_DIR/canonical_roles.txt"
 
 CANONICAL_COUNT="$(wc -l < "$TMP_DIR/canonical_roles.txt" | tr -d ' ')"
 if [[ "$CANONICAL_COUNT" -eq 0 ]]; then
@@ -341,10 +348,11 @@ fi
 check_parity() {
   local label="$1"
   local list_file="$2"
+  local base_file="${3:-$TMP_DIR/native_roles.txt}"
   local missing extra
 
-  missing="$(comm -23 "$TMP_DIR/canonical_roles.txt" "$list_file")"
-  extra="$(comm -13 "$TMP_DIR/canonical_roles.txt" "$list_file")"
+  missing="$(comm -23 "$base_file" "$list_file")"
+  extra="$(comm -13 "$base_file" "$list_file")"
 
   if [[ -n "$missing" ]]; then
     while IFS= read -r role; do
@@ -568,7 +576,7 @@ for path in .claude/agents/*.md; do
   [[ -f "$path" ]] && basename "$path" .md >> "$TMP_DIR/claude_roles.txt"
 done
 sort -u "$TMP_DIR/claude_roles.txt" -o "$TMP_DIR/claude_roles.txt"
-check_parity ".claude/agents" "$TMP_DIR/claude_roles.txt"
+check_parity ".claude/agents" "$TMP_DIR/claude_roles.txt" "$TMP_DIR/canonical_roles.txt"
 
 # A root CLAUDE.md or CLAUDE.local.md would suppress native AGENTS.md loading.
 for forbidden in CLAUDE.md CLAUDE.local.md .claude/CLAUDE.md; do
@@ -581,8 +589,10 @@ while IFS= read -r role; do
   canonical_path="$(lookup_canonical_path "$role")"
   frontmatter_has_kv "$shim" "name" "$role" || fail "$shim frontmatter missing exact 'name: $role'"
   grep -Fq "$canonical_path" "$shim" || fail "$shim does not reference canonical path $canonical_path"
-  [[ "$(frontmatter_get_value "$shim" description)" == "$(frontmatter_get_value ".opencode/agents/${role}.md" description)" ]] \
-    || fail "$shim description must match .opencode/agents/${role}.md"
+  if ! in_word_list "$role" "$GLOBAL_ROLES"; then
+    [[ "$(frontmatter_get_value "$shim" description)" == "$(frontmatter_get_value ".opencode/agents/${role}.md" description)" ]] \
+      || fail "$shim description must match .opencode/agents/${role}.md"
+  fi
   for forbidden_key in hooks mcpServers permissionMode isolation disallowedTools; do
     ! frontmatter_has_key "$shim" "$forbidden_key" || fail "$shim must not set '$forbidden_key' (policy lives in .claude/settings.json)"
   done
@@ -593,11 +603,11 @@ while IFS= read -r role; do
   [[ "$model" == "$expected_model" ]] || fail "$shim must set 'model: $expected_model' (found '${model:-none}')"
   # Every role's tools string is pinned exactly; reviewers and product-qa stay Read, Grep, Glob (no shell) until the guard is approved.
   if [[ "$role" == "project-coordinator" ]]; then
-    others="$(grep -vx 'project-coordinator' "$TMP_DIR/canonical_roles.txt" | paste -sd, - | sed 's/,/, /g')"
+    others="$(grep -vx 'project-coordinator' "$TMP_DIR/native_roles.txt" | paste -sd, - | sed 's/,/, /g')"
     expected_tools="Agent($others), $CLAUDE_BASE_TOOLS, Bash"
   elif in_word_list "$role" "$READONLY_REVIEWERS product-qa"; then expected_tools="$CLAUDE_BASE_TOOLS"
   elif in_word_list "$role" "$READONLY_PLANNING_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS, WebFetch, WebSearch"
-  elif [[ "$role" == "task-coordinator" ]]; then expected_tools="$CLAUDE_BASE_TOOLS, Bash"
+  elif [[ "$role" == "task-coordinator" ]] || in_word_list "$role" "$GLOBAL_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS, Bash"
   elif in_word_list "$role" "$CLAUDE_WEB_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS, WebFetch, WebSearch"  # advisory, non-mutating
   elif in_word_list "$role" "$CLAUDE_HAIKU_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS"
   else expected_tools="$CLAUDE_BASE_TOOLS, Edit, Write, Bash"; fi
