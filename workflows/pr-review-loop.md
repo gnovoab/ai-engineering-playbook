@@ -138,4 +138,4 @@ Agents never merge.
 
 ## Machine contract
 
-`workflows/pr-review-loop.contract.json` is a validated declarative sidecar of machine-checkable facts using JSON Schema 2020-12 at `workflows/schema/workflow-contract.schema.json`. This Markdown remains authoritative for purpose, rationale, and procedures; the sidecar references this file and does not duplicate prose. Static validation is not runtime enforcement and never replaces review, security, or human gates.
+`workflows/pr-review-loop.contract.json` is a validated declarative sidecar of machine-checkable facts using JSON Schema 2020-12 at `workflows/schema/workflow-contract.schema.json`. This Markdown remains authoritative for purpose, rationale, and procedures; the sidecar references this file and does not replace authoritative prose. Static validation checks anchors, ownership, roles, graph, gates, and permission invariants, but is not runtime enforcement and does not prove prose completeness or replace review, security, or human gates.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static validator for E1 workflow contract sidecars (no runtime engine)."""
+"""Static validator for E1 workflow contract sidecars (no runtime engine; E1 limitation: free-text conditions/evidence are not semantically parsed and role parity beyond mandatory-reviewer source mentions/anchors/ownership is manual)."""
 import json
 import re
 import sys
@@ -8,6 +8,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_REL = "workflows/schema/workflow-contract.schema.json"
 FIXTURE_DIR = "scripts/fixtures/validate-workflows/contracts"
 FORBIDDEN_ALLOW = {"merge", "approve-pr", "self-approve"}
+RESTRICTED_ROLES = {"product-manager", "delivery-manager", "playbook-curator"}
+RESTRICTED_DENY = {"edit", "shell", "commit", "push", "dispatch", "board-write", "merge", "approve-pr", "self-approve"}
 HUMAN_ONLY = "human-code-owner"
 def load_json(path):
     try: return json.loads(path.read_text(encoding="utf-8")), []
@@ -131,22 +133,14 @@ def validate_contract(root, contract_path, check_filename=True):
         if (src, dst) in edges: errs.append(f"{label}: duplicate transition {src}->{dst}")
         edges.add((src, dst))
         graph[src].append(dst)
-    if has_cycle(graph): errs.append(f"{label}: transition cycle detected")
+    if has_cycle(graph): errs.append(f"{label}: transition cycle detected"); return errs
     deps = {sid: list(stages[sid]["dependsOn"]) for sid in stage_ids}
     if has_cycle(deps): errs.append(f"{label}: dependency cycle detected")
-    for sid, stage in stages.items():
-        for dep in stage["dependsOn"]:
-            if dep not in stages: errs.append(f"{label}: stage '{sid}' depends on unknown stage '{dep}'")
-            elif dep == sid: errs.append(f"{label}: stage '{sid}' depends on itself")
-            elif not path_exists(graph, dep, sid): errs.append(f"{label}: dependency path missing {dep}->{sid}")
-        for role in stage["roles"]:
-            if role not in roles: errs.append(f"{label}: stage '{sid}' references unknown role '{role}'")
     incoming = {sid: 0 for sid in stage_ids}
     outgoing = {sid: 0 for sid in stage_ids}
     for src, dests in graph.items():
         outgoing[src] += len(dests)
-        for dst in dests:
-            incoming[dst] += 1
+        for dst in dests: incoming[dst] += 1
     entries = [sid for sid in stage_ids if incoming[sid] == 0 and not stages[sid]["dependsOn"]]
     sinks = [sid for sid in stage_ids if outgoing[sid] == 0]
     if len(entries) != 1 or len(sinks) != 1:
@@ -157,6 +151,14 @@ def validate_contract(root, contract_path, check_filename=True):
     for sid in stage_ids:
         if sid not in reached: errs.append(f"{label}: unreachable stage '{sid}'")
         if not path_exists(graph, sid, completion): errs.append(f"{label}: stage '{sid}' cannot reach completion '{completion}'")
+    if any("unreachable stage" in err for err in errs): return errs
+    for sid, stage in stages.items():
+        for dep in stage["dependsOn"]:
+            if dep not in stages: errs.append(f"{label}: stage '{sid}' depends on unknown stage '{dep}'")
+            elif dep == sid: errs.append(f"{label}: stage '{sid}' depends on itself")
+            elif not path_exists(graph, dep, sid): errs.append(f"{label}: dependency path missing {dep}->{sid}")
+        for role in stage["roles"]:
+            if role not in roles: errs.append(f"{label}: stage '{sid}' references unknown role '{role}'")
     ceilings = {}
     for ceiling in data["permissionCeilings"]:
         allow, deny = set(ceiling["allow"]), set(ceiling["deny"])
@@ -165,10 +167,12 @@ def validate_contract(root, contract_path, check_filename=True):
         for role in ceiling["roles"]:
             if role not in roles: errs.append(f"{label}: permission ceiling references unknown role '{role}'")
             if role in ceilings: errs.append(f"{label}: duplicate permission ceiling for role '{role}'")
+            if role in RESTRICTED_ROLES and (not RESTRICTED_DENY <= deny or allow & RESTRICTED_DENY):
+                errs.append(f"{label}: restricted role '{role}' must deny edit/shell/commit/push/dispatch/board-write/approval capabilities")
             ceilings[role] = ceiling
     for stage in data["stages"]:
         for role in stage["roles"]:
-            if role not in ceilings: errs.append(f"{label}: missing permission ceiling for role '{role}'")
+            if role in roles and role not in ceilings: errs.append(f"{label}: missing permission ceiling for role '{role}'")
     gate_ids = set()
     for gate in data["humanApprovalGates"]:
         if gate["id"] in gate_ids: errs.append(f"{label}: duplicate human gate id '{gate['id']}'")
@@ -178,6 +182,9 @@ def validate_contract(root, contract_path, check_filename=True):
             errs.append(f"{label}: human gate '{gate['id']}' references unknown stage '{gate['stage']}'")
             continue
         if bypassable(graph, gate["stage"], entry, completion): errs.append(f"{label}: human approval gate '{gate['id']}' can be bypassed")
+    if not any(gate["stage"] == completion for gate in data["humanApprovalGates"]):
+        errs.append(f"{label}: human approval gate required at completion stage '{completion}'")
+    unconditional_stages = {r["stage"] for r in data["mandatoryIndependentReviews"] if "condition" not in r}
     review_ids = set()
     for review in data["mandatoryIndependentReviews"]:
         if review["id"] in review_ids: errs.append(f"{label}: duplicate mandatory review id '{review['id']}'")
@@ -193,7 +200,10 @@ def validate_contract(root, contract_path, check_filename=True):
             allow, deny = set(ceiling["allow"]), set(ceiling["deny"])
             if not {"edit", "shell"} <= deny or allow & {"edit", "shell"}: errs.append(f"{label}: mandatory independent reviewer '{role}' must deny edit and shell")
         if not source_mentions(source_text, role, roles): errs.append(f"{label}: mandatory review role '{role}' missing from source Markdown")
-        if bypassable(graph, review["stage"], entry, completion): errs.append(f"{label}: mandatory independent review '{review['id']}' can be bypassed")
+        conditional, bypass = "condition" in review, bypassable(graph, review["stage"], entry, completion)
+        if conditional and not bypass and review["stage"] not in unconditional_stages:
+            errs.append(f"{label}: conditional review '{review['id']}' must allow a bypass route or share an unconditional review stage")
+        if not conditional and bypass: errs.append(f"{label}: mandatory independent review '{review['id']}' can be bypassed")
     recovery_ids = set()
     for recovery in data["failureRecovery"]:
         if recovery["id"] in recovery_ids: errs.append(f"{label}: duplicate failure recovery id '{recovery['id']}'")
@@ -210,6 +220,7 @@ def self_test(root):
         return 1
     cases = [
         ("contract-valid.fixture", None),
+        ("contract-tier-routes.fixture", None),
         ("contract-duplicate-id.fixture", "duplicate stage id"),
         ("contract-unknown-stage.fixture", "unknown stage"),
         ("contract-unknown-role.fixture", "unknown role"),
@@ -221,6 +232,9 @@ def self_test(root):
         ("contract-missing-review.fixture", "mandatory review"),
         ("contract-missing-anchor.fixture", "source anchor"),
         ("contract-missing-evidence.fixture", "minItems"),
+        ("contract-restricted-role-grant.fixture", "restricted role"),
+        ("contract-missing-completion-gate.fixture", "completion stage"),
+        ("contract-conditional-review-unconditional.fixture", "conditional review"),
     ]
     failures = 0
     for name, expected in cases:
@@ -232,7 +246,7 @@ def self_test(root):
         errs = validate_contract(root, path, check_filename=False)
         if expected is None and not errs:
             print(f"PASS: self-test {name} (accepted)")
-        elif expected is not None and errs and any(expected in err for err in errs):
+        elif expected is not None and len(errs) == 1 and expected in errs[0]:
             print(f"PASS: self-test {name} (rejected: {expected})")
         else:
             print(f"FAIL: self-test {name}: expected {expected or 'PASS'}, got {errs}", file=sys.stderr)
