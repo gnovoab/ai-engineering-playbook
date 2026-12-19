@@ -32,4 +32,13 @@ deny|code-reviewer|gh pr comment 79 --body x
 deny|code-reviewer|gh issue edit 1
 deny|code-reviewer|gh pr view 79 --web
 deny|security-reviewer|git log ~/x
-deny|enterprise-reviewer|
+# Regression: trailing-newline token re-joined into an unquoted command separator (Security Reviewer finding 1). \n \r \0 are decoded by the test driver.
+deny|code-reviewer|git log "x\n" touch /tmp/pwn
+deny|code-reviewer|git log HEAD\n
+deny|code-reviewer|git log\ntouch /tmp/pwn
+deny|code-reviewer|git log\rid
+deny|code-reviewer|git log\0id
+deny|code-reviewer|gh pr view 79\n--json state
+passthru||git push origin main
+passthru||git log
+deny|code-reviewer|

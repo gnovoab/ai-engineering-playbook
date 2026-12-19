@@ -7,7 +7,8 @@
 #   - AGENTS.md (canonical roster)
 #
 # Zero external dependencies beyond bash (3.2+) and standard POSIX utilities so it
-# runs identically on macOS and ubuntu-latest.
+# runs identically on macOS and ubuntu-latest; the Claude adapter checks (section 8) also
+# need python3 to parse .claude/settings.json and exercise the staged guard.
 
 set -euo pipefail
 
@@ -560,7 +561,8 @@ fi
 # ------------------------------------------------------------------------------
 ERRORS_BEFORE=$ERRORS
 CLAUDE_HAIKU_ROLES="idea-validator playbook-curator upgrade-advisor process-analyst"
-CLAUDE_READ_ONLY_ROLES="$READONLY_REVIEWERS $READONLY_PLANNING_ROLES product-qa"
+CLAUDE_WEB_ROLES="idea-validator playbook-curator upgrade-advisor"
+CLAUDE_BASE_TOOLS="Read, Grep, Glob"
 : > "$TMP_DIR/claude_roles.txt"
 for path in .claude/agents/*.md; do
   [[ -f "$path" ]] && basename "$path" .md >> "$TMP_DIR/claude_roles.txt"
@@ -579,7 +581,9 @@ while IFS= read -r role; do
   canonical_path="$(lookup_canonical_path "$role")"
   frontmatter_has_kv "$shim" "name" "$role" || fail "$shim frontmatter missing exact 'name: $role'"
   grep -Fq "$canonical_path" "$shim" || fail "$shim does not reference canonical path $canonical_path"
-  for forbidden_key in hooks mcpServers permissionMode isolation; do
+  [[ "$(frontmatter_get_value "$shim" description)" == "$(frontmatter_get_value ".opencode/agents/${role}.md" description)" ]] \
+    || fail "$shim description must match .opencode/agents/${role}.md"
+  for forbidden_key in hooks mcpServers permissionMode isolation disallowedTools; do
     ! frontmatter_has_key "$shim" "$forbidden_key" || fail "$shim must not set '$forbidden_key' (policy lives in .claude/settings.json)"
   done
   model="$(frontmatter_get_value "$shim" model)"
@@ -587,54 +591,109 @@ while IFS= read -r role; do
   elif in_word_list "$role" "$CLAUDE_HAIKU_ROLES"; then expected_model="haiku"
   else expected_model="sonnet"; fi
   [[ "$model" == "$expected_model" ]] || fail "$shim must set 'model: $expected_model' (found '${model:-none}')"
-  tools="$(frontmatter_get_value "$shim" tools)"
+  # Every role's tools string is pinned exactly; reviewers and product-qa stay Read, Grep, Glob (no shell) until the guard is approved.
   if [[ "$role" == "project-coordinator" ]]; then
     others="$(grep -vx 'project-coordinator' "$TMP_DIR/canonical_roles.txt" | paste -sd, - | sed 's/,/, /g')"
-    [[ "$tools" == "Agent($others), Read, Grep, Glob, Bash" ]] || fail "$shim tools must be exactly the Agent allowlist of the other roles plus Read, Grep, Glob, Bash (no Edit/Write)"
-  elif in_word_list "$role" "$CLAUDE_READ_ONLY_ROLES"; then
-    [[ "$tools" == "Read, Grep, Glob" ]] || fail "$shim must be read-only: tools exactly 'Read, Grep, Glob' (found '$tools')"
-  elif [[ "$role" == "task-coordinator" ]]; then
-    [[ "$tools" == "Read, Grep, Glob, Bash" ]] || fail "$shim tools must be exactly 'Read, Grep, Glob, Bash' (no Edit/Write)"
-  else
-    case "$tools" in *Agent*) fail "$shim must not grant Agent (no nested dispatch)";; esac
-  fi
+    expected_tools="Agent($others), $CLAUDE_BASE_TOOLS, Bash"
+  elif in_word_list "$role" "$READONLY_REVIEWERS product-qa"; then expected_tools="$CLAUDE_BASE_TOOLS"
+  elif in_word_list "$role" "$READONLY_PLANNING_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS, WebFetch, WebSearch"
+  elif [[ "$role" == "task-coordinator" ]]; then expected_tools="$CLAUDE_BASE_TOOLS, Bash"
+  elif in_word_list "$role" "$CLAUDE_WEB_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS, Edit, Write, Bash, WebFetch, WebSearch"
+  else expected_tools="$CLAUDE_BASE_TOOLS, Edit, Write, Bash"; fi
+  [[ "$(frontmatter_get_value "$shim" tools)" == "$expected_tools" ]] || fail "$shim tools must be exactly '$expected_tools'"
 done < "$TMP_DIR/claude_roles.txt"
+
+[[ -x .claude/hooks/ro-guard.py ]] || fail ".claude/hooks/ro-guard.py must be executable"
+for need in scripts/claude-settings.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
+
+# claude-settings.sh must refuse roots that could corrupt the generated JSON.
+if [[ -x scripts/claude-settings.sh ]]; then
+  for bad_root in 'relative/path' '/tmp/a&b' '/tmp/a"b' '/tmp/a\b' "$(printf '/tmp/a\nb')" '/tmp/a/'; do
+    ! ./scripts/claude-settings.sh "$bad_root" >/dev/null 2>&1 || fail "scripts/claude-settings.sh accepted unsafe root: $bad_root"
+  done
+  ./scripts/claude-settings.sh "$ROOT_DIR" > "$TMP_DIR/claude-settings.generated.json" 2>/dev/null || fail "scripts/claude-settings.sh failed for $ROOT_DIR"
+fi
 
 if ! command -v python3 >/dev/null 2>&1; then
   fail "python3 is required to validate .claude/settings.json and the staged guard"
 else
-  python3 -B -I - ".claude/settings.json" <<'PY' || fail ".claude/settings.json violates the Claude runtime policy"
+  python3 -B -I - ".claude/settings.json" "$TMP_DIR/claude-settings.generated.json" "$ROOT_DIR" <<'PY' || fail ".claude/settings.json violates the Claude runtime policy"
 import json, sys
-s = json.load(open(sys.argv[1])); p = s.get("permissions", {}); bad = []
-if s.get("model") != "sonnet": bad.append("model must be sonnet")
-if s.get("env", {}).get("CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH") != "1": bad.append("spawn depth must be capped at 1")
+tmpl = json.load(open(sys.argv[1])); gen = json.load(open(sys.argv[2])); root = sys.argv[3]
+p = tmpl.get("permissions", {}); deny = p.get("deny", []); sb = tmpl.get("sandbox", {}); fs = sb.get("filesystem", {}); bad = []
+if set(tmpl) != {"model", "env", "permissions", "sandbox"}: bad.append("unexpected top-level keys (a hooks block needs Security Reviewer approval and a validator change)")
+if set(p) != {"disableBypassPermissionsMode", "deny"}: bad.append("permissions may only hold disableBypassPermissionsMode and deny (no allow rules)")
+if tmpl.get("model") != "sonnet": bad.append("model must be sonnet")
+if tmpl.get("env") != {"CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1"}: bad.append("env must only cap spawn depth at 1")
 if p.get("disableBypassPermissionsMode") != "disable": bad.append("bypass permissions mode must be disabled")
-for need in ("Agent(general-purpose)", "Agent(Explore)", "Agent(Plan)", "Edit(/.claude/**)", "Write(/.claude/**)",
-             "Bash(gh pr merge:*)", "Read(~/.ssh/**)", "Read(~/.aws/**)", "Read(~/.config/gh/**)", "Read(~/.claude.json)"):
-    if need not in p.get("deny", []): bad.append("missing deny " + need)
-if not s.get("sandbox", {}).get("enabled") or not any(".claude" in d for d in s["sandbox"].get("filesystem", {}).get("denyWrite", [])):
-    bad.append("sandbox must deny writes to .claude")
-if "hooks" in s: bad.append("guard hook is staged: wiring it needs Security Reviewer approval and a validator change")
+R = "__FRAMEWORK_ROOT__"
+need = ["Agent(general-purpose)", "Agent(Explore)", "Agent(Plan)", "Bash(gh pr merge:*)", "Bash(git push --force:*)", "Bash(git push -f:*)",
+        "Bash(git push origin main:*)", "Bash(git push origin +main:*)", "Bash(gh api -X PUT:*)"]
+for target in (".claude/**", "AGENTS.md", "agents/**"):  # relative (direct root launch) AND absolute (launcher) anchoring
+    need += ["Edit(/%s)" % target, "Edit(/%s/%s)" % (R, target)]
+for cred in ("~/.ssh/**", "~/.aws/**", "~/.config/gh/**", "~/.claude.json", "~/.netrc", "~/.git-credentials", "~/.gnupg/**", "~/.docker/config.json",
+             "~/.kube/**", "~/.config/gcloud/**", "~/.azure/**", "~/.npmrc", "~/.pypirc", "~/.local/share/opencode/**",
+             "**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
+    need.append("Read(%s)" % cred)
+bad += ["missing deny " + n for n in need if n not in deny]
+bad += ["Write() rules are not effective; use Edit(): " + d for d in deny if d.startswith("Write(")]
+bad += ["single-slash path is anchored at the settings file directory, not the framework root: " + d for d in deny
+        if d.startswith("Edit(/") and not d.startswith("Edit(/%s/" % R) and d not in ("Edit(/.claude/**)", "Edit(/AGENTS.md)", "Edit(/agents/**)")]
+if not sb.get("enabled"): bad.append("sandbox must be enabled")
+if set(sb) != {"enabled", "enableWeakerNetworkIsolation", "network", "filesystem"}: bad.append("unexpected sandbox keys")
+if sb.get("enableWeakerNetworkIsolation") is not True: bad.append("macOS TLS needs enableWeakerNetworkIsolation or gh fails inside the sandbox (observed)")
+if sb.get("network") != {"allowedDomains": ["github.com", "api.github.com"]}: bad.append("sandbox network must allow only GitHub hosts")
+for w in (".claude", "AGENTS.md", "agents", R + "/.claude", R + "/AGENTS.md", R + "/agents"):
+    if w not in fs.get("denyWrite", []): bad.append("sandbox denyWrite missing " + w)
+for r in ("~/.ssh", "~/.aws", "~/.netrc", "~/.git-credentials", "~/.gnupg", "~/.kube", "~/.npmrc"):
+    if r not in fs.get("denyRead", []): bad.append("sandbox denyRead missing " + r)
+if "~/.config/gh" in fs.get("denyRead", []): bad.append("sandbox denyRead must not hide ~/.config/gh (gh would stop working for coordinators)")
+text = json.dumps(gen)
+if R in text: bad.append("generated settings still contain the placeholder")
+for must in ("Edit(//%s/.claude/**)" % root.lstrip("/"), "Edit(//%s/AGENTS.md)" % root.lstrip("/"), "Edit(//%s/agents/**)" % root.lstrip("/")):
+    if must not in gen["permissions"]["deny"]: bad.append("generated settings missing absolute-anchored " + must)
 for b in bad: print("  - " + b, file=sys.stderr)
 sys.exit(1 if bad else 0)
 PY
-  python3 -B -I - ".claude/hooks/ro-guard.py" "scripts/fixtures/claude-guard/cases.txt" <<'PY' || fail "Claude guard self-test failed"
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("g", sys.argv[1]); g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
-n = bad = 0
-for line in open(sys.argv[2]):
+  READONLY_REVIEWERS="$READONLY_REVIEWERS" python3 -B -I - ".claude/hooks/ro-guard.py" "scripts/fixtures/claude-guard/cases.txt" <<'PY' || fail "Claude guard self-test failed"
+import importlib.util, json, os, subprocess, sys
+guard, cases = sys.argv[1], sys.argv[2]
+spec = importlib.util.spec_from_file_location("g", guard); g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
+bad = []; seen = {"allow": 0, "deny": 0, "passthru": 0}
+def run_main(payload):
+    r = subprocess.run([sys.executable, "-B", guard], input=payload, capture_output=True, text=True, timeout=20)
+    return r.returncode, r.stdout
+if set(os.environ["READONLY_REVIEWERS"].split()) != set(g.GUARDED): bad.append("GUARDED must equal the read-only reviewers")
+for line in open(cases):
     if line.startswith("#") or not line.strip(): continue
-    want, agent, cmd = line.rstrip("\n").split("|", 2); n += 1
-    v = g.decide({"tool_name": "Bash", "agent_type": agent, "tool_input": {"command": cmd}})
-    got = "passthru" if v is None else v[0]
-    if got != want: bad += 1; print("  case %r %r: want %s got %s" % (agent, cmd, want, got), file=sys.stderr)
-    if got == "allow" and v[1] and not v[1].startswith("git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat "):
-        bad += 1; print("  case %r: git not hardened" % cmd, file=sys.stderr)
+    want, agent, cmd = line.rstrip("\n").split("|", 2)
+    cmd = cmd.replace("\\n", "\n").replace("\\r", "\r").replace("\\0", "\0"); seen[want] += 1
+    payload = {"tool_name": "Bash", "agent_type": agent, "tool_input": {"command": cmd}}
+    v = g.decide(payload); got = "passthru" if v is None else v[0]
+    if got != want: bad.append("%r %r: want %s got %s" % (agent, cmd, want, got)); continue
+    rc, out = run_main(json.dumps(payload))  # exercise main(): JSON contract and exit status
+    if rc != 0: bad.append("main() exited %d for %r" % (rc, cmd)); continue
+    res = json.loads(out)["hookSpecificOutput"] if out.strip() else None
+    if want == "passthru" and res is not None: bad.append("passthru printed output for %r" % cmd)
+    if want == "deny" and (res is None or res["permissionDecision"] != "deny"): bad.append("main() did not deny %r" % cmd)
+    if want == "allow":
+        new = res.get("updatedInput", {}).get("command", cmd)
+        if any(ord(c) < 32 for c in new): bad.append("rewritten command has control characters: %r" % new)
+        if new.startswith("git "):
+            if not new.startswith("git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat "): bad.append("git not hardened: " + new)
+            if g.shlex.split(cmd)[1] in ("diff", "show", "log") and ("--no-textconv" not in new or "--no-ext-diff" not in new): bad.append("textconv/ext-diff not disabled: " + new)
+if min(seen.values()) == 0 or sum(seen.values()) < 40: bad.append("guard fixture is too small or lacks a category: %r" % seen)
+for raw in ("not json", "{}", json.dumps({"tool_name": "Bash", "agent_type": "code-reviewer", "tool_input": None}),
+            json.dumps({"tool_name": "Bash", "agent_type": "code-reviewer", "tool_input": {"command": 7}})):
+    rc, out = run_main(raw)
+    if '"deny"' not in out and raw != "{}": bad.append("main() must fail closed on malformed input: %r" % raw)
+    if raw == "{}" and out.strip(): bad.append("main() must pass through a payload with no tool")
+for b in bad: print("  - " + b, file=sys.stderr)
 sys.exit(1 if bad else 0)
 PY
 fi
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
-  pass "Claude Code adapter verified (24-role parity, read-only profiles, model routing, settings policy, staged guard, no CLAUDE.md)"
+  pass "Claude Code adapter verified ($CANONICAL_COUNT-role parity, exact tool profiles, model routing, settings policy, settings generator, staged guard, no CLAUDE.md)"
 fi
 
 # ------------------------------------------------------------------------------

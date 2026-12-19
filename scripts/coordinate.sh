@@ -208,14 +208,9 @@ case "$CLI" in
     # Settings and agents travel with the launch because sessions started inside a nested
     # projects/* repository do not read the framework settings or discover its agents.
     # --agent selects the shim; no generic Claude session may act as coordinator.
-    if [[ "$ROOT_DIR" == *[\"\\]* ]]; then
-      echo "Error: framework root path contains a quote or backslash; cannot generate Claude settings." >&2
-      exit 1
-    fi
-    CLAUDE_SETTINGS="$(mktemp "${TMPDIR:-/tmp}/claude-settings.XXXXXX")"
+    CLAUDE_SETTINGS="$(umask 077 && mktemp "${TMPDIR:-/tmp}/claude-settings.XXXXXX")"
     trap 'rm -f "$CLAUDE_SETTINGS"' EXIT
-    TEMPLATE="$(cat "$ROOT_DIR/.claude/settings.json")"
-    printf '%s\n' "${TEMPLATE//__FRAMEWORK_ROOT__/$ROOT_DIR}" > "$CLAUDE_SETTINGS"
+    "$SCRIPT_DIR/claude-settings.sh" "$ROOT_DIR" > "$CLAUDE_SETTINGS"
     claude --agent project-coordinator --settings "$CLAUDE_SETTINGS" --add-dir="$ROOT_DIR" -- "$BOOTSTRAP_PROMPT"
     exit $?
     ;;

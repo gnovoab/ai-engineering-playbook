@@ -12,7 +12,8 @@ import json, re, shlex, sys
 
 GUARDED = {"code-reviewer", "security-reviewer", "principal-developer",
            "enterprise-reviewer", "human-assurance-reviewer"}
-TOKEN = re.compile(r"^(?!~)[A-Za-z0-9_./:@=,+~^-]+$")
+TOKEN = re.compile(r"(?!~)[A-Za-z0-9_./:@=,+~^-]+")  # used with fullmatch: `$` would accept a trailing newline
+CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 GIT_SUB = {"show", "log", "diff", "ls-tree", "cat-file", "rev-parse", "rev-list", "merge-base"}
 GIT_FLAGS = {"--stat", "--name-only", "--name-status", "--oneline", "-p", "--patch", "--numstat",
              "--no-color", "--no-ext-diff", "--no-textconv", "-s", "-t", "-r", "--long",
@@ -22,16 +23,22 @@ GH_FLAGS = {"--name-only", "--json", "--comments", "--repo", "-R", "--patch"}
 
 
 def decide(data):
-    """Return None (not guarded), ('deny', reason) or ('allow', rewritten_command_or_None)."""
+    """Return None (not guarded: no agent_type, as in a main-thread session, or an unlisted agent), ('deny', reason) or ('allow', rewritten_command_or_None)."""
     if data.get("tool_name") != "Bash" or data.get("agent_type") not in GUARDED:
         return None
+    tool_input = data.get("tool_input")
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+    if not isinstance(command, str):
+        return ("deny", "missing command")
+    if CONTROL.search(command):
+        return ("deny", "control character in command")
     try:
-        argv = shlex.split(data.get("tool_input", {}).get("command", ""), posix=True)
+        argv = shlex.split(command, posix=True)
     except ValueError:
         return ("deny", "unparseable command")
     if not argv:
         return ("deny", "empty command")
-    if any(not TOKEN.match(a) for a in argv):
+    if any(not TOKEN.fullmatch(a) for a in argv):
         return ("deny", "token outside safe charset")
     if argv[0] == "git":
         if len(argv) < 2 or argv[1] not in GIT_SUB:
@@ -42,7 +49,7 @@ def decide(data):
         extra = ["--no-textconv", "--no-ext-diff"] if argv[1] in {"diff", "show", "log"} else []
         safe = ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
                 "-c", "core.pager=cat", argv[1]] + extra + argv[2:]
-        return ("allow", " ".join(safe))
+        return ("allow", shlex.join(safe))
     if argv[0] == "gh":
         if len(argv) < 3 or (argv[1], argv[2]) not in GH_SUB:
             return ("deny", "gh subcommand not allowlisted")
