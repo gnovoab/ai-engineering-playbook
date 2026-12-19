@@ -61,7 +61,7 @@ Follow `workflows/pr-review-loop.md`.
 Act as the code-reviewer subagent against my current branch diff. If the PR touches a high-risk path listed in workflows/pr-review-loop.md, then follow up with the principal-developer subagent for the harmony review and deep audit. Routine backend slices, routine frontend UI, docs, and formatting-only changes stop after the Code Reviewer.
 ```
 
-Agents record findings and SHA-bound approval comments. They never merge — that is the code owner's decision.
+Agents record findings and SHA-bound approval comments. They never merge except mechanical exact-head normal merges expressly delegated under the recorded, unexpired bounded "Pilot — Delegated Capability Merge Execution" procedure in `workflows/pr-review-loop.md`; human merge remains the default and that is the code owner's decision.
 
 ## Step 5: Run the Gates
 
