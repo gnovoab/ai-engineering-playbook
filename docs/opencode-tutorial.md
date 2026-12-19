@@ -40,14 +40,14 @@ Use the api-designer subagent to write the OpenAPI 3.1 contract for that plan.
 Use the backend-developer subagent to implement the first acceptance criterion with unit and integration tests.
 ```
 
-The 23 agents (22 subagents plus 1 parent-only primary `project-coordinator`), by stage:
+The 24 agents (23 subagents plus 1 parent-only primary `project-coordinator`), by stage:
 
 | Stage | Agents |
 | --- | --- |
 | 01 Discovery | `idea-validator`, `business-analyst`, `product-manager` |
 | 02 Design | `architect`, `api-designer`, `product-designer` |
 | 03 Build | `project-scaffolder`, `backend-developer`, `frontend-developer`, `devops-cicd` |
-| 04 Verify | `qa-engineer`, `product-qa`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer` |
+| 04 Verify | `qa-engineer`, `product-qa`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer`, `human-assurance-reviewer` |
 | Meta | `project-coordinator` (`mode: primary`), `delivery-manager`, `process-analyst`, `ai-cost-optimizer`, `upgrade-advisor`, `playbook-curator`, `task-coordinator` |
 
 Subagents run in their own child session with fresh context, so give each one the files and constraints it needs. Specialist shims (`mode: subagent`) cannot be selected as your primary agent, whereas `project-coordinator` uses `mode: primary` as the top-level coordinator; `agent.list` (`<leader>a`) shows what is configured.
@@ -88,14 +88,16 @@ This works well in scripts and pre-commit hooks. Non-interactive runs still hono
 
 ## Permissions
 
-All four read-only reviewer shims (`code-reviewer`, `security-reviewer`, `principal-developer`, and `enterprise-reviewer`) deny both the `edit` and `shell` tools. `product-manager` and `delivery-manager` additionally deny `subagent` while retaining read-only file/web discovery; `product-qa` denies `edit` and `subagent` and keeps shell only through an ordered default-deny allowlist with explicit high-risk denies for controlled non-production verification. These read-only and scoped behaviours are permission-enforced where the host supports them, and "agents never merge" is likewise a workflow policy, not a permission guarantee. Static shell patterns are defense-in-depth, not a secure sandbox: alternative tools/commands, URLs, or credentials can bypass text matching, so true non-production isolation requires environment, least-privilege credential, and access-control boundaries. Repository edits do not change shared-runtime configuration; effective-config/runtime verification and rollback remain a separate post-merge gate. Read-only inspection uses the supplied context and evidence; if shell or diff access is unavailable, state that limitation instead of trying to work around it.
+All five read-only reviewer shims (`code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer`, and `human-assurance-reviewer`) deny both the `edit` and `shell` tools; `human-assurance-reviewer` also denies `subagent` and preserves `read`/`grep`/`glob` discovery. `product-manager` and `delivery-manager` additionally deny `subagent` while retaining read-only file/web discovery; `product-qa` denies `edit` and `subagent` and keeps shell only through an ordered default-deny allowlist with explicit high-risk denies for controlled non-production verification. These read-only and scoped behaviours are permission-enforced where the host supports them, and "agents never merge" is likewise a workflow policy, not a permission guarantee. Static shell patterns are defense-in-depth, not a secure sandbox: alternative tools/commands, URLs, or credentials can bypass text matching, so true non-production isolation requires environment, least-privilege credential, and access-control boundaries. Repository edits do not change shared-runtime configuration; effective-config/runtime verification and rollback remain a separate post-merge gate. Read-only inspection uses the supplied context and evidence; if shell or diff access is unavailable, state that limitation instead of trying to work around it.
+
+`human-assurance-reviewer` is Frontier-tier in Cursor adapter metadata and uses only existing configured OpenCode capacity; when risk and quota justify premium or different-model-family routing, use the server's existing per-task model selection and disclose the actual model/provider/session in its evidence record. No new subscription, provider, or config activation is implied.
 
 The full matrix is documented in [`adapters/opencode/README.md`](../adapters/opencode/README.md). Change a permission in `.opencode/agents/<role>.md`, never in the core role file.
 
 ## Verify the Setup
 
 ```bash
-opencode debug agents | grep -c 'You are the \*\*'   # 23 on a clean setup; global agents add to the total
+opencode debug agents | grep -c 'You are the \*\*'   # 24 on a clean setup; global agents add to the total
 opencode debug agents | grep -q '"id": "code-reviewer"'
 ```
 

@@ -12,7 +12,7 @@ The point is reproducibility. Instead of re-inventing prompts in every session, 
 
 ```text
 AGENTS.md              Entry point: context, roster, policy, baseline standards
-agents/                23 specialist roles, grouped by lifecycle stage
+agents/                24 specialist roles, grouped by lifecycle stage
 skills/                Step-by-step procedures by domain (skills/backend/, skills/frontend/, skills/product/)
 workflows/             End-to-end collaboration and review loops
 adapters/              Thin bridges to specific tools (no role content copied)
@@ -121,7 +121,7 @@ OpenCode discovers `AGENTS.md` and `.opencode/agents/` by walking up from where 
 | **01 Discovery** | `idea-validator`, `business-analyst`, `product-manager` |
 | **02 Design** | `architect`, `api-designer`, `product-designer` |
 | **03 Build** | `project-scaffolder`, `backend-developer`, `frontend-developer`, `devops-cicd` |
-| **04 Verify** | `qa-engineer`, `product-qa`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer` |
+| **04 Verify** | `qa-engineer`, `product-qa`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer`, `human-assurance-reviewer` |
 | **Meta** | `project-coordinator`, `delivery-manager`, `process-analyst`, `ai-cost-optimizer`, `upgrade-advisor`, `playbook-curator`, `task-coordinator` |
 
 Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](AGENTS.md) — edit them there, not here.
@@ -226,6 +226,8 @@ ADR-0006 Phase 1 pre-development alignment increment: `AGENTS.md` is 129 lines /
 ADR-0007 consolidated platform architecture increment: `AGENTS.md` is 130 lines / 2,283 words / 17,575 bytes (from 129 / 2,202 / 16,778 at `origin/main` `f57004bb`), a +1 line / +81 words / +797 bytes change limited to the Project Context workspace/separation rules and a concise architecture/authority pointer; `.cursor/rules/ai-engineering-core.mdc` is unchanged at 27 / 255 / 1,812. Detailed contracts remain in on-demand [ADR-0007](docs/decisions/0007-consolidated-platform-architecture.md) and [`docs/human/README.md`](docs/human/README.md).
 
 ADR-0008 organisational roles and operating-model increment: `AGENTS.md` is 142 lines / 2,603 words / 20,596 bytes (from 130 / 2,283 / 17,573 at `origin/main` `0bbaccd9`), a +12 line / +320 word / +3,023 byte change limited to three roster rows, two skills-table rows, one concise three-vertical policy bullet, the engineering-lifecycle workflow description, and one outcome-measurement guideline; `.cursor/rules/ai-engineering-core.mdc` is unchanged at 27 / 255 / 1,812. Detailed operating-model, role, skill, coordinator, and measurement procedures remain in on-demand files.
+
+Human Assurance Reviewer role increment: `AGENTS.md` is 144 lines / 2,702 words / 21,611 bytes (from 142 / 2,603 / 20,596 at `origin/main` `688b4d4d`), a +2 line / +99 word / +1,015 byte change limited to the roster row and reviewer-routing bullet; `.cursor/rules/ai-engineering-core.mdc` is 27 lines / 267 words / 1,948 bytes (from 27 / 255 / 1,812), a +12 word / +136 byte change limited to the read-only reviewer sentence adding the human-assurance reviewer, no-shell/no-subagent constraints, and verdict routing pointer. Detailed role boundaries remain in on-demand `agents/04-verify/human-assurance-reviewer.md`.
 
 Future material expansion of either always-loaded file requires justification in the PR and must move detailed procedures to on-demand workflows, skills, or docs.
 
