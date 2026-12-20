@@ -48,6 +48,7 @@ validation support for issue #196 (and #203 support).
 | `docs/context-lifecycle/s1-s5-acceptance-scenarios.md` | #76 | Durable S1–S5/P0/E4 acceptance scenarios including CASINO and FRAMEWORK incidents. |
 | `docs/context-lifecycle/e4-native-event-validation.md` | #76 | Smallest native event-driven mechanism, verified external-event gap, and coordinator procedure. |
 | `docs/context-lifecycle/permission-hardening-validation.md` | #76 | Read-only/isolated #203 validation plan, inspected-base facts, bypass analysis, rollback/verification. |
+| `docs/context-lifecycle/activation-package-2026-12-19.md` | #86 | Decision-ready #211 activation package: capability-to-gate table, shortest compliant slice order, R1–R6 open blocker mapping, effective-runtime validation/rollback plan, Product QA acceptance and activation gates; not activation-ready. |
 | `docs/context-lifecycle/evidence/` | #75 | Sanitized durable evidence records (no credentials, prompts, or raw provider errors). |
 
 ## Verified vs procedural controls
