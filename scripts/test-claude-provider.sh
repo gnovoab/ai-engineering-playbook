@@ -6,7 +6,6 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 T="$(mktemp -d "${TMPDIR:-/tmp}/test-claude-provider.XXXXXX")"
-T="$(cd "$T" && pwd -P)"  # resolve macOS /var -> /private/var symlink so pwd in copied scripts matches
 trap 'rm -rf "$T"' EXIT
 JQ="$(command -v jq || true)"
 [[ -n "$JQ" ]] || { echo "claude-provider: jq unavailable; cannot run offline tests" >&2; exit 1; }
@@ -149,6 +148,7 @@ check_no_secret_leak() {
   for f in "$T/stdout" "$T/stderr" "$T/out" "$T/settings.json" "$T/curl-calls" "$T/env-calls"; do
     if [[ -f "$f" ]] && grep -q -- "$secret" "$f"; then bad "credential leaked to ${f##*/}"; fi
   done
+  if find "$T/tmp" -maxdepth 1 -name 'claude-provider-key.*' -print 2>/dev/null | grep -q .; then bad "temporary key file persisted"; fi
 }
 
 # 1. Go profile happy path and env/settings/credential checks.
@@ -256,6 +256,7 @@ grep -q 'CURL=/usr/bin/curl' "$ROOT/scripts/claude-provider.sh" || bad "provider
 ! grep -qE '"enabledPlugins"[[:space:]]*:' "$ROOT/scripts/claude-provider.sh" "$ROOT/scripts/claude-operator.sh" || bad "unexpected plugin overlay remains"
 grep -q '/usr/bin/env' "$ROOT/scripts/claude-provider.sh" || bad "provider does not use env -i scrub"
 ! grep -q 'ANTHROPIC_AUTH_TOKEN=$KEY' "$ROOT/scripts/claude-provider.sh" || bad "provider still passes token in env argv"
-grep -q 'read -r ANTHROPIC_AUTH_TOKEN < "$2"' "$ROOT/scripts/claude-provider.sh" || bad "provider temp-key handoff missing"
+grep -q 'read -r ANTHROPIC_AUTH_TOKEN <&3' "$ROOT/scripts/claude-provider.sh" || bad "provider fd-3 pipe handoff missing"
+! grep -q 'KEYFILE\|claude-provider-key' "$ROOT/scripts/claude-provider.sh" || bad "provider still uses a key file"
 
 if [[ "$FAIL" -eq 0 ]]; then echo "claude-provider: all behavioural tests passed"; else exit 1; fi

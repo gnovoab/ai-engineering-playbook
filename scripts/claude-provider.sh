@@ -127,12 +127,16 @@ else
   }
 fi
 
+STATE=""
+cleanup_state() { [[ -n "$STATE" ]] && rm -f "$STATE"; }
+trap cleanup_state EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+trap 'exit 131' QUIT
 STATE="$(mktemp "${TMPDIR:-/tmp}/claude-provider-profile.XXXXXX")"
-KEYFILE="$(mktemp "${TMPDIR:-/tmp}/claude-provider-key.XXXXXX")"
-chmod 600 "$STATE" "$KEYFILE"
-trap 'rm -f "$STATE" "$KEYFILE"' EXIT INT TERM HUP
+chmod 600 "$STATE"
 printf '%s\n' "$PROFILE" > "$STATE"
-printf '%s\n' "$KEY" > "$KEYFILE"
 
 SANITIZED_PATH="/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/homebrew/bin:$HOME/.local/bin"
 OP_ARGS=()
@@ -147,11 +151,13 @@ CHILD_ENV=(
   "ANTHROPIC_SMALL_FAST_MODEL=$MODEL" "CLAUDE_CODE_SUBAGENT_MODEL=$MODEL"
   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1" "CLAUDE_PROFILE_STATE=$STATE"
 )
-# Secret handoff via a 0600 temp file path passed to the env -i wrapper, read and unlinked before
-# exec; env argv contains only non-secret variables and the wrapper's path argument.
+# Secret handoff over an inherited pipe on fd 3: no secret in argv, env assignment or file.
+# The wrapper reads fd 3, closes it, exports the token and execs the operator; stdin/TTY untouched.
+exec 3< <(printf '%s\n' "$KEY")
+unset KEY
 "$ENV_BIN" -i "${CHILD_ENV[@]}" /bin/bash -c '
-  IFS= read -r ANTHROPIC_AUTH_TOKEN < "$2" || exit 1
-  rm -f "$2"
+  IFS= read -r ANTHROPIC_AUTH_TOKEN <&3 || exit 1
+  exec 3<&-
   export ANTHROPIC_AUTH_TOKEN
-  exec "$1" "${@:3}"
-' claude-provider-child "$ROOT/scripts/claude-operator.sh" "$KEYFILE" "${OP_ARGS[@]}"
+  exec "$1" "${@:2}"
+' claude-provider-child "$ROOT/scripts/claude-operator.sh" "${OP_ARGS[@]}"

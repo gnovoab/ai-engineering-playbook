@@ -48,10 +48,16 @@ OVERLAY="$("$JQ" -n --arg sl "$SL_CMD" --arg nt "$NT_CMD" \
   '{statusLine:{type:"command",command:$sl,refreshInterval:60},
     hooks:{Notification:[{matcher:"permission_prompt|elicitation_dialog|idle_prompt",hooks:[{type:"command",command:$nt,timeout:10}]}]}}')"
 BASE_JSON="$("$ROOT/scripts/claude-settings.sh" "$ROOT")"
+TMP=""; TMP_BASE=""
+cleanup_settings() { rm -f "${TMP:-}" "${TMP_BASE:-}"; }
+trap cleanup_settings EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+trap 'exit 131' QUIT
 TMP="$(mktemp "${TMPDIR:-/tmp}/claude-op-settings.XXXXXX")"
 TMP_BASE="$(mktemp "${TMPDIR:-/tmp}/claude-op-base.XXXXXX")"
 chmod 600 "$TMP" "$TMP_BASE"
-trap 'rm -f "$TMP" "$TMP_BASE"' EXIT INT TERM HUP
 printf '%s' "$BASE_JSON" > "$TMP_BASE"
 # Fail closed before merge if the canonical template or generated settings violate policy.
 if ! "$PY" -B -I "$ROOT/scripts/validate-claude-settings.py" "$ROOT/.claude/settings.json" "$TMP_BASE" "$ROOT" >/dev/null 2>&1; then
