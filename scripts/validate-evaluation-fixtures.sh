@@ -15,7 +15,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 FIXTURE_DIR="$ROOT_DIR/scripts/fixtures/evaluation"
-TMP_DIR="$(mktemp -d)"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/validate-evaluation.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 ERRORS=0
