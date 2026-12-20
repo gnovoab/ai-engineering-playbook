@@ -222,13 +222,15 @@ Additional direction: the complete stakeholder experience (channels, threads, pl
 | **P1 schema changes deferred** until this proposal has been assessed and approved separately | P1 (labels, sub-issues, views) is not started; P0 conventions and the P2 design package may continue within their gates |
 | Evaluation distinguishes structural restrictions, unavailable evidence, operational failures and genuine runtime limitations | Four-way outcome classification; readiness and reconciliation stay proportionate and are not a workstream of their own |
 
-### 13b. Open decisions (new)
+### 13b. Decisions D8 to D10 (recorded 2026-12-20)
 
-| # | Decision | Why the framework cannot decide | Recommendation |
-| --- | --- | --- | --- |
-| D8 | Confirm the attention budget (push only new or materially changed ACTION or DECISION; about three pushes a day suggested, unmeasured) | Interruption tolerance is yours | Confirm |
-| D9 | Board-write path for the Claude runtime: option A (owner login, supervised use) or option B (board-only account, unattended) per the activation path; or keep OpenCode mirroring as the interim only | Credential decision, owner-reserved; no credential expansion is authorised today | Plan for B as the permanent path; no action until you decide |
-| D10 | Approve the desk assessment in 9a (public documentation only, no install, no spend) and its one-page decision record | Scope of assessment work | Approve |
+| # | Decision | Outcome and conditions |
+| --- | --- | --- |
+| D8 | Attention budget | Approved as an **initial** notification budget (push only new or materially changed ACTION or DECISION; about three pushes a day), **with exceptions for urgent matters**. To be reviewed against observed experience. |
+| D9 | Board-write path for the Claude runtime | **Option B approved in principle** (board-only account with the bounded, time-limited token described in `docs/runtime-evaluation/claude-activation-path.md`), subject to least-privilege access, Security Review and no additional expenditure. Not provisioned; OpenCode mirroring stays interim. |
+| D10 | Desk assessment of autonomy routes (9a) | **Approved**: public documentation only, no install, no spend, one-page decision record. Product QA integration also approved subject to governance and Security Review before activation (PR #108). |
+
+Standing direction: the owner is not to become the permanent coordinator or approval bottleneck. Independently valuable authorised work proceeds while dependencies resolve; only decisions that need Business Owner authority are escalated.
 
 ### 13c. Original decision requests (first draft, for traceability; outcomes in 13a)
 
