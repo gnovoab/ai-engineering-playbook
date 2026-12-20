@@ -34,9 +34,13 @@ parses and coverage-checks a versioned operational checkpoint. Required state in
 - next actions, owner and status (`nextActions`);
 - evidence references (`evidenceReferences`).
 
-Validation and coverage checks fail closed when required state is absent, malformed or
-missing an expected owner instruction/requirement/active assignment reference. The
-serialised form is deterministic and is not derived from a compaction summary.
+Validation fail closed when required state is absent or malformed. Coverage checks fail
+closed only when the caller supplies all three expected-coverage arrays
+(`ownerInstructionReferences`, `approvedRequirementIds`, `activeAssignmentIds`) with
+non-empty string entries; missing keys, unknown keys or non-array values reject. The
+serialised form is deterministic (canonical key order) and is not derived from a
+compaction summary. Stale-summary exclusion in the fixture is verified by fixture
+construction, not a runtime guarantee.
 
 ## Mandatory regression scenario (confirmed FRAMEWORK compaction failure)
 
@@ -53,10 +57,12 @@ last retained owner instruction timeline and incomplete-dispatch evidence are
 preserved in `docs/context-lifecycle/evidence/framework-compaction-incident-2026-12-19.json`.
 
 `scripts/context-lifecycle/tests/durable-checkpoint.test.mjs` uses this failure as a
-mandatory regression fixture: the durable checkpoint retains recent owner instructions,
+mandatory regression fixture with synthetic IDs: the durable checkpoint retains recent
+owner instructions (including seq 6876 and 6913), a Self-Management requirement, other
 requirements, active assignments, specialist results, PR state, dependencies and next
-actions while the stale compaction summary is excluded. Coverage failure is tested as
-fail-closed when expected owner instructions or requirements are missing.
+actions while the stale compaction summary text is excluded by fixture construction.
+Coverage failure is tested as fail-closed for unmet, missing-key, unknown-key and
+non-array coverage expectations.
 
 ## Separate attribution evaluation
 
@@ -72,9 +78,10 @@ resolve it and no model/config change was made.
 
 ## Acceptance status and limits
 
-- Deterministic tests demonstrate checkpoint validation, serialisation, coverage
-  failure and exclusion of stale compaction summary content across modelled delivery
-  lifecycle events.
+- Deterministic tests demonstrate checkpoint validation, canonical serialisation,
+  caller-supplied coverage failure and synthetic fixture modelling of stale-summary
+  exclusion across modelled delivery lifecycle events; they do not prove live runtime
+  recovery.
 - **Live no-intervention recovery remains unverified and activation-gated** under
   #211 R1–R4/R5 plus separate owner approval, effective-runtime verification, backup
   and rollback. This slice demonstrates the durable-state contract and regression
