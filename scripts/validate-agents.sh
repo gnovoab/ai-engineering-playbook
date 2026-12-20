@@ -614,11 +614,26 @@ while IFS= read -r role; do
   [[ "$(frontmatter_get_value "$shim" tools)" == "$expected_tools" ]] || fail "$shim tools must be exactly '$expected_tools'"
 done < "$TMP_DIR/claude_roles.txt"
 
-# Activation interlock: the Claude coordinator launch stays disabled until a reviewed change flips this protected file.
-[[ "$(cat .claude/activation 2>/dev/null)" == "coordinator=disabled" ]] || fail ".claude/activation must read exactly 'coordinator=disabled' (enabling needs a reviewed change with L4 evidence or a recorded owner risk acceptance)"
+# Activation interlock: the Claude coordinator launch is bound to .claude/activation.
+# coordinator=enabled is accepted only when the recorded owner Option A risk acceptance exists;
+# coordinator=disabled must make the launcher refuse with the activation message.
+activation_state="$(cat .claude/activation 2>/dev/null)"
 grep -Fq '.claude/activation' scripts/coordinate.sh || fail "scripts/coordinate.sh must gate --cli claude on .claude/activation"
-if claude_gate_out="$(./scripts/coordinate.sh workspace --cli claude 2>&1)"; then fail "scripts/coordinate.sh --cli claude must refuse while coordinator=disabled"
-elif ! grep -Fq 'activation' <<< "$claude_gate_out"; then fail "scripts/coordinate.sh --cli claude must explain the activation gate"; fi
+case "$activation_state" in
+  coordinator=disabled)
+    if claude_gate_out="$(./scripts/coordinate.sh workspace --cli claude 2>&1)"; then
+      fail "scripts/coordinate.sh --cli claude must refuse while coordinator=disabled"
+    elif ! grep -Fq 'activation' <<< "$claude_gate_out"; then
+      fail "scripts/coordinate.sh --cli claude must explain the activation gate"; fi
+    ;;
+  coordinator=enabled)
+    grep -Fq 'Decision (owner, 2026-12-20): Option A' docs/runtime-evaluation/claude-activation-path.md \
+      || fail ".claude/activation is coordinator=enabled but docs/runtime-evaluation/claude-activation-path.md has no recorded Option A owner decision (enabling needs L4 evidence or a recorded owner risk acceptance)"
+    ;;
+  *)
+    fail ".claude/activation must read exactly 'coordinator=disabled' or 'coordinator=enabled' (enabling needs a reviewed change with L4 evidence or a recorded owner risk acceptance)"
+    ;;
+esac
 [[ -x .claude/hooks/ro-guard.py ]] || fail ".claude/hooks/ro-guard.py must be executable"
 [[ -x .claude/hooks/bash-guard.py && -x scripts/test-bash-guard.py ]] || fail ".claude/hooks/bash-guard.py and scripts/test-bash-guard.py must be executable"
 for need in scripts/claude-settings.sh scripts/claude-provider.sh scripts/test-claude-provider.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
