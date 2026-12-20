@@ -7,6 +7,11 @@ references it, and no service reload or activation has occurred.
 
 ## Slice contents
 
+- `contracts/core.mjs` — C0 pure shared contracts (typed result variants, exact
+  session-identity comparison, event trust/dedup namespacing, gate decisions and
+  rotation allow/stop shapes; no I/O, adapters or activation).
+- `tests/contracts.test.mjs` — deterministic C0 contract tests including
+  `controller/events.mjs` allowlist parity.
 - `launcher/resolve-session.mjs` — read-only exact-session-ID resolver/attachment
   identity verification (refuses title-only lookup, no auto-attach mutation).
 - `tests/launcher.test.mjs` — deterministic P0-4 resolver tests.
@@ -23,6 +28,7 @@ references it, and no service reload or activation has occurred.
 
 ```sh
 node --test scripts/context-lifecycle/tests/launcher.test.mjs
+node --test scripts/context-lifecycle/tests/contracts.test.mjs
 ```
 
 No network, shared-service, session, board, or configuration access is used by
