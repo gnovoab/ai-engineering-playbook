@@ -32,6 +32,16 @@ Board writes use GitHub Projects, which for a user-owned project needs a token t
 
 Proposed bounded token for option B: fine-grained where the platform allows it, read and write on issues and projects of the task-board repository only, 30-day expiry, stored in the operating-system keychain through the CLI login (never in files or chat), revoked on a reviewed termination condition (activation rollback, expiry, unexpected use). A classic token would need a recorded ADR-0002 waiver and is not proposed.
 
+## Security advisory on option B (2026-12-20, design only)
+
+The stakeholder approved option B in principle, subject to least privilege, Security Review and no additional expenditure. Nothing is provisioned. The Security Reviewer advisory is `ACCEPTABLE WITH CONDITIONS`; its platform statements are recollections that could not be verified from the repository and must be confirmed against GitHub documentation before use.
+
+- **Fine-grained token is probably not achievable as written.** Fine-grained tokens have historically not covered user-owned Projects (v2), and one token covers one resource owner, so a collaborator account may not use it against another user's personal repository. The practical fallback is a classic token (`repo` and `project`, possibly `read:org` for `gh`), which needs a recorded ADR-0002 waiver. Least privilege then comes from the account boundary, not the token scope.
+- **Account conditions:** repository role Triage (not Write) on `gnovoab/ai-task-board` and project collaborator role Write (not Admin); no organisation membership, SSH keys, OAuth or GitHub apps or other tokens; two-factor on with recovery material held by the owner; compliance of a machine account with GitHub terms confirmed.
+- **Token conditions:** expiry at most 30 days, one live token at a time; revoked on activation rollback, expiry or unexpected use (activity outside the task-board repository or project, an `auth token` call, or the token appearing in a transcript, log or file).
+- **Isolation:** subagents in one macOS user and session share the environment and keychain, so the bot credential must not be added to the owner's `gh` keyring. The task-coordinator runs in its own session with a dedicated `GH_CONFIG_DIR` holding only the bot credential, the guard keeps denying `gh auth` (except `status`) and `security`, and the shim has no `Agent` tool. Option B does not by itself provide L4 for the runtime because the owner's credential stays reachable by other Bash roles.
+- **Before activating the task-coordinator:** the waiver decision is recorded; the isolation above is probed; a denial probe shows push, merge and access to any other repository fail for the bot; termination conditions are recorded. Board actions are attributed to the bot account; check last-used date and its security log at each rotation (full API audit logs for personal accounts are unverified).
+
 ## Owner decisions required
 
 1. Choose the credential option (A for supervised restricted use, B for unattended operation).
