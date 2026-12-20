@@ -210,6 +210,17 @@ No artificial workload. All drawn from existing PR and issue evidence.
 
 Additional direction: the complete stakeholder experience (channels, threads, planned-activity visibility and the expandable project > feature > agent hierarchy) must be preserved; the inbox does not replace it (see section 9). Reconcile with OpenCode and establish one integrated plan across FRAMEWORK, CASINO and TOOLING (section 10a). Manual cross-runtime coordination must not become the permanent operating model.
 
+### 13a-2. Decisions recorded after the #235 assessment (2026-12-20)
+
+| Decision | Effect |
+| --- | --- |
+| OpenCode Task Coordinator mirroring is interim only; the target is runtime-neutral | Section 10 interim route stands; D9 remains the path to one board-write route per runtime |
+| Selective cross-runtime review sampling where it gives meaningful independent evidence; no mandatory duplicate reviews | Sampling is risk-based and labelled; no new gate |
+| Controlled Claude coordinator activation approved in principle, subject to governance, security and readiness | No activation by this document; existing `docs/runtime-evaluation/claude-activation-path.md` is the readiness checklist (no new checklist) |
+| Priority: an approved Product QA journey profile under equivalent independent acceptance standards | Design note `docs/runtime-evaluation/claude-product-qa-profile.md` (separate PR) |
+| **P1 schema changes deferred** until this proposal has been assessed and approved separately | P1 (labels, sub-issues, views) is not started; P0 conventions and the P2 design package may continue within their gates |
+| Evaluation distinguishes structural restrictions, unavailable evidence, operational failures and genuine runtime limitations | Four-way outcome classification; readiness and reconciliation stay proportionate and are not a workstream of their own |
+
 ### 13b. Open decisions (new)
 
 | # | Decision | Why the framework cannot decide | Recommendation |
