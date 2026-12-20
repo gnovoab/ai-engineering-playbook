@@ -8,12 +8,17 @@ if set(tmpl) != {"model", "env", "hooks", "permissions", "sandbox"}: bad.append(
 hk = tmpl.get("hooks", {}); ent = (hk.get("PreToolUse") or [{}])[0]; hh = (ent.get("hooks") or [{}])[0]
 if set(hk) != {"PreToolUse"} or len(hk.get("PreToolUse", [])) != 1 or len(ent.get("hooks", [])) != 1 or ent.get("matcher") != "Bash": bad.append("hooks must be exactly one PreToolUse entry matching Bash")
 if hh.get("onFailure") != "block": bad.append("the Bash guard hook must set onFailure block (the default is fail-open)")
-if hh.get("type") != "command" or "bash-guard.py" not in hh.get("command", "") or set(hh) != {"type", "command", "timeout", "onFailure"}: bad.append("the hook must be the bash-guard.py command with only type, command, timeout, onFailure")
+R = "__FRAMEWORK_ROOT__"
+EXPECTED_HOOK_CMD = ("r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) exec python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/bash-guard.py';; "
+                      "*) exec python3 -B -I \"${CLAUDE_PROJECT_DIR:?}/.claude/hooks/bash-guard.py\";; esac")
+if hh.get("type") != "command" or set(hh) != {"type", "command", "timeout", "onFailure"} or hh.get("command") != EXPECTED_HOOK_CMD:
+    bad.append("the hook must be the expected python3 -B -I bash-guard.py invocation (absolute generated root, CLAUDE_PROJECT_DIR fallback, never a relative __FRAMEWORK_ROOT__ path) with only type, command, timeout, onFailure")
+if not isinstance(hh.get("timeout"), int) or isinstance(hh.get("timeout"), bool) or not (1 <= hh.get("timeout") <= 30):
+    bad.append("the hook timeout must be a bounded positive integer (1-30 seconds)")
 if set(p) != {"disableBypassPermissionsMode", "deny"}: bad.append("permissions may only hold disableBypassPermissionsMode and deny (no allow rules)")
 if tmpl.get("model") != "sonnet": bad.append("model must be sonnet")
 if tmpl.get("env") != {"CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1"}: bad.append("env must only cap spawn depth at 1")
 if p.get("disableBypassPermissionsMode") != "disable": bad.append("bypass permissions mode must be disabled")
-R = "__FRAMEWORK_ROOT__"
 need = ["Agent(general-purpose)", "Agent(Explore)", "Agent(Plan)", "Bash(gh pr merge:*)", "Bash(git push --force:*)", "Bash(git push -f:*)",
         "Bash(git push origin main:*)", "Bash(git push origin +main:*)", "Bash(gh api -X PUT:*)"]
 for target in (".claude/**", "AGENTS.md", "agents/**"):  # relative (direct root launch) AND absolute (launcher) anchoring
@@ -42,5 +47,10 @@ text = json.dumps(gen)
 if R in text: bad.append("generated settings still contain the placeholder")
 for must in ("Edit(//%s/.claude/**)" % root.lstrip("/"), "Edit(//%s/AGENTS.md)" % root.lstrip("/"), "Edit(//%s/agents/**)" % root.lstrip("/")):
     if must not in gen["permissions"]["deny"]: bad.append("generated settings missing absolute-anchored " + must)
+g_ent = (gen.get("hooks", {}).get("PreToolUse") or [{}])[0]; g_hh = (g_ent.get("hooks") or [{}])[0]
+g_cmd = g_hh.get("command", "")
+if g_cmd != EXPECTED_HOOK_CMD.replace(R, root): bad.append("generated hook command is not the expected python invocation")
+if (root + "/.claude/hooks/bash-guard.py") not in g_cmd: bad.append("generated hook command does not contain the absolute framework hook path")
+if g_hh.get("onFailure") != "block": bad.append("generated Bash guard hook must keep onFailure block")
 for b in bad: print("  - " + b, file=sys.stderr)
 sys.exit(1 if bad else 0)

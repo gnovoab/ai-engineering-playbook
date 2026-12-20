@@ -13,18 +13,26 @@ quoting or extra whitespace). Every token is validated; an allowed command is re
 shlex.join. Allowlist only: a role may run exactly the listed `gh` and `git` forms with exactly the
 listed flags. No `gh api`, `gh gist`, `gh auth` (except `status`), `gh pr merge`, `git push`,
 git/gh configuration, interpreters, environment prefixes, `cd`, pipes or redirections. git runs
-with fsmonitor, hooks, pager, textconv and external diff disabled; git path tokens cannot be
-absolute, parent-traversing or tilde paths, and `git branch` accepts only read-only listing flags.
-`--body-file` must be a non-symlink path inside the session temporary directory.
+with fsmonitor, hooks, pager, textconv and external diff disabled (the `-c` settings and
+`--no-textconv`/`--no-ext-diff` rewrites depend on the runtime applying updatedInput; if it does
+not, raw canonical commands stay shell-inert but those flags/toggles do not apply); git path and
+rev-path tokens cannot be absolute, parent-traversing or tilde paths, and basenames matching
+denied secret patterns (dotenv variants, `*.pem`, `*.key`, `credentials.json`, key files) are
+refused for `show`/`log`/`diff`/`ls-tree`/`cat-file`; `git branch` accepts only read-only listing
+flags; `git cat-file` allows only `-t`/`-s` object metadata probes. `--body-file` must be an
+existing regular non-symlink file inside the allowed temporary root.
 
 Limits (stated, not hidden): this is command-level containment inside one macOS user. It does not
 isolate the credential from other tools of the same user, does not cover roles that are not listed,
 and a role with a file-write tool could still write files the guard never sees. `project-coordinator`
 can still reach merge and the credential by delegating to unguarded roles (tracked in the
 gnovoab/ai-task-board#227 follow-up); the git hardening rewrite and nested-session boundary are
-not complete containment.
+not complete containment. Secret-path basenames are filtered statically, not resolved: arbitrary
+blob-hash or history content discovery (`git show <blob-hash>`, history diffs/logs by object) is
+not fully filterable and remains a residual limit; `--body-file` has a same-user check-to-open
+TOCTOU between the hook lstat and the later open.
 """
-import json, os, re, shlex, sys
+import json, os, re, shlex, stat, sys
 
 OWNER = "gnovoab"
 BOARD = OWNER + "/ai-task-board"
@@ -43,7 +51,10 @@ GIT_FLAGS = {"--stat", "--name-only", "--name-status", "--oneline", "-p", "--pat
              "--no-textconv", "-s", "-t", "-r", "--long", "--abbrev-commit", "-n", "--", "--short", "-b", "--porcelain",
              "--show-current", "--list", "-a", "-vv", "--branch", "--verify", "--is-inside-work-tree", "--show-toplevel", "-v", "--"}
 # git branch accepts read-only listing/current-branch flags only; no positional names and no -t.
-GIT_BRANCH_RO_FLAGS = {"--show-current", "--list", "-a", "-r", "-v", "-vv", "--all", "--remotes", "--verbose", "-b", "--short", "--no-color"}
+# Keep this a subset of GIT_FLAGS (the flag allowlist loop runs first).
+GIT_BRANCH_RO_FLAGS = {"--show-current", "--list", "-a", "-r", "-v", "-vv", "-b", "--short", "--no-color"}
+# Basenames matching the canonical denyRead/Read secret patterns plus common key/credential files.
+SECRET_BASENAME = re.compile(r"(?:\.env(?:\..+)?|.+\.(?:pem|key|p12|pfx|jks)|credentials\.json|id_rsa|id_ed25519|\.netrc|\.git-credentials|\.npmrc|\.pypirc)")
 
 # kind: bool | tok | num | free | repo | board_repo | owner | path | issue_url
 READ_GH = {
@@ -89,7 +100,11 @@ POLICY = {
 
 
 def _tmp_path_ok(v):
-    """Fail closed unless v is inside the allowed session temp directories, without symlinks."""
+    """Fail closed unless v is an existing regular non-symlink file under the allowed temp roots.
+
+    Uses lstat for every component and rejects OSError (missing path or unreadable metadata). A
+    same-user check-to-open TOCTOU remains between this lstat and the command's own open.
+    """
     if TMP_PATH.fullmatch(v) is None or ".." in v.split("/") or "//" in v:
         return False
     if v.startswith("/private/tmp/"):
@@ -98,16 +113,19 @@ def _tmp_path_ok(v):
         prefix, start = "/tmp", 2
     else:
         return False
-    cur = prefix
+    cur, mode = prefix, None
     for comp in v.split("/")[start:]:
         if not comp or comp in (".", ".."):
             return False
         cur = cur + "/" + comp
         try:
-            if os.path.islink(cur):
-                return False
+            mode = os.lstat(cur).st_mode
         except OSError:
             return False
+        if stat.S_ISLNK(mode):
+            return False
+    if mode is None or not stat.S_ISREG(mode):
+        return False
     try:
         real = os.path.realpath(v)
     except OSError:
@@ -137,6 +155,17 @@ def _git_value_ok(a):
     if a.startswith(("/", "~")) or "~" in a:
         return False
     return not any(seg == ".." for seg in a.split("/"))
+
+
+def _git_secret_path(a):
+    """True if a path/rev-path token (e.g. HEAD:dir/.env, :0:.env) names a denied secret basename."""
+    if a.startswith("-"):
+        return False
+    for part in a.split(":"):
+        base = part.rsplit("/", 1)[-1].lower()
+        if base and SECRET_BASENAME.fullmatch(base) is not None:
+            return True
+    return False
 
 
 def _parse_gh(argv, table, board_only):
@@ -186,9 +215,13 @@ def _parse_git(argv):
             return ("deny", "git token outside safe charset")
         if not _git_value_ok(a):
             return ("deny", "git path token not allowed: " + a)
+        if _git_secret_path(a):
+            return ("deny", "git path names a denied secret path: " + a)
         if a.startswith("-"):
             if not (a in GIT_FLAGS or re.fullmatch(r"-U[0-9]+", a) or re.fullmatch(r"-n[0-9]+", a) or re.fullmatch(r"--abbrev=[0-9]+", a)):
                 return ("deny", "git flag not allowlisted: " + a)
+    if sub == "cat-file" and not (len(argv) >= 3 and argv[2] in ("-t", "-s")):
+        return ("deny", "git cat-file: only -t/-s object metadata probes are allowlisted")
     if sub == "branch":
         args = argv[2:]
         if not any(a in ("--show-current", "--list", "-a", "-r", "-vv") for a in args) or any(a not in GIT_BRANCH_RO_FLAGS for a in args):
@@ -221,7 +254,7 @@ def decide(data):
         return ("deny", "empty command")
     # Fail closed without relying on the runtime applying updatedInput: the raw command itself
     # must already be exactly the shell-inert canonical argv produced by shlex.join.
-    if command.strip() != shlex.join(argv):
+    if command.strip(" ") != shlex.join(argv):
         return ("deny", "raw command must equal canonical shell-inert argv (shell syntax, non-canonical quoting or extra whitespace refused)")
     pol = POLICY[role]
     if argv in pol["exact"]:

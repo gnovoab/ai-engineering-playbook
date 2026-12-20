@@ -10,7 +10,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -f '__FRAMEWORK_ROOT__/.claude/hooks/bash-guard.py' ]; then exec python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/bash-guard.py'; else exec python3 -B -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/bash-guard.py\"; fi",
+            "command": "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) exec python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/bash-guard.py';; *) exec python3 -B -I \"${CLAUDE_PROJECT_DIR:?}/.claude/hooks/bash-guard.py\";; esac",
             "timeout": 10,
             "onFailure": "block"
           }
