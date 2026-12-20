@@ -55,6 +55,17 @@
       "Read(**/*.pem)",
       "Read(**/*.key)",
       "Read(**/credentials.json)"
+    ],
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Bash(gh pr view:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh pr diff:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(gh issue view:*)",
+      "Bash(gh issue list:*)",
+      "Bash(gh run view:*)",
+      "Bash(gh repo view:*)"
     ]
   },
   "sandbox": {
@@ -97,6 +108,7 @@
         "**/*.key",
         "**/credentials.json"
       ]
-    }
+    },
+    "autoAllowBashIfSandboxed": true
   }
 }

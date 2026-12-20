@@ -1,34 +1,104 @@
 #!/usr/bin/env bash
-# Operator launcher for named Claude Code sessions. Merges the validated framework settings with
-# an operator overlay (status line + owner-intervention notification hook), deep-merging the
-# `hooks` object so existing hook events (the wired PreToolUse Bash guard) are preserved, writes
-# it 0600 to a temp file, and starts the named session from the framework root. Usage:
+# Operator launcher for named Claude Code sessions. Merges the validated canonical framework
+# settings (which now carry Accept Edits, sandbox auto-allow and the reviewed narrow read-only
+# GitHub allow rules under the #229 permission proposal) with an operator overlay (status line +
+# owner-intervention notification hook), deep-merging hooks so the wired PreToolUse Bash guard is
+# preserved, validates merged security invariants fail-closed, writes it 0600 to a temp file,
+# and starts the named session from the framework root. Usage:
 #   scripts/claude-operator.sh [--dry-run] TOOLING|FRAMEWORK
 # TOOLING   -> platform-operator (global runtime role; not a coordinator)
 # FRAMEWORK -> project-coordinator; refused while .claude/activation != coordinator=enabled.
 # Nothing here changes credentials, plans, billing or activation.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DRY=0; [[ "${1:-}" == "--dry-run" ]] && { DRY=1; shift; }
-case "${1:-}" in
+JQ=""
+for candidate in /usr/bin/jq /usr/local/bin/jq /opt/homebrew/bin/jq; do
+  [[ -x "$candidate" ]] && { JQ="$candidate"; break; }
+done
+[[ -n "$JQ" ]] || { echo "Error: jq not found in fixed binary allowlist." >&2; exit 1; }
+PY=""
+for candidate in /usr/bin/python3 /usr/local/bin/python3 /opt/homebrew/bin/python3; do
+  [[ -x "$candidate" ]] && { PY="$candidate"; break; }
+done
+[[ -n "$PY" ]] || { echo "Error: python3 not found in fixed binary allowlist." >&2; exit 1; }
+DRY=0
+NAME=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --dry-run)
+      [[ $DRY -eq 0 ]] || { echo "Error: duplicate --dry-run." >&2; exit 1; }
+      DRY=1; shift ;;
+    TOOLING|FRAMEWORK)
+      [[ -z "$NAME" ]] || { echo "Error: role already given." >&2; exit 1; }
+      NAME="$1"; shift ;;
+    *) echo "Usage: $0 [--dry-run] TOOLING|FRAMEWORK" >&2; exit 1 ;;
+  esac
+done
+[[ -n "$NAME" ]] || { echo "Usage: $0 [--dry-run] TOOLING|FRAMEWORK" >&2; exit 1; }
+case "$NAME" in
   TOOLING) AGENT=platform-operator ;;
   FRAMEWORK)
     AGENT=project-coordinator
     [[ "$(cat "$ROOT/.claude/activation" 2>/dev/null)" == "coordinator=enabled" ]] || { echo "Error: coordinator activation is disabled (.claude/activation); not launching FRAMEWORK." >&2; exit 1; } ;;
-  *) echo "Usage: $0 [--dry-run] TOOLING|FRAMEWORK" >&2; exit 1 ;;
 esac
-NAME="$1"
-OVERLAY="$(jq -n --arg sl "$ROOT/scripts/claude-statusline.sh" --arg nt "$ROOT/scripts/claude-notify.sh" \
+
+SL_CMD="$(printf '%q' "$ROOT/scripts/claude-statusline.sh")"
+NT_CMD="$(printf '%q' "$ROOT/scripts/claude-notify.sh")"
+OVERLAY="$("$JQ" -n --arg sl "$SL_CMD" --arg nt "$NT_CMD" \
   '{statusLine:{type:"command",command:$sl,refreshInterval:60},
     hooks:{Notification:[{matcher:"permission_prompt|elicitation_dialog|idle_prompt",hooks:[{type:"command",command:$nt,timeout:10}]}]}}')"
-TMP="$(mktemp "${TMPDIR:-/tmp}/claude-op-settings.XXXXXX")"; chmod 600 "$TMP"
-"$ROOT/scripts/claude-settings.sh" "$ROOT" | jq --argjson o "$OVERLAY" '
+BASE_JSON="$("$ROOT/scripts/claude-settings.sh" "$ROOT")"
+TMP=""; TMP_BASE=""
+cleanup_settings() { rm -f "${TMP:-}" "${TMP_BASE:-}"; }
+trap cleanup_settings EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+trap 'exit 131' QUIT
+TMP="$(mktemp "${TMPDIR:-/tmp}/claude-op-settings.XXXXXX")"
+TMP_BASE="$(mktemp "${TMPDIR:-/tmp}/claude-op-base.XXXXXX")"
+chmod 600 "$TMP" "$TMP_BASE"
+printf '%s' "$BASE_JSON" > "$TMP_BASE"
+# Fail closed before merge if the canonical template or generated settings violate policy.
+if ! "$PY" -B -I "$ROOT/scripts/validate-claude-settings.py" "$ROOT/.claude/settings.json" "$TMP_BASE" "$ROOT" >/dev/null 2>&1; then
+  echo "Error: canonical Claude settings failed policy validation; refusing to launch." >&2
+  exit 1
+fi
+printf '%s' "$BASE_JSON" | "$JQ" --argjson o "$OVERLAY" '
   . as $base
   | ($base + $o)
   | .hooks = (($base.hooks // {}) * ($o.hooks // {}))
 ' > "$TMP"
-if [[ $DRY -eq 1 ]]; then jq -c '{model,statusLine,hooks:(.hooks|keys),pre_tool_use:(.hooks.PreToolUse[0] // null),notification:(.hooks.Notification[0] // null),deny_count:(.permissions.deny|length)}' "$TMP"; echo "would run: claude --agent $AGENT --name $NAME --settings <tmp> --add-dir $ROOT"; rm -f "$TMP"; exit 0; fi
-trap 'rm -f "$TMP"' EXIT
+# Merged settings must equal validated base for every security-relevant field; overlay may add
+# only statusLine + Notification, with no plugins or extra top-level/hook events.
+if ! "$JQ" -e --argjson b "$BASE_JSON" --argjson o "$OVERLAY" '
+  . as $m
+  | ((keys | sort) == ((($b | keys) + ["statusLine"]) | unique | sort))
+    and .model == $b.model
+    and .env == $b.env
+    and .permissions == $b.permissions
+    and .sandbox == $b.sandbox
+    and .hooks.PreToolUse == $b.hooks.PreToolUse
+    and .hooks.Notification == $o.hooks.Notification
+    and .statusLine == $o.statusLine
+    and ((.hooks | keys | sort) == ((($b.hooks // {} | keys) + ["Notification"]) | unique | sort))
+    and ((.enabledPlugins // null) == null)
+' "$TMP" >/dev/null; then
+  echo "Error: merged operator settings failed security validation; refusing to launch." >&2
+  exit 1
+fi
+
+if [[ $DRY -eq 1 ]]; then
+  "$JQ" -c '{model,statusLine,hooks:(.hooks|keys),pre_tool_use:(.hooks.PreToolUse[0] // null),notification:(.hooks.Notification[0] // null),deny_count:(.permissions.deny|length),default_mode:.permissions.defaultMode,allow_count:(.permissions.allow|length),auto_allow:.sandbox.autoAllowBashIfSandboxed}' "$TMP"
+  echo "would run: claude --agent $AGENT --name $NAME --settings <tmp> --add-dir $ROOT"
+  exit 0
+fi
+
+CLAUDE_BIN=""
+for candidate in "$HOME/.local/bin/claude" /usr/local/bin/claude /opt/homebrew/bin/claude; do
+  [[ -x "$candidate" ]] && { CLAUDE_BIN="$candidate"; break; }
+done
+[[ -n "$CLAUDE_BIN" ]] || { echo "Error: Claude CLI not found in fixed candidate paths." >&2; exit 1; }
 cd "$ROOT"
 printf '\033]0;%s (Claude)\007' "$NAME"
-claude --agent "$AGENT" --name "$NAME" --settings "$TMP" --add-dir "$ROOT"
+"$CLAUDE_BIN" --agent "$AGENT" --name "$NAME" --settings "$TMP" --add-dir "$ROOT"
