@@ -128,6 +128,9 @@ check_common_settings() {
     and (.permissions.allow | length == 8)
     and ([.permissions.allow[] | test("^Bash\\(gh (pr view|pr list|pr diff|pr checks|issue view|issue list|run view|repo view):\\*\\)$")] | all)
     and .hooks.Notification != null
+    and .hooks.PreToolUse != null
+    and .hooks.PreToolUse[0].matcher == "Bash"
+    and .hooks.PreToolUse[0].hooks[0].onFailure == "block"
     and .statusLine.type == "command"
     and .statusLine.command == "'"$R"'/scripts/claude-statusline.sh"
   ' "$T/settings.json" >/dev/null || bad "merged settings security invariants failed"
@@ -205,33 +208,20 @@ reset_ok or-ok
 "$JQ" '.profiles["openrouter-free"].manual_launch_only = false' "$ROOT/adapters/claude/operating-profiles.json" > "$R/adapters/claude/operating-profiles.json"
 expect_fail --profile openrouter-free TOOLING
 
-# 5. Operator settings validation preserves base hooks and rejects weakened canonical settings.
+# 5. Operator settings validation preserves the wired Bash-guard hook and rejects weakened settings.
 reset_ok go-ok
-python3 - "$R/.claude/settings.json" <<'PY'
-import json, sys
-p = sys.argv[1]; s = json.load(open(p))
-s.setdefault("hooks", {})["PreToolUse"] = [{"matcher":"Bash","hooks":[{"type":"command","command":"/bin/true"}]}]
-json.dump(s, open(p, "w"))
-PY
 if run_provider --profile opencode-go-via-claude-code TOOLING; then
-  "$JQ" -e '.hooks.PreToolUse != null and .hooks.Notification != null' "$T/settings.json" >/dev/null || bad "operator merge dropped a base PreToolUse hook"
+  "$JQ" -e '.hooks.PreToolUse != null and .hooks.PreToolUse[0].hooks[0].onFailure == "block" and .hooks.Notification != null' "$T/settings.json" >/dev/null || bad "operator merge dropped or weakened the Bash-guard hook/Notification"
 else bad "hook preservation run failed"; fi
-reset_ok go-ok
-python3 - "$R/.claude/settings.json" <<'PY'
-import json, sys
-p = sys.argv[1]; s = json.load(open(p))
-s["permissions"]["deny"] = [d for d in s["permissions"]["deny"] if d != "Bash(gh pr merge:*)"]
-json.dump(s, open(p, "w"))
+# Weakened canonical settings must fail closed before Claude starts.
+for mutation in "s['permissions']['deny'].pop(0)" "s['permissions']['allow'].append('Bash(*)')" "s['permissions']['defaultMode']='default'" "s['sandbox']['autoAllowBashIfSandboxed']=False" "s['hooks'].pop('PreToolUse')" "s['sandbox']['allowUnsandboxedCommands']=True"; do
+  reset_ok go-ok
+  MUT="$mutation" python3 - "$R/.claude/settings.json" <<'PY'
+import json, os, sys
+p = sys.argv[1]; s = json.load(open(p)); exec(os.environ["MUT"], {"s": s}); json.dump(s, open(p, "w"))
 PY
-expect_fail --profile opencode-go-via-claude-code TOOLING
-reset_ok go-ok
-python3 - "$R/.claude/settings.json" <<'PY'
-import json, sys
-p = sys.argv[1]; s = json.load(open(p))
-s["sandbox"]["allowUnsandboxedCommands"] = True
-json.dump(s, open(p, "w"))
-PY
-expect_fail --profile opencode-go-via-claude-code TOOLING
+  expect_fail --profile opencode-go-via-claude-code TOOLING
+done
 
 # 6. Static hardening contracts in the actual source.
 grep -q 'SECURITY=/usr/bin/security' "$ROOT/scripts/claude-provider.sh" || bad "provider security path not fixed"

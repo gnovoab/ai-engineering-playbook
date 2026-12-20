@@ -381,8 +381,8 @@ write_temp_fixture() {
 run_symlink_escape_case() {
   local case_root case_outside
 
-  case_root="$(mktemp -d)"
-  case_outside="$(mktemp -d)"
+  case_root="$(mktemp -d "${TMPDIR:-/tmp}/validate-workflows.XXXXXX")"
+  case_outside="$(mktemp -d "${TMPDIR:-/tmp}/validate-workflows.XXXXXX")"
   mkdir -p "$case_root/workflows" "$case_root/agents"
   printf '%s\n' '# Outside target' > "$case_outside/target.md"
   ln -s "$case_outside/target.md" "$case_root/workflows/escape.md"
@@ -395,7 +395,7 @@ run_symlink_escape_case() {
 run_in_repo_symlink_escape_case() {
   local case_root
 
-  case_root="$(mktemp -d)"
+  case_root="$(mktemp -d "${TMPDIR:-/tmp}/validate-workflows.XXXXXX")"
   mkdir -p "$case_root/workflows" "$case_root/agents"
   printf '%s\n' '# In-repo target' > "$case_root/agents/target.md"
   ln -s "$case_root/agents/target.md" "$case_root/workflows/escape.md"
@@ -408,7 +408,7 @@ run_in_repo_symlink_escape_case() {
 run_symlinked_top_dir_case() {
   local case_root
 
-  case_root="$(mktemp -d)"
+  case_root="$(mktemp -d "${TMPDIR:-/tmp}/validate-workflows.XXXXXX")"
   mkdir -p "$case_root/real-workflows" "$case_root/agents"
   printf '%s\n' '# Target' > "$case_root/real-workflows/target.md"
   ln -s "$case_root/real-workflows" "$case_root/workflows"
