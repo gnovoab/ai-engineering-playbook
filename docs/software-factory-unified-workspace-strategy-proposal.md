@@ -172,7 +172,7 @@ What autonomy needs: (1) something awake when the reply arrives; (2) model capac
 
 **Coordination with session management (#211) and OpenCode optimisation, by shared records only.** Each slice declares its touched paths in its claim; this initiative touches `docs/software-factory-unified-workspace-strategy-proposal.md` and `task-board-web` read views, and does not edit `.claude/**`, `.opencode/**` or anything the lifecycle proposal assigns to #211. The coordinator digest reads the same checkpoint and claim records the lifecycle work produces, so both runtimes present one experience; a PR touching a path already declared by another open PR is serialised behind it. Each completed slice records head SHA and verdict on its issue.
 
-**Owner decisions needed:** none new for the interim digest. D2 and D9 are already approved in principle; the only ruling to request later is whether check status belongs in M1.
+**Owner decisions needed:** none for the interim digest itself (D2 and D9 are approved in principle). The core versus presentation split in 9c adds three confirmations, listed there; the check-status ruling is needed only for the Control Centre view, which 9c moves off the critical path.
 
 ## 9c. Core capability versus human presentation (owner direction, 2026-12-20)
 
