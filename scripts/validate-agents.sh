@@ -3,11 +3,12 @@
 #   - agents/*/*.md (canonical tool-agnostic roles)
 #   - .cursor/agents/*.md (Cursor shims)
 #   - .opencode/agents/*.md (OpenCode shims)
-#   - adapters/claude/CLAUDE.md (Claude adapter)
+#   - .claude/agents/*.md, .claude/settings.json, .claude/hooks/ro-guard.py (Claude Code shims)
 #   - AGENTS.md (canonical roster)
 #
 # Zero external dependencies beyond bash (3.2+) and standard POSIX utilities so it
-# runs identically on macOS and ubuntu-latest.
+# runs identically on macOS and ubuntu-latest; the Claude adapter checks (section 8) also
+# need python3 to parse .claude/settings.json and exercise the staged guard.
 
 set -euo pipefail
 
@@ -17,6 +18,9 @@ cd "$ROOT_DIR"
 
 READONLY_REVIEWERS="code-reviewer security-reviewer principal-developer enterprise-reviewer human-assurance-reviewer"
 READONLY_PLANNING_ROLES="product-manager delivery-manager"
+# Global operational roles: canonical definition plus a shim only for runtimes that discover it from the repository.
+# Their OpenCode/Cursor native definitions are global files outside this repository (ADR-0007 D4), so no repo shim exists for them.
+GLOBAL_ROLES="platform-operator"
 
 # Model-tier allowlists for Cursor subagent shims (kept in sync with adapters/cursor/README.md).
 FRONTIER_ROLES="principal-developer enterprise-reviewer security-reviewer architect human-assurance-reviewer"
@@ -24,7 +28,7 @@ FRONTIER_MODELS="claude-opus-5-5-high"
 STANDARD_MODELS="claude-sonnet-5-5-medium"
 ECONOMY_MODELS="grok-4.7-low"
 
-TMP_DIR="$(mktemp -d)"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/validate-agents.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 ERRORS=0
@@ -314,6 +318,10 @@ sort "$TMP_DIR/canonical_roles_raw.txt" > "$TMP_DIR/canonical_roles_sorted.txt"
 sort -u "$TMP_DIR/canonical_roles_sorted.txt" > "$TMP_DIR/canonical_roles.txt"
 sort -u "$TMP_DIR/cursor_roles.txt" -o "$TMP_DIR/cursor_roles.txt"
 sort -u "$TMP_DIR/opencode_roles.txt" -o "$TMP_DIR/opencode_roles.txt"
+: > "$TMP_DIR/native_roles.txt"
+while IFS= read -r role; do
+  in_word_list "$role" "$GLOBAL_ROLES" || printf '%s\n' "$role" >> "$TMP_DIR/native_roles.txt"
+done < "$TMP_DIR/canonical_roles.txt"
 
 CANONICAL_COUNT="$(wc -l < "$TMP_DIR/canonical_roles.txt" | tr -d ' ')"
 if [[ "$CANONICAL_COUNT" -eq 0 ]]; then
@@ -340,10 +348,11 @@ fi
 check_parity() {
   local label="$1"
   local list_file="$2"
+  local base_file="${3:-$TMP_DIR/native_roles.txt}"
   local missing extra
 
-  missing="$(comm -23 "$TMP_DIR/canonical_roles.txt" "$list_file")"
-  extra="$(comm -13 "$TMP_DIR/canonical_roles.txt" "$list_file")"
+  missing="$(comm -23 "$base_file" "$list_file")"
+  extra="$(comm -13 "$base_file" "$list_file")"
 
   if [[ -n "$missing" ]]; then
     while IFS= read -r role; do
@@ -556,17 +565,190 @@ if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 8. Claude adapter (adapters/claude/CLAUDE.md) exists and references AGENTS.md
+# 8. Claude Code adapter: .claude/agents shims, settings, staged guard, no CLAUDE.md
 # ------------------------------------------------------------------------------
 ERRORS_BEFORE=$ERRORS
-claude_adapter="adapters/claude/CLAUDE.md"
-if [[ ! -f "$claude_adapter" ]]; then
-  fail "Missing required Claude adapter file: $claude_adapter"
-elif ! grep -Fq "AGENTS.md" "$claude_adapter"; then
-  fail "$claude_adapter must reference AGENTS.md"
+CLAUDE_HAIKU_ROLES="idea-validator playbook-curator upgrade-advisor process-analyst"
+CLAUDE_WEB_ROLES="idea-validator playbook-curator upgrade-advisor"
+CLAUDE_BASE_TOOLS="Read, Grep, Glob"
+: > "$TMP_DIR/claude_roles.txt"
+for path in .claude/agents/*.md; do
+  [[ -f "$path" ]] && basename "$path" .md >> "$TMP_DIR/claude_roles.txt"
+done
+sort -u "$TMP_DIR/claude_roles.txt" -o "$TMP_DIR/claude_roles.txt"
+check_parity ".claude/agents" "$TMP_DIR/claude_roles.txt" "$TMP_DIR/canonical_roles.txt"
+
+# A root CLAUDE.md or CLAUDE.local.md would suppress native AGENTS.md loading.
+for forbidden in CLAUDE.md CLAUDE.local.md .claude/CLAUDE.md; do
+  [[ ! -e "$forbidden" ]] || fail "$forbidden must not exist (it suppresses native AGENTS.md loading in Claude Code)"
+done
+
+while IFS= read -r role; do
+  shim=".claude/agents/${role}.md"
+  [[ -f "$shim" ]] || continue
+  canonical_path="$(lookup_canonical_path "$role")"
+  frontmatter_has_kv "$shim" "name" "$role" || fail "$shim frontmatter missing exact 'name: $role'"
+  grep -Fq "$canonical_path" "$shim" || fail "$shim does not reference canonical path $canonical_path"
+  if ! in_word_list "$role" "$GLOBAL_ROLES"; then
+    [[ "$(frontmatter_get_value "$shim" description)" == "$(frontmatter_get_value ".opencode/agents/${role}.md" description)" ]] \
+      || fail "$shim description must match .opencode/agents/${role}.md"
+  fi
+  for forbidden_key in hooks mcpServers permissionMode isolation disallowedTools; do
+    ! frontmatter_has_key "$shim" "$forbidden_key" || fail "$shim must not set '$forbidden_key' (policy lives in .claude/settings.json)"
+  done
+  model="$(frontmatter_get_value "$shim" model)"
+  if in_word_list "$role" "$FRONTIER_ROLES"; then expected_model="opus"
+  elif in_word_list "$role" "$CLAUDE_HAIKU_ROLES"; then expected_model="haiku"
+  else expected_model="sonnet"; fi
+  [[ "$model" == "$expected_model" ]] || fail "$shim must set 'model: $expected_model' (found '${model:-none}')"
+  # Every role's tools string is pinned exactly; reviewers and product-qa stay Read, Grep, Glob (no shell) until the guard is approved.
+  if [[ "$role" == "project-coordinator" ]]; then
+    others="$(grep -vx 'project-coordinator' "$TMP_DIR/native_roles.txt" | paste -sd, - | sed 's/,/, /g')"
+    expected_tools="Agent($others), $CLAUDE_BASE_TOOLS, Bash"
+  elif in_word_list "$role" "$READONLY_REVIEWERS product-qa"; then expected_tools="$CLAUDE_BASE_TOOLS"
+  elif in_word_list "$role" "$READONLY_PLANNING_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS, WebFetch, WebSearch"
+  elif [[ "$role" == "task-coordinator" ]] || in_word_list "$role" "$GLOBAL_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS, Bash"
+  elif in_word_list "$role" "$CLAUDE_WEB_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS, WebFetch, WebSearch"  # advisory, non-mutating
+  elif in_word_list "$role" "$CLAUDE_HAIKU_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS"
+  else expected_tools="$CLAUDE_BASE_TOOLS, Edit, Write, Bash"; fi
+  [[ "$(frontmatter_get_value "$shim" tools)" == "$expected_tools" ]] || fail "$shim tools must be exactly '$expected_tools'"
+done < "$TMP_DIR/claude_roles.txt"
+
+# Activation interlock: the Claude coordinator launch stays disabled until a reviewed change flips this protected file.
+[[ "$(cat .claude/activation 2>/dev/null)" == "coordinator=disabled" ]] || fail ".claude/activation must read exactly 'coordinator=disabled' (enabling needs a reviewed change with L4 evidence or a recorded owner risk acceptance)"
+grep -Fq '.claude/activation' scripts/coordinate.sh || fail "scripts/coordinate.sh must gate --cli claude on .claude/activation"
+if claude_gate_out="$(./scripts/coordinate.sh workspace --cli claude 2>&1)"; then fail "scripts/coordinate.sh --cli claude must refuse while coordinator=disabled"
+elif ! grep -Fq 'activation' <<< "$claude_gate_out"; then fail "scripts/coordinate.sh --cli claude must explain the activation gate"; fi
+[[ -x .claude/hooks/ro-guard.py ]] || fail ".claude/hooks/ro-guard.py must be executable"
+[[ -x .claude/hooks/bash-guard.py && -x scripts/test-bash-guard.py ]] || fail ".claude/hooks/bash-guard.py and scripts/test-bash-guard.py must be executable"
+for need in scripts/claude-settings.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
+
+# claude-settings.sh must refuse roots that could corrupt the generated JSON.
+if [[ -x scripts/claude-settings.sh ]]; then
+  for bad_root in 'relative/path' '/tmp/a&b' '/tmp/a"b' '/tmp/a\b' "$(printf '/tmp/a\nb')" '/tmp/a/'; do
+    ! ./scripts/claude-settings.sh "$bad_root" >/dev/null 2>&1 || fail "scripts/claude-settings.sh accepted unsafe root: $bad_root"
+  done
+  ./scripts/claude-settings.sh "$ROOT_DIR" > "$TMP_DIR/claude-settings.generated.json" 2>/dev/null || fail "scripts/claude-settings.sh failed for $ROOT_DIR"
+fi
+
+# Operator launcher overlay must deep-merge hooks: operator-merged settings must keep the wired
+# PreToolUse Bash guard AND the Notification hook (plus the status line), dropping neither event.
+if ! command -v jq >/dev/null 2>&1; then
+  fail "jq is required to validate the operator-merged Claude settings"
+else
+  if ./scripts/claude-operator.sh --dry-run TOOLING > "$TMP_DIR/operator-dry-run.txt" 2>/dev/null; then
+    OP_SUMMARY="$(sed -n '1p' "$TMP_DIR/operator-dry-run.txt")"
+    if [[ -z "$OP_SUMMARY" ]]; then
+      fail "scripts/claude-operator.sh --dry-run TOOLING produced no settings summary"
+    else
+      OP_CHECK=0
+      OP_SUMMARY="$OP_SUMMARY" ROOT_DIR="$ROOT_DIR" python3 -B -I - <<'PY' || OP_CHECK=1
+import json, os, sys
+summary = json.loads(os.environ["OP_SUMMARY"]); root = os.environ["ROOT_DIR"]
+def check(s):
+    errs = []
+    hooks = s.get("hooks", [])
+    for ev in ("PreToolUse", "Notification"):
+        if ev not in hooks: errs.append("operator-merged settings dropped hook event " + ev)
+    pre = s.get("pre_tool_use") or {}; nt = s.get("notification") or {}
+    if pre.get("matcher") != "Bash": errs.append("operator-merged PreToolUse must match Bash")
+    ph = (pre.get("hooks") or [{}])[0]
+    if ph.get("onFailure") != "block": errs.append("operator-merged PreToolUse lost onFailure block")
+    if (root + "/.claude/hooks/bash-guard.py") not in ph.get("command", ""): errs.append("operator-merged PreToolUse lost the absolute bash-guard.py hook path")
+    if not (nt.get("hooks") or [{}])[0].get("command", "").endswith("/scripts/claude-notify.sh"): errs.append("operator-merged Notification lost claude-notify.sh")
+    if not str((s.get("statusLine") or {}).get("command", "")).endswith("/scripts/claude-statusline.sh"): errs.append("operator-merged settings lost the status line command")
+    return errs
+errs = check(summary)
+# Negative self-test: the check must reject a dropped PreToolUse or Notification event (the old shallow merge).
+for ev in ("PreToolUse", "Notification"):
+    mut = json.loads(json.dumps(summary)); mut["hooks"] = [h for h in mut.get("hooks", []) if h != ev]
+    if ev == "PreToolUse": mut["pre_tool_use"] = None
+    if not check(mut): errs.append("operator-merge check did not reject a dropped " + ev + " event")
+for e in errs: print("  - " + e, file=sys.stderr)
+sys.exit(1 if errs else 0)
+PY
+      if [[ $OP_CHECK -ne 0 ]]; then
+        fail "operator-merged Claude settings dropped a hook event or changed the Bash guard"
+      fi
+    fi
+  else
+    fail "scripts/claude-operator.sh --dry-run TOOLING failed"
+  fi
+fi
+
+if ! command -v python3 >/dev/null 2>&1; then
+  fail "python3 is required to validate .claude/settings.json and the staged guard"
+else
+  python3 -B -I scripts/validate-claude-settings.py ".claude/settings.json" "$TMP_DIR/claude-settings.generated.json" "$ROOT_DIR" || fail ".claude/settings.json violates the Claude runtime policy"
+  # Committed negative self-tests: each mutated copy of the settings must be rejected.
+  python3 -B -I - "$TMP_DIR" "$ROOT_DIR" <<'PY' || fail "Claude settings negative self-tests failed"
+import json, subprocess, sys
+tmp, root = sys.argv[1], sys.argv[2]
+base = json.load(open(".claude/settings.json"))
+def drop(d): return lambda s: s["permissions"].__setitem__("deny", [x for x in s["permissions"]["deny"] if x != d])
+mutations = {
+  "drop agents/** deny": drop("Edit(/agents/**)"), "drop absolute .claude anchor": drop("Edit(/__FRAMEWORK_ROOT__/.claude/**)"),
+  "drop gh pr merge deny": drop("Bash(gh pr merge:*)"), "add Write rule": lambda s: s["permissions"]["deny"].append("Write(/.claude/**)"),
+  "add allow rule": lambda s: s["permissions"].__setitem__("allow", ["Bash(*)"]), "empty hooks": lambda s: s.__setitem__("hooks", {}),
+  "hook fails open": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].pop("onFailure"), "hook matches no tool": lambda s: s["hooks"]["PreToolUse"][0].__setitem__("matcher", "Read"),
+  "second hook event": lambda s: s["hooks"].__setitem__("Stop", []), "hook runs another script": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].__setitem__("command", "true"),
+  "hook timeout zero": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].__setitem__("timeout", 0),
+  "hook timeout unbounded": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].__setitem__("timeout", 3600),
+  "hook relative placeholder execution": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].__setitem__("command", "exec python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/bash-guard.py'"),
+  "unsandboxed retry allowed": lambda s: s["sandbox"].__setitem__("allowUnsandboxedCommands", True),
+  "sandbox may start unavailable": lambda s: s["sandbox"].__setitem__("failIfUnavailable", False),
+  "sandbox off": lambda s: s["sandbox"].__setitem__("enabled", False), "empty denyRead": lambda s: s["sandbox"]["filesystem"].__setitem__("denyRead", []),
+  "drop workspace secret denyRead": lambda s: s["sandbox"]["filesystem"]["denyRead"].remove("**/*.pem"),
+  "drop denyWrite": lambda s: s["sandbox"]["filesystem"]["denyWrite"].remove("AGENTS.md"),
+}
+bad = []
+for name, mutate in mutations.items():
+    s = json.loads(json.dumps(base)); mutate(s); path = tmp + "/mut.json"; json.dump(s, open(path, "w"))
+    r = subprocess.run([sys.executable, "-B", "-I", "scripts/validate-claude-settings.py", path, path, root], capture_output=True)
+    if r.returncode == 0: bad.append("mutation accepted: " + name)
+for b in bad: print("  - " + b, file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
+  python3 -B -I scripts/test-bash-guard.py ".claude/hooks/bash-guard.py" "scripts/fixtures/claude-guard/bash-cases.txt" || fail "Claude Bash guard behavioural tests failed"
+  READONLY_REVIEWERS="$READONLY_REVIEWERS" python3 -B -I - ".claude/hooks/ro-guard.py" "scripts/fixtures/claude-guard/cases.txt" <<'PY' || fail "Claude guard self-test failed"
+import importlib.util, json, os, subprocess, sys
+guard, cases = sys.argv[1], sys.argv[2]
+spec = importlib.util.spec_from_file_location("g", guard); g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
+bad = []; seen = {"allow": 0, "deny": 0, "passthru": 0}
+def run_main(payload):
+    r = subprocess.run([sys.executable, "-B", guard], input=payload, capture_output=True, text=True, timeout=20)
+    return r.returncode, r.stdout
+if set(os.environ["READONLY_REVIEWERS"].split()) != set(g.GUARDED): bad.append("GUARDED must equal the read-only reviewers")
+for line in open(cases):
+    if line.startswith("#") or not line.strip(): continue
+    want, agent, cmd = line.rstrip("\n").split("|", 2)
+    cmd = cmd.replace("\\n", "\n").replace("\\r", "\r").replace("\\0", "\0"); seen[want] += 1
+    payload = {"tool_name": "Bash", "agent_type": agent, "tool_input": {"command": cmd}}
+    v = g.decide(payload); got = "passthru" if v is None else v[0]
+    if got != want: bad.append("%r %r: want %s got %s" % (agent, cmd, want, got)); continue
+    rc, out = run_main(json.dumps(payload))  # exercise main(): JSON contract and exit status
+    if rc != 0: bad.append("main() exited %d for %r" % (rc, cmd)); continue
+    res = json.loads(out)["hookSpecificOutput"] if out.strip() else None
+    if want == "passthru" and res is not None: bad.append("passthru printed output for %r" % cmd)
+    if want == "deny" and (res is None or res["permissionDecision"] != "deny"): bad.append("main() did not deny %r" % cmd)
+    if want == "allow":
+        new = res.get("updatedInput", {}).get("command", cmd)
+        if any(ord(c) < 32 for c in new): bad.append("rewritten command has control characters: %r" % new)
+        if new.startswith("git "):
+            if not new.startswith("git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat "): bad.append("git not hardened: " + new)
+            if g.shlex.split(cmd)[1] in ("diff", "show", "log") and ("--no-textconv" not in new or "--no-ext-diff" not in new): bad.append("textconv/ext-diff not disabled: " + new)
+if min(seen.values()) == 0 or sum(seen.values()) < 40: bad.append("guard fixture is too small or lacks a category: %r" % seen)
+for raw in ("not json", "{}", json.dumps({"tool_name": "Bash", "agent_type": "code-reviewer", "tool_input": None}),
+            json.dumps({"tool_name": "Bash", "agent_type": "code-reviewer", "tool_input": {"command": 7}})):
+    rc, out = run_main(raw)
+    if '"deny"' not in out and raw != "{}": bad.append("main() must fail closed on malformed input: %r" % raw)
+    if raw == "{}" and out.strip(): bad.append("main() must pass through a payload with no tool")
+for b in bad: print("  - " + b, file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
 fi
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
-  pass "Claude adapter verified ($claude_adapter references AGENTS.md)"
+  pass "Claude Code adapter verified ($CANONICAL_COUNT-role parity, exact tool profiles, model routing, settings policy, settings generator, operator hook merge, wired Bash guard, staged guard, no CLAUDE.md)"
 fi
 
 # ------------------------------------------------------------------------------
