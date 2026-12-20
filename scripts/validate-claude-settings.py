@@ -4,7 +4,11 @@ import json, sys
 tmpl = json.load(open(sys.argv[1])); gen = json.load(open(sys.argv[2])); root = sys.argv[3]
 if sys.argv[1] == sys.argv[2]: gen = json.loads(json.dumps(tmpl).replace("__FRAMEWORK_ROOT__", root))  # mutation self-test: derive the generated form in-process
 p = tmpl.get("permissions", {}); deny = p.get("deny", []); sb = tmpl.get("sandbox", {}); fs = sb.get("filesystem", {}); bad = []
-if set(tmpl) != {"model", "env", "permissions", "sandbox"}: bad.append("unexpected top-level keys (a hooks block needs Security Reviewer approval and a validator change)")
+if set(tmpl) != {"model", "env", "hooks", "permissions", "sandbox"}: bad.append("unexpected top-level keys (a new block needs Security Reviewer approval and a validator change)")
+hk = tmpl.get("hooks", {}); ent = (hk.get("PreToolUse") or [{}])[0]; hh = (ent.get("hooks") or [{}])[0]
+if set(hk) != {"PreToolUse"} or len(hk.get("PreToolUse", [])) != 1 or len(ent.get("hooks", [])) != 1 or ent.get("matcher") != "Bash": bad.append("hooks must be exactly one PreToolUse entry matching Bash")
+if hh.get("onFailure") != "block": bad.append("the Bash guard hook must set onFailure block (the default is fail-open)")
+if hh.get("type") != "command" or "bash-guard.py" not in hh.get("command", "") or set(hh) != {"type", "command", "timeout", "onFailure"}: bad.append("the hook must be the bash-guard.py command with only type, command, timeout, onFailure")
 if set(p) != {"disableBypassPermissionsMode", "deny"}: bad.append("permissions may only hold disableBypassPermissionsMode and deny (no allow rules)")
 if tmpl.get("model") != "sonnet": bad.append("model must be sonnet")
 if tmpl.get("env") != {"CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1"}: bad.append("env must only cap spawn depth at 1")

@@ -9,6 +9,7 @@ Claude Code is a second native execution runtime for the same canonical framewor
 | `.claude/agents/<role>.md` (24) | One shim per canonical role: `name`, `description`, `model`, `tools` and the same pointer body as `.opencode/agents/`. |
 | `.claude/settings.json` | Runtime policy (see Controls). Contains the `__FRAMEWORK_ROOT__` placeholder that `scripts/claude-settings.sh` replaces with the absolute root. |
 | `.claude/activation` | Launcher interlock. Reads `coordinator=disabled`; `scripts/coordinate.sh --cli claude` refuses to start until a reviewed change flips it (below). Protected from Claude sessions by the `.claude/**` Edit deny and sandbox write deny. |
+| `.claude/hooks/bash-guard.py` | **Wired** (`PreToolUse`, `Bash`, `onFailure: block`). Role-specific argument-level allowlist for `project-coordinator`, `task-coordinator` and `platform-operator`; see "Bash guard" below. Behavioural tests: `scripts/test-bash-guard.py`. |
 | `.claude/hooks/ro-guard.py` | **Staged, not wired.** Read-only Bash guard for reviewers; enabled only after formal Security Reviewer approval (below). |
 | `scripts/claude-settings.sh` | Prints the settings for one root; refuses roots that could corrupt JSON. |
 | `scripts/coordinate.sh --cli claude` | Starts the native `project-coordinator` shim (`--agent`) with `--settings <generated, 0600 temp>` and `--add-dir=<framework root>` from the framework root. No generic session. |
@@ -38,7 +39,7 @@ Models: `sonnet` default; `opus` for `principal-developer`, `enterprise-reviewer
 | `Read(...)` denies on credential files (`~/.ssh`, `~/.aws`, `~/.netrc`, `~/.git-credentials`, `~/.gnupg`, `~/.docker/config.json`, `~/.kube`, gcloud, azure, `~/.npmrc`, `~/.pypirc`, opencode data, `~/.claude.json`, and `**/.env`, `**/.env.local`, `**/*.pem`, `**/*.key`, `**/credentials.json`) | **Technical for file tools only**, observed for `~/` and `**/` forms | Phase 0 P12, R2 |
 | Push to `main` | **Technical, outside the runtime.** Server-side protection on `main` (read-only API check, 2026-12-19): pull request required, strict `lint` and `secrets` checks, `enforce_admins`, no force-push, no deletion. A direct push to `main` is rejected for any token, including the owner's | R8 |
 | `Bash(gh pr merge)`, force-push, `git push origin main`/`+main`, `gh api -X PUT` denies | **Pattern denies, defence in depth, bypassable** (`git -C . push`, `gh -R x pr merge`, `gh api --method`, shell wrappers, aliases). Not claimed as a technical block | Validator checks presence only |
-| Merge; coordinator Bash scope; `gh` credential | **Not technically contained: gated by L4 and the activation boundary below.** `main` requires 0 approvals, so any write token can `gh pr merge` once checks pass. `gh` must read `~/.config/gh` and the keyring, and a `Read(~/.config/gh/**)` deny also blocks `gh` inside the sandbox (observed), so Bash roles can reach the GitHub credential (`gh auth token`) | R6 |
+| Merge; coordinator Bash scope; `gh` credential | **Partly contained by the Bash guard (below); not isolated: gated by L4 and the activation boundary.** `main` requires 0 approvals, so any write token can `gh pr merge` once checks pass. `gh` must read `~/.config/gh` and the keyring, and a `Read(~/.config/gh/**)` deny also blocks `gh` inside the sandbox (observed), so Bash roles can reach the GitHub credential (`gh auth token`) | R6 |
 | Sandbox network | `gh` fails inside the macOS sandbox without `enableWeakerNetworkIsolation` (TLS trust service); with it, only GitHub hosts are pre-allowed and other hosts prompt. This weakens network isolation, so it is not an exfiltration boundary | R5 |
 
 The Claude runtime is **not delegated** any merge authority, and no delegated merge procedure is extended to it. Technical prevention of merge by Bash-capable roles requires the separately gated L4 control (a read-only or narrowly scoped GitHub credential for the Claude runtime, plus a merge restriction such as required approvals or a merge queue). It is not provided here, so this adapter is merged **restricted**:
@@ -61,6 +62,20 @@ claude -p --max-turns 1 --output-format stream-json --verbose "hi" | head -1   #
 Workspace trust is stored per path in `~/.claude.json`. Observed in Phase 0: project instructions did not load in `-p` runs in untrusted scratch folders, while deny rules applied. **Whether trust carries over to new clones or `-wt-*` worktrees is unverified** and is a Phase 1 check. First use of `gh` or an unlisted host prompts for approval; nothing is pre-approved.
 
 Cursor also reads `.claude/agents/` for compatibility. Which copy wins for a role present in both `.cursor/agents/` and `.claude/agents/` is **unverified** (Phase 1 check in Cursor); until then do not rely on Cursor resolving either copy.
+
+## Bash guard (wired; Security Reviewer Medium on PR #88)
+
+`.claude/hooks/bash-guard.py` is registered in `.claude/settings.json` as a settings-level `PreToolUse` hook for `Bash` with `onFailure: block`. It identifies the role from the hook input's `agent_type`, which a `claude --agent <role>` main thread also carries (observed). Guarded roles and what they may run (everything else is denied):
+
+| Role | Allowed |
+| --- | --- |
+| `project-coordinator` | Read forms of `gh pr`, `gh issue`, `gh run`, `gh repo view` on `gnovoab/*`; `gh pr comment` with `-R gnovoab/<repo>` (verdict posting); read-only `git` forms |
+| `task-coordinator` | `gh issue view/list/create/edit/comment/close/reopen` and `gh project list/view/field-list/item-list/item-add/item-edit`, only with `-R gnovoab/ai-task-board` or `--owner gnovoab`; no `git` |
+| `platform-operator` | Read forms of `gh`, read-only `git`, `gh auth status`, `claude --version`, `claude -p /usage` |
+
+Enforcement properties: one `shlex` parse; every token validated; the command that runs is the validated argv re-emitted with `shlex.join`, so substitution, composition, redirection and environment prefixes cannot reach the shell; only listed flags and values; `--body-file` only under the session temporary directories (no `..`, no stdin); no `gh api`, `gh gist`, `gh auth` (except `status`), `gh pr merge`, `git push`, `git -c` or `-C`, git configuration, interpreters, `env`, `cd`, `security` or network clients; git runs with fsmonitor, hooks, pager, textconv and external diff disabled. `scripts/test-bash-guard.py` checks about 130 positive and negative cases, proves allowed rewrites are shell-inert, and `validate-agents.sh` rejects settings that drop the hook, its `onFailure`, or its matcher.
+
+Limits, stated plainly: this is command-level containment inside one macOS user, not credential isolation; a plain interactive session and unlisted roles (including implementers with edit tools) are not guarded; `gh project item-edit` works by item id and could touch another project's item if an id is known; free-text issue bodies can carry any text; the live positive path could not be run in this session because a nested sandbox could not start (denials were observed live; allows are proven offline). Bounded delegated merge execution is separately authorised and not provided by this guard.
 
 ## Staged guard (Security Reviewer gate)
 

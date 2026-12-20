@@ -28,7 +28,7 @@ FRONTIER_MODELS="claude-opus-5-5-high"
 STANDARD_MODELS="claude-sonnet-5-5-medium"
 ECONOMY_MODELS="grok-4.7-low"
 
-TMP_DIR="$(mktemp -d)"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/validate-agents.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 ERRORS=0
@@ -620,6 +620,7 @@ grep -Fq '.claude/activation' scripts/coordinate.sh || fail "scripts/coordinate.
 if claude_gate_out="$(./scripts/coordinate.sh workspace --cli claude 2>&1)"; then fail "scripts/coordinate.sh --cli claude must refuse while coordinator=disabled"
 elif ! grep -Fq 'activation' <<< "$claude_gate_out"; then fail "scripts/coordinate.sh --cli claude must explain the activation gate"; fi
 [[ -x .claude/hooks/ro-guard.py ]] || fail ".claude/hooks/ro-guard.py must be executable"
+[[ -x .claude/hooks/bash-guard.py && -x scripts/test-bash-guard.py ]] || fail ".claude/hooks/bash-guard.py and scripts/test-bash-guard.py must be executable"
 for need in scripts/claude-settings.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
 
 # claude-settings.sh must refuse roots that could corrupt the generated JSON.
@@ -643,7 +644,9 @@ def drop(d): return lambda s: s["permissions"].__setitem__("deny", [x for x in s
 mutations = {
   "drop agents/** deny": drop("Edit(/agents/**)"), "drop absolute .claude anchor": drop("Edit(/__FRAMEWORK_ROOT__/.claude/**)"),
   "drop gh pr merge deny": drop("Bash(gh pr merge:*)"), "add Write rule": lambda s: s["permissions"]["deny"].append("Write(/.claude/**)"),
-  "add allow rule": lambda s: s["permissions"].__setitem__("allow", ["Bash(*)"]), "wire a hook": lambda s: s.__setitem__("hooks", {}),
+  "add allow rule": lambda s: s["permissions"].__setitem__("allow", ["Bash(*)"]), "empty hooks": lambda s: s.__setitem__("hooks", {}),
+  "hook fails open": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].pop("onFailure"), "hook matches no tool": lambda s: s["hooks"]["PreToolUse"][0].__setitem__("matcher", "Read"),
+  "second hook event": lambda s: s["hooks"].__setitem__("Stop", []), "hook runs another script": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].__setitem__("command", "true"),
   "unsandboxed retry allowed": lambda s: s["sandbox"].__setitem__("allowUnsandboxedCommands", True),
   "sandbox may start unavailable": lambda s: s["sandbox"].__setitem__("failIfUnavailable", False),
   "sandbox off": lambda s: s["sandbox"].__setitem__("enabled", False), "empty denyRead": lambda s: s["sandbox"]["filesystem"].__setitem__("denyRead", []),
@@ -658,6 +661,7 @@ for name, mutate in mutations.items():
 for b in bad: print("  - " + b, file=sys.stderr)
 sys.exit(1 if bad else 0)
 PY
+  python3 -B -I scripts/test-bash-guard.py ".claude/hooks/bash-guard.py" "scripts/fixtures/claude-guard/bash-cases.txt" || fail "Claude Bash guard behavioural tests failed"
   READONLY_REVIEWERS="$READONLY_REVIEWERS" python3 -B -I - ".claude/hooks/ro-guard.py" "scripts/fixtures/claude-guard/cases.txt" <<'PY' || fail "Claude guard self-test failed"
 import importlib.util, json, os, subprocess, sys
 guard, cases = sys.argv[1], sys.argv[2]
