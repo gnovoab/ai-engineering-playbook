@@ -144,7 +144,7 @@ Where the usage/cost labels above apply, a direct read-only source is a measured
 
 Keep these ledgers separate; never sum or net them, infer one from another, or claim precise attribution across overlapping sessions:
 
-- **AI subscription ledger:** OpenCode Go `/usage` 5-hour, weekly, and monthly meters (manual).
+- **AI subscription ledger:** OpenCode Go Plus `/usage` 5-hour, weekly, and monthly meters (manual). The current owner-designated paid plan is OpenCode Go Plus (owner-confirmed; official list price USD 40/month at the 2026-12-19 reconciliation; the local quota meter does not expose plan tier). Legacy Level 1/`.opencode/budget.json` labels describing “OpenCode Go (~$10–12/mo)” are separate mode/budget presets, not the actual subscription ledger designation; reset dates are quota observations, not confirmed subscription expiry or billing proof.
 - **Provider quota/credit ledger:** provider-reported quota and OpenRouter key/credit API results via `scripts/check-credit.sh` (heuristic, account/key-level).
 - **Metered model usage ledger:** manual `opencode stats` project/day aggregate and provider-reported usage; label cache, output, reasoning, and specialist/recovery usage separately where the source reports them.
 - **Infrastructure ledger:** only from actual authorized provider or infrastructure billing evidence; otherwise Unavailable. Do not estimate.
