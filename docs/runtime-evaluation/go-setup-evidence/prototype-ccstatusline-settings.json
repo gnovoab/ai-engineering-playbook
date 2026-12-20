@@ -1,0 +1,58 @@
+{
+  "version": 4,
+  "lines": [
+    [
+      { "id": "model", "type": "model", "color": "cyan", "bold": true },
+      { "id": "sep1", "type": "separator" },
+      { "id": "sname", "type": "session-name", "color": "brightBlack" },
+      { "id": "sep2", "type": "separator" },
+      { "id": "elapsed", "type": "session-clock", "color": "brightBlack" },
+      { "id": "sep3", "type": "separator" },
+      { "id": "ctxpct", "type": "context-percentage", "color": "green" },
+      { "id": "sep4", "type": "separator" },
+      { "id": "tokens", "type": "tokens-total", "color": "brightBlack" },
+      { "id": "sep5", "type": "separator" },
+      { "id": "branch", "type": "git-branch", "color": "magenta" },
+      { "id": "sep6", "type": "separator" },
+      { "id": "changes", "type": "git-changes", "color": "yellow" },
+      { "id": "sep7", "type": "separator" },
+      { "id": "pr", "type": "git-review", "color": "blue" },
+      { "id": "sep8", "type": "separator" },
+      { "id": "ci", "type": "git-ci-status", "color": "green" }
+    ],
+    [
+      {
+        "id": "quota",
+        "type": "custom-command",
+        "color": "cyan",
+        "commandPath": "/private/var/folders/bt/277gf03167x9mhs_87433c680000gn/T/tmp.aCCWm7D5VS/bin/provider-quota.sh",
+        "timeout": 5000
+      },
+      { "id": "sep9", "type": "separator" },
+      {
+        "id": "agents",
+        "type": "custom-command",
+        "color": "magenta",
+        "commandPath": "/private/var/folders/bt/277gf03167x9mhs_87433c680000gn/T/tmp.aCCWm7D5VS/bin/agent-activity.sh",
+        "timeout": 5500
+      }
+    ]
+  ],
+  "colorLevel": 2,
+  "defaultPaddingSide": "both",
+  "inheritSeparatorColors": false,
+  "globalBold": false,
+  "gitCacheTtlSeconds": 5,
+  "terminalWidthCacheTtlSeconds": 5,
+  "customCommandCacheTtlSeconds": 0,
+  "minimalistMode": false,
+  "powerline": {
+    "enabled": false,
+    "separators": [""],
+    "separatorInvertBackground": [false],
+    "startCaps": [],
+    "endCaps": [],
+    "autoAlign": false,
+    "continueThemeAcrossLines": false
+  }
+}
