@@ -21,15 +21,18 @@ validation support for issue #196 (and #203 support).
   service, generic orchestrator, provider migration, credential expansion, or broker
   was introduced.
 - **Implementation slices and merge order:** isolated controller/plugin/tests,
-  launcher/spike, and evidence/docs are delivered as coherent PR slices linked to
-  #196, each based on `origin/main` and each within the documented size budget.
-  Code slices #70–#74 must merge before docs slices #75/#76; the docs PRs do not
-  deliver the `scripts/context-lifecycle/` paths they reference, so unmerged main
-  must not be read as containing those files until #70–#74 land.
+  launcher/spike, evidence/docs and durable-checkpoint contract slices are delivered
+  as coherent PR slices linked to #196/#211, each based on `origin/main` and each
+  within the documented size budget. Code slices #70–#74 must merge before docs slices
+  #75/#76; code slice #83 must merge before docs slice #84, which references its
+  module path. The docs PRs do not deliver the `scripts/context-lifecycle/` paths they
+  reference, so unmerged main must not be read as containing those files until the
+  corresponding code slices land.
 - **Evidence/CI scope:** tests use synthetic IDs and injected fakes/fixtures; CI
   executes the context-lifecycle suite from PR #74's root workflow step. Full
-  20-test evidence is valid only after code slices #70–#74 merge; standalone #74
-  runs only its launcher test. No live activation or operational-readiness claim.
+  24-test evidence (20 existing + 4 durable-checkpoint tests across six files) is
+  valid only after code slices #70–#74 and #83 merge; standalone #74 runs only its
+  launcher test. No live activation or operational-readiness claim.
 - **No board mutation** occurred from this work; board state remains with
   `task-coordinator`.
 
@@ -49,7 +52,10 @@ validation support for issue #196 (and #203 support).
 | `docs/context-lifecycle/s1-s5-acceptance-scenarios.md` | #76 | Durable S1–S5/P0/E4 acceptance scenarios including CASINO and FRAMEWORK incidents. |
 | `docs/context-lifecycle/e4-native-event-validation.md` | #76 | Smallest native event-driven mechanism, verified external-event gap, and coordinator procedure. |
 | `docs/context-lifecycle/permission-hardening-validation.md` | #76 | Read-only/isolated #203 validation plan, inspected-base facts, bypass analysis, rollback/verification. |
-| `docs/context-lifecycle/evidence/` | #75 | Sanitized durable evidence records (no credentials, prompts, or raw provider errors). |
+| `docs/context-lifecycle/evidence/` | #75 | Sanitized durable evidence records (no credentials, raw prompt excerpts, personal filesystem paths, or raw provider errors; compaction summary output retention is documented in the incident record). |
+| `scripts/context-lifecycle/controller/durable-checkpoint.mjs`, `tests/durable-checkpoint.test.mjs` | #211 | Durable operational checkpoint validation/serialisation and mandatory FRAMEWORK compaction-failure regression fixture; pure contract, no live activation. |
+| `docs/context-lifecycle/durable-operational-checkpoint.md` | #211 | Durable checkpoint contract, separate compaction-factor attribution evaluation and acceptance limits. |
+| `docs/context-lifecycle/evidence/framework-compaction-incident-2026-12-19.json` | #211 | Durable sanitized FRAMEWORK compaction incident evidence, missing requirements, contradictory state, incomplete dispatch and capacity snapshot. |
 
 ## Verified vs procedural controls
 
@@ -62,7 +68,7 @@ validation support for issue #196 (and #203 support).
 | Exact session-ID resolution | Partial fixture only (R2 #211) | Validates exact `ses_...` ID/title/agent/directory and optional archived boolean; refuses title-only; auto-attach disabled. Does not verify `time.archived`, model, required checks, native attachment, CLI options/timeout. |
 | Proactive threshold checkpoint trigger / safe rotation | Procedural; not implemented/claimed | No safe automatic threshold rotation demonstrated; rotation gate remains coordinator procedure. |
 | Context-aware dispatch and bounded callback consolidation | Procedural | Workflow-level bounds; no complete proactive dispatch enforcement or safe veto claimed. |
-| Durable checkpoint authoring and ownership rotation gate | Procedural | Existing authoritative evidence via `task-coordinator`; controller only consumes caller-supplied durable state. |
+| Durable checkpoint authoring and ownership rotation gate | Pure checkpoint contract/fixture; rotation procedural and live activation gated | Durable operational checkpoint validation, serialisation and caller-supplied coverage checks added for #211; persistence remains in existing authoritative evidence and no live controller/storage/rotation activation is claimed. |
 | Background worker continuity | Incident evidence + reconciliation-plan fixture only | FRAMEWORK detach incident records server-side continuation; fixture only suppresses checkpoint redelivery when metadata says delivered; no controlled live continuity test. |
 | External approval/PR/CI/deployment event authority | Procedural; unsupported natively | No authenticated native OpenCode source without approved MCP/push integration; fixture ignores external claims; events never grant scope/permissions. |
 | Rollback execution and effective-runtime verification | Plan fixture only | `buildRollbackPlan` declares non-destructive steps; effective plugin disablement/rollback execution/verification not tested; requires separate approved change. |
@@ -134,13 +140,14 @@ the coordinator role boundaries:
 
 ## Verification evidence
 
-- Fixture/helper tests (delivered by code slices #70–#74, which must merge before
-  docs slices #75/#76; 20 tests total after all slices): run
+- Fixture/helper tests (delivered by code slices #70–#74 and #83, which must merge
+  before their docs slices #75/#76 and #84; 24 tests total after all slices): run
   `node --test scripts/context-lifecycle/tests/*.test.mjs`. Names state proof scope:
   bounded compaction fixture, containment fake adapter, checkpoint fake transport,
   in-process ownership/reconciliation plan fixtures, event-gate fixture, rollback
-  plan fixture, and partial exact-ID resolver fixture. No live activation/runtime
-  assurance is claimed.
+  plan fixture, partial exact-ID resolver fixture, and durable operational checkpoint
+  validation/coverage/mandatory compaction regression fixture. No live
+  activation/runtime assurance is claimed.
 - Each code slice records its exact test/validator/Markdown-lint results in its own
   PR Decision/Evidence Card; spike evidence is recorded in
   `docs/context-lifecycle/evidence/` and remains historical/sanitized, not rerun

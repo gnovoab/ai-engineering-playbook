@@ -4,6 +4,15 @@ Canonical human entry point for operating `gnovoa-ai-space` / `ai-engineering-pl
 
 **Target versus current state:** sections marked as target contracts are design decisions, not claimed implemented runtime capabilities. Automatic recovery, automatic title/lifecycle helper, native cross-coordinator messaging helper, default-deny isolation, and other target items remain unimplemented and are not claimed by this handbook; any persistent runtime change requires separate consolidated owner approval through TOOLING. The Platform Operator migration to native agent ID `platform-operator` (visible identity `TOOLING`) is complete. Canonical marker/validator alignment (PR [#60](https://github.com/gnovoab/ai-engineering-playbook/pull/60)) and project reviewer shell deny (PR [#61](https://github.com/gnovoab/ai-engineering-playbook/pull/61)) were merged by the human code owner; effective runtime configuration was verified after post-merge sync on `40c5157386b23afeb05edc927cbc5f26f8ee7a30` without session disruption. This handbook records target contracts without itself applying runtime changes.
 
+## Software Factory management views
+
+Four permanent, version-controlled views give the owner the overall delivery picture; ownership, update triggers and as-of stamps are in the [Permanent management views](../software-factory-capability-roadmap.md#permanent-management-views) table.
+
+- [Requirements register](../software-factory-requirements-baseline.md)
+- [Capability roadmap](../software-factory-capability-roadmap.md)
+- [Integrated delivery plan](../software-factory-integrated-delivery-plan.md)
+- [Executive delivery status](../software-factory-executive-status.md)
+
 ## Authority model
 
 | Actor | Authority and boundary |

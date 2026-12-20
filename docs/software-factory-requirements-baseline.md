@@ -4,6 +4,8 @@
 **Owner:** Product Manager  
 **Version / date:** 0.1 — 2026-12-20 (authoritative-state refresh after owner PR #82/#85 merges)  
 **Canonical register:** this file is the single durable Product Requirements Register and Product Requirements Backlog.  
+**As of / last verified:** 2026-12-20 ~10:00 UTC; register content as merged via PR #90 (`276582ffae19e24108326af4035f555c32450ffc`); item statuses not re-verified in this refresh  
+**Status updates:** per-item statuses in this register update on merge of the PR that delivers them; open or draft PRs are not reported here as delivered. See [Permanent management views](software-factory-capability-roadmap.md#permanent-management-views).  
 **Live execution authority:** GitHub Projects #3 and #4 remain authoritative for execution; Task Coordinator is sole board mutation authority.
 
 **Staged additions (PR #102):** SF-REQ-26/27 proposal rows added; baseline version 0.1 and historical approvals unchanged. **Staged amendment (stacked PR #103):** cross-runtime Go Plus/Claude Pro efficiency findings and permission-interruption defect D-01 are recorded in runtime-evaluation companion records and integrated into proposal S1/S3; baseline version and historical approvals unchanged.
