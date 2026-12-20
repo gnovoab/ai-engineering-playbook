@@ -244,7 +244,9 @@ Taxonomy: decision, approval, permission prompt, correction, unblock. Permission
 
 | Runtime | Decision | Approval | Permission prompt | Correction | Unblock |
 | --- | --- | --- | --- | --- | --- |
-| claude-code (this session) | 0 beyond the owner's two priority messages | 0 | Unavailable | 0 | 0 |
+| claude-code (this session) | Unavailable | Unavailable | Unavailable | Unavailable | Unavailable |
+
+Counts are **Unavailable** because chat-message counts are not a reliable intervention metric (section 8) and no classification source is defined. Owner inputs this session, listed by reference and not counted: opening directive and priorities; authorisation to recover and own WP-06/WP-07; acceptance of the recovery with a new priority order and a dispatch-improvement instruction.
 
 ### 13.8 Orchestration rework
 
