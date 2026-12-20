@@ -42,6 +42,7 @@ Organized by lifecycle stage (**when you use them**). Delegate or adopt the appr
 | **Meta** | Upgrade & Modernization Advisor | `agents/meta/upgrade-advisor.md` | Deprecation tracking, dependency/runtime currency, and incremental upgrade plans |
 | **Meta** | Playbook Curator | `agents/meta/playbook-curator.md` | Routes new external information (blogs, release notes, URLs) to the right skill, agent, or workflow and proposes minimal edits for approval |
 | **Meta** | Task Coordinator | `agents/meta/task-coordinator.md` | Maintains prioritized project task lists as issues on GitHub Projects boards in the private `gnovoab/ai-task-board` repo, assigns tasks to the right specialist agent, and answers what is pending or next |
+| **Meta** | Platform Operator (TOOLING) | `agents/meta/platform-operator.md` | Runtime-neutral, on-demand global operational role: installation, configuration, sessions, notifications, usage and capacity, permissions and security diagnostics, and environment parity for its own runtime only; not a coordinator, no board, verdict, merge or cross-runtime authority. Native shim: `.claude/agents/platform-operator.md`; OpenCode and Cursor use their global native definitions outside this repository |
 
 **Reviewer Routing & Model Tiering (`04-verify/`):**
 - **`code-reviewer`** — Every PR (standard model: correctness, readability, OpenAPI, test assertions).
