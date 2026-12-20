@@ -6,19 +6,25 @@ otherwise fail-open). It guards only the roles in POLICY, identified by the hook
 `agent_type` (also set for a `claude --agent <role>` main thread; observed). A call with no
 agent_type or an unlisted role (a plain interactive session, implementers) is NOT guarded.
 
-Design: the command is parsed once with shlex; every token is validated; the command that runs is
-the validated argv re-emitted with shlex.join (so shell composition, expansion, redirection and
-substitution cannot appear: the shell receives only quoted literals). Allowlist only: a role may
-run exactly the listed `gh` and `git` forms with exactly the listed flags. No `gh api`, `gh gist`,
-`gh auth` (except `status`), `gh pr merge`, `git push`, git/gh configuration, interpreters,
-environment prefixes, `cd`, pipes or redirections. git runs with fsmonitor, hooks, pager,
-textconv and external diff disabled.
+Design: the command is parsed once with shlex; the raw command must equal the canonical
+shlex.join(argv) form (outer whitespace aside), so the command already executes as its validated
+literals even if the runtime ever ignored updatedInput (fail closed on shell syntax, non-canonical
+quoting or extra whitespace). Every token is validated; an allowed command is re-emitted with
+shlex.join. Allowlist only: a role may run exactly the listed `gh` and `git` forms with exactly the
+listed flags. No `gh api`, `gh gist`, `gh auth` (except `status`), `gh pr merge`, `git push`,
+git/gh configuration, interpreters, environment prefixes, `cd`, pipes or redirections. git runs
+with fsmonitor, hooks, pager, textconv and external diff disabled; git path tokens cannot be
+absolute, parent-traversing or tilde paths, and `git branch` accepts only read-only listing flags.
+`--body-file` must be a non-symlink path inside the session temporary directory.
 
 Limits (stated, not hidden): this is command-level containment inside one macOS user. It does not
 isolate the credential from other tools of the same user, does not cover roles that are not listed,
-and a role with a file-write tool could still write files the guard never sees.
+and a role with a file-write tool could still write files the guard never sees. `project-coordinator`
+can still reach merge and the credential by delegating to unguarded roles (tracked in the
+gnovoab/ai-task-board#227 follow-up); the git hardening rewrite and nested-session boundary are
+not complete containment.
 """
-import json, re, shlex, sys
+import json, os, re, shlex, sys
 
 OWNER = "gnovoab"
 BOARD = OWNER + "/ai-task-board"
@@ -36,6 +42,8 @@ GIT_SUB = {"show", "log", "diff", "ls-tree", "cat-file", "rev-parse", "rev-list"
 GIT_FLAGS = {"--stat", "--name-only", "--name-status", "--oneline", "-p", "--patch", "--numstat", "--no-color", "--no-ext-diff",
              "--no-textconv", "-s", "-t", "-r", "--long", "--abbrev-commit", "-n", "--", "--short", "-b", "--porcelain",
              "--show-current", "--list", "-a", "-vv", "--branch", "--verify", "--is-inside-work-tree", "--show-toplevel", "-v", "--"}
+# git branch accepts read-only listing/current-branch flags only; no positional names and no -t.
+GIT_BRANCH_RO_FLAGS = {"--show-current", "--list", "-a", "-r", "-v", "-vv", "--all", "--remotes", "--verbose", "-b", "--short", "--no-color"}
 
 # kind: bool | tok | num | free | repo | board_repo | owner | path | issue_url
 READ_GH = {
@@ -70,7 +78,7 @@ def _board(spec):
 
 
 BOARD_READ_ONLY_REPO = {k: _board(v) for k, v in READ_GH.items() if k[0] == "issue"}
-CLAUDE_EXACT = [["claude", "--version"], ["claude", "-p", "/usage"], ["gh", "--version"], ["gh", "auth", "status"],
+CLAUDE_EXACT = [["claude", "--version"], ["gh", "--version"], ["gh", "auth", "status"],
                 ["git", "worktree", "list"], ["git", "remote", "-v"]]
 
 POLICY = {
@@ -78,6 +86,35 @@ POLICY = {
     "task-coordinator": {"gh": {**BOARD_READ_ONLY_REPO, **BOARD_WRITE}, "git": False, "exact": [], "board_only": True},
     "platform-operator": {"gh": {**READ_GH}, "git": True, "exact": CLAUDE_EXACT},
 }
+
+
+def _tmp_path_ok(v):
+    """Fail closed unless v is inside the allowed session temp directories, without symlinks."""
+    if TMP_PATH.fullmatch(v) is None or ".." in v.split("/") or "//" in v:
+        return False
+    if v.startswith("/private/tmp/"):
+        prefix, start = "/private/tmp", 3
+    elif v.startswith("/tmp/"):
+        prefix, start = "/tmp", 2
+    else:
+        return False
+    cur = prefix
+    for comp in v.split("/")[start:]:
+        if not comp or comp in (".", ".."):
+            return False
+        cur = cur + "/" + comp
+        try:
+            if os.path.islink(cur):
+                return False
+        except OSError:
+            return False
+    try:
+        real = os.path.realpath(v)
+    except OSError:
+        return False
+    if TMP_PATH.fullmatch(real) is None or ".." in real.split("/"):
+        return False
+    return real.startswith("/private/tmp/claude-") or real.startswith("/tmp/claude-")
 
 
 def _value_ok(kind, v):
@@ -89,8 +126,17 @@ def _value_ok(kind, v):
     if kind == "board_repo": return v == BOARD
     if kind == "owner": return v == OWNER
     if kind == "issue_url": return ISSUE_URL.fullmatch(v) is not None
-    if kind == "path": return TMP_PATH.fullmatch(v) is not None and ".." not in v.split("/")
+    if kind == "path": return _tmp_path_ok(v)
     return False
+
+
+def _git_value_ok(a):
+    """Reject absolute, tilde and parent-traversing path tokens (outside-repo reads)."""
+    if a.startswith("-"):
+        return True
+    if a.startswith(("/", "~")) or "~" in a:
+        return False
+    return not any(seg == ".." for seg in a.split("/"))
 
 
 def _parse_gh(argv, table, board_only):
@@ -138,11 +184,15 @@ def _parse_git(argv):
     for a in argv[2:]:
         if not STRUCT.fullmatch(a):
             return ("deny", "git token outside safe charset")
+        if not _git_value_ok(a):
+            return ("deny", "git path token not allowed: " + a)
         if a.startswith("-"):
             if not (a in GIT_FLAGS or re.fullmatch(r"-U[0-9]+", a) or re.fullmatch(r"-n[0-9]+", a) or re.fullmatch(r"--abbrev=[0-9]+", a)):
                 return ("deny", "git flag not allowlisted: " + a)
-    if sub == "branch" and not any(a in ("--show-current", "--list", "-a", "-vv", "-r") for a in argv[2:]):
-        return ("deny", "git branch is read-only forms only")
+    if sub == "branch":
+        args = argv[2:]
+        if not any(a in ("--show-current", "--list", "-a", "-r", "-vv") for a in args) or any(a not in GIT_BRANCH_RO_FLAGS for a in args):
+            return ("deny", "git branch is read-only forms only: listing flags, no branch names or -t")
     if sub == "worktree" and argv[2:] != ["list"]:
         return ("deny", "git worktree: list only")
     if sub == "remote" and argv[2:] != ["-v"]:
@@ -169,6 +219,10 @@ def decide(data):
         return ("deny", "unparseable command")
     if not argv:
         return ("deny", "empty command")
+    # Fail closed without relying on the runtime applying updatedInput: the raw command itself
+    # must already be exactly the shell-inert canonical argv produced by shlex.join.
+    if command.strip() != shlex.join(argv):
+        return ("deny", "raw command must equal canonical shell-inert argv (shell syntax, non-canonical quoting or extra whitespace refused)")
     pol = POLICY[role]
     if argv in pol["exact"]:
         return ("allow", shlex.join(argv))

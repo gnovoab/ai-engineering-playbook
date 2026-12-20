@@ -39,6 +39,8 @@ for line in open(cases):
     if want == "passthru" and res is not None: bad.append("passthru printed output for %r" % cmd)
     if want == "deny" and (res is None or res["permissionDecision"] != "deny"): bad.append("main() did not deny %r" % cmd)
     if want == "allow":
+        if cmd.strip() != g.shlex.join(g.shlex.split(cmd)): bad.append("allowed raw command is not canonical: %r" % cmd)
+        if not inert(cmd): bad.append("raw allowed command is not shell-inert: %r" % cmd)
         new = res.get("updatedInput", {}).get("command", "")
         if not new or any(ord(c) < 32 for c in new): bad.append("bad rewrite for %r: %r" % (cmd, new)); continue
         if new.startswith("git ") and not new.startswith("git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat "): bad.append("git not hardened: " + new)
@@ -46,10 +48,26 @@ for line in open(cases):
         if g.shlex.split(new)[0] not in ("gh", "git", "claude"): bad.append("rewrite starts with another program: " + new)
         if new.startswith("gh ") or new.startswith("claude "):
             if not inert(new): bad.append("rewritten command is not shell-inert: " + new)
-# a body containing shell syntax must come out quoted and inert
-hostile = 'gh issue comment 1 -R gnovoab/ai-task-board --body "x; touch PWNED $(touch PWNED2) `touch PWNED3` > PWNED4"'
-v = g.decide({"tool_name": "Bash", "agent_type": "task-coordinator", "tool_input": {"command": hostile}})
-if not v or v[0] != "allow" or not inert(v[1]): bad.append("hostile free text must be quoted and inert")
+# hostile free text is allowed only in canonical shlex.join form, and both raw and rewrite are inert
+hostile_text = 'x; touch PWNED $(touch PWNED2) `touch PWNED3` > PWNED4'
+canonical = g.shlex.join(["gh", "issue", "comment", "1", "-R", "gnovoab/ai-task-board", "--body", hostile_text])
+v = g.decide({"tool_name": "Bash", "agent_type": "task-coordinator", "tool_input": {"command": canonical}})
+if not v or v[0] != "allow" or not inert(v[1]) or not inert(canonical): bad.append("canonical hostile free text must be allowed, quoted and inert")
+noncanonical = 'gh issue comment 1 -R gnovoab/ai-task-board --body "' + hostile_text + '"'
+v = g.decide({"tool_name": "Bash", "agent_type": "task-coordinator", "tool_input": {"command": noncanonical}})
+if not v or v[0] != "deny": bad.append("non-canonical raw command with shell syntax must be denied")
+# --body-file rejects symlinks and symlinked paths; a real file in the allowed temp root is allowed
+if os.path.isdir("/tmp"):
+    with tempfile.TemporaryDirectory(prefix="claude-guardtest-", dir="/tmp") as d:
+        real = os.path.join(d, "body.md")
+        with open(real, "w") as fh: fh.write("ok")
+        link = os.path.join(d, "link.md"); os.symlink("/etc/hosts", link)
+        linkdir = os.path.join(d, "dir"); os.symlink("/etc", linkdir)
+        for p, want in ((real, "allow"), (link, "deny"), (os.path.join(linkdir, "hosts"), "deny")):
+            cmd = "gh issue comment 1 -R gnovoab/ai-task-board --body-file " + p
+            v = g.decide({"tool_name": "Bash", "agent_type": "task-coordinator", "tool_input": {"command": cmd}})
+            got = "allow" if v and v[0] == "allow" else "deny"
+            if got != want: bad.append("--body-file %s: want %s got %s %s" % (p, want, got, v))
 if min(seen.values()) == 0 or sum(seen.values()) < 100: bad.append("fixture too small or lacks a category: %r" % seen)
 for raw in ("not json", "[]", json.dumps({"tool_name": "Bash", "agent_type": "task-coordinator", "tool_input": None}),
             json.dumps({"tool_name": "Bash", "agent_type": "task-coordinator", "tool_input": {"command": 7}}),
