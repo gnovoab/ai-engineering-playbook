@@ -620,6 +620,8 @@ grep -Fq '.claude/activation' scripts/coordinate.sh || fail "scripts/coordinate.
 if claude_gate_out="$(./scripts/coordinate.sh workspace --cli claude 2>&1)"; then fail "scripts/coordinate.sh --cli claude must refuse while coordinator=disabled"
 elif ! grep -Fq 'activation' <<< "$claude_gate_out"; then fail "scripts/coordinate.sh --cli claude must explain the activation gate"; fi
 [[ -x .claude/hooks/ro-guard.py ]] || fail ".claude/hooks/ro-guard.py must be executable"
+[[ -x scripts/claude-go.sh && -x scripts/test-claude-go.sh ]] || fail "scripts/claude-go.sh and scripts/test-claude-go.sh must be executable"
+./scripts/test-claude-go.sh >/dev/null 2>&1 || fail "scripts/test-claude-go.sh failed (Go launcher fail-closed behaviour or operator hook merge)"
 for need in scripts/claude-settings.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
 
 # claude-settings.sh must refuse roots that could corrupt the generated JSON.

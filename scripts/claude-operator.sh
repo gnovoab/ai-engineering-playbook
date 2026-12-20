@@ -21,7 +21,9 @@ OVERLAY="$(jq -n --arg sl "$ROOT/scripts/claude-statusline.sh" --arg nt "$ROOT/s
   '{statusLine:{type:"command",command:$sl,refreshInterval:60},
     hooks:{Notification:[{matcher:"permission_prompt|elicitation_dialog|idle_prompt",hooks:[{type:"command",command:$nt,timeout:10}]}]}}')"
 TMP="$(mktemp "${TMPDIR:-/tmp}/claude-op-settings.XXXXXX")"; chmod 600 "$TMP"
-"$ROOT/scripts/claude-settings.sh" "$ROOT" | jq --argjson o "$OVERLAY" '. + $o' > "$TMP"
+# Merge, never replace: the base settings may already carry hooks (the Bash guard) that the overlay must not drop.
+"$ROOT/scripts/claude-settings.sh" "$ROOT" | jq --argjson o "$OVERLAY" '.statusLine = $o.statusLine | .hooks = ((.hooks // {}) + $o.hooks)' > "$TMP"
+jq -e '.hooks.Notification' "$TMP" >/dev/null || { echo "Error: overlay lost the notification hook." >&2; exit 1; }
 if [[ $DRY -eq 1 ]]; then jq -c '{model,statusLine,hooks:(.hooks|keys),deny_count:(.permissions.deny|length)}' "$TMP"; echo "would run: claude --agent $AGENT --name $NAME --settings <tmp> --add-dir $ROOT"; rm -f "$TMP"; exit 0; fi
 trap 'rm -f "$TMP"' EXIT
 cd "$ROOT"

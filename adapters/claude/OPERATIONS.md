@@ -33,6 +33,10 @@ Claude Code and OpenCode are independent, competing runtimes sharing the same ca
 3. `scripts/claude-operator.sh TOOLING` starts the Platform Operator. `FRAMEWORK` refuses until activation is enabled by a reviewed change. `--dry-run` prints the effective settings summary without starting a session.
 4. Profiles: `scripts/claude-profile.sh status|list|set <profile>`. Only ACTIVE profiles can be selected; this never changes billing.
 
+## Go-allowance evaluation profile (manual switch only)
+
+`scripts/claude-go.sh [--dry-run] TOOLING|FRAMEWORK` starts a session on the OpenCode Go allowance for the same-model runtime comparison (profile `opencode-go-via-claude-code`, status UNVERIFIED until its checks pass). It is isolated and per-process: nothing is written to `~/.claude`, `~/.config/opencode` or shared settings; Claude Pro stays the default profile. It reads the Go credential from the macOS Keychain item `opencode-go-claude-code` and refuses to start when the item is missing, a cloud-provider route variable is set, the gateway does not answer, or the gateway model list lacks the pinned model. It pins the main, specialist and subagent models to one Go model, disables non-essential traffic, and never sets the Anthropic login. There is no automatic provider fallback or switching. The Console "Use balance" toggle cannot be seen from the client: the owner keeps it off. One-time setup, run by the owner in their own terminal: `security add-generic-password -a "$USER" -s opencode-go-claude-code -T /usr/bin/security -w` (the value is typed at the prompt). Undo: delete the Keychain item and revoke the Console key. Tests: `scripts/test-claude-go.sh` (offline stubs).
+
 ## Recovery
 
 - Session ended or terminal closed: start `scripts/claude-operator.sh <NAME>`, then resume by session id, or read the latest continuity checkpoint on the assignment's pull request.
