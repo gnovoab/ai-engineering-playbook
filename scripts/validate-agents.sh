@@ -621,7 +621,8 @@ if claude_gate_out="$(./scripts/coordinate.sh workspace --cli claude 2>&1)"; the
 elif ! grep -Fq 'activation' <<< "$claude_gate_out"; then fail "scripts/coordinate.sh --cli claude must explain the activation gate"; fi
 [[ -x .claude/hooks/ro-guard.py ]] || fail ".claude/hooks/ro-guard.py must be executable"
 [[ -x .claude/hooks/bash-guard.py && -x scripts/test-bash-guard.py ]] || fail ".claude/hooks/bash-guard.py and scripts/test-bash-guard.py must be executable"
-for need in scripts/claude-settings.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
+for need in scripts/claude-settings.sh scripts/claude-provider.sh scripts/test-claude-provider.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
+./scripts/test-claude-provider.sh >/dev/null 2>&1 || fail "scripts/test-claude-provider.sh failed (provider launcher, canonical settings/permissions, Bash-guard hook preservation, credential scrub or fail-closed tests)"
 
 # claude-settings.sh must refuse roots that could corrupt the generated JSON.
 if [[ -x scripts/claude-settings.sh ]]; then
