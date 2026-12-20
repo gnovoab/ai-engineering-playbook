@@ -5,7 +5,7 @@
 # framework security settings. No paid fallback or automatic provider switch.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-FWROOT="/Users/gnovoab/Development/ai-engineering-playbook"
+FWROOT="<FRAMEWORK_ROOT>"
 BASE="https://opencode.ai/inference/go/anthropic"
 MODEL="deepseek-v4.1-flash"
 SERVICE="opencode-go-claude-code"

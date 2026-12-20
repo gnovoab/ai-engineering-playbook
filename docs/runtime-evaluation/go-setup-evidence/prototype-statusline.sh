@@ -2,7 +2,7 @@
 # Isolated evaluation status line: captures the native Claude Code JSON payload,
 # then renders it through pinned ccstatusline 2.2.34 with an eval-local config.
 set -u
-ROOT="/private/var/folders/bt/277gf03167x9mhs_87433c680000gn/T/tmp.aCCWm7D5VS"
+ROOT="<EVAL_WORKSPACE_ROOT>"
 payload=$(cat)
 CAPTURE_FILE="${CC_EVAL_CAPTURE_FILE:-$ROOT/.state/statusline-last.json}"
 mkdir -p "$(dirname "$CAPTURE_FILE")" "$ROOT/.state"

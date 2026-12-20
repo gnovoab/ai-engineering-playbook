@@ -4,7 +4,7 @@
   },
   "statusLine": {
     "type": "command",
-    "command": "/private/var/folders/bt/277gf03167x9mhs_87433c680000gn/T/tmp.aCCWm7D5VS/bin/statusline.sh",
+    "command": "<EVAL_WORKSPACE_ROOT>/bin/statusline.sh",
     "padding": 0,
     "refreshInterval": 5
   }
