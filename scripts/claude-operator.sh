@@ -16,6 +16,11 @@ for candidate in /usr/bin/jq /usr/local/bin/jq /opt/homebrew/bin/jq; do
   [[ -x "$candidate" ]] && { JQ="$candidate"; break; }
 done
 [[ -n "$JQ" ]] || { echo "Error: jq not found in fixed binary allowlist." >&2; exit 1; }
+PY=""
+for candidate in /usr/bin/python3 /usr/local/bin/python3 /opt/homebrew/bin/python3; do
+  [[ -x "$candidate" ]] && { PY="$candidate"; break; }
+done
+[[ -n "$PY" ]] || { echo "Error: python3 not found in fixed binary allowlist." >&2; exit 1; }
 DRY=0
 NAME=""
 while [[ $# -gt 0 ]]; do
@@ -37,80 +42,43 @@ case "$NAME" in
     [[ "$(cat "$ROOT/.claude/activation" 2>/dev/null)" == "coordinator=enabled" ]] || { echo "Error: coordinator activation is disabled (.claude/activation); not launching FRAMEWORK." >&2; exit 1; } ;;
 esac
 
-OVERLAY="$("$JQ" -n --arg sl "$ROOT/scripts/claude-statusline.sh" --arg nt "$ROOT/scripts/claude-notify.sh" \
+SL_CMD="$(printf '%q' "$ROOT/scripts/claude-statusline.sh")"
+NT_CMD="$(printf '%q' "$ROOT/scripts/claude-notify.sh")"
+OVERLAY="$("$JQ" -n --arg sl "$SL_CMD" --arg nt "$NT_CMD" \
   '{statusLine:{type:"command",command:$sl,refreshInterval:60},
     hooks:{Notification:[{matcher:"permission_prompt|elicitation_dialog|idle_prompt",hooks:[{type:"command",command:$nt,timeout:10}]}]}}')"
 BASE_JSON="$("$ROOT/scripts/claude-settings.sh" "$ROOT")"
 TMP="$(mktemp "${TMPDIR:-/tmp}/claude-op-settings.XXXXXX")"
-chmod 600 "$TMP"
-trap 'rm -f "$TMP"' EXIT
+TMP_BASE="$(mktemp "${TMPDIR:-/tmp}/claude-op-base.XXXXXX")"
+chmod 600 "$TMP" "$TMP_BASE"
+trap 'rm -f "$TMP" "$TMP_BASE"' EXIT INT TERM HUP
+printf '%s' "$BASE_JSON" > "$TMP_BASE"
+# Fail closed before merge if the canonical template or generated settings violate policy.
+if ! "$PY" -B -I "$ROOT/scripts/validate-claude-settings.py" "$ROOT/.claude/settings.json" "$TMP_BASE" "$ROOT" >/dev/null 2>&1; then
+  echo "Error: canonical Claude settings failed policy validation; refusing to launch." >&2
+  exit 1
+fi
 printf '%s' "$BASE_JSON" | "$JQ" --argjson o "$OVERLAY" '
   . as $base
   | ($base + $o)
   | .hooks = (($base.hooks // {}) * ($o.hooks // {}))
 ' > "$TMP"
-
-# Security invariants: canonical permission/sandbox/deny/model/env/hook policy preserved and only
-# the reviewed narrow read-only GitHub allow rules present; no Auto/bypass, no plugin overlay.
-if ! "$JQ" -e --argjson b "$BASE_JSON" --arg sl "$ROOT/scripts/claude-statusline.sh" --arg root "$ROOT" '
+# Merged settings must equal validated base for every security-relevant field; overlay may add
+# only statusLine + Notification, with no plugins or extra top-level/hook events.
+if ! "$JQ" -e --argjson b "$BASE_JSON" --argjson o "$OVERLAY" '
   . as $m
-  | .model == "sonnet"
-    and .env == {"CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH":"1"}
-    and .permissions.disableBypassPermissionsMode == "disable"
-    and .permissions.defaultMode == "acceptEdits"
-    and .permissions.deny == $b.permissions.deny
-    and (.permissions.deny | type == "array" and length >= 20)
-    and (.permissions.deny | index("Agent(general-purpose)") != null)
-    and (.permissions.deny | index("Agent(Explore)") != null)
-    and (.permissions.deny | index("Agent(Plan)") != null)
-    and (.permissions.deny | index("Bash(gh pr merge:*)") != null)
-    and (.permissions.deny | index("Bash(git push --force:*)") != null)
-    and (.permissions.deny | index("Bash(git push -f:*)") != null)
-    and (.permissions.deny | index("Bash(git push origin main:*)") != null)
-    and (.permissions.deny | index("Bash(git push origin +main:*)") != null)
-    and (.permissions.deny | index("Bash(gh api -X PUT:*)") != null)
-    and (.permissions.deny | index("Bash(gh api --method PUT:*)") != null)
-    and (.permissions.deny | index("Read(**/.env)") != null)
-    and (.permissions.deny | index("Read(**/*.pem)") != null)
-    and (.permissions.deny | index("Read(**/*.key)") != null)
-    and (.permissions.deny | index("Read(**/credentials.json)") != null)
-    and .sandbox.enabled == true
-    and .sandbox.failIfUnavailable == true
-    and .sandbox.allowUnsandboxedCommands == false
-    and .sandbox.enableWeakerNetworkIsolation == true
-    and .sandbox.autoAllowBashIfSandboxed == true
-    and .sandbox.network == {"allowedDomains":["github.com","api.github.com"]}
-    and .sandbox.filesystem == $b.sandbox.filesystem
-    and (.sandbox.filesystem.denyWrite | length >= 3)
-    and (.sandbox.filesystem.denyRead | length >= 10)
-    and .permissions.allow == [
-      "Bash(gh pr view:*)", "Bash(gh pr list:*)", "Bash(gh pr diff:*)", "Bash(gh pr checks:*)",
-      "Bash(gh issue view:*)", "Bash(gh issue list:*)", "Bash(gh run view:*)", "Bash(gh repo view:*)"
-    ]
-    and .statusLine.type == "command"
-    and .statusLine.command == $sl
-    and .hooks.Notification != null
-    and .hooks.PreToolUse != null
-    and .hooks.PreToolUse[0].matcher == "Bash"
-    and .hooks.PreToolUse[0].hooks[0].onFailure == "block"
+  | ((keys | sort) == ((($b | keys) + ["statusLine"]) | unique | sort))
+    and .model == $b.model
+    and .env == $b.env
+    and .permissions == $b.permissions
+    and .sandbox == $b.sandbox
+    and .hooks.PreToolUse == $b.hooks.PreToolUse
+    and .hooks.Notification == $o.hooks.Notification
+    and .statusLine == $o.statusLine
+    and ((.hooks | keys | sort) == ((($b.hooks // {} | keys) + ["Notification"]) | unique | sort))
     and ((.enabledPlugins // null) == null)
 ' "$TMP" >/dev/null; then
   echo "Error: merged operator settings failed security validation; refusing to launch." >&2
-  exit 1
-fi
-
-# Capture PreToolUse hook only through a string test so the validation is independent of jq
-# object equality semantics; the generated hook command must reference this root's guard.
-if ! "$JQ" -e --arg root "$ROOT" '.hooks.PreToolUse[0].hooks[0].command | contains($root + "/.claude/hooks/bash-guard.py")' "$TMP" >/dev/null; then
-  echo "Error: operator merge lost the absolute Bash-guard hook path; refusing to launch." >&2
-  exit 1
-fi
-if ! "$JQ" -e --argjson b "$BASE_JSON" '
-  . as $m
-  | (($b.hooks // {}) | keys) as $hk
-  | [$hk[] | select(. != "Notification") | . as $k | ($b.hooks[$k] == $m.hooks[$k])] | all
-' "$TMP" >/dev/null; then
-  echo "Error: operator merge did not preserve base hooks; refusing to launch." >&2
   exit 1
 fi
 

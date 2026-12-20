@@ -51,11 +51,9 @@ done
 [[ -n "$PROFILE" && -n "$ROLE" ]] || usage
 [[ "$PROFILE" =~ ^[a-z0-9-]+$ ]] || { echo "Error: invalid profile name." >&2; exit 2; }
 
-# Refuse unexpected caller cloud-provider routes (final child env is also scrubbed).
-for v in CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY CLAUDE_CODE_USE_ANTHROPIC_AWS \
-         ANTHROPIC_BEDROCK_BASE_URL ANTHROPIC_VERTEX_BASE_URL ANTHROPIC_FOUNDRY_BASE_URL ANTHROPIC_AWS_BASE_URL; do
-  [[ -z "${!v:-}" ]] || { echo "Error: $v is set; refusing an unexpected provider route." >&2; exit 1; }
-done
+# Refuse unexpected caller cloud-provider routes (Bash 3.2-compatible expansion; child env is scrubbed too).
+ROUTE_VARS="${CLAUDE_CODE_USE_BEDROCK:-}${CLAUDE_CODE_USE_VERTEX:-}${CLAUDE_CODE_USE_FOUNDRY:-}${CLAUDE_CODE_USE_ANTHROPIC_AWS:-}${ANTHROPIC_BEDROCK_BASE_URL:-}${ANTHROPIC_VERTEX_BASE_URL:-}${ANTHROPIC_FOUNDRY_BASE_URL:-}${ANTHROPIC_AWS_BASE_URL:-}"
+[[ -z "$ROUTE_VARS" ]] || { echo "Error: unexpected cloud-provider route variable is set; refusing." >&2; exit 1; }
 
 "$JQ" -e --arg p "$PROFILE" '.profiles[$p] != null' "$PROFILES" >/dev/null 2>&1 || {
   echo "Error: unknown provider profile '$PROFILE'." >&2; exit 2;
@@ -104,45 +102,56 @@ fi
 KEY="$("$SECURITY" find-generic-password -a "$USER" -s "$SERVICE" -w 2>/dev/null)" || {
   echo "Error: Keychain item '$SERVICE' not found; see adapters/claude/OPERATIONS.md one-time setup." >&2; exit 1;
 }
-[[ -n "$KEY" && ! "$KEY" =~ [[:space:]] ]] || { echo "Error: stored credential for '$SERVICE' is empty or malformed." >&2; exit 1; }
+[[ "$KEY" =~ ^[A-Za-z0-9._~+/=-]{8,}$ ]] || { echo "Error: stored credential for '$SERVICE' is empty or has an unsafe character set." >&2; exit 1; }
 if [[ "$PROVIDER" == "openrouter-free" && "$KEY" != sk-or-* ]]; then
   echo "Error: stored OpenRouter credential does not have the expected sk-or-* format." >&2; exit 1;
 fi
 
-# Provider model contract preflight. Credentials, when needed, travel through stdin config only.
+# Provider model contract preflight in a scrubbed curl environment (-q ignores curlrc; HTTPS only).
+# Credentials, when needed, travel through stdin config only and never argv.
+CURL_ENV=("PATH=/usr/bin:/bin:/usr/sbin:/sbin" "HOME=${HOME:-/nonexistent}")
 if [[ "$PROVIDER" == "opencode-go" ]]; then
   LIST="$(printf 'header = "Authorization: Bearer %s"\nheader = "anthropic-version: 2023-06-01"\n' "$KEY" \
-    | "$CURL" -sS --max-time 20 -K - "$BASE/v1/models" 2>/dev/null)" || {
+    | "$ENV_BIN" -i "${CURL_ENV[@]}" "$CURL" -q --proto '=https' --max-redirs 0 -sS --max-time 20 -K - "$BASE/v1/models" 2>/dev/null)" || {
     echo "Error: OpenCode Go model-list request failed." >&2; exit 1;
   }
   "$JQ" -e --arg m "$MODEL" '[(.data // [])[] | select(.id == $m)] | length == 1' <<<"$LIST" >/dev/null 2>&1 || {
     echo "Error: pinned model '$MODEL' is not served by the OpenCode Go gateway." >&2; exit 1;
   }
 else
-  LIST="$("$CURL" -sS --max-time 20 "$BASE/v1/models" 2>/dev/null)" || {
+  LIST="$("$ENV_BIN" -i "${CURL_ENV[@]}" "$CURL" -q --proto '=https' --max-redirs 0 -sS --max-time 20 "$BASE/v1/models" 2>/dev/null)" || {
     echo "Error: OpenRouter model-list request failed." >&2; exit 1;
   }
-  "$JQ" -e --arg m "$MODEL" '[(.data // [])[] | select(.id == $m and .pricing.prompt == "0" and .pricing.completion == "0")] | length == 1' <<<"$LIST" >/dev/null 2>&1 || {
+  "$JQ" -e --arg m "$MODEL" '[(.data // [])[] | select(.id == $m and (.pricing | type == "object") and .pricing.prompt == "0" and .pricing.completion == "0" and ([.pricing | to_entries[] | select(.value != "0")] | length == 0))] | length == 1' <<<"$LIST" >/dev/null 2>&1 || {
     echo "Error: free model '$MODEL' is missing or no longer published at zero prompt/completion pricing." >&2; exit 1;
   }
 fi
 
 STATE="$(mktemp "${TMPDIR:-/tmp}/claude-provider-profile.XXXXXX")"
-chmod 600 "$STATE"
-trap 'rm -f "$STATE"' EXIT
+KEYFILE="$(mktemp "${TMPDIR:-/tmp}/claude-provider-key.XXXXXX")"
+chmod 600 "$STATE" "$KEYFILE"
+trap 'rm -f "$STATE" "$KEYFILE"' EXIT INT TERM HUP
 printf '%s\n' "$PROFILE" > "$STATE"
+printf '%s\n' "$KEY" > "$KEYFILE"
 
-SANITIZED_PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+SANITIZED_PATH="/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/homebrew/bin:$HOME/.local/bin"
 OP_ARGS=()
 [[ $DRY -eq 1 ]] && OP_ARGS+=(--dry-run)
 OP_ARGS+=("$ROLE")
 CHILD_ENV=(
   "HOME=$HOME" "USER=$USER" "LOGNAME=$USER" "TMPDIR=${TMPDIR:-/tmp}" "TERM=${TERM:-xterm-256color}"
   "LANG=${LANG:-en_US.UTF-8}" "PATH=$SANITIZED_PATH" "SHELL=${SHELL:-/bin/bash}"
-  "ANTHROPIC_BASE_URL=$BASE" "ANTHROPIC_AUTH_TOKEN=$KEY"
+  "ANTHROPIC_BASE_URL=$BASE"
   "ANTHROPIC_MODEL=$MODEL" "ANTHROPIC_DEFAULT_SONNET_MODEL=$MODEL" "ANTHROPIC_DEFAULT_OPUS_MODEL=$MODEL"
   "ANTHROPIC_DEFAULT_HAIKU_MODEL=$MODEL" "ANTHROPIC_DEFAULT_FABLE_MODEL=$MODEL"
   "ANTHROPIC_SMALL_FAST_MODEL=$MODEL" "CLAUDE_CODE_SUBAGENT_MODEL=$MODEL"
   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1" "CLAUDE_PROFILE_STATE=$STATE"
 )
-"$ENV_BIN" -i "${CHILD_ENV[@]}" "$ROOT/scripts/claude-operator.sh" "${OP_ARGS[@]}"
+# Secret handoff via a 0600 temp file path passed to the env -i wrapper, read and unlinked before
+# exec; env argv contains only non-secret variables and the wrapper's path argument.
+"$ENV_BIN" -i "${CHILD_ENV[@]}" /bin/bash -c '
+  IFS= read -r ANTHROPIC_AUTH_TOKEN < "$2" || exit 1
+  rm -f "$2"
+  export ANTHROPIC_AUTH_TOKEN
+  exec "$1" "${@:3}"
+' claude-provider-child "$ROOT/scripts/claude-operator.sh" "$KEYFILE" "${OP_ARGS[@]}"

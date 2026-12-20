@@ -16,7 +16,7 @@ SECRET_OR="sk-or-$(printf '%s' dummy-test-value)"
 
 R="$T/repo"
 rm -rf "$R"; mkdir -p "$R/scripts" "$R/adapters/claude" "$R/.claude" "$T/bin" "$T/home/.local/bin" "$T/tmp"
-cp "$ROOT/scripts/claude-operator.sh" "$ROOT/scripts/claude-settings.sh" "$ROOT/scripts/claude-statusline.sh" "$ROOT/scripts/claude-notify.sh" "$R/scripts/"
+cp "$ROOT/scripts/claude-operator.sh" "$ROOT/scripts/claude-settings.sh" "$ROOT/scripts/claude-statusline.sh" "$ROOT/scripts/claude-notify.sh" "$ROOT/scripts/validate-claude-settings.py" "$R/scripts/"
 cp "$ROOT/adapters/claude/operating-profiles.json" "$R/adapters/claude/operating-profiles.json"
 cp "$ROOT/.claude/settings.json" "$R/.claude/settings.json"
 printf 'coordinator=disabled\n' > "$R/.claude/activation"
@@ -28,7 +28,7 @@ T, R, ROOT = sys.argv[1:4]
 T = pathlib.Path(T); R = pathlib.Path(R); ROOT = pathlib.Path(ROOT)
 # Patch only the temporary copy's fixed binary paths to offline stubs; source remains fixed.
 src = (ROOT / "scripts/claude-provider.sh").read_text()
-src = src.replace("/usr/bin/security", str(T / "bin/security")).replace("/usr/bin/curl", str(T / "bin/curl"))
+src = src.replace("/usr/bin/security", str(T / "bin/security")).replace("/usr/bin/curl", str(T / "bin/curl")).replace("ENV_BIN=/usr/bin/env", "ENV_BIN=" + str(T / "bin/env"))
 (R / "scripts/claude-provider.sh").write_text(src)
 os.chmod(R / "scripts/claude-provider.sh", 0o755)
 
@@ -43,8 +43,13 @@ case "$*" in
   *) exit 44 ;;
 esac
 ''')
+write(T / "bin/env", f'''#!/bin/sh
+printf '%s\\n' "$*" >> "{T}/env-calls"
+exec /usr/bin/env "$@"
+''')
 write(T / "bin/curl", f'''#!/bin/sh
 printf '%s\\n' "$*" >> "{T}/curl-calls"
+env | sort > "{T}/curl-env"
 case " $* " in *" -K "*) cat >/dev/null 2>/dev/null || true ;; esac
 mode="$(cat "{T}/curl-mode" 2>/dev/null || echo fail)"
 case "$*" in
@@ -80,6 +85,8 @@ done
   echo "OPENAI_SET:$([ -n "${{OPENAI_API_KEY:-}}" ] && echo yes || echo no)"
   echo "OPENROUTER_SET:$([ -n "${{OPENROUTER_API_KEY:-}}" ] && echo yes || echo no)"
   echo "BASHENV_SET:$([ -n "${{BASH_ENV:-}}" ] && echo yes || echo no)"
+  echo "OAUTH_SET:$([ -n "${{CLAUDE_CODE_OAUTH_TOKEN:-}}" ] && echo yes || echo no)"
+  echo "NESTED_SET:$([ -n "${{CLAUDECODE:-}}" ] && echo yes || echo no)"
   echo "MODEL:${{ANTHROPIC_MODEL:-}}|${{ANTHROPIC_DEFAULT_SONNET_MODEL:-}}|${{ANTHROPIC_DEFAULT_OPUS_MODEL:-}}|${{ANTHROPIC_DEFAULT_HAIKU_MODEL:-}}|${{ANTHROPIC_DEFAULT_FABLE_MODEL:-}}|${{ANTHROPIC_SMALL_FAST_MODEL:-}}|${{CLAUDE_CODE_SUBAGENT_MODEL:-}}"
   echo "NONESS:${{CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:-}}"
   echo "PROFILE:$(cat "${{CLAUDE_PROFILE_STATE:-/nonexistent}}" 2>/dev/null || true)"
@@ -87,10 +94,10 @@ done
 }} > "{T}/out"
 ''')
 PY
-chmod +x "$T/bin/security" "$T/bin/curl" "$T/home/.local/bin/claude" "$R/scripts/claude-provider.sh"
+chmod +x "$T/bin/security" "$T/bin/curl" "$T/bin/env" "$T/home/.local/bin/claude" "$R/scripts/claude-provider.sh"
 
 reset_ok() {
-  rm -f "$T/out" "$T/settings.json" "$T/claude-token" "$T/stdout" "$T/stderr" "$T/curl-calls"
+  rm -f "$T/out" "$T/settings.json" "$T/claude-token" "$T/stdout" "$T/stderr" "$T/curl-calls" "$T/curl-env" "$T/env-calls"
   printf '%s' "$SECRET_GO" > "$T/key-go"; chmod 600 "$T/key-go"
   printf '%s' "$SECRET_OR" > "$T/key-or"; chmod 600 "$T/key-or"
   printf '%s' "${1:-go-ok}" > "$T/curl-mode"
@@ -101,6 +108,7 @@ run_provider() {
   rm -f "$T/out" "$T/settings.json" "$T/claude-token" "$T/stdout" "$T/stderr"
   env HOME="$T/home" USER="testuser" TMPDIR="$T/tmp" TERM=xterm LANG=C \
       OPENAI_API_KEY="leak-openai" OPENROUTER_API_KEY="leak-openrouter" ANTHROPIC_API_KEY="leak-anthropic" BASH_ENV="$T/evil" \
+      CLAUDE_CODE_OAUTH_TOKEN="leak-oauth" CLAUDECODE=1 HTTPS_PROXY="http://leak-proxy" ALL_PROXY="http://leak-proxy" CURL_HOME="$T/evil" SSL_CERT_FILE="$T/evil" CURL_CA_BUNDLE="$T/evil" \
       "$R/scripts/claude-provider.sh" "$@" >"$T/stdout" 2>"$T/stderr"
 }
 expect_fail() {
@@ -136,8 +144,10 @@ check_common_settings() {
   ' "$T/settings.json" >/dev/null || bad "merged settings security invariants failed"
 }
 check_no_secret_leak() {
-  local secret="$1"
-  if grep -R "$secret" "$T/stdout" "$T/stderr" "$T/out" "$T/settings.json" 2>/dev/null; then bad "credential leaked to output/settings"; fi
+  local secret="$1" f
+  for f in "$T/stdout" "$T/stderr" "$T/out" "$T/settings.json" "$T/curl-calls" "$T/env-calls"; do
+    if [[ -f "$f" ]] && grep -q -- "$secret" "$f"; then bad "credential leaked to ${f##*/}"; fi
+  done
 }
 
 # 1. Go profile happy path and env/settings/credential checks.
@@ -151,6 +161,10 @@ if run_provider --profile opencode-go-via-claude-code TOOLING; then
   grep -q '^OPENAI_SET:no$' "$T/out" || bad "OPENAI_API_KEY not scrubbed"
   grep -q '^OPENROUTER_SET:no$' "$T/out" || bad "OPENROUTER_API_KEY not scrubbed"
   grep -q '^BASHENV_SET:no$' "$T/out" || bad "BASH_ENV not scrubbed"
+  grep -q '^OAUTH_SET:no$' "$T/out" || bad "CLAUDE_CODE_OAUTH_TOKEN not scrubbed"
+  grep -q '^NESTED_SET:no$' "$T/out" || bad "nested CLAUDECODE marker not scrubbed"
+  if grep -qE 'HTTPS_PROXY|ALL_PROXY|CURL_HOME|SSL_CERT_FILE|CURL_CA_BUNDLE' "$T/curl-env"; then bad "curl preflight inherited environment"; fi
+  grep -q -- '-q --proto =https --max-redirs 0' "$T/curl-calls" || bad "curl preflight not hardened"
   grep -q '^MODEL:deepseek-v4.1-flash|deepseek-v4.1-flash|deepseek-v4.1-flash|deepseek-v4.1-flash|deepseek-v4.1-flash|deepseek-v4.1-flash|deepseek-v4.1-flash$' "$T/out" || bad "Go model pins wrong"
   grep -q '^NONESS:1$' "$T/out" || bad "nonessential traffic not disabled"
   grep -q '^PROFILE:opencode-go-via-claude-code$' "$T/out" || bad "profile state not isolated"
@@ -214,7 +228,7 @@ if run_provider --profile opencode-go-via-claude-code TOOLING; then
   "$JQ" -e '.hooks.PreToolUse != null and .hooks.PreToolUse[0].hooks[0].onFailure == "block" and .hooks.Notification != null' "$T/settings.json" >/dev/null || bad "operator merge dropped or weakened the Bash-guard hook/Notification"
 else bad "hook preservation run failed"; fi
 # Weakened canonical settings must fail closed before Claude starts.
-for mutation in "s['permissions']['deny'].pop(0)" "s['permissions']['allow'].append('Bash(*)')" "s['permissions']['defaultMode']='default'" "s['sandbox']['autoAllowBashIfSandboxed']=False" "s['hooks'].pop('PreToolUse')" "s['sandbox']['allowUnsandboxedCommands']=True"; do
+for mutation in "s['permissions']['deny'].pop(0)" "s['permissions']['deny'].remove('Read(~/.ssh/**)')" "s['permissions']['deny'].remove('Bash(gh api --method PUT:*)')" "s['permissions']['deny'].append('Read(~/.config/gh/**)')" "s['permissions']['allow'].append('Bash(*)')" "s['permissions']['defaultMode']='default'" "s['permissions']['deny'].append(7)" "s['sandbox']['autoAllowBashIfSandboxed']=False" "s['sandbox']['filesystem']['denyWrite'].remove('.claude')" "s['sandbox']['filesystem']['denyRead'].remove('~/.ssh')" "s['sandbox']['filesystem']['allow']=['/']" "s['sandbox']['allowUnsandboxedCommands']=True" "s['hooks'].pop('PreToolUse')" "s['hooks']['PreToolUse'][0].__setitem__('extra','x')" "s['hooks']['PreToolUse'][0]['hooks'][0].__setitem__('timeout',3600)" "s['hooks']['PreToolUse'][0]['hooks'][0].__setitem__('command','true')" "s.__setitem__('apiKeyHelper','/bin/true')" "s['permissions'].__setitem__('ask',['Bash(*)'])"; do
   reset_ok go-ok
   MUT="$mutation" python3 - "$R/.claude/settings.json" <<'PY'
 import json, os, sys
@@ -223,11 +237,24 @@ PY
   expect_fail --profile opencode-go-via-claude-code TOOLING
 done
 
+reset_ok go-ok
+printf 'bad"key1234' > "$T/key-go"; expect_fail --profile opencode-go-via-claude-code TOOLING
+reset_ok go-ok
+printf 'bad\\key1234' > "$T/key-go"; expect_fail --profile opencode-go-via-claude-code TOOLING
+# Provider --dry-run validates contract without starting Claude; still must not leak or pass bare argv secret.
+reset_ok go-ok
+if run_provider --profile opencode-go-via-claude-code --dry-run TOOLING; then
+  [[ ! -f "$T/out" ]] || bad "provider dry-run started Claude"
+  grep -q 'would run: claude --agent platform-operator' "$T/stdout" || bad "dry-run summary missing"
+  check_no_secret_leak "$SECRET_GO"
+else bad "dry-run path failed: $(cat "$T/stderr")"; fi
 # 6. Static hardening contracts in the actual source.
 grep -q 'SECURITY=/usr/bin/security' "$ROOT/scripts/claude-provider.sh" || bad "provider security path not fixed"
 grep -q 'CURL=/usr/bin/curl' "$ROOT/scripts/claude-provider.sh" || bad "provider curl path not fixed"
 ! grep -qE 'GO_SECURITY_BIN|GO_CURL_BIN|GO_KEYCHAIN' "$ROOT/scripts/claude-provider.sh" || bad "provider still has env binary override"
 ! grep -qE '"enabledPlugins"[[:space:]]*:' "$ROOT/scripts/claude-provider.sh" "$ROOT/scripts/claude-operator.sh" || bad "unexpected plugin overlay remains"
 grep -q '/usr/bin/env' "$ROOT/scripts/claude-provider.sh" || bad "provider does not use env -i scrub"
+! grep -q 'ANTHROPIC_AUTH_TOKEN=$KEY' "$ROOT/scripts/claude-provider.sh" || bad "provider still passes token in env argv"
+grep -q 'read -r ANTHROPIC_AUTH_TOKEN < "$2"' "$ROOT/scripts/claude-provider.sh" || bad "provider temp-key handoff missing"
 
 if [[ "$FAIL" -eq 0 ]]; then echo "claude-provider: all behavioural tests passed"; else exit 1; fi

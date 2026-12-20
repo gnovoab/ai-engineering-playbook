@@ -7,6 +7,7 @@ p = tmpl.get("permissions", {}); deny = p.get("deny", []); sb = tmpl.get("sandbo
 if set(tmpl) != {"model", "env", "hooks", "permissions", "sandbox"}: bad.append("unexpected top-level keys (a new block needs Security Reviewer approval and a validator change)")
 hk = tmpl.get("hooks", {}); ent = (hk.get("PreToolUse") or [{}])[0]; hh = (ent.get("hooks") or [{}])[0]
 if set(hk) != {"PreToolUse"} or len(hk.get("PreToolUse", [])) != 1 or len(ent.get("hooks", [])) != 1 or ent.get("matcher") != "Bash": bad.append("hooks must be exactly one PreToolUse entry matching Bash")
+if not isinstance(hk.get("PreToolUse"), list) or set(ent) != {"matcher", "hooks"}: bad.append("PreToolUse entry may only hold matcher and hooks")
 if hh.get("onFailure") != "block": bad.append("the Bash guard hook must set onFailure block (the default is fail-open)")
 R = "__FRAMEWORK_ROOT__"
 EXPECTED_HOOK_CMD = ("r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) exec python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/bash-guard.py';; "
@@ -20,13 +21,15 @@ EXPECTED_ALLOW = [
     "Bash(gh issue view:*)", "Bash(gh issue list:*)", "Bash(gh run view:*)", "Bash(gh repo view:*)",
 ]
 if set(p) != {"disableBypassPermissionsMode", "deny", "defaultMode", "allow"}: bad.append("permissions may only hold disableBypassPermissionsMode, deny, defaultMode and the reviewed narrow allow rules")
+if not isinstance(p.get("deny"), list) or any(not isinstance(x, str) for x in p.get("deny", [])): bad.append("permissions.deny must be an array of strings")
+if not isinstance(p.get("allow"), list) or any(not isinstance(x, str) for x in p.get("allow", [])): bad.append("permissions.allow must be an array of strings")
 if p.get("defaultMode") != "acceptEdits": bad.append("permissions.defaultMode must be acceptEdits")
 if p.get("allow") != EXPECTED_ALLOW: bad.append("permissions.allow must be exactly the reviewed narrow read-only GitHub query rules (no blanket or additional allow rules)")
 if tmpl.get("model") != "sonnet": bad.append("model must be sonnet")
 if tmpl.get("env") != {"CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1"}: bad.append("env must only cap spawn depth at 1")
 if p.get("disableBypassPermissionsMode") != "disable": bad.append("bypass permissions mode must be disabled")
 need = ["Agent(general-purpose)", "Agent(Explore)", "Agent(Plan)", "Bash(gh pr merge:*)", "Bash(git push --force:*)", "Bash(git push -f:*)",
-        "Bash(git push origin main:*)", "Bash(git push origin +main:*)", "Bash(gh api -X PUT:*)"]
+        "Bash(git push origin main:*)", "Bash(git push origin +main:*)", "Bash(gh api -X PUT:*)", "Bash(gh api --method PUT:*)"]
 for target in (".claude/**", "AGENTS.md", "agents/**"):  # relative (direct root launch) AND absolute (launcher) anchoring
     need += ["Edit(/%s)" % target, "Edit(/%s/%s)" % (R, target)]
 for cred in ("~/.ssh/**", "~/.aws/**", "~/.claude.json", "~/.netrc", "~/.git-credentials", "~/.gnupg/**", "~/.docker/config.json",
@@ -45,13 +48,18 @@ if sb.get("allowUnsandboxedCommands") is not False: bad.append("unsandboxed retr
 if sb.get("enableWeakerNetworkIsolation") is not True: bad.append("macOS TLS needs enableWeakerNetworkIsolation or gh fails inside the sandbox (observed)")
 if sb.get("autoAllowBashIfSandboxed") is not True: bad.append("sandbox.autoAllowBashIfSandboxed must be true for routine sandboxed approval without Auto mode")
 if sb.get("network") != {"allowedDomains": ["github.com", "api.github.com"]}: bad.append("sandbox network must allow only GitHub hosts")
+if set(fs) != {"denyWrite", "denyRead"}: bad.append("sandbox.filesystem may only hold denyWrite and denyRead")
+if not isinstance(fs.get("denyWrite"), list) or any(not isinstance(x, str) for x in fs.get("denyWrite", [])): bad.append("filesystem.denyWrite must be an array of strings")
+if not isinstance(fs.get("denyRead"), list) or any(not isinstance(x, str) for x in fs.get("denyRead", [])): bad.append("filesystem.denyRead must be an array of strings")
 for w in (".claude", "AGENTS.md", "agents", R + "/.claude", R + "/AGENTS.md", R + "/agents"):
     if w not in fs.get("denyWrite", []): bad.append("sandbox denyWrite missing " + w)
-for r in ("~/.ssh", "~/.aws", "~/.netrc", "~/.git-credentials", "~/.gnupg", "~/.kube", "~/.npmrc", "**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
+for r in ("~/.ssh", "~/.aws", "~/.claude.json", "~/.netrc", "~/.git-credentials", "~/.gnupg", "~/.docker/config.json", "~/.kube", "~/.config/gcloud", "~/.azure", "~/.npmrc", "~/.pypirc", "~/.local/share/opencode", "**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
     if r not in fs.get("denyRead", []): bad.append("sandbox denyRead missing " + r)
 if "~/.config/gh" in fs.get("denyRead", []): bad.append("sandbox denyRead must not hide ~/.config/gh (gh would stop working for coordinators)")
 text = json.dumps(gen)
 if R in text: bad.append("generated settings still contain the placeholder")
+rendered = json.loads(json.dumps(tmpl).replace(R, root))
+if gen != rendered: bad.append("generated settings differ structurally from expected template rendering")
 for must in ("Edit(//%s/.claude/**)" % root.lstrip("/"), "Edit(//%s/AGENTS.md)" % root.lstrip("/"), "Edit(//%s/agents/**)" % root.lstrip("/")):
     if must not in gen["permissions"]["deny"]: bad.append("generated settings missing absolute-anchored " + must)
 g_ent = (gen.get("hooks", {}).get("PreToolUse") or [{}])[0]; g_hh = (g_ent.get("hooks") or [{}])[0]
