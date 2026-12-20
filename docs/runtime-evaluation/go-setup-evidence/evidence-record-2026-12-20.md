@@ -18,7 +18,7 @@ Recorded 2026-12-20T10:05Z. Evidence labels follow `docs/metrics.md`.
 - Specialist delegation: canonical `code-reviewer` reviewed `fixtures/hello.js` read-only;
   completed 5.435 s, 8,836 tokens, 1 tool use, no approval prompt.
 
-## Launchers and console (Verified offline; live OpenRouter pending)
+## Launchers and console (Verified offline tests; live free-OpenRouter smoke Verified; Go gateway model-list preflight pending)
 
 - `bin/claude-eval`: persistent fail-closed Go launcher; Keychain credential at launch;
   rejects route env vars, model/fallback/settings/permission overrides and bypass flags;
