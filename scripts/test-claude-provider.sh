@@ -6,6 +6,7 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 T="$(mktemp -d "${TMPDIR:-/tmp}/test-claude-provider.XXXXXX")"
+T="$(cd "$T" && pwd -P)"  # resolve macOS /var -> /private/var symlink so pwd in copied scripts matches
 trap 'rm -rf "$T"' EXIT
 JQ="$(command -v jq || true)"
 [[ -n "$JQ" ]] || { echo "claude-provider: jq unavailable; cannot run offline tests" >&2; exit 1; }
