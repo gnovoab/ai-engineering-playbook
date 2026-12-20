@@ -18,6 +18,7 @@
   3. **P2 read-only Control Centre Inbox and Work-tree pages** (ADR-0009 compatible), only after M1-A acceptance and owner scope approval. This is the first custom surface worth building.
   4. **Autonomous response (target, per D5):** replies must be acted on without you starting sessions, prompting agents or relaying messages. Boundary pickup is the interim capability only. Reaching the target needs an always-on trigger plus model capacity within the no-expenditure constraint; section 9a assesses the zero-spend routes and states what is not yet known.
 - **Not recommended now:** Slack, Zulip, Mattermost, Discord as a record or reply path; Orca as the stakeholder layer; any new tracker. Orca is not adopted and no trial is run; it stays a desk-assessment candidate (section 5, D4).
+- **Core versus presentation (9c):** agent-facing operational visibility is a core record contract accepted without a UI; human views (GitHub, Control Centre, later chat or Jira mappings) are read-only presentation over the same GitHub records and never a dependency of the core.
 - **Cost:** zero new spend in P0 to P2.
 
 ## 2. Requirements and reconciliation
@@ -155,9 +156,9 @@ What autonomy needs: (1) something awake when the reply arrives; (2) model capac
 
 **Direction (confirmed).** Native OpenCode and Claude execution; existing orchestration, hierarchy and governance; GitHub authoritative; reuse and minimally extend the read-only Control Centre (options A then B); no competing orchestration, no duplicate state, no spend, no new initiative or tracker.
 
-**Current milestone: "Owner-visible truth"** (existing P0 plus the first P2 slice; no new plan).
-- Scope: the P0 conventions; the coordinator-emitted J0 digest (section 7); M1-A (task-board-web PR #3) accepted with its claim attribution confirmed; then one read-only landing view in the Control Centre.
-- Exit evidence (each Verified, Proxy or Unavailable): J0 digest produced from durable GitHub records for one real day of work with source and as-of time on every figure; PR #3 attribution answered from the records; the landing view showing one real task with every field traceable to a GitHub source.
+**Current milestone: "Agent-readable operational truth"** (renamed after the core versus presentation split in 9c; existing P0 plus COM S0/S1 and the coordinator J0 digest as a defined record; no new plan). The human landing view moves to a follow-on presentation milestone.
+- Scope: the P0 conventions; the coordinator-emitted J0 digest (section 7) defined as a record with source and as-of on every figure. M1-A (task-board-web PR #3) and the landing view are no longer on this milestone's critical path (9c).
+- Exit evidence (each Verified, Proxy or Unavailable), no UI required: the digest rebuilt from GitHub records after a session restart and matching the board; every figure traceable to a source link and as-of time, with `Unavailable` where there is none; no stale or interrupted item shown as active; one independent check on the exact SHA over one real day of work; a cold-start test in which a fresh agent session answers requirements, owner, dependencies, blockers and next action from the records alone. The under-one-minute human readability test belongs to the presentation milestone.
 - Excludes: P1 schema changes, any write path, notifications, live agent presence or runtime telemetry, P3 autonomous responder, any ADE adoption, PR #108 profile wiring.
 
 **Next usable stakeholder capability: the J0 return-after-absence digest.**
@@ -172,6 +173,51 @@ What autonomy needs: (1) something awake when the reply arrives; (2) model capac
 **Coordination with session management (#211) and OpenCode optimisation, by shared records only.** Each slice declares its touched paths in its claim; this initiative touches `docs/software-factory-unified-workspace-strategy-proposal.md` and `task-board-web` read views, and does not edit `.claude/**`, `.opencode/**` or anything the lifecycle proposal assigns to #211. The coordinator digest reads the same checkpoint and claim records the lifecycle work produces, so both runtimes present one experience; a PR touching a path already declared by another open PR is serialised behind it. Each completed slice records head SHA and verdict on its issue.
 
 **Owner decisions needed:** none new for the interim digest. D2 and D9 are already approved in principle; the only ruling to request later is whether check status belongs in M1.
+
+## 9c. Core capability versus human presentation (owner direction, 2026-12-20)
+
+**Distinction.** (1) Software Factory operational visibility: agents have reliable, consistent, traceable access to requirements, ownership, dependencies, progress, decisions, blockers, execution state and governance evidence. This can be satisfied and accepted with no graphical interface. (2) Human stakeholder visibility and interaction: an accessible representation of the same information, which need not live inside the Factory and may be mapped into GitHub Projects, the Control Centre or, later, tools such as Slack, Jira or Confluence. This is not a request to integrate any of them now, and the Control Centre is retained. The Product Manager, Architect and Delivery Manager independently reached the same conclusion; their findings are consolidated here (read from the repository documents named in this proposal; effort Proxy, claims about GitHub and tools Unverified unless marked).
+
+**Two layers and one dependency rule.**
+
+- **Core record contract (agent-facing, in GitHub):** board fields, claims, blocker and checkpoint comments, pre-development agreement comments with a digest (the best existing machine-reliable pattern), SHA-bound verdict lines, and, proposed only, the OPS-RECORD record, the `SR-` request ledger, the `Trace:` line and escalation or `GOV-DEFECT:` records. A reliable contract needs one versioned schema per record type, stable identifiers, a latest-valid-record-wins and supersession rule, and one authoritative home per attribute.
+- **Presentation adapters:** read-only projections of the core: Projects views, the Control Centre, the J0 digest layout, `pending`, notifications, and any later chat, Jira or Confluence mirror.
+- **Rule:** adapters depend on the core schema; the core never references, stores or waits on an adapter artefact. Adapters hold no write credential. The only interaction that may flow back is a human decision or reply, and it is authoritative only as an owner-authored GitHub comment (or transcribed by `task-coordinator` with a source link and owner confirmation on GitHub), with an idempotency key; no status, owner or priority changes from an adapter, read receipts are not records, and on conflict GitHub wins.
+
+**Core gaps that limit agent coordination today, independent of any UI (Verified in repo unless marked proposed).** Claims and checkpoints are prose with runtime and session recorded only "where available"; registration is required before a PR, not before dispatch; the Task Coordinator and Project Coordinator canon conflict on whether a merge alone proves completion, and only four Status values exist; there are no request or decision identifiers and no standing-decision record; no supersession or ordering rule (the precedence order is proposed only); no parent or capability identifier (sub-issues are proposed); and the Claude runtime has no board-write path (D9 option B approved in principle, not provisioned). The OPS-RECORD, `SR-` ledger and `Trace:` line are proposed, not canon.
+
+**Classification of existing work (core independently deliverable and acceptable without a human interface).**
+
+| Class | Items |
+| --- | --- |
+| **Core** | P0 conventions (`SR-` thread, class field, trace line, inbox sweep); COM S0 to S5 and governance S0 to S5 and S7 (canon, validators, catalogue); governance S6 board fields (Security and owner gated); lifecycle checkpoints and claims (SF-REQ-09, #211); SF-REQ-20, 22, 23, 26, 27; acceptance criteria COM-AC-05 to 08, 12 to 14, 16, 17 and EXE-AC-01 to 06, 09, 10, 12, 13, plus the data halves of COM-AC-01 to 04 and 11 (Product Manager classification; two rows unread are Unverified) |
+| **Mixed (split)** | SF-REQ-08.01 to 08.03 (data contract with source, freshness and `Unavailable` is core, rendering is human); SF-REQ-21.01 (the four-category class field and routing rule are core, colour and layout are presentation); the J0 digest (content, roll-up rule and "is capability X delivered?" are core, layout is human); C4 notifications (mapping core, delivery presentation); EXE-AC-11; COM-AC-10 |
+| **Human-facing** | P2 Inbox and Work-tree pages and the landing view; SF-REQ-08.04 gating; COM-AC-09 and COM-AC-15; chat sink, Orca desk assessment, S12 presence, S11 handbook text; the mobile reply trial |
+
+**Decoupling changes to existing proposals (restated, not new initiatives).**
+
+- Restate COM-AC-01, 11 and 15 as "the four categories are derivable from one record set with counts", with a separate human-facing criterion for the rendering, so a view cannot gate core acceptance.
+- Store the category as an attribute on each item record and derive counts; do not hand-keep counts in the Communication Centre issue (a stored projection drifts). Keep the colour and symbol rules in the adapter contract, with the text token in the core.
+- Make the `SR-` identifier a durable record field, not something kept in replies or the `pending` section.
+- `comm:*` labels and sub-issues are acceptable as core only if canon defines them; `channel:*` labels are a presentation concept and stay out of the core (P1 remains deferred either way).
+- Define the delivery stage in the core and treat the DELIVERED message as its projection; write the "is capability X delivered?" roll-up rule into the S3 canon, not P2.
+- The Control Centre must consume the canonical schema; it must not parse claim prose and so become the de facto schema. Hence the schema comes first.
+- Any inbound text (including P3) re-enters under the write-back rule above before any dispatch.
+
+**Re-sequencing of the integrated plan (changes to existing slices, no new plan).**
+
+- **Moves earlier:** COM S2/S3 and governance S2/S3 canon (S2 then S3, hot files), then the S4/S5 validators; the coordinator J0 digest as a defined record; the roll-up rule in S3.
+- **Decoupled from the critical path:** M1-A PR #3 acceptance, SF-REQ-08.01 to 08.03 acceptance, the Control Centre scope approval for the landing view, and the check-status M1/M2 ruling. M1-A continues as a presentation workstream on its own review lane.
+- **Deferred:** P2 pages, SF-REQ-08.02, the landing view, P3 responder, behavioural runs S9/S10, S11 protected edits, S12, and any Jira, Slack or Confluence mapping (a later presentation option over the same GitHub records).
+- **What "accepted" means without a UI:** the evidence list in 9b, each item labelled Verified, Proxy or Unavailable.
+
+**Approved requirements are not weakened.** SF-REQ-21.01's four categories stay mandatory as a class field on every owner-facing item with the non-colour fallback; each tool renders it. The owner's request for channels, threads, planned-activity visibility and the project > feature > agent hierarchy stays intact: GitHub supplies the core representation (threads, labels, sub-issues, the generated tree) and the Control Centre pages are a mapping, not a dependency. To prevent silent erosion, every human-facing row keeps its named phase and its own acceptance owner (Product QA).
+
+**Recommended ADR (needs owner approval; not decided here).** One ADR, "agent record contract v1", fixing the schemas, identifiers, supersession rule and the one-way dependency rule that ADR-0009 consumers must obey; the board-fields ADR can be absorbed into it. A chat, Jira or Confluence mirror would additionally need its own ADR (egress, credential, D7 data residency, ADR-0007's no-broker rule) and Security Review. Control Centre read-only pages need no new ADR within ADR-0009 M1.
+
+**Risks.** Core and presentation labels blur again (mitigation: tag every acceptance item core or presentation in S2); hot-file contention in `engineering-lifecycle.md` between runtimes (sequence by claim); the Claude runtime still depends on OpenCode mirroring until D9 is provisioned; checkpoint prose is not machine-parseable until a schema is approved; validators and behavioural runs stay Unavailable, so acceptance is evidence-limited until they are authorised.
+
+**Minimum Business Owner decisions.** (1) Confirm the core versus presentation split and the renamed milestone. (2) Approve the canon S2 then S3 sequence (communication G1/D2 and governance D2 to D7) so the core can start. (3) Whether to commission the "agent record contract v1" ADR. D9 provisioning is needed only when unattended Claude operation is wanted.
 
 ## 10. Synchronisation with OpenCode (authoritative records only)
 
