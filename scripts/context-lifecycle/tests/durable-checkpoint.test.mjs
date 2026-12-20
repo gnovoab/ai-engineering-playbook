@@ -7,8 +7,13 @@ import {
   verifyOperationalCheckpointCoverage,
 } from "../controller/durable-checkpoint.mjs";
 
-const STALE_COMPACTION_SUMMARY =
-  "#77 (#194 guidance adoption): merge-ready, awaiting human merge; Tier-2 principal approval recorded";
+function reverseKeysDeep(value) {
+  if (Array.isArray(value)) return value.map(reverseKeysDeep);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).reverse().map(([key, nested]) => [key, reverseKeysDeep(nested)]));
+  }
+  return value;
+}
 
 const COVERAGE_EXPECTATIONS = {
   ownerInstructionReferences: ["seq:6876", "seq:6913", "seq:7053", "seq:7114", "seq:7578"],
@@ -73,12 +78,13 @@ const FIXTURE = {
   evidenceReferences: ["docs/context-lifecycle/evidence/framework-compaction-incident-2026-12-19.json"],
 };
 
-test("P0 #211 mandatory regression fixture: durable checkpoint retains operational state independently of stale compaction summary", () => {
+test("P0 #211 mandatory regression fixture: durable checkpoint retains operational state fields and coverage", () => {
   assert.equal(validateOperationalCheckpoint(FIXTURE), FIXTURE);
   const first = serializeOperationalCheckpoint(FIXTURE);
-  const reordered = Object.fromEntries(Object.entries(FIXTURE).reverse());
-  assert.equal(serializeOperationalCheckpoint(reordered), first);
-  assert.deepEqual(parseOperationalCheckpoint(first), JSON.parse(first));
+  const parsed = parseOperationalCheckpoint(first);
+  assert.deepEqual(parsed, FIXTURE);
+  assert.equal(serializeOperationalCheckpoint(reverseKeysDeep(FIXTURE)), first);
+  assert.equal(serializeOperationalCheckpoint(parsed), first);
   assert.match(first, /"reference":"seq:6876"/);
   assert.match(first, /"reference":"seq:6913"/);
   assert.match(first, /"reference":"seq:7053"/);
@@ -86,8 +92,6 @@ test("P0 #211 mandatory regression fixture: durable checkpoint retains operation
   assert.match(first, /"SF-REQ-SELF-MGMT"/);
   assert.match(first, /"SF-REQ-M1A"/);
   assert.match(first, /"state":"merged"/);
-  assert.equal(first.includes(STALE_COMPACTION_SUMMARY), false);
-  assert.equal(first.includes("awaiting human merge"), false);
   assert.deepEqual(verifyOperationalCheckpointCoverage(FIXTURE, COVERAGE_EXPECTATIONS), {
     valid: true,
     coverage: { ownerInstructionReferences: 9, approvedRequirementIds: 4, activeAssignmentIds: 2 },
@@ -122,6 +126,14 @@ test("P0 #211 mandatory regression: coverage check fails closed when expectation
     () => verifyOperationalCheckpointCoverage(FIXTURE, { ...COVERAGE_EXPECTATIONS, activeAssignmentIds: [""] }),
     /expected\.activeAssignmentIds\[0\] is required/,
   );
+  assert.throws(
+    () => verifyOperationalCheckpointCoverage(FIXTURE, { ...COVERAGE_EXPECTATIONS, activeAssignmentIds: [] }),
+    /expected\.activeAssignmentIds must not be empty/,
+  );
+  assert.throws(
+    () => verifyOperationalCheckpointCoverage(FIXTURE, { ...COVERAGE_EXPECTATIONS, approvedRequirementIds: ["SF-REQ-M1A", "SF-REQ-M1A"] }),
+    /expected\.approvedRequirementIds must not contain duplicates/,
+  );
 });
 
 test("P0 #211 durable checkpoint validation rejects missing fields and invalid shapes", () => {
@@ -149,23 +161,73 @@ test("P0 #211 durable checkpoint validation rejects missing fields and invalid s
   );
   assert.throws(
     () => validateOperationalCheckpoint({ ...FIXTURE, prState: [{ ...FIXTURE.prState[0], headSHA: "not-a-sha" }] }),
-    /headSHA must be a 40-character hex SHA/,
+    /headSHA must be a lowercase 40-character hex SHA/,
+  );
+  assert.throws(
+    () => validateOperationalCheckpoint({ ...FIXTURE, prState: [{ ...FIXTURE.prState[0], headSHA: "0123456789ABCDEF0123456789ABCDEF01234567" }] }),
+    /headSHA must be a lowercase 40-character hex SHA/,
   );
   assert.throws(
     () => validateOperationalCheckpoint({ ...FIXTURE, prState: [{ ...FIXTURE.prState[0], state: "unknown" }] }),
     /must be one of/,
   );
-  for (const badDate of ["2026", "12/19/2026", "2026-12-19", " 2026-12-19T23:37:00Z "]) {
+  const missingSpecialistChild = { ...FIXTURE.specialistResults[0] };
+  delete missingSpecialistChild.childSessionID;
+  assert.throws(
+    () => validateOperationalCheckpoint({ ...FIXTURE, specialistResults: [missingSpecialistChild] }),
+    /specialistResults\[0\]\.childSessionID is required/,
+  );
+  const missingSpecialistState = { ...FIXTURE.specialistResults[0] };
+  delete missingSpecialistState.state;
+  assert.throws(
+    () => validateOperationalCheckpoint({ ...FIXTURE, specialistResults: [missingSpecialistState] }),
+    /specialistResults\[0\]\.state must be one of/,
+  );
+  assert.throws(() => validateOperationalCheckpoint({ ...FIXTURE, nextActions: [] }), /nextActions must not be empty/);
+  for (const [field, duplicate] of [
+    ["approvedRequirements", [FIXTURE.approvedRequirements[0], FIXTURE.approvedRequirements[0]]],
+    ["ownerInstructions", [FIXTURE.ownerInstructions[0], FIXTURE.ownerInstructions[0]]],
+    ["activeAssignments", [FIXTURE.activeAssignments[0], FIXTURE.activeAssignments[0]]],
+    ["nextActions", [FIXTURE.nextActions[0], FIXTURE.nextActions[0]]],
+  ]) {
+    assert.throws(() => validateOperationalCheckpoint({ ...FIXTURE, [field]: duplicate }), /must not contain duplicates/);
+  }
+  assert.throws(
+    () => validateOperationalCheckpoint({ ...FIXTURE, dependencies: [{ ...FIXTURE.dependencies[0], dependsOn: ["dep", "dep"] }] }),
+    /dependencies\[0\]\.dependsOn must not contain duplicates/,
+  );
+  assert.throws(
+    () => validateOperationalCheckpoint({ ...FIXTURE, evidenceReferences: ["ref", "ref"] }),
+    /evidenceReferences must not contain duplicates/,
+  );
+  for (const badDate of [
+    "2026", "12/19/2026", "2026-12-19", " 2026-12-19T23:37:00Z ",
+    "2026-02-30T00:00:00Z", "2026-02-29T00:00:00Z", "2026-04-31T12:00:00Z", "2026-12-19T24:00:00Z",
+  ]) {
     assert.throws(
       () => validateOperationalCheckpoint({ ...FIXTURE, updatedAt: badDate }),
-      /ISO timestamp/,
+      /canonical UTC \+Z/,
     );
   }
+  assert.equal(validateOperationalCheckpoint({ ...FIXTURE, updatedAt: "2024-02-29T00:00:00Z" }).updatedAt, "2024-02-29T00:00:00Z");
+  assert.equal(validateOperationalCheckpoint({ ...FIXTURE, updatedAt: "2026-12-19T23:37:00.500Z" }).updatedAt, "2026-12-19T23:37:00.500Z");
+  assert.throws(() => validateOperationalCheckpoint({ ...FIXTURE, extra: 1n }), /checkpoint\.extra is not an allowed field/);
+  assert.throws(
+    () => validateOperationalCheckpoint({ ...FIXTURE, approvedRequirements: [{ ...FIXTURE.approvedRequirements[0], extra: true }] }),
+    /approvedRequirements\[0\]\.extra is not an allowed field/,
+  );
+  assert.throws(() => serializeOperationalCheckpoint({ ...FIXTURE, schemaVersion: 2 }), /schemaVersion must be 1/);
+  assert.throws(
+    () => serializeOperationalCheckpoint({ ...FIXTURE, extra: 1n }),
+    (error) => error instanceof Error && !(error instanceof TypeError) && /checkpoint\.extra is not an allowed field/.test(error.message),
+  );
 });
 
 test("P0 #211 durable checkpoint parse fails closed on malformed serialized input", () => {
   assert.throws(() => parseOperationalCheckpoint("{broken"), /not valid JSON/);
   assert.throws(() => parseOperationalCheckpoint("null"), /checkpoint must be an object/);
+  assert.throws(() => parseOperationalCheckpoint(123), /serialized checkpoint is required/);
+  assert.throws(() => parseOperationalCheckpoint("   "), /serialized checkpoint is required/);
   assert.throws(
     () => parseOperationalCheckpoint(JSON.stringify({ ...FIXTURE, activeAssignments: [{}] })),
     /activeAssignments\[0\]\.id is required/,
