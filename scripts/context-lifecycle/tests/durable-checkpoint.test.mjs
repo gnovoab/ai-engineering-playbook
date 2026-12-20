@@ -10,21 +10,30 @@ import {
 const STALE_COMPACTION_SUMMARY =
   "#77 (#194 guidance adoption): merge-ready, awaiting human merge; Tier-2 principal approval recorded";
 
+const COVERAGE_EXPECTATIONS = {
+  ownerInstructionReferences: ["seq:6876", "seq:6913", "seq:7053", "seq:7114", "seq:7578"],
+  approvedRequirementIds: ["SF-REQ-SELF-MGMT", "SF-REQ-M1A", "SF-REQ-COMMS"],
+  activeAssignmentIds: ["pr3-code-review", "pr3-boundary"],
+};
+
 const FIXTURE = {
   schemaVersion: 1,
   checkpointID: "framework-compaction-20261219",
   coordinatorScope: "FRAMEWORK",
-  sessionID: "ses_d720d1c09ffezbvBm23NcQ2FKH",
-  workspace: "/Users/gnovoab/Development/ai-engineering-playbook",
+  sessionID: "ses_durableFramework00000001",
+  workspace: "/workspace/ai-engineering-playbook",
   updatedAt: "2026-12-19T23:37:00Z",
   approvedRequirements: [
     { id: "SF-REQ-OWNERSHIP", statement: "Permanent Product and Delivery ownership", source: "owner seq 6830" },
     { id: "SF-REQ-COMMS", statement: "Four owner-facing communication categories", source: "owner seq 7271" },
     { id: "SF-REQ-M1A", statement: "Control Centre M1-A coordination under #192", source: "owner seq 7114/7354" },
+    { id: "SF-REQ-SELF-MGMT", statement: "Autonomous delivery self-management pilot acceptance", source: "owner seq 6876" },
   ],
   ownerInstructions: [
     { reference: "seq:6686", receivedAt: "2026-12-19T22:37:05Z", sender: "owner", summary: "requirements-to-board reconciliation", status: "completed" },
     { reference: "seq:6830", receivedAt: "2026-12-19T22:42:38Z", sender: "owner", summary: "Product and Delivery ownership", status: "completed" },
+    { reference: "seq:6876", receivedAt: "2026-12-19T22:43:55Z", sender: "owner", summary: "Self-Management live acceptance pilot", status: "received" },
+    { reference: "seq:6913", receivedAt: "2026-12-19T22:45:52Z", sender: "owner", summary: "PR #82 remediation reviews", status: "completed" },
     { reference: "seq:7053", receivedAt: "2026-12-19T22:57:50Z", sender: "owner", summary: "AT-01-AT-19 Product QA ownership", status: "received" },
     { reference: "seq:7114", receivedAt: "2026-12-19T23:10:20Z", sender: "owner", summary: "Control Centre M1-A / #192", status: "dispatched" },
     { reference: "seq:7271", receivedAt: "2026-12-19T23:18:06Z", sender: "owner", summary: "permanent owner communication categories", status: "completed" },
@@ -47,9 +56,9 @@ const FIXTURE = {
   ],
   prState: [
     {
-      repository: "gnovoab/ai-engineering-playbook",
+      repository: "example/ai-engineering-playbook",
       prNumber: 77,
-      headSHA: "e6197200bb7fea2fc7e777e2d1721e894772dec9",
+      headSHA: "0123456789abcdef0123456789abcdef01234567",
       baseRef: "main",
       state: "merged",
       requiredChecks: ["lint", "secrets"],
@@ -67,54 +76,91 @@ const FIXTURE = {
 test("P0 #211 mandatory regression fixture: durable checkpoint retains operational state independently of stale compaction summary", () => {
   assert.equal(validateOperationalCheckpoint(FIXTURE), FIXTURE);
   const first = serializeOperationalCheckpoint(FIXTURE);
-  const second = serializeOperationalCheckpoint(FIXTURE);
-  assert.equal(first, second);
+  const reordered = Object.fromEntries(Object.entries(FIXTURE).reverse());
+  assert.equal(serializeOperationalCheckpoint(reordered), first);
   assert.deepEqual(parseOperationalCheckpoint(first), JSON.parse(first));
+  assert.match(first, /"reference":"seq:6876"/);
+  assert.match(first, /"reference":"seq:6913"/);
   assert.match(first, /"reference":"seq:7053"/);
   assert.match(first, /"reference":"seq:7114"/);
+  assert.match(first, /"SF-REQ-SELF-MGMT"/);
   assert.match(first, /"SF-REQ-M1A"/);
   assert.match(first, /"state":"merged"/);
   assert.equal(first.includes(STALE_COMPACTION_SUMMARY), false);
   assert.equal(first.includes("awaiting human merge"), false);
-  assert.deepEqual(
-    verifyOperationalCheckpointCoverage(FIXTURE, {
-      ownerInstructionReferences: ["seq:7053", "seq:7114", "seq:7578"],
-      approvedRequirementIds: ["SF-REQ-M1A", "SF-REQ-COMMS"],
-      activeAssignmentIds: ["pr3-code-review"],
-    }),
-    { valid: true, coverage: { ownerInstructionReferences: 7, approvedRequirementIds: 3, activeAssignmentIds: 2 } },
-  );
+  assert.deepEqual(verifyOperationalCheckpointCoverage(FIXTURE, COVERAGE_EXPECTATIONS), {
+    valid: true,
+    coverage: { ownerInstructionReferences: 9, approvedRequirementIds: 4, activeAssignmentIds: 2 },
+  });
 });
 
-test("P0 #211 mandatory regression: coverage check fails closed when recent owner instructions or requirements are missing", () => {
+test("P0 #211 mandatory regression: coverage check fails closed when expectations are missing, misspelled or unmet", () => {
+  assert.throws(() => verifyOperationalCheckpointCoverage(FIXTURE), /coverage expectations must be an object/);
   assert.throws(
-    () => verifyOperationalCheckpointCoverage(FIXTURE, { ownerInstructionReferences: ["seq:9999"] }),
+    () => verifyOperationalCheckpointCoverage(FIXTURE, { ...COVERAGE_EXPECTATIONS, ownerInstructionReferences: ["seq:9999"] }),
     /missing required ownerInstructionReferences: seq:9999/,
   );
   assert.throws(
-    () => verifyOperationalCheckpointCoverage(FIXTURE, { approvedRequirementIds: ["SF-REQ-MISSING"] }),
+    () => verifyOperationalCheckpointCoverage(FIXTURE, { ...COVERAGE_EXPECTATIONS, approvedRequirementIds: ["SF-REQ-MISSING"] }),
     /missing required approvedRequirementIds: SF-REQ-MISSING/,
   );
   assert.throws(
-    () => verifyOperationalCheckpointCoverage(FIXTURE, { activeAssignmentIds: ["missing-assignment"] }),
+    () => verifyOperationalCheckpointCoverage(FIXTURE, { ...COVERAGE_EXPECTATIONS, activeAssignmentIds: ["missing-assignment"] }),
     /missing required activeAssignmentIds: missing-assignment/,
+  );
+  assert.throws(
+    () => verifyOperationalCheckpointCoverage(FIXTURE, { ...COVERAGE_EXPECTATIONS, ownerInstructionReference: ["seq:7053"] }),
+    /unknown coverage expectation: ownerInstructionReference/,
+  );
+  const { activeAssignmentIds: _omit, ...missingKey } = COVERAGE_EXPECTATIONS;
+  assert.throws(() => verifyOperationalCheckpointCoverage(FIXTURE, missingKey), /expected\.activeAssignmentIds must be an array/);
+  assert.throws(
+    () => verifyOperationalCheckpointCoverage(FIXTURE, { ...COVERAGE_EXPECTATIONS, approvedRequirementIds: "SF-REQ-M1A" }),
+    /expected\.approvedRequirementIds must be an array/,
+  );
+  assert.throws(
+    () => verifyOperationalCheckpointCoverage(FIXTURE, { ...COVERAGE_EXPECTATIONS, activeAssignmentIds: [""] }),
+    /expected\.activeAssignmentIds\[0\] is required/,
   );
 });
 
 test("P0 #211 durable checkpoint validation rejects missing fields and invalid shapes", () => {
+  const { ownerInstructions: _missing, ...withoutOwnerInstructions } = FIXTURE;
+  assert.throws(() => validateOperationalCheckpoint(withoutOwnerInstructions), /ownerInstructions must be an array/);
   assert.throws(() => validateOperationalCheckpoint({ ...FIXTURE, schemaVersion: 2 }), /schemaVersion must be 1/);
   assert.throws(() => validateOperationalCheckpoint({ ...FIXTURE, sessionID: "FRAMEWORK" }), /exact native ses_/);
   assert.throws(() => validateOperationalCheckpoint({ ...FIXTURE, ownerInstructions: [] }), /must not be empty/);
   assert.throws(() => validateOperationalCheckpoint({ ...FIXTURE, approvedRequirements: [] }), /must not be empty/);
   assert.throws(() => validateOperationalCheckpoint({ ...FIXTURE, activeAssignments: "none" }), /must be an array/);
+  assert.throws(() => validateOperationalCheckpoint({ ...FIXTURE, specialistResults: {} }), /must be an array/);
+  assert.throws(() => validateOperationalCheckpoint({ ...FIXTURE, dependencies: [{}] }), /dependencies\[0\]\.id is required/);
+  assert.throws(() => validateOperationalCheckpoint({ ...FIXTURE, evidenceReferences: [""] }), /evidenceReferences\[0\] is required/);
+  assert.throws(
+    () => validateOperationalCheckpoint({ ...FIXTURE, activeAssignments: [{ ...FIXTURE.activeAssignments[0], childSessionID: ["ses_childAssignment01"] }] }),
+    /childSessionID is required/,
+  );
+  assert.throws(
+    () => validateOperationalCheckpoint({ ...FIXTURE, activeAssignments: [{ ...FIXTURE.activeAssignments[0], childSessionID: "bad-id" }] }),
+    /exact native ses_/,
+  );
+  assert.throws(
+    () => validateOperationalCheckpoint({ ...FIXTURE, prState: [{ ...FIXTURE.prState[0], prNumber: 0 }] }),
+    /prNumber must be a positive integer/,
+  );
+  assert.throws(
+    () => validateOperationalCheckpoint({ ...FIXTURE, prState: [{ ...FIXTURE.prState[0], headSHA: "not-a-sha" }] }),
+    /headSHA must be a 40-character hex SHA/,
+  );
   assert.throws(
     () => validateOperationalCheckpoint({ ...FIXTURE, prState: [{ ...FIXTURE.prState[0], state: "unknown" }] }),
     /must be one of/,
   );
-  assert.throws(
-    () => validateOperationalCheckpoint({ ...FIXTURE, ownerInstructions: [{ ...FIXTURE.ownerInstructions[0], receivedAt: "not-a-date" }] }),
-    /ISO timestamp/,
-  );
+  for (const badDate of ["2026", "12/19/2026", "2026-12-19", " 2026-12-19T23:37:00Z "]) {
+    assert.throws(
+      () => validateOperationalCheckpoint({ ...FIXTURE, updatedAt: badDate }),
+      /ISO timestamp/,
+    );
+  }
 });
 
 test("P0 #211 durable checkpoint parse fails closed on malformed serialized input", () => {

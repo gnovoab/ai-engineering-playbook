@@ -5,6 +5,8 @@
 // relying on conversation compaction summaries.
 
 const SESSION_ID_PATTERN = /^ses_[A-Za-z0-9]+$/;
+const ISO_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+const SHA_PATTERN = /^[0-9a-f]{40}$/i;
 const OWNER_STATUS = new Set(["received", "dispatched", "completed", "superseded", "blocked"]);
 const ASSIGNMENT_STATUS = new Set(["queued", "running", "completed", "blocked", "cancelled"]);
 const RESULT_STATE = new Set(["succeeded", "failed", "blocked"]);
@@ -23,7 +25,7 @@ function requireString(value, label) {
 
 function requireIso(value, label) {
   requireString(value, label);
-  if (Number.isNaN(Date.parse(value))) fail(`${label} must be an ISO timestamp`);
+  if (!ISO_TIMESTAMP_PATTERN.test(value) || Number.isNaN(Date.parse(value))) fail(`${label} must be an ISO timestamp`);
   return value;
 }
 
@@ -82,11 +84,11 @@ export function validateOperationalCheckpoint(checkpoint) {
   validateItemArray(checkpoint.activeAssignments, "activeAssignments", (item, label) => {
     for (const field of ["id", "agent", "title"]) requireString(item[field], `${label}.${field}`);
     requireEnum(item.status, `${label}.status`, ASSIGNMENT_STATUS);
-    if (item.childSessionID !== undefined && !SESSION_ID_PATTERN.test(item.childSessionID)) {
-      fail(`${label}.childSessionID must be an exact native ses_... ID`);
+    if (item.childSessionID !== undefined) {
+      requireString(item.childSessionID, `${label}.childSessionID`);
+      if (!SESSION_ID_PATTERN.test(item.childSessionID)) fail(`${label}.childSessionID must be an exact native ses_... ID`);
     }
   });
-  if (!Array.isArray(checkpoint.activeAssignments)) fail("activeAssignments must be an array");
 
   validateItemArray(checkpoint.specialistResults, "specialistResults", (item, label) => {
     for (const field of ["agent", "summary", "evidenceReference"]) requireString(item[field], `${label}.${field}`);
@@ -95,19 +97,18 @@ export function validateOperationalCheckpoint(checkpoint) {
     requireEnum(item.state, `${label}.state`, RESULT_STATE);
     requireIso(item.completedAt, `${label}.completedAt`);
   });
-  if (!Array.isArray(checkpoint.specialistResults)) fail("specialistResults must be an array");
 
   validateItemArray(checkpoint.prState, "prState", (item, label) => {
     requireString(item.repository, `${label}.repository`);
     if (!Number.isInteger(item.prNumber) || item.prNumber <= 0) fail(`${label}.prNumber must be a positive integer`);
     requireString(item.headSHA, `${label}.headSHA`);
+    if (!SHA_PATTERN.test(item.headSHA)) fail(`${label}.headSHA must be a 40-character hex SHA`);
     requireString(item.baseRef, `${label}.baseRef`);
     requireEnum(item.state, `${label}.state`, PR_STATE);
     requireArray(item.requiredChecks, `${label}.requiredChecks`);
     item.requiredChecks.forEach((check, i) => requireString(check, `${label}.requiredChecks[${i}]`));
     requireIso(item.observedAt, `${label}.observedAt`);
   });
-  if (!Array.isArray(checkpoint.prState)) fail("prState must be an array");
 
   validateItemArray(checkpoint.dependencies, "dependencies", (item, label) => {
     requireString(item.id, `${label}.id`);
@@ -115,7 +116,6 @@ export function validateOperationalCheckpoint(checkpoint) {
     item.dependsOn.forEach((dep, i) => requireString(dep, `${label}.dependsOn[${i}]`));
     requireEnum(item.status, `${label}.status`, DEPENDENCY_STATUS);
   });
-  if (!Array.isArray(checkpoint.dependencies)) fail("dependencies must be an array");
 
   validateItemArray(checkpoint.nextActions, "nextActions", (item, label) => {
     for (const field of ["id", "owner", "action"]) requireString(item[field], `${label}.${field}`);
@@ -151,15 +151,27 @@ export function parseOperationalCheckpoint(serialized) {
   return validateOperationalCheckpoint(parsed);
 }
 
-export function verifyOperationalCheckpointCoverage(checkpoint, expected = {}) {
+const COVERAGE_KEYS = ["ownerInstructionReferences", "approvedRequirementIds", "activeAssignmentIds"];
+
+export function verifyOperationalCheckpointCoverage(checkpoint, expected) {
   validateOperationalCheckpoint(checkpoint);
+  if (!expected || typeof expected !== "object" || Array.isArray(expected)) {
+    fail("coverage expectations must be an object with all coverage keys");
+  }
+  for (const key of Object.keys(expected)) {
+    if (!COVERAGE_KEYS.includes(key)) fail(`unknown coverage expectation: ${key}`);
+  }
+  for (const key of COVERAGE_KEYS) {
+    requireArray(expected[key], `expected.${key}`);
+    expected[key].forEach((value, index) => requireString(value, `expected.${key}[${index}]`));
+  }
   const groups = [
     ["ownerInstructionReferences", new Set(checkpoint.ownerInstructions.map((item) => item.reference))],
     ["approvedRequirementIds", new Set(checkpoint.approvedRequirements.map((item) => item.id))],
     ["activeAssignmentIds", new Set(checkpoint.activeAssignments.map((item) => item.id))],
   ];
   for (const [key, present] of groups) {
-    for (const required of expected[key] ?? []) {
+    for (const required of expected[key]) {
       if (!present.has(required)) fail(`missing required ${key}: ${required}`);
     }
   }
