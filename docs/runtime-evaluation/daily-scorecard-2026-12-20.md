@@ -4,40 +4,44 @@
 **Maintainers:** Product Manager and Delivery Manager, with Process Analyst measurement support  
 **Measurement period:** 2026-12-19T00:00:00Z through **2026-12-20T01:07:30Z** (current checkpoint)  
 **Snapshot timestamps:** session telemetry read-only aggregate at 2026-12-20T01:06:25Z; GitHub PR/check state at 2026-12-20T01:07:28Z–01:09Z  
-**Evidence classifications:** **Verified** (direct read-only telemetry/GitHub/billing within stated scope), **Reported** (owner/provider-reported without independent verification), **Estimated** (documented arithmetic/basis; not actual billing), **Unavailable** (no sufficient evidence; not fabricated).  
+**Evidence labels (per [metrics.md](../metrics.md)):** **Verified** (direct authoritative evidence for its stated scope and window, including a provider meter for its own account and window), **Proxy** (indirect or partial indicator, directional only; includes owner-reported or approximate values not independently verified), **Unavailable** (not measurable with current evidence; not fabricated). No other labels are used.  
 **Related records:** [Claude capacity ledger](claude-capacity-ledger.md) · [Claude lifecycle evidence](claude-lifecycle-evidence.md) · [Metrics and observability guidance](../metrics.md) · [Product requirements register](../software-factory-requirements-baseline.md) · merged PR #85 and PR #90; open PR #86; board records `#179`, `#216`, `#220`.
 
 This scorecard uses existing local OpenCode session telemetry, merged provider/economics records, GitHub evidence and delivery tracking. No background polling, new tooling, additional expenditure or interruption to engineering was introduced. Provider quota percentages are not treated as tokens, compute or monetary expenditure. Session telemetry aggregates by session; period-only attribution for sessions that began before 2026-12-19T00:00:00Z is not available and is labelled separately.
 
 ## 1. Subscription economics, metered expenditure and additional costs
 
-| Item | Evidence / method | Classification | Value / link |
-| --- | --- | --- | --- |
-| OpenCode Go Plus subscription | Owner-reported plan and list price; automatic renewals cancelled; exact paid amount/paid-through not evidenced | **Reported** price; actual billing/paid-through **Unavailable** | USD 40/month; USD 1.33/day normalised (Estimated: 40 / 30-day month); period-to-date 25h07m30s = 1.0469 days → **~USD 1.40 Estimated** |
-| Claude Pro subscription | Owner-reported approximate price; exact actual billing/paid-through held privately/not verified | **Reported** price; actual billing/paid-through **Unavailable** | ~USD 20/month; ~USD 0.67/day normalised (Estimated: 20 / 30); period-to-date → **~USD 0.70 Estimated** |
-| Actual metered model expenditure (OpenCode session telemetry) | Local `session_v2.cost` aggregate for period-created target sessions: 221 sessions; cost field 0.0; TOOLING OpenRouter probe free model cost 0.0 | **Verified** only as local telemetry value; provider invoice **Unavailable** | USD 0.00 recorded in telemetry for period-created target sessions; TOOLING free probe USD 0.00; no metered provider invoice evidence |
-| Additional metered expenditure | No additional metered spend recorded in existing records; no upgrade/new subscription; PR #86 open Go Plus ledger reconciliation notes meter values are quota observations, not billing proof | **Unavailable** for provider billing; **Verified** for no recorded additional costs in available records | USD 0.00 recorded additional in available evidence; no infrastructure cost evidence; actual billing unavailable |
-| Combined normalised subscription cost (context only) | Estimated arithmetic from the two owner-reported list prices at 30-day normalisation; not actual billing and not attributable to one workstream | **Estimated** | ~USD 2.10 for the 25h07m30s period (~USD 2.00 per calendar day across both subscriptions); do not treat as actual spend or comparable runtime cost |
-| Cost per accepted outcome | Period-created accepted outcome count = 1 (requirements preservation milestone); subscription cost covers all concurrent delivery/setup/experimental work; no defensible allocation basis | **Unavailable** | Not estimated; raw division would be misleading |
+Subscription cost held privately; **Unavailable** in this record. No list prices, renewal or paid-through remarks, and no derived, prorated or combined cost figures are recorded here.
 
-Separate ledgers are preserved: AI subscription, provider quota/utilisation, metered model usage and infrastructure expenditure are never summed or netted. PR #86 (open) reconciles the OpenCode Go Plus ledger designation in `docs/metrics.md`; the meter does not expose plan tier. Exact paid-through dates and actual invoices remain unverified. No additional expenditure, upgrade or subscription change occurred.
+| Item | Evidence / method | Label | Value |
+| --- | --- | --- | --- |
+| OpenCode Go Plus subscription | Held privately | **Unavailable** | Subscription cost held privately; Unavailable in this record |
+| Claude Pro subscription | Held privately | **Unavailable** | Subscription cost held privately; Unavailable in this record |
+| Metered model expenditure (OpenCode session telemetry) | Local `session_v2.cost` field aggregate for period-created target sessions (221 sessions) is 0.0; TOOLING OpenRouter free-model probe is 0.0 | **Unavailable** as spend | A zero cost field on a flat-fee plan is not a spend measurement; no provider invoice evidence |
+| Additional metered or infrastructure expenditure | None found in the existing records reviewed (PR #86 ledger notes, board records); no billing evidence | **Unavailable** | Not asserted either way |
+| Cost per accepted outcome | Period-created accepted outcome count = 1 (requirements preservation milestone); no defensible allocation basis | **Unavailable** | Unavailable |
+
+Separate ledgers are preserved: AI subscription, provider quota/utilisation, metered model usage and infrastructure expenditure are never summed or netted, and no cross-provider combined cost is presented. PR #86 (open) reconciles the OpenCode Go Plus ledger designation; the meter does not expose plan tier. Actual invoices remain Unavailable.
 
 ## 2. Quota, capacity snapshots, resets and capacity-blocked time
 
-| Runtime / source | Starting snapshot (period start) | Ending snapshot (checkpoint) | Reset times | Capacity-blocked time | Classification / limits |
+| Runtime / source | Starting snapshot (period start) | Ending snapshot (checkpoint) | Reset times | Capacity-blocked time | Label / limits |
 | --- | --- | --- | --- | --- | --- |
-| Claude Pro | Unavailable at 2026-12-19T00:00:00Z | Unavailable at 2026-12-20T01:07:30Z | Unavailable in merged ledger | No capacity-blocked interval recorded; duration Unavailable | Merged PR #85 provider-reported milestone snapshots only (below) |
-| OpenCode Go Plus | Unavailable at period start | Unavailable at checkpoint | Unavailable | No capacity-blocked delivery interval recorded in session outcomes; duration Unavailable | PR #86 open ledger reconciliation; no consolidated timestamped OpenCode provider quota snapshots in current evidence |
+| Claude Pro | Unavailable at 2026-12-19T00:00:00Z | Unavailable at 2026-12-20T01:07:30Z | Derived for one window only (below), Proxy | None found in the sources reviewed; duration Unavailable | Merged PR #85 milestone snapshots only (below) |
+| OpenCode Go Plus | Unavailable | Unavailable | Unavailable | None found in the session outcomes reviewed; duration Unavailable | PR #86 open ledger reconciliation; no timestamped OpenCode quota snapshots in current evidence |
 
-**Claude provider-reported milestone snapshots (merged PR #85, `claude-capacity-ledger.md`):**
+**Claude provider-reported milestone snapshots (merged PR #85, `claude-capacity-ledger.md`; provider meter for its own account and window, Verified for that scope):**
 
-| Snapshot time (UTC) | Milestone | Five-hour window | Weekly | Label |
+| Snapshot time (UTC) | Milestone | Five-hour window id | Five-hour used | Weekly used |
 | --- | --- | --- | --- | --- |
-| 2026-12-19 23:14 | Environment preparation complete | 37% used | 5% | PROVIDER-REPORTED |
-| 2026-12-19 23:42 | M1-A review round 2 (three concurrent reviewer sessions + main session) | 51% used, 22 minutes into window | 10% | PROVIDER-REPORTED |
-| 2026-12-19 23:55 | After round 3 and acceptance preparation | 56% used, 35 minutes into window | 11% | PROVIDER-REPORTED |
+| 2026-12-19 23:14 | Environment preparation complete | Previous window (start Unavailable; precedes ~23:20) | 37% | 5% |
+| 2026-12-19 23:42 | M1-A review round 2 | Window W1 (start ~23:20, inferred: 23:42 minus 22 min; 23:55 minus 35 min agree) | 51% (22 min in) | 10% |
+| 2026-12-19 23:55 | After round 3 and acceptance preparation | Window W1 | 56% (35 min in) | 11% |
 
-Monthly allowance for Claude is **Unavailable** (CLI exposes five-hour and seven-day windows only); API-equivalent cost not computed. The snapshot shows +19 percentage points in the five-hour window and +6 points in the weekly window across 41 minutes of concurrent multi-session work, but percentages are provider-meter observations, not tokens, compute or money. No cross-provider quota equivalence is made.
+- **Same-window five-hour delta:** within W1, 51% to 56% = **+5 percentage points over 13 minutes** (23:42 to 23:55). The 23:14 snapshot belongs to the previous window and is not differenced against W1.
+- **Derived reset (Proxy):** W1 start ~23:20 plus five hours gives ~04:20 on 2026-12-20; inferred from the ledger's minutes-into-window values, not reported by the provider.
+- **Weekly:** +6 percentage points (5% to 11%) from 23:14 to 23:55; same weekly window assumed (Proxy); weekly reset Unavailable.
+- Monthly allowance is **Unavailable** (the CLI exposes five-hour and seven-day windows only); API-equivalent cost not computed. Percentages are provider-meter observations, not tokens, compute or money; no cross-provider equivalence is made.
 
 ## 3. Token accounting with model attribution
 
@@ -45,11 +49,11 @@ Monthly allowance for Claude is **Unavailable** (CLI exposes five-hour and seven
 
 Each session appears once under its top-level coordinator tree; parent and specialist usage are consolidated without double counting.
 
-| Root tree | Sessions | Input tokens | Output tokens | Reasoning tokens | Cache-read tokens | Cache-write | Model breakdown | Telemetry cost |
+| Root tree | Sessions | Input tokens | Output tokens | Reasoning tokens | Cache-read tokens | Cache-write | Model breakdown | Telemetry cost field (not a spend measurement) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| FRAMEWORK (new root, created 2026-12-19 10:57:15Z) | 138 (137 specialist/child) | 20,793,039 | 2,396,834 | 2,965,743 | 651,816,512 | 0 | deepseek-v4.1-flash (136 sessions); kimi-k3.1-pro#max (2 sessions) | USD 0.00 |
-| CASINO (new root, created 2026-12-19 14:10:02Z) | 83 (82 specialist/child) | 7,227,810 | 1,042,144 | 1,360,997 | 268,723,584 | 0 | deepseek-v4.1-flash (83 sessions) | USD 0.00 |
-| **Period-created target total** | **221** | **28,020,849** | **3,438,978** | **4,326,740** | **920,540,096** | **0** | **219 deepseek-v4.1-flash + 2 kimi-k3.1-pro#max** | **USD 0.00** |
+| FRAMEWORK (new root, created 2026-12-19 10:57:15Z) | 138 (137 specialist/child) | 20,793,039 | 2,396,834 | 2,965,743 | 651,816,512 | 0 | deepseek-v4.1-flash (136 sessions); kimi-k3.1-pro#max (2 sessions) | 0.0 |
+| CASINO (new root, created 2026-12-19 14:10:02Z) | 83 (82 specialist/child) | 7,227,810 | 1,042,144 | 1,360,997 | 268,723,584 | 0 | deepseek-v4.1-flash (83 sessions) | 0.0 |
+| **Period-created target total** | **221** | **28,020,849** | **3,438,978** | **4,326,740** | **920,540,096** | **0** | **219 deepseek-v4.1-flash + 2 kimi-k3.1-pro#max** | **0.0** |
 
 **Usage label:** **Verified** aggregate from read-only local session telemetry for the stated session scope; not provider-invoice billing. Model attribution uses the configured model recorded per session; role-default model mapping is not billing attribution.
 
@@ -74,30 +78,29 @@ Each session appears once under its top-level coordinator tree; parent and speci
 | CASINO (pre-period root) | 21 | 8,720,613 | 716,160 | 679,995 | 241,071,360 | Lifetime totals; period-only attribution **Unavailable** |
 | TOOLING (pre-period roots, 4 active sessions across TOOLING roots/Phase A closure) | 4 | 7,836,821 | 673,690 | 1,302,872 | 312,759,104 | Lifetime totals; period-only attribution **Unavailable** |
 
-**TOOLING experimental probe (separate, not established delivery):** 1 root session created 2026-12-19 18:59:52Z, OpenRouter free model (`nvidia/nemotron-3.5-lightning:free`), 18,552 input / 3 output / 38 reasoning / 0 cache-read, cost USD 0.00, one assistant turn — Verified telemetry; classified experimental setup/probe, not delivery throughput.
+**TOOLING experimental probe (separate, not established delivery):** 1 root session created 2026-12-19 18:59:52Z, OpenRouter free model (`nvidia/nemotron-3.5-lightning:free`), 18,552 input / 3 output / 38 reasoning / 0 cache-read, cost field 0.0, one assistant turn — Verified telemetry; classified experimental setup/probe, not delivery throughput.
 
-### 3.2 Claude Code runtime evidence (reported by merged PR #85; not combined with OpenCode totals)
+### 3.2 Claude Code runtime evidence (from merged PR #85; not combined with OpenCode totals)
 
-| Item | Reported value | Classification |
+| Item | Recorded value | Classification |
 | --- | --- | --- |
-| Main session (implementation/remediation/preparation, about one hour) | 206 turns; about 262k output tokens; about 47M cache-read tokens | **Reported** (measured from transcript); input/reasoning not stated → **Unavailable** |
-| Independent reviewer sessions, rounds 1–2 (three roles) | 14–32 turns each; 7k–14k output tokens each; 0.2M–0.9M cache-read tokens each | **Reported**; per-model attribution is role-default, not billing attribution |
+| Main session (implementation/remediation/preparation, about one hour) | 206 turns; about 262k output tokens; about 47M cache-read tokens | **Proxy** (rounded transcript measurements recorded in PR #85, not re-measured here); input/reasoning **Unavailable** |
+| Independent reviewer sessions, rounds 1–2 (three roles) | 14–32 turns each; 7k–14k output tokens each; 0.2M–0.9M cache-read tokens each | **Proxy** (ranges recorded in PR #85); per-model attribution is role-default, not billing attribution |
 | Monthly allowance / API-equivalent cost | Monthly allowance Unavailable; API-equivalent cost not computed | **Unavailable** |
 
 No cross-runtime token comparison or provider quota equivalence is made.
 
-## 4. Implementation, review, remediation, coordination and recovery time
+## 4. Timing evidence
 
-**Phase-pure active-time attribution is Unavailable** from existing telemetry (per-session totals with wall-clock message timestamps; no per-message duration/phase tags). The following is a transparent **Proxy**: per-session first-to-last message window clipped to the period for sessions active in target trees; overlaps and idle gaps are included and windows are **not additive** as human/agent work time.
+Phase-pure active-time attribution and per-role session-minute totals are **Unavailable**: telemetry holds per-session totals with wall-clock message timestamps but no per-message duration or phase tags, and overlapping sessions are not additive. No activity totals are reported.
 
-| Function group (by assigned agent role) | Sessions active in period | Sum of session message windows (min) | Labels / limits |
-| --- | --- | --- | --- |
-| Coordination/management/meta (project-coordinator, platform-operator, task-coordinator, delivery-manager, product-manager, process-analyst, ai-cost-optimizer) | 79 | 7,781.2 | **Proxy**; includes idle gaps and overlapping sessions; not wall time |
-| Review/assurance (code-reviewer, security-reviewer, principal-developer, enterprise-reviewer, product-qa, qa-engineer, reviewer) | 105 | 1,100.6 | **Proxy**; same limits |
-| Implementation/preparation (backend/frontend/devops/architect/general/implementer/business-analyst/playbook-curator/designer) | 76 | 1,529.0 | **Proxy**; same limits |
-| **Total target sessions active in period** | **260** | **10,410.8** | **Proxy only; overlaps not additive** |
+Directly recorded windows:
 
-Directly recorded execution windows: **WP-07 Lane B** approximately 20 minutes focused execution (implementation + two local CI runs + artifact reproducibility verification, 0.5–0.6 min/run? exact command window not separately timed beyond runs: 28.18s and 25.82s local CI); **WP-06 Lane A** local execution window 2026-12-20T00:56:46Z–01:01:31Z (~4m45s including validations/commit). **PR #90** opened 2026-12-20T00:30:42Z and owner-merged 00:49:06Z — 18m24s open-to-merge elapsed (Verified GitHub timestamps; excludes prior preparation). **FRAMEWORK compaction incident** at 2026-12-19T23:01:47Z; TOOLING re-grounding evidence exists at `/private/var/folders/bt/277gf03167x9mhs_87433c680000gn/T/opencode/framework-compaction-evidence-20261219.json` (preserved as incident evidence; recovery duration Unavailable). No remediation phase timing was separately instrumented; PR/review/comment timestamps are available as Proxy in GitHub.
+- **WP-07 Lane B:** about 20 minutes focused execution (implementation, two local CI runs of 28.18 s and 25.82 s, artifact reproducibility check). **Proxy** (approximate; commands not separately timed beyond the runs).
+- **WP-06 Lane A:** local execution window 2026-12-20T00:56:46Z to 01:01:31Z (about 4m45s including validations and commit). **Proxy** (local clock).
+- **PR #90:** opened 2026-12-20T00:30:42Z, owner-merged 00:49:06Z; 18m24s open-to-merge elapsed. **Verified** GitHub timestamps; excludes prior preparation.
+- **FRAMEWORK compaction incident** at 2026-12-19T23:01:47Z; re-grounding evidence preserved under incident evidence record `framework-compaction-evidence-20261219`. Recovery duration **Unavailable**.
+- Remediation phase timing was not instrumented; PR/review/comment timestamps in GitHub are **Proxy**.
 
 ## 5. Work packages, delivery outcomes and PR evidence
 
@@ -127,53 +130,53 @@ Directly recorded execution windows: **WP-07 Lane B** approximately 20 minutes f
 
 **Open PRs from the period at checkpoint:** framework 7 (#83/#84/#86/#87/#91/#92/#93), task-board-web 1 (#3), online-casino 4 (#91/#95/#96/#97) = 12. PRs opened before 19 Dec and merged in period are included in merged counts where GitHub query matches merge time (online-casino #87–#90).
 
-**Review evidence:** all 26 framework pre-merge checks reported `lint`/`secrets` success in merged records; #90 Code Reviewer approved exact head and preservation merged; #82 received Code Reviewer, Principal Developer and Security Reviewer restricted-integration verdicts before merge; #85/#88/#89 merged under owner records; task-board-web #2 received SHA-bound Code Reviewer/Principal/Security approvals on exact head; #3 has fresh exact-head Security APPROVED plus Code Reviewer and Principal Developer Request Changes (remediation pending); online-casino PR evidence retained in CASINO board/review records (not re-audited here).
+**Review evidence:** #90 Code Reviewer approved exact head and preservation merged; #82 received Code Reviewer, Principal Developer and Security Reviewer restricted-integration verdicts before merge; #85/#88/#89 merged under owner records; task-board-web #2 received SHA-bound Code Reviewer/Principal/Security approvals on exact head; #3 has fresh exact-head Security APPROVED plus Code Reviewer and Principal Developer Request Changes (remediation pending); online-casino PR evidence retained in CASINO board/review records (not re-audited here).
 
 ## 6. Review findings, defects, rework and governance deviations
 
 - **Framework PR #82:** multiple review rounds (round 1 at `87cda159…` → round 2 head `7d550309…`), Code Reviewer/Principal Developer/Security findings; restricted-integration approvals eventually recorded, formal L1–L3 reviewer-guard approval withheld; live activation/L4 gates remain. **Verified** from PR #82 verdict comments/history.
 - **task-board-web PR #3:** head advanced through `82628d3a…` → `fc9de665…` → `c854c9f…`; exact-head review at `c854c9f` returned Security APPROVED, Code Reviewer Request Changes and Principal Developer Request Changes; remediation pending. **Verified** from PR #3 review records.
 - **PR #90:** one exact-head Code Reviewer review, approved with non-blocking wording/nit suggestions; no code blocker. **Verified** from PR #90 verdict comment.
-- **Governance deviations recorded:** repeated uncoordinated main synchronization during PR #82; M1-A implementation-before-boundary-confirmation timing (conditional later confirmations were not a waiver; deviation recorded on #192 with corrective action); FRAMEWORK automatic-compaction failure at `2026-12-19T23:01:47Z` with manual TOOLING re-grounding evidence; owner runtime-model correction (independent competing runtimes, no cross-runtime orchestration) recorded and architecture/wording updates pending. **Verified** from board/PR records; no production defect escape or customer-impact incident recorded in available evidence (defect counts across private CASINO review records not consolidated → **Unavailable**).
+- **Governance deviations recorded:** repeated uncoordinated main synchronization during PR #82; M1-A implementation-before-boundary-confirmation timing (conditional later confirmations were not a waiver; deviation recorded on #192 with corrective action); FRAMEWORK automatic-compaction failure at `2026-12-19T23:01:47Z` with manual TOOLING re-grounding evidence; owner runtime-model correction (independent competing runtimes, no cross-runtime orchestration) recorded and architecture/wording updates pending. **Verified** from board/PR records. No production defect escape or customer-impact incident found in the sources reviewed; defect counts across private CASINO review records are **Unavailable**.
 - **Rework proxy:** source code pushes after review on #82 and #3; exact aggregate review-comment/rework counts across all PRs **Unavailable** without expensive full comment audit; review/remediation time not instrumented.
 
 ## 7. Parallel execution and measured time savings
 
 - **Concurrent lanes observed:** FRAMEWORK root tree 138 sessions (including 3 independent reviewer roles and multiple specialist agents); CASINO root tree 83 sessions; WP-06 Lane A and WP-07 Lane B started in separate worktrees with non-overlapping scopes; open PR #3, #83/#84/#86/#87 and Claude evaluation PRs coexist. **Verified** session/PR evidence; one active review lane corresponds to review/dispatch practice.
-- **Measured time savings:** general period parallel-vs-serial savings **Unavailable** (no controlled serial baseline and no reliable active-time field). Prior CASINO parallel-pilot evidence reported ~**1.93x session-time compression** with zero file intersections across three concurrent lanes — **Reported/Proxy**, not re-measured here. Session-window summation (10,410.8 session-min across 25.1h wall) is overlap-inflated and is **not** claimed as time saved. Current WP-06/WP-07 lanes have started but no accepted-outcome timing comparison exists yet.
+- **Measured time savings:** general period parallel-vs-serial savings **Unavailable** (no controlled serial baseline and no reliable active-time field). Prior CASINO parallel-pilot evidence reported ~**1.93x session-time compression** with zero file intersections across three concurrent lanes — **Proxy**, not re-measured here. Session-window summation is overlap-inflated and is not claimed as time saved. Current WP-06/WP-07 lanes have started but no accepted-outcome timing comparison exists yet.
 - **Capacity/concurrency guardrail:** provider quota percentages and concurrent sessions are not added as compute units; one active Claude session at a time unless window supports completion/review, reserve capacity for assurance/continuity; no concurrency maximisation.
 
 ## 8. Human interventions, approvals, permission requests and operational recovery
 
-| Event class | Observed evidence | Classification |
+| Event class | Observed evidence | Label |
 | --- | --- | --- |
-| Human merge approvals | 34 merged PRs in period: framework 26, task-board-web 1, online-casino 7; all `mergedBy: gnovoab` | **Verified** GitHub metadata; 34 human merge actions |
-| Recorded owner instructions/gates | Owner runtime-evaluation correction, owner communication requirement, cost/capacity ledger requirement, M1-A ownership decision, PR #90 preservation acceptance/merge, WP-06/WP-07 execution authorization, Claude credential-proposal suspension | **Verified** board records #179/#216 and owner instructions; count of all chat messages not a reliable intervention metric |
-| Routine mechanical interventions in bounded merge pilot | Batch 2 #80/#70–#76 prior window: 0 mechanical human interventions after single owner authorization (recorded #215) | **Verified** historical record; bounded pilot only |
-| Permission requests | No dedicated request-event log in current telemetry; local `permission` table stores authorization configuration rows (112 lifetime entries), not request responses | **Unavailable** for period permission-request count; no permission/credential expansion occurred |
-| Operational recovery | FRAMEWORK automatic compaction failure at 2026-12-19T23:01:47Z; manual TOOLING re-grounding and evidence preserved; delivery continued; recovery duration not instrumented | **Verified** event/evidence presence; recovery duration **Unavailable** |
-| Capacity-blocked time | No capacity-blocked delivery interval recorded; sessions continued; provider quota snapshots are milestone observations only | **Verified** no recorded interval; duration **Unavailable** |
+| Recorded owner instructions/gates | Owner runtime-evaluation correction, communication requirement, cost/capacity ledger requirement, M1-A ownership decision, PR #90 preservation acceptance, WP-06/WP-07 execution authorisation, Claude credential-proposal suspension (board records #179/#216) | **Verified** presence; count of chat messages is not a reliable intervention metric |
+| Bounded merge pilot interventions | Batch 2 #80/#70-#76 prior window: 0 mechanical human interventions after single owner authorisation (recorded #215) | **Verified** historical record; bounded pilot only |
+| Permission requests | No request-event log in current telemetry; the local `permission` table stores configuration rows, not request responses | **Unavailable** |
+| Operational recovery | FRAMEWORK compaction failure at 2026-12-19T23:01:47Z; manual re-grounding; delivery continued; duration not instrumented | **Verified** event presence; duration **Unavailable** |
+| Capacity-blocked time | None found in the sources reviewed | **Unavailable** as duration |
 
 ## 9. Context compaction, session continuity and reliability
 
 - **Compaction events in period (exact message timestamps): 9 total** — FRAMEWORK-old 2 (10:19:56, 10:42:42), CASINO-pre 2 (13:49:34, 13:52:01), TOOLING-pre 2 (14:44:44, 18:47:25), FRAMEWORK-new 3 (18:50:02, **23:01:47 incident**, 23:16:48). **Verified** read-only session telemetry.
 - **Continuity:** FRAMEWORK new root continued from 2026-12-19 11:05 to checkpoint; CASINO new root active 14:11–23:23; TOOLING roots/Phase A closed earlier; manual re-grounding after the 23:01:47 incident preserved retained owner instructions and continued delivery. **Verified** timestamps/evidence; no automatic session rotation/activation is claimed; automatic lifecycle remains gated (#211).
-- **Reliability limitations:** compaction summaries can be stale/contradictory (incident evidence); no automatic checkpoints/rotation activation; one manual re-grounding event occurred; session reliability otherwise no unhandled crash/duplicate-owner incident recorded in available evidence (**Reported/Unavailable** for complete crash counts across private sessions).
+- **Reliability limitations:** compaction summaries can be stale/contradictory (incident evidence); no automatic checkpoints/rotation activation; one manual re-grounding event occurred; none found in the telemetry and board records reviewed for unhandled crashes or duplicate-owner incidents (complete crash counts across private sessions **Unavailable**).
 
 ## 10. Established-runtime delivery vs framework setup and experimental work
 
 | Category | Outcome evidence | Evidence separation |
 | --- | --- | --- |
 | **Established-runtime delivery** | PR #90 requirements preservation (merged/accepted), framework delivery PRs #70–#80/#88–#90, task-board-web #2 merged/#3 open, online-casino #87–#94/#92/#93 merged and #91/#95/#96/#97 open, WP-06/WP-07 local commits started; #211/#216/#192 continuing | Verified GitHub/commit evidence; token/effort split by category **Unavailable** because session telemetry is not tagged by delivery vs setup phase |
-| **Framework setup/experimental** | Framework governance/architecture/role/setup PRs #60–#69, #81, #82/#85 (adapter/evaluation evidence), #88/#89 (platform-operator/operating environment), open Claude evaluation/security proposals #91/#92/#93; TOOLING OpenRouter auth probe session (18,552 input/3 output tokens, free, USD 0.00); FRAMEWORK compaction-incident evidence/re-grounding | Verified PR/session evidence; setup/experimental work is not counted as accepted delivery throughput; exact token split by work type **Unavailable** |
+| **Framework setup/experimental** | Framework governance/architecture/role/setup PRs #60–#69, #81, #82/#85 (adapter/evaluation evidence), #88/#89 (platform-operator/operating environment), open Claude evaluation/security proposals #91/#92/#93; TOOLING OpenRouter auth probe session (18,552 input/3 output tokens, free model, cost field 0.0); FRAMEWORK compaction-incident evidence/re-grounding | Verified PR/session evidence; setup/experimental work is not counted as accepted delivery throughput; exact token split by work type **Unavailable** |
 
 ## 11. Operational and management visibility limitations
 
-- Actual subscription paid-through dates, provider invoices and private billing details: **Unavailable**; list prices are owner-reported only. Automatic renewals cancelled; no additional expenditure.
+- Subscription cost, provider invoices and private billing details: held privately; **Unavailable** in this record.
 - Starting/ending provider quota snapshots and reset times for the period, monthly OpenCode/Claude allowances, and API-equivalent costs: **Unavailable**; only merged Claude milestone snapshots exist; no cross-provider quota percentage equivalence.
+- Session counts: section 3 sums to 261 period-active target sessions (221 period-created plus 40 pre-period) and an earlier role-grouped count gave 260; the one-session difference is unreconciled and **Unavailable** to resolve from this record.
 - Per-message/day split for cross-midnight and pre-period sessions: **Unavailable**; session telemetry is cumulative per session. Pre-existing session lifetime totals are shown separately and not counted as period-only tokens.
 - Per-task/agent/per-stage attribution of tokens or monetary cost, phase-pure implementation/review/remediation/recovery time, and active-time vs idle-time separation: **Unavailable**; proxies are labelled and not additive.
-- Parallel-vs-serial time savings: **Unavailable** beyond reported CASINO pilot ~1.93x Proxy; no accepted-outcome cost/time attribution.
+- Parallel-vs-serial time savings: **Unavailable** beyond the CASINO pilot ~1.93x (Proxy); no accepted-outcome cost/time attribution.
 - Management visibility: connected roadmap/plan/executive-status views are being published as Draft docs for owner merge; existing board #4 has no saved view/label separating commercial readiness A from full evolution B (only Status/Owner/Priority fields; no schema changes made); product-QA runtime acceptance/preview access remains unavailable; independent requirements audit not yet commissioned; no primary runtime selected.
 - Defect counts across private/dispersed review records and complete permission-request counts: **Unavailable**.
 
@@ -185,6 +188,72 @@ Directly recorded execution windows: **WP-07 Lane B** approximately 20 minutes f
 - **GitHub evidence:** PR queries for `gnovoab/ai-engineering-playbook`, `gnovoab/task-board-web`, `gnovoab/online-casino` for 2026-12-19T00:00:00Z–2026-12-20T01:07:28Z; key merged PRs #82/#85/#88/#89/#90 and open #83/#84/#86/#87/#91/#92/#93; task-board-web #2/#3; online-casino #87–#97 summary. No raw logs, secrets, session IDs, PII, private board comments or provider responses are included.
 - **Local telemetry:** read-only aggregate of existing local session database; no new collector, polling loop, dashboard or telemetry introduced.
 
-## 13. Next scorecard update
+## 13. Claude-only performance baseline
+
+Claude-only baseline, established for later comparison across runtimes; no cross-runtime comparison is made here and none is authorised. Common per-runtime schema: every table carries a `runtime` column plus model and configuration version so other runtimes can append rows without schema change. Rows are populated only from recorded facts; everything else is **Unavailable**. No new telemetry, collectors or polling are introduced; quota uses manual start/end snapshots only. Work taken over from another runtime is shown as recovered or ownership-transferred and is not counted as newly implemented or accepted by Claude.
+
+Baseline identity: runtime `claude-code`; model `claude-sonnet-5-5`; configuration version Unavailable (no recorded version identifier); session start 2026-12-20T09:24Z.
+
+### 13.1 Recovery
+
+| Runtime | Model / config | Trigger | Detection | Re-grounded | Preserved vs redone | Class |
+| --- | --- | --- | --- | --- | --- | --- |
+| claude-code | claude-sonnet-5-5 / Unavailable | OpenCode suspension; owner authorised taking ownership of WP-06 and WP-07 | Owner message; existing branches, uncommitted changes, PRs, claims and checkpoints reconciled | WP-06 `e1476bf`, WP-07 `106d991` | Preserved unchanged; nothing redone. Pushed ~09:28Z as draft PRs #97 (WP-06) and #98 (WP-07). Board ownership notes 2026-12-20T09:31Z on #216-#222 | **Recovered / ownership-transferred**, not newly implemented or accepted |
+
+### 13.2 Implementation
+
+| Runtime | Model / config | New implementation by this runtime this session | Recovered work | Label |
+| --- | --- | --- | --- | --- |
+| claude-code | claude-sonnet-5-5 / Unavailable | Remediation of #95 (this change), #96, #97, #98 in progress; no completed new implementation recorded | WP-06, WP-07 (13.1) | Unavailable for completed counts |
+
+### 13.3 Review
+
+| Runtime | PR | Rounds | Head SHAs reviewed | Verdict | Verdict time |
+| --- | --- | --- | --- | --- | --- |
+| claude-code | #97 | 1 | `e1476bf` | APPROVED | Unavailable |
+| claude-code | #98 | 1 | `106d991` | APPROVED (diff-only review) | Unavailable |
+| claude-code | #96 | 1 | `cd90d372` | Request Changes | Unavailable |
+| claude-code | #95 | 1 | `3771792e` | Request Changes | Unavailable |
+
+Verdict times are available in the PR comment timestamps and are not transcribed here (**Unavailable** in this record).
+
+### 13.4 Remediation
+
+| Runtime | PR | SHA-invalidating pushes after review | Status |
+| --- | --- | --- | --- |
+| claude-code | #97 | Unavailable | Remediation in progress |
+| claude-code | #98 | Unavailable | Remediation in progress |
+| claude-code | #96 | Unavailable | Remediation in progress |
+| claude-code | #95 | Unavailable | Remediation in progress (this push is the first remediation head) |
+
+### 13.5 Acceptance
+
+| Runtime | Merged | Owner-accepted | Product QA-verified | Recovered vs new |
+| --- | --- | --- | --- | --- |
+| claude-code | 0 | 0 | 0 | 0 new; recovered WP-06/WP-07 not yet accepted |
+
+### 13.6 Quota
+
+| Runtime | Snapshot | Window id / start / reset | Used | Note |
+| --- | --- | --- | --- | --- |
+| claude-code | Session start and end snapshots | Unavailable | Unavailable | Owner `/usage` snapshot needed at milestones; manual only, no polling. Deltas only within one window id. Earlier 2026-12-19 snapshots are in section 2 |
+
+### 13.7 Human intervention
+
+Taxonomy: decision, approval, permission prompt, correction, unblock. Permission-prompt count is **Unavailable** unless a defined source exists (none today).
+
+| Runtime | Decision | Approval | Permission prompt | Correction | Unblock |
+| --- | --- | --- | --- | --- | --- |
+| claude-code (this session) | 0 beyond the owner's two priority messages | 0 | Unavailable | 0 | 0 |
+
+### 13.8 Orchestration rework
+
+Taxonomy: failed dispatch, missing-evidence re-dispatch, duplicate or conflicting ownership, uncoordinated sync. Counts per day from existing records.
+
+| Runtime | Date | Failed dispatch | Missing-evidence re-dispatch | Duplicate / conflicting ownership | Uncoordinated sync |
+| --- | --- | --- | --- | --- | --- |
+| claude-code | 2026-12-20 | 1 (read-only reviewer had no evidence staged on first invocation; redispatched with diffs staged) | Included in the failed dispatch above | Unavailable | Unavailable |
+
+## 14. Next scorecard update
 
 Update at the next material delivery/owner checkpoint using consistent period boundaries, recording any new provider-reported quota snapshots, accepted outcomes, PR/review/rework events, governance deviations, human interventions and forecast changes. No background polling or artificial workload. Historical data and prior classifications remain unchanged; corrections require an explicit note with source evidence.
