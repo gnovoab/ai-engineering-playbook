@@ -28,7 +28,7 @@ FRONTIER_MODELS="claude-opus-5-5-high"
 STANDARD_MODELS="claude-sonnet-5-5-medium"
 ECONOMY_MODELS="grok-4.7-low"
 
-TMP_DIR="$(mktemp -d)"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/validate-agents.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 ERRORS=0
@@ -620,6 +620,7 @@ grep -Fq '.claude/activation' scripts/coordinate.sh || fail "scripts/coordinate.
 if claude_gate_out="$(./scripts/coordinate.sh workspace --cli claude 2>&1)"; then fail "scripts/coordinate.sh --cli claude must refuse while coordinator=disabled"
 elif ! grep -Fq 'activation' <<< "$claude_gate_out"; then fail "scripts/coordinate.sh --cli claude must explain the activation gate"; fi
 [[ -x .claude/hooks/ro-guard.py ]] || fail ".claude/hooks/ro-guard.py must be executable"
+[[ -x .claude/hooks/bash-guard.py && -x scripts/test-bash-guard.py ]] || fail ".claude/hooks/bash-guard.py and scripts/test-bash-guard.py must be executable"
 for need in scripts/claude-settings.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
 
 # claude-settings.sh must refuse roots that could corrupt the generated JSON.
@@ -628,6 +629,51 @@ if [[ -x scripts/claude-settings.sh ]]; then
     ! ./scripts/claude-settings.sh "$bad_root" >/dev/null 2>&1 || fail "scripts/claude-settings.sh accepted unsafe root: $bad_root"
   done
   ./scripts/claude-settings.sh "$ROOT_DIR" > "$TMP_DIR/claude-settings.generated.json" 2>/dev/null || fail "scripts/claude-settings.sh failed for $ROOT_DIR"
+fi
+
+# Operator launcher overlay must deep-merge hooks: operator-merged settings must keep the wired
+# PreToolUse Bash guard AND the Notification hook (plus the status line), dropping neither event.
+if ! command -v jq >/dev/null 2>&1; then
+  fail "jq is required to validate the operator-merged Claude settings"
+else
+  if ./scripts/claude-operator.sh --dry-run TOOLING > "$TMP_DIR/operator-dry-run.txt" 2>/dev/null; then
+    OP_SUMMARY="$(sed -n '1p' "$TMP_DIR/operator-dry-run.txt")"
+    if [[ -z "$OP_SUMMARY" ]]; then
+      fail "scripts/claude-operator.sh --dry-run TOOLING produced no settings summary"
+    else
+      OP_CHECK=0
+      OP_SUMMARY="$OP_SUMMARY" ROOT_DIR="$ROOT_DIR" python3 -B -I - <<'PY' || OP_CHECK=1
+import json, os, sys
+summary = json.loads(os.environ["OP_SUMMARY"]); root = os.environ["ROOT_DIR"]
+def check(s):
+    errs = []
+    hooks = s.get("hooks", [])
+    for ev in ("PreToolUse", "Notification"):
+        if ev not in hooks: errs.append("operator-merged settings dropped hook event " + ev)
+    pre = s.get("pre_tool_use") or {}; nt = s.get("notification") or {}
+    if pre.get("matcher") != "Bash": errs.append("operator-merged PreToolUse must match Bash")
+    ph = (pre.get("hooks") or [{}])[0]
+    if ph.get("onFailure") != "block": errs.append("operator-merged PreToolUse lost onFailure block")
+    if (root + "/.claude/hooks/bash-guard.py") not in ph.get("command", ""): errs.append("operator-merged PreToolUse lost the absolute bash-guard.py hook path")
+    if not (nt.get("hooks") or [{}])[0].get("command", "").endswith("/scripts/claude-notify.sh"): errs.append("operator-merged Notification lost claude-notify.sh")
+    if not str((s.get("statusLine") or {}).get("command", "")).endswith("/scripts/claude-statusline.sh"): errs.append("operator-merged settings lost the status line command")
+    return errs
+errs = check(summary)
+# Negative self-test: the check must reject a dropped PreToolUse or Notification event (the old shallow merge).
+for ev in ("PreToolUse", "Notification"):
+    mut = json.loads(json.dumps(summary)); mut["hooks"] = [h for h in mut.get("hooks", []) if h != ev]
+    if ev == "PreToolUse": mut["pre_tool_use"] = None
+    if not check(mut): errs.append("operator-merge check did not reject a dropped " + ev + " event")
+for e in errs: print("  - " + e, file=sys.stderr)
+sys.exit(1 if errs else 0)
+PY
+      if [[ $OP_CHECK -ne 0 ]]; then
+        fail "operator-merged Claude settings dropped a hook event or changed the Bash guard"
+      fi
+    fi
+  else
+    fail "scripts/claude-operator.sh --dry-run TOOLING failed"
+  fi
 fi
 
 if ! command -v python3 >/dev/null 2>&1; then
@@ -643,7 +689,12 @@ def drop(d): return lambda s: s["permissions"].__setitem__("deny", [x for x in s
 mutations = {
   "drop agents/** deny": drop("Edit(/agents/**)"), "drop absolute .claude anchor": drop("Edit(/__FRAMEWORK_ROOT__/.claude/**)"),
   "drop gh pr merge deny": drop("Bash(gh pr merge:*)"), "add Write rule": lambda s: s["permissions"]["deny"].append("Write(/.claude/**)"),
-  "add allow rule": lambda s: s["permissions"].__setitem__("allow", ["Bash(*)"]), "wire a hook": lambda s: s.__setitem__("hooks", {}),
+  "add allow rule": lambda s: s["permissions"].__setitem__("allow", ["Bash(*)"]), "empty hooks": lambda s: s.__setitem__("hooks", {}),
+  "hook fails open": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].pop("onFailure"), "hook matches no tool": lambda s: s["hooks"]["PreToolUse"][0].__setitem__("matcher", "Read"),
+  "second hook event": lambda s: s["hooks"].__setitem__("Stop", []), "hook runs another script": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].__setitem__("command", "true"),
+  "hook timeout zero": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].__setitem__("timeout", 0),
+  "hook timeout unbounded": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].__setitem__("timeout", 3600),
+  "hook relative placeholder execution": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].__setitem__("command", "exec python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/bash-guard.py'"),
   "unsandboxed retry allowed": lambda s: s["sandbox"].__setitem__("allowUnsandboxedCommands", True),
   "sandbox may start unavailable": lambda s: s["sandbox"].__setitem__("failIfUnavailable", False),
   "sandbox off": lambda s: s["sandbox"].__setitem__("enabled", False), "empty denyRead": lambda s: s["sandbox"]["filesystem"].__setitem__("denyRead", []),
@@ -658,6 +709,7 @@ for name, mutate in mutations.items():
 for b in bad: print("  - " + b, file=sys.stderr)
 sys.exit(1 if bad else 0)
 PY
+  python3 -B -I scripts/test-bash-guard.py ".claude/hooks/bash-guard.py" "scripts/fixtures/claude-guard/bash-cases.txt" || fail "Claude Bash guard behavioural tests failed"
   READONLY_REVIEWERS="$READONLY_REVIEWERS" python3 -B -I - ".claude/hooks/ro-guard.py" "scripts/fixtures/claude-guard/cases.txt" <<'PY' || fail "Claude guard self-test failed"
 import importlib.util, json, os, subprocess, sys
 guard, cases = sys.argv[1], sys.argv[2]
@@ -696,7 +748,7 @@ sys.exit(1 if bad else 0)
 PY
 fi
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
-  pass "Claude Code adapter verified ($CANONICAL_COUNT-role parity, exact tool profiles, model routing, settings policy, settings generator, staged guard, no CLAUDE.md)"
+  pass "Claude Code adapter verified ($CANONICAL_COUNT-role parity, exact tool profiles, model routing, settings policy, settings generator, operator hook merge, wired Bash guard, staged guard, no CLAUDE.md)"
 fi
 
 # ------------------------------------------------------------------------------
