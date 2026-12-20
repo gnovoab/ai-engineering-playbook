@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deterministic local CI entry point for the framework repository.
 # Mirrors the lint job in .github/workflows/root.yml (the framework root has no Gradle/npm
-# build), then runs self-tested, reproducible, and verified tracked-files artifact manifests.
+# build), then runs self-tested, reproducible, and verified HEAD committed-content artifact manifests.
 #
 # Usage:
 #   scripts/local-ci.sh                  Run all lint checks plus artifact controls
@@ -26,6 +26,7 @@ Default:
   Run the framework lint checks (markdown lint, shell syntax, agent/workflow/
   framework/evaluation validators, context-lifecycle syntax and tests) and the
   deterministic artifact controls.
+  Artifact controls require tracked files to be committed (clean tracked tree).
   --artifacts-only  Run only artifact self-test, two consecutive manifest
                     builds, equality check, and verification.
   --help            Show this help message.
@@ -60,14 +61,13 @@ context_lifecycle_step() {
 }
 
 run_artifact_controls() {
-  local commit out run1 run2 m1 m2 digest1 digest2
+  local commit out run1 run2 m1 m2 digest1
   run_step "artifact manifest self-test" "$ARTIFACTS" --self-test
   commit="$(git -C "$ROOT_DIR" rev-parse --verify 'HEAD^{commit}')"
   out="$ROOT_DIR/build/framework-artifacts"
   run1="$out/run-1"
   run2="$out/run-2"
   mkdir -p "$run1" "$run2"
-  rm -f "$run1/framework-$commit.manifest" "$run2/framework-$commit.manifest"
   run_step "artifact manifest build (run 1)" "$ARTIFACTS" build --root "$ROOT_DIR" --out-dir "$run1"
   run_step "artifact manifest build (run 2)" "$ARTIFACTS" build --root "$ROOT_DIR" --out-dir "$run2"
   m1="$run1/framework-$commit.manifest"
@@ -77,15 +77,10 @@ run_artifact_controls() {
     exit 1
   fi
   digest1="$(hash_file "$m1")"
-  digest2="$(hash_file "$m2")"
-  if [[ "$digest1" != "$digest2" ]]; then
-    printf 'FAIL: artifact manifest SHA-256 differs between consecutive builds\n' >&2
-    exit 1
-  fi
   printf 'PASS: reproducible artifact manifest across two runs (sha256 %s)\n' "$digest1"
   run_step "artifact manifest verify (run 1)" "$ARTIFACTS" verify "$m1" --root "$ROOT_DIR"
   run_step "artifact manifest verify (run 2)" "$ARTIFACTS" verify "$m2" --root "$ROOT_DIR"
-  printf 'artifact: %s (sha256 %s)\n' "${m1#$ROOT_DIR/}" "$digest1"
+  printf 'artifact: %s (sha256 %s)\n' "${m1#"$ROOT_DIR"/}" "$digest1"
 }
 
 while [[ $# -gt 0 ]]; do

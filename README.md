@@ -186,7 +186,7 @@ The framework root has no Gradle or npm build. Run the local CI entry point from
 ./scripts/local-ci.sh --artifacts-only # artifact controls only
 ```
 
-`scripts/framework-artifacts.sh build` writes a timestamp-free SHA-256 manifest of every Git-tracked file to the gitignored `build/framework-artifacts/` directory, bound to the current `HEAD`. `verify MANIFEST` checks it byte-for-byte against the checked-out tracked files, and `--self-test` exercises reproducibility and tamper rejection. Generated artifacts are never committed. The root CI `lint` job runs `./scripts/local-ci.sh --artifacts-only`.
+`scripts/framework-artifacts.sh build` writes a timestamp-free manifest to the gitignored `build/framework-artifacts/` directory. Each line records the git file mode and the SHA-256 of the blob committed at `HEAD` (read with `git cat-file`, not from the working tree), so the manifest describes the commit it names. Build and `verify MANIFEST` fail closed if any tracked file is modified or staged; untracked and ignored files are not considered. `--self-test` runs hermetically (empty git template, no user/system git config, no hooks or signing) and covers reproducibility, tamper, dirty-tree, staged-change, and file-mode rejection. Generated artifacts are never committed. In CI the `lint` job step "Validate deterministic local CI and artifact manifests" runs `./scripts/local-ci.sh --artifacts-only`.
 
 ## Task Management Governance
 
