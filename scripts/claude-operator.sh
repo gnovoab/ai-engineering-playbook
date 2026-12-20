@@ -10,8 +10,11 @@
 # Nothing here changes credentials, plans, billing or activation.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-JQ=/usr/bin/jq
-[[ -x "$JQ" ]] || { echo "Error: /usr/bin/jq is required." >&2; exit 1; }
+JQ=""
+for candidate in /usr/bin/jq /usr/local/bin/jq /opt/homebrew/bin/jq; do
+  [[ -x "$candidate" ]] && { JQ="$candidate"; break; }
+done
+[[ -n "$JQ" ]] || { echo "Error: jq not found in fixed binary allowlist." >&2; exit 1; }
 DRY=0
 NAME=""
 while [[ $# -gt 0 ]]; do
@@ -105,10 +108,16 @@ if ! "$JQ" -e --argjson b "$BASE_JSON" --arg sl "$ROOT/scripts/claude-statusline
     and (.permissions.allow | type == "array")
     and (.permissions.allow | length == 8)
     and ([.permissions.allow[] | test("^Bash\\(gh (pr view|pr list|pr diff|pr checks|issue view|issue list|run view|repo view):\\*\\)$")] | all)
-    and (($b.hooks // {}) | keys) as $hk
-    | [$hk[] | select(. != "Notification") as $k | ($b.hooks[$k] == $m.hooks[$k])] | all
 ' "$TMP" >/dev/null; then
   echo "Error: merged operator settings failed security validation; refusing to launch." >&2
+  exit 1
+fi
+if ! "$JQ" -e --argjson b "$BASE_JSON" '
+  . as $m
+  | (($b.hooks // {}) | keys) as $hk
+  | [$hk[] | select(. != "Notification") | . as $k | ($b.hooks[$k] == $m.hooks[$k])] | all
+' "$TMP" >/dev/null; then
+  echo "Error: operator merge did not preserve base hooks; refusing to launch." >&2
   exit 1
 fi
 

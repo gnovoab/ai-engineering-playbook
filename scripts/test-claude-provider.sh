@@ -7,6 +7,8 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 T="$(mktemp -d "${TMPDIR:-/tmp}/test-claude-provider.XXXXXX")"
 trap 'rm -rf "$T"' EXIT
+JQ="$(command -v jq || true)"
+[[ -n "$JQ" ]] || { echo "claude-provider: jq unavailable; cannot run offline tests" >&2; exit 1; }
 FAIL=0
 bad() { echo "  - $1" >&2; FAIL=1; }
 SECRET_GO="$(printf '%s' go-test-dummy-value)"
@@ -107,7 +109,7 @@ expect_fail() {
   [[ ! -f "$T/out" ]] || bad "claude started despite failure: $*"
 }
 check_common_settings() {
-  /usr/bin/jq -e '
+  "$JQ" -e '
     .model == "sonnet"
     and .env == {"CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH":"1"}
     and .permissions.defaultMode == "acceptEdits"
@@ -190,17 +192,17 @@ if env HOME="$T/home" USER="testuser" TMPDIR="$T/tmp" CLAUDE_CODE_USE_BEDROCK=1 
 
 # 4. Mutated profile contracts fail closed.
 reset_ok go-ok
-/usr/bin/jq '.profiles["opencode-go-via-claude-code"].base_url = "https://evil.example"' "$ROOT/adapters/claude/operating-profiles.json" > "$R/adapters/claude/operating-profiles.json"
+"$JQ" '.profiles["opencode-go-via-claude-code"].base_url = "https://evil.example"' "$ROOT/adapters/claude/operating-profiles.json" > "$R/adapters/claude/operating-profiles.json"
 expect_fail --profile opencode-go-via-claude-code TOOLING
 reset_ok go-ok
-/usr/bin/jq '.profiles["opencode-go-via-claude-code"].paid_fallback = true' "$ROOT/adapters/claude/operating-profiles.json" > "$R/adapters/claude/operating-profiles.json"
+"$JQ" '.profiles["opencode-go-via-claude-code"].paid_fallback = true' "$ROOT/adapters/claude/operating-profiles.json" > "$R/adapters/claude/operating-profiles.json"
 expect_fail --profile opencode-go-via-claude-code TOOLING
 reset_ok go-ok
-/usr/bin/jq '.profiles["openrouter-free"].model = "z-ai/paid-model"' "$ROOT/adapters/claude/operating-profiles.json" > "$R/adapters/claude/operating-profiles.json"
+"$JQ" '.profiles["openrouter-free"].model = "z-ai/paid-model"' "$ROOT/adapters/claude/operating-profiles.json" > "$R/adapters/claude/operating-profiles.json"
 printf 'or-ok' > "$T/curl-mode"
 expect_fail --profile openrouter-free TOOLING
 reset_ok or-ok
-/usr/bin/jq '.profiles["openrouter-free"].manual_launch_only = false' "$ROOT/adapters/claude/operating-profiles.json" > "$R/adapters/claude/operating-profiles.json"
+"$JQ" '.profiles["openrouter-free"].manual_launch_only = false' "$ROOT/adapters/claude/operating-profiles.json" > "$R/adapters/claude/operating-profiles.json"
 expect_fail --profile openrouter-free TOOLING
 
 # 5. Operator settings validation preserves base hooks and rejects weakened canonical settings.
@@ -212,7 +214,7 @@ s.setdefault("hooks", {})["PreToolUse"] = [{"matcher":"Bash","hooks":[{"type":"c
 json.dump(s, open(p, "w"))
 PY
 if run_provider --profile opencode-go-via-claude-code TOOLING; then
-  /usr/bin/jq -e '.hooks.PreToolUse != null and .hooks.Notification != null' "$T/settings.json" >/dev/null || bad "operator merge dropped a base PreToolUse hook"
+  "$JQ" -e '.hooks.PreToolUse != null and .hooks.Notification != null' "$T/settings.json" >/dev/null || bad "operator merge dropped a base PreToolUse hook"
 else bad "hook preservation run failed"; fi
 reset_ok go-ok
 python3 - "$R/.claude/settings.json" <<'PY'

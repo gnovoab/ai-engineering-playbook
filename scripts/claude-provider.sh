@@ -9,13 +9,17 @@
 # No automatic provider selection, fallback, paid balance, model override or bypass is supported.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-JQ=/usr/bin/jq
+JQ=""
+for candidate in /usr/bin/jq /usr/local/bin/jq /opt/homebrew/bin/jq; do
+  [[ -x "$candidate" ]] && { JQ="$candidate"; break; }
+done
+[[ -n "$JQ" ]] || { echo "Error: jq not found in fixed binary allowlist." >&2; exit 1; }
 SECURITY=/usr/bin/security
 CURL=/usr/bin/curl
 ENV_BIN=/usr/bin/env
 PROFILES="$ROOT/adapters/claude/operating-profiles.json"
 
-for bin in "$JQ" "$SECURITY" "$CURL" "$ENV_BIN"; do
+for bin in "$SECURITY" "$CURL" "$ENV_BIN"; do
   [[ -x "$bin" ]] || { echo "Error: required fixed binary missing: $bin" >&2; exit 1; }
 done
 [[ -x "$ROOT/scripts/claude-operator.sh" && -x "$ROOT/scripts/claude-settings.sh" ]] || {
