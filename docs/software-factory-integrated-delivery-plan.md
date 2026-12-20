@@ -1,13 +1,45 @@
 # Software Factory Integrated Delivery Plan
 
-**Status:** Owner-approved deadline-free plan — authoritative management view (owner approval 2026-12-20 on #179); refreshed view in PR #96 pending fresh independent review and owner merge  
+**Status:** Owner-approved deadline-free plan — authoritative management view (owner approval 2026-12-20 on #179); PR #96 management views merged (`903ca6c` → `40f841c`, 2026-12-20T16:45:41Z); core-first alignment per owner clarification [#232](https://github.com/gnovoab/ai-task-board/issues/232#issuecomment-7890685107) / acknowledgement [#179](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7890686748) added in this refresh, pending independent review and owner merge  
 **Owner:** Delivery Manager  
-**Version / date:** 0.5 — 2026-12-20  
-**As of / last verified:** 2026-12-20 ~13:15 UTC (previous snapshot ~13:00 UTC); sources: merged `main` at that time (PR #92 `4b4710e`, PR #100 `2350315`, PR #101 `7218171`, PR #102 `2029910`, PR #103 `9f1ceb3`, PR #104 `34dfb11`, PR #105 `5e86d95`), PR/issue/board state and #179 owner directives/approval/transition/implementation and controlled-environment decisions. All forecasts and estimates are **Proxy**; no capacity baseline exists. Verified items carry SHA/date/source.  
+**Version / date:** 0.6 — 2026-12-20  
+**As of / last verified:** 2026-12-20 (existing snapshot retained as recorded at ~13:15 UTC; core-first alignment added after owner clarification ~16:53Z and PR #96 merge 16:45:41Z); sources: merged `main` at that time (PR #92 `4b4710e`, PR #100 `2350315`, PR #101 `7218171`, PR #102 `2029910`, PR #103 `9f1ceb3`, PR #104 `34dfb11`, PR #105 `5e86d95`), PR/issue/board state and #179 owner directives/approval/transition/implementation and controlled-environment decisions. All forecasts and estimates are **Proxy**; no capacity baseline exists. Verified items carry SHA/date/source.  
 **Connected views:** [Permanent management views](software-factory-capability-roadmap.md#permanent-management-views) (requirements register, roadmap, this plan, executive status) · [Human handbook](human/README.md)  
-**Sources:** owner deadline-removal directive ([#179](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7886654951)), owner plan approval ([#179](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7886804573)), Transition to Implementation directive ([#179](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7887043609)), Implementation Authorisation ([#179](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7887232893)) and Controlled Environment/Provider Evaluation decision ([#179](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7887354534)), 2026-12-20; companion records #216/#220/#221/#224/#201/#192; requirements register; roadmap; executive status; Task Coordinator board report (board #4: 70 items, Done 41, In Progress 14, Blocked 2, Todo 13); merged PR #82/#85/#88/#89/#90/#92/#100/#101/#102/#103/#104/#105; open drafts #95–#99; open PRs #91/#93/#94; #83/#84/#86/#87; #179/#211/#215/#216/#217–#223/#224–#230 records; runtime evaluation evidence; merged proposal documents.
+**Sources:** owner deadline-removal directive ([#179](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7886654951)), owner plan approval ([#179](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7886804573)), Transition to Implementation directive ([#179](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7887043609)), Implementation Authorisation ([#179](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7887232893)) and Controlled Environment/Provider Evaluation decision ([#179](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7887354534)), owner core-first strategic clarification ([#232](https://github.com/gnovoab/ai-task-board/issues/232#issuecomment-7890685107) / acknowledgement [#179](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7890686748)), 2026-12-20; companion records #216/#220/#221/#224/#201/#192; requirements register; roadmap; executive status; Task Coordinator board report (board #4: 70 items, Done 41, In Progress 14, Blocked 2, Todo 13); merged PR #82/#85/#88/#89/#90/#92/#100/#101/#102/#103/#104/#105; open drafts #95–#99; open PRs #91/#93/#94; #83/#84/#86/#87; #179/#211/#215/#216/#217–#223/#224–#230 records; runtime evaluation evidence; merged proposal documents.
 
 This plan uses existing agents, workspaces, workflows and tracking; Task Coordinator remains sole board mutation authority and exclusive ownership is preserved. Progress is evidence-based across implementation, integration, validation, activation and acceptance; no arbitrary completion percentages or deadline-driven dates are used. The owner-approved plan is the authoritative management view; merged proposal documents are documentation/proposal acceptance only, implementation is authorised only within the recorded owner boundaries, and genuinely reserved decisions are marked separately.
+
+## Core-first strategic alignment (2026-12-20)
+
+**Source:** owner strategic clarification received 2026-12-20 ~16:53Z, preserved verbatim on [#232 comment 7890685107](https://github.com/gnovoab/ai-task-board/issues/232#issuecomment-7890685107) and acknowledged on [#179 comment 7890686748](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7890686748). The clarification aligns this plan, capability definitions, milestones and acceptance criteria; no new transformation programme, tracker, dashboard, board schema or competing initiative is created, existing working capabilities are not redesigned, completed work is not discarded, and one integrated delivery plan is maintained across both runtimes through the existing Delivery Management structure.
+
+**Primary purpose and authority split:** the Software Factory receives business requirements, understands them, autonomously coordinates and synchronises specialised agents, and delivers outstanding independently verified engineering outcomes with minimal human intervention. As Business Owner the owner defines **WHAT and WHY**; the Software Factory determines **HOW, WHO and WHEN** within mandatory human interaction boundaries.
+
+| Classification | Scope |
+| --- | --- |
+| **Core Software Factory capabilities** | Requirements understanding and traceability; autonomous planning and delivery management; agent coordination, communication and synchronisation; engineering excellence, security and maintainability; independent review and Product QA; context continuity, session lifecycle and recovery (CAP-ASM); efficient resource and runtime utilisation (CAP-OCO with #235 both-runtime comparative evaluation); reliable governance and evidence-based acceptance; agent-facing operational visibility of responsibilities, dependencies, decisions, delivery state and obligations (CAP-DVS core split). Immediate priority is a reliable, autonomous, high-quality factory that demonstrably delivers business requirements. |
+| **Mandatory human interaction boundaries** | Business Owner WHAT/WHY; priority and value; approvals; risk and security exceptions; merge and release; activation, spend, credentials and production access; legal and contract; final business acceptance. Human authority is reserved and is not routine owner-per-run management. |
+| **Optional human-facing extensions** | Stakeholder visualisation, UI, persistent inbox and chat tools including #238, Control Centre (#192/PR #3) and PR #107 P2–P3; PR #107 P1 labels/views/schema only separately authorised. Human-facing visualisation/persistent-inbox UI/Control Centre presentation (#238, PR #107 P1–P3, SF-REQ-08.01/.02 views, PR #100/#101 presentation) consumes authoritative records through supported boundaries and is not a prerequisite for core framework completion; GitHub Projects, Jira, Slack, Confluence or Control Centre may provide that experience independently. PR #107 is respected as the Claude communication/stakeholder-experience workstream proposal and #238 is an optional visibility surface, not a core dependency. |
+
+**Core acceptance evidence (all evidence-bound):**
+
+- Requirements: durable requirement ID, source and acceptance-criteria traceability to the delivered artifact.
+- Planning and delivery: explicit decomposition, dependencies, parallel justification and continuation within approved authority.
+- Coordination: one-level delegation, exclusive claims, shared authoritative records and no cross-runtime messaging.
+- Engineering and security: exact-SHA checks and security gates green, no unresolved Blocker/High and no waiver.
+- Independent review and Product QA: SHA-bound independent review plus artifact/environment-bound journey acceptance including asynchronous processing, failure recovery and final business state.
+- Continuity and recovery: durable checkpoints, degradation containment, safe rotation, resume and reattachment, quota-exhaustion recovery and #211 R1–R6 before activation.
+- Resource efficiency: #235 both-runtime comparative evaluation, funding and reserve discipline, no polling, automatic provider switching or paid fallback, and milestone ledger evidence.
+- Governance: approval-vs-execution separation, four-category obligations, auditable decisions, source freshness and explicit Unavailable evidence.
+
+**Milestones and gates:**
+
+- **Stage 1 / G1 — Core Delivery Spine:** requirement intake and understanding → traceability → autonomous planning and dependencies → agent coordination → engineering and security → independent review and Product QA → evidence-based handover; controlled non-production where verification requires it. Primary exit: **one independently verified end-to-end business-requirement delivery with traceability and minimal human intervention**.
+- **Stage 2 / G2 — independent Product QA and operational acceptance** of the delivered business-requirement outcome in approved controlled non-production.
+- **Stage 3 / G3 — minimum usable verified factory plus bounded controlled synthetic commercial-readiness probe** without client commitment.
+- **Stage 4 / B — optional human-facing extensions, maturity evolution and final runtime selection** in a bounded window.
+
+**Measurement rule:** implementation progress (merged artifacts and Board Done) is reported separately from independently accepted evidence. An accepted percentage is reported only with an approved denominator and acceptance evidence; otherwise it is **Unavailable** with **Proxy** coverage. No gate weakening, preferred runtime, activation, spend or production claim is implied. Existing authorised work, completed work, owner approvals, evidence references and the #235 comparative evaluation are preserved; optional human-facing extensions (#238, Control Centre #192/PR #3, PR #107 P2–P3) are decoupled and deferred without being discarded.
 
 ## Plan approval, authority boundaries and current non-approvals
 
@@ -21,7 +53,7 @@ This plan uses existing agents, workspaces, workflows and tracking; Task Coordin
 
 **Limits of authorisation:** neither the plan approval nor the implementation/controlled-environment decisions authorise new expenditure, dedicated cloud provisioning, production access, unrestricted activation, residual security risk waiver, credential expansion, broader credential authority or additional push authority for restricted roles. D2 activation/acceptance remains a separate future gate. F6 acknowledgement applies to merged proposals only and creates no standing assurance exception. Merged proposal documents are documentation/proposal acceptance only; implementation proceeds only within the approved boundaries and mandatory security/independent-assurance gates. Genuinely reserved decisions remain in [Risks, unknowns and genuinely reserved owner decisions](#risks-unknowns-and-genuinely-reserved-owner-decisions) and the [Executive status](software-factory-executive-status.md#4-outstanding-owner-decisions-and-risks-priority-order).
 
-**Deadline removed:** on 2026-12-20 the owner removed the 31 December 2026 commercial readiness deadline as a planning constraint ([#179](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7886654951)). Deadline-driven assumptions — time-boxed A-date protection, A1 31 December / A3 date tiers and date-based selective deferral — are withdrawn. Commercial readiness remains an objective without a date and is demonstrated by evidence, not by a calendar target. **Register reconciliation:** SF-REQ-14.04 (internal commercial readiness by 31 December 2026) and SF-REQ-14.05 (early-January 2027 paid-development objective) remain preserved unchanged as historical owner records in the requirements register; neither is a current planning constraint. This PR does not change baseline requirement rows, version or status; it adds two baseline header lines; further header/status refresh (including SF-REQ-26/27 staged wording) and SF-REQ-14.04/14.05 disposition are left to a separate Product Manager register change.
+**Deadline removed:** on 2026-12-20 the owner removed the 31 December 2026 commercial readiness deadline as a planning constraint ([#179](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7886654951)). Deadline-driven assumptions — time-boxed A-date protection, A1 31 December / A3 date tiers and date-based selective deferral — are withdrawn. Commercial readiness remains an objective without a date and is demonstrated by evidence, not by a calendar target. **Register reconciliation:** SF-REQ-14.04 (internal commercial readiness by 31 December 2026) and SF-REQ-14.05 (early-January 2027 paid-development objective) remain preserved unchanged as historical owner records in the requirements register; neither is a current planning constraint. This core-first alignment does not change baseline requirement rows, version, statuses or approvals; it adds only a classification legend/mapping to the requirements register; further header/status refresh (including SF-REQ-26/27 staged wording) and SF-REQ-14.04/14.05 disposition are left to a separate Product Manager register change.
 
 | Category | Items |
 | --- | --- |
@@ -33,19 +65,21 @@ This plan uses existing agents, workspaces, workflows and tracking; Task Coordin
 
 **Approved definition:** the minimum usable verified factory completes a usable named-role end-to-end task in a supported environment without developer workarounds or recovery/rollback where applicable.
 
+**Core Delivery Spine and primary Stage 1/G1 exit:** requirement intake and understanding → traceability → autonomous planning and dependencies → agent coordination → engineering and security → independent review and Product QA → evidence-based handover; controlled non-production where verification requires it. The core outcome is **one independently verified end-to-end business-requirement delivery with durable traceability and minimal human intervention**.
+
 **Exit criteria** — all must hold for the claimed scope:
 
 - A usable **named role** completes an end-to-end task in a supported environment without developer workarounds (or with documented recovery/rollback only where applicable).
 - The outcome is **independently verified by a verifier other than the implementer** on a named immutable artifact/version/SHA, environment, configuration and dataset, with timestamp, evidence labels, limitations and invalidation trigger (SF-REQ-04.02). Documentation, self-attestation, PR approval and fixtures do not qualify.
 - The **minimum capability package** is evidenced in full: approved reusable controlled non-production/preview-scoped access; reproducible immutable artifact/CI plus controlled deploy/promotion/rollback and minimum observability/handover; fresh independent Product QA acceptance of minimum P1 journeys including asynchronous processing, final business state and failure recovery; fail-closed ownership/checkpoint/manual recovery/quota-exhaustion continuity and least-privilege permission hygiene validated in a bounded isolated/effective runtime; exact-head review/security/CI green with no unresolved Blocker/High and residual Mediums tracked/accepted; recorded owner risk/limitation acceptance and operating envelope/escalation boundaries.
 - **Bounded manual recovery** is acceptable only if documented and not recurring owner-per-run management.
-- Full #211/#228 activation, #216 final runtime selection, #102 multi-provider implementation and #101 full communication centre are **not prerequisites**.
+- Full #211/#228 activation, #216 final runtime selection, #102 multi-provider implementation, #101 full communication centre and optional human-facing extensions (#238, Control Centre #192/PR #3, PR #107 P1–P3, stakeholder visualisation UI) are **not prerequisites**.
 
 ## Value and evidence gates
 
 | Gate | Evidence objective | Current status (2026-12-20 ~13:15 UTC) |
 | --- | --- | --- |
-| **G1 — usable verified foundation** | Minimum usable verified foundation and unlockers evidenced (Stage 1) | **In progress, not achieved.** Owner implementation decisions recorded; PR #94 single S1 lane open (fresh reviews dispatched); PR #98 local CI/artifact framework-root Verified only; #97 confirmed synthetic non-pilot; merged proposal docs are not G1 evidence; #211 live author assignment and #217/#219 inputs pending |
+| **G1 — Core Delivery Spine (usable verified foundation)** | Stage 1 Core Delivery Spine primary exit: one independently verified end-to-end business-requirement delivery with traceability and minimal human intervention; minimum usable verified foundation and unlockers evidenced | **In progress, not achieved; no accepted end-to-end business-requirement delivery evidence exists.** Owner implementation decisions recorded; PR #94 single S1 lane open (fresh reviews dispatched); PR #98 local CI/artifact framework-root Verified only; #97 confirmed synthetic non-pilot; merged proposal docs are not G1 evidence; #211 live author assignment and #217/#219 inputs pending; implementation progress is separate from independent acceptance |
 | **G2 — independent Product QA and operational acceptance** | Independent Product QA plus operational acceptance in approved controlled non-production (Stage 2) | **Not achieved. No capability is Product QA-ready today.** Stage 1 preview-scoped $0 access approved; narrow read-only credential pending independent Security approval; OD-14 Product QA preview access planned; deploy/promotion/rollback/observability substrate pending |
 | **G3 — minimum commercial capability evidence** | Mandatory minimum commercial capability evidence (SF-REQ-04.10, 05.04, 07.06 and related) plus a bounded controlled synthetic owner/stakeholder commercial-readiness probe without client commitment (Stage 3) | **Not achieved.** Minimum capability evidence and bounded synthetic probe pending; no commercial-readiness claim |
 | **G4 — owner commercial/launch decision** | Owner commercial/launch decision plus legal/contract/client gates, no date | **Not requested or authorised.** No client/contract commitment |
@@ -77,9 +111,9 @@ Stages are sequenced by value, evidence and dependency, not dates. Detailed conc
 - **Effective-runtime probe and product-repo CI scope:** define and record the bounded effective-runtime probe scope and the product-repository CI scope; keep framework-root local CI/artifact verification distinct from commercial deployment evidence. S4 controlled provider evaluation is confirmed after S1–S3 and evidence; D2 remains future gate.
 - **SF-REQ-14.04 reconciliation:** historical 31 December target preserved in the register; disposition pending a separate Product Manager register change.
 
-### Stage 1 — minimum usable verified foundation and unlockers
+### Stage 1 — Core Delivery Spine (minimum usable verified foundation and unlockers)
 
-Flows below proceed in parallel subject to the ownership and concurrency safeguards; they are not a serial sequence.
+**Primary exit (G1):** one independently verified end-to-end business-requirement delivery with durable traceability and minimal human intervention through the Core Delivery Spine (requirement intake and understanding → traceability → autonomous planning and dependencies → agent coordination → engineering and security → independent review and Product QA → evidence-based handover; controlled non-production where verification requires it). Flows below proceed in parallel subject to the ownership and concurrency safeguards; they are not a serial sequence.
 
 **Flow B — verifiability**
 
@@ -105,11 +139,11 @@ Flows below proceed in parallel subject to the ownership and concurrency safegua
 - #220 reserve/admission approved within existing funding (numeric thresholds deferred until capacity baseline).
 - Milestone snapshots only.
 
-### Stage 2 — first usable independently verified increments and G2 substrate
+### Stage 2 — independent Product QA and operational acceptance (G2)
 
 - Stage 1 preview-scoped controlled non-production access approved at $0 using the existing protected preview; OD-14 Product QA preview-scoped access planned; OD-11 narrow read-only credential pending independent Security approval of concrete design; dedicated cloud Stage 2 deferred/not authorised.
 - Deploy/promotion/rollback and minimum observability substrate.
-- First Product QA candidate: task-board-web PR #3 M1-A read-only Control Centre once a stable bound artifact and preview access exist; minimum P1 journeys V2; read-only with no fabricated data; review findings are engineering gates, not Product QA acceptance.
+- First Product QA candidate: the delivered business-requirement artifact from the Core Delivery Spine, accepted against artifact/environment-bound journeys including asynchronous processing, failure recovery and final business state; minimum P1 journeys V2. task-board-web PR #3 M1-A read-only Control Centre remains an optional human-facing extension candidate once a stable bound artifact and preview access exist and is not a core gate or prerequisite; read-only with no fabricated data; review findings are engineering gates, not Product QA acceptance.
 - Product QA lane runs independently and in parallel to SHA review; defects are raised early; ACCEPTED is reserved for the final candidate.
 - Parallel early candidates: checkpoint/manual-resume/quota-exhaustion simulated #211 ownership bounded isolated validation.
 - Secure profile/permission boundary effective-runtime probes.
@@ -117,14 +151,15 @@ Flows below proceed in parallel subject to the ownership and concurrency safegua
 - Management decision and visibility accuracy are reviewable, not product acceptance.
 - **No capability is Product QA-ready today.**
 
-### Stage 3 — minimum usable verified factory and G3
+### Stage 3 — minimum usable verified factory and synthetic commercial-readiness probe (G3)
 
 - Meet the [minimum usable verified factory and exit criteria](#minimum-usable-verified-factory-and-exit-criteria).
 - Evidence mandatory minimum commercial capabilities (SF-REQ-04.10, 05.04, 07.06 and related) and run a bounded controlled synthetic owner/stakeholder commercial-readiness probe without client commitment.
 - **No paid or client work until G4.**
 
-### Stage 4 — extended capability and maturity evolution
+### Stage 4 — optional human-facing extensions, maturity evolution and final runtime selection
 
+- Optional human-facing extensions (#238 stakeholder inbox/capability view, Control Centre #192/PR #3, PR #107 P2–P3; PR #107 P1 labels/views/schema only separately authorised) are decoupled and deferred here without being discarded: they consume authoritative records through supported boundaries and are not core dependencies; existing GitHub Projects, Jira, Slack, Confluence or Control Centre may provide that experience independently; PR #107 is respected as the Claude communication/stakeholder-experience workstream proposal.
 - Explicit re-entry/retire/accept decisions for each extended capability; no pre-approved entries.
 - WP-02/WP-09/WP-10 full evaluation and final SF-REQ-11.09 selection in a bounded window.
 - DG/OV S2–S10, COM/EXE and ESL/PERM implementation within approved boundaries and future gates.
@@ -145,7 +180,7 @@ Flows below proceed in parallel subject to the ownership and concurrency safegua
 
 ## Minimal human intervention and delivery measurement
 
-**Minimal human intervention** means zero routine permissions, unnecessary escalations, per-run owner sessions and credential management within the approved operating envelope — it does not mean zero human authority. Owner decisions, gates, merges, risk acceptance and activation remain reserved.
+**Minimal human intervention** means zero routine permissions, unnecessary escalations, per-run owner sessions and credential management within the approved operating envelope — it does not mean zero human authority. Owner decisions, gates, merges, risk acceptance and activation remain reserved. Core acceptance binds minimal human intervention to this evidence-bound definition; mandatory human interaction boundaries (WHAT/WHY, priority/value, approvals, risk/security exceptions, merge/release, activation/spend/credentials/production, legal/contract, final business acceptance) remain reserved. Implementation progress and independently accepted evidence are reported separately; accepted percentage is **Unavailable** unless an approved denominator and acceptance evidence exist.
 
 | Measure | Evidence definition | Label |
 | --- | --- | --- |
@@ -164,6 +199,8 @@ No activity-volume or utilisation targets, artificial workloads or new telemetry
 ## Current execution snapshot
 
 **As of 2026-12-20 ~13:15 UTC.**
+
+**Core-first alignment note (added 2026-12-20 after owner clarification ~16:53Z):** the snapshot below is retained as recorded at ~13:15 UTC; PR #96 management views are now merged on `main` (`903ca6c` → `40f841c`, 2026-12-20T16:45:41Z), and the core-first alignment above adds no acceptance, activation, spend, runtime-selection or gate change.
 
 **Merged on `main` (Verified):**
 
@@ -204,7 +241,7 @@ Priority order with recommendation, consequence and evidence links; the [Executi
 | 2 | D2 activation/acceptance and dedicated cloud Stage 2 (future gates) | Decide D2 only after S1–S3, S4 evidence and independent assurance; keep `.claude/activation` coordinator=disabled and no cloud provisioning/expenditure/production access until then | No provider/runtime activation or acceptance; dedicated cloud Stage 2 remains deferred; Stage 1 preview-scoped $0 work proceeds independently | [#224](https://github.com/gnovoab/ai-task-board/issues/224#issuecomment-7887354815); [#179](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7887354534); #102/#216 |
 | 3 | Open PR dispositions, independent reviews and merge gates | Merge #96 after fresh review; complete #94 fresh exact-head Code/Security/Principal reviews and owner merge; #95/#97/#98/#99 open drafts; #91/#93 open; #230/#227 mandatory with no waiver; F6 acknowledged merged proposals only, no standing exception | Implementation outcomes cannot land; no gate weakening; owner retains merge authority | PR #96/#97/#98/#99/#95/#94/#91/#93; #230/#227; [PR review loop](../workflows/pr-review-loop.md) |
 | 4 | #211 live author assignment and activation | Assign a live author to #83/#84/#86/#87 within approved framework responsibilities; complete reviews/evidence; activation remains a separate owner decision when prerequisites are evidenced | Autonomy/lifecycle spine and Stage 1 Flow A remain stalled; no live activation | PR #83/#84/#86/#87; #211 R1–R6 |
-| 5 | Transition to Implementation operational follow-through | Deliver working capabilities within approved boundaries prioritising permission resolution, autonomous delivery management, session lifecycle, sustainable provider availability and stakeholder visibility; consolidate remaining genuinely reserved decisions; no further strategic replanning or repeated investigations | Value unlockers and implementation progress slow; existing authorised delivery continues | [#179 Implementation Authorisation](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7887232893); [#179 Transition](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7887043609); merged proposal docs |
+| 5 | Transition to Implementation operational follow-through | Deliver working capabilities within approved boundaries prioritising permission resolution, autonomous delivery management, session lifecycle, sustainable provider availability, agent-facing operational visibility and a reliable, autonomous, high-quality end-to-end business-requirement delivery loop; optional human-facing extensions are not core prerequisites; consolidate remaining genuinely reserved decisions; no further strategic replanning or repeated investigations | Value unlockers and implementation progress slow; existing authorised delivery continues | [#179 Implementation Authorisation](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7887232893); [#179 Transition](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7887043609); [#232](https://github.com/gnovoab/ai-task-board/issues/232#issuecomment-7890685107); merged proposal docs |
 | 6 | Runtime final selection and allocation | Keep temporary OpenCode operational-primary designation for authorised delivery; defer final SF-REQ-11.09 selection to a bounded window with comparable evidence; maintain Claude independent lane subject to unchanged gates | No premature runtime selection; no permanent dual-runtime objective | #216; #102/#104; WP-10 |
 | 7 | Quota reserve thresholds and board representation changes | Apply approved #220 reserve/admission policy within existing funding; establish capacity baseline before numeric thresholds; present pre-change snapshot/rollback and ADR-0010 implementation plan before applying D8/D9(a) board changes | Reserve thresholds remain deferred; board Owner options/fields unchanged and incomplete until plan/snapshot approved | [#220](https://github.com/gnovoab/ai-task-board/issues/220#issuecomment-7887234761); [#179](https://github.com/gnovoab/ai-task-board/issues/179#issuecomment-7887232893); board #4 |
 | 8 | Remote UAT, external assurance and any future provisioning/expenditure | Defer unless contract/owner requires; any dedicated cloud/provisioning/expenditure/external assurance is a separate explicit owner decision | No provisioned remote UAT/deployed external assurance evidence; not required for minimum factory unless contract requires | #179; #224; SF-REQ-06/15; Stage 4 |

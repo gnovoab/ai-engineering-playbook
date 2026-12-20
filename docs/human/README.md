@@ -13,6 +13,8 @@ Four permanent, version-controlled views give the owner the overall delivery pic
 - [Integrated delivery plan](../software-factory-integrated-delivery-plan.md)
 - [Executive delivery status](../software-factory-executive-status.md)
 
+**Core-first clarity (2026-12-20):** the immediate priority is a reliable, autonomous, high-quality Software Factory that demonstrably delivers business requirements through named roles with traceability, independent verification and minimal human intervention; the Business Owner retains WHAT/WHY and reserved human boundaries. Agent-facing operational visibility is core. Human-facing visualisation, persistent-inbox/UI/chat and Control Centre presentation (#238, PR #107 P1–P3, Control Centre #192/PR #3) are optional human-facing extensions that consume authoritative records through supported boundaries and are not prerequisites for core framework completion; existing tools such as GitHub Projects, Jira, Slack, Confluence or Control Centre may provide that experience independently. See [Integrated delivery plan](../software-factory-integrated-delivery-plan.md#core-first-strategic-alignment-2026-12-20) and [Capability roadmap](../software-factory-capability-roadmap.md#core-first-classification-taxonomy-2026-12-20).
+
 ## Authority model
 
 | Actor | Authority and boundary |
