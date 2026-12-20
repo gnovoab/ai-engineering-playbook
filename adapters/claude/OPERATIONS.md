@@ -1,0 +1,40 @@
+# Claude Code operations: parity matrix, setup and recovery
+
+Claude Code and OpenCode are independent, competing runtimes sharing the same canonical governance and records. OpenCode is the operational reference, not the controlling runtime. Nothing here touches OpenCode, credentials, plans or billing. Status words: **Verified** (observed), **Configured** (present, not observed live), **Gated** (implemented, blocked by activation or owner action), **Unavailable**.
+
+## Parity matrix
+
+| Capability | OpenCode reference | Claude equivalent | Status |
+| --- | --- | --- | --- |
+| Roster, skills, workflows | Native shims in `.opencode/agents/` | `.claude/agents/` shims (PR #82) plus canonical Markdown | Verified in isolated sessions; merge pending |
+| Platform Operator | Global role | Canonical `agents/meta/platform-operator.md` plus Claude shim | Configured (branch); merge pending |
+| Notifications | `macos-notifications` plugin | `scripts/claude-notify.sh` Notification hook (generic text, de-dupe, no content) | Configured; real hook delivery unverified (hook never fired in `-p`) |
+| Status line | Subagent status line plugin | `scripts/claude-statusline.sh`: session, role, profile, model, workspace and branch, context, 5h and 7d use with resets, PR | Verified offline with sample input; interactive render unverified |
+| PR sidebar | `opencode-pr-sidebar` plugin | PR number and state in the status line (read-only `gh`, 2-minute cache) | Configured; no sidebar equivalent |
+| Quota and capacity | `opencode-quota` plugin | Native `/usage`, status-line rate limits, `usage-snapshot` at milestones | Verified |
+| Secret guard | `envsitter-guard` | Settings deny rules on credential paths, sandbox | Verified by validators |
+| Docs lookup | Context7 MCP | Not installed; web fetch is available; no MCP added (security and redundancy) | Unavailable by decision |
+| Funding Levels 0-4 | `.opencode/modes/level-*.json`, `/mode` | `adapters/claude/operating-profiles.json`, `scripts/claude-profile.sh`; only the Pro evaluation profile is ACTIVE | Verified; other levels UNVERIFIED, not invented |
+| Model routing | Per-agent models per level | Sonnet default; Opus and Haiku per shim; Pro access to Opus unverified | Configured |
+| Terminal identity | OpenCode terminal profiles | iTerm2 dynamic profiles `TOOLING (Claude)` and `FRAMEWORK (Claude)` (distinct colours, badge, window title) | Configured; owner opens them |
+| Session naming and resume | Session titles | `--name`; resume by id from any directory, by title only from the same directory; fork | Verified (scratch) |
+| Compaction continuity | Context-lifecycle work | `PreCompact`, `SessionStart`, `PostCompact` hooks can inject a checkpoint | Verified (scratch); not enabled in live sessions |
+| Independent assurance | Reviewer shims | Isolated read-only reviewer sessions; SHA-bound; evidence records | Verified on M1-A; authoritative recording gated |
+| Project coordination | Project coordinator | `project-coordinator` shim | Gated (`.claude/activation` is `coordinator=disabled`) |
+| Task Coordinator board writes | Task coordinator | Same role; no bounded credential yet | Gated; owner decision pending |
+| Merge execution | Pilot delegated capability | None; owner merges | Not delegated |
+| Parallel execution | Subagents | Spawn depth 1; six-session ceiling; one active session recommended | Configured |
+| Autonomous wake after quota reset | Not applicable | In-session scheduled prompt only; dies if the session ends | Partial; no unattended resume |
+
+## Setup
+
+1. Merge PR #82 and the Platform Operator change, then `git pull` in your checkout.
+2. iTerm2 loads `adapters/claude/iterm2/gnovoa-claude-profiles.json` as a dynamic profile when copied to `~/Library/Application Support/iTerm2/DynamicProfiles/`. Edit the two paths inside to your checkout. Open a window with the profile; remove the copied file to undo.
+3. `scripts/claude-operator.sh TOOLING` starts the Platform Operator. `FRAMEWORK` refuses until activation is enabled by a reviewed change. `--dry-run` prints the effective settings summary without starting a session.
+4. Profiles: `scripts/claude-profile.sh status|list|set <profile>`. Only ACTIVE profiles can be selected; this never changes billing.
+
+## Recovery
+
+- Session ended or terminal closed: start `scripts/claude-operator.sh <NAME>`, then resume by session id, or read the latest continuity checkpoint on the assignment's pull request.
+- Quota exhausted: stop; checkpoint is already durable; resume after the reset time in the status line. No paid fallback, no credits.
+- Undo everything: delete the copied iTerm2 profile file and the state file `~/.claude/gnovoa-profile`; the scripts change nothing else.
