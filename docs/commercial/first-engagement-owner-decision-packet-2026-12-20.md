@@ -137,7 +137,7 @@
 
 - **Decision required:** Confirm that only the owner may accept residual risk or approve a documented waiver, and state any pre-approved limits; no blanket waiver is granted by this packet.
 - **Why now:** Handover and delivery readiness require residual risks recorded with owners and explicit acceptance rather than assumed readiness.
-- **Considerations / inputs:** `<residual-risk-list>` from the real engagement; `<waiver-required-conditions>`; documented override/override-path must follow existing workflow rules; none granted by references to this packet.
+- **Considerations / inputs:** `<residual-risk-list>` from the real engagement; `<waiver-required-conditions>`; any override must follow the documented override path in `workflows/pr-review-loop.md` and be recorded on the PR; none granted by references to this packet.
 - **Safe default:** No residual-risk acceptance or waiver; unresolved Blocker/Critical/High findings block according to existing merge rules.
 - **Decision record:** Decision `<approve / reject / defer>`; conditions `<conditions>`; date `<date>`; evidence link `<link>`; approver `<owner>`.
 

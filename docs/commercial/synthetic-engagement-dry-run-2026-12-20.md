@@ -62,9 +62,10 @@ Open scope questions:           Confirm whether a sanitised client-shareable sum
 ### 3.1 Synthetic acceptance criteria (Given-When-Then baseline)
 
 - **AC-01 (baseline identity):** Given the sample repository at pinned base SHA `276582ffae19e24108326af4035f555c32450ffc`, When the baseline identity and artifact digests are recorded, Then the commit, branch, and playbook/fixture SHA-256 values match the observed local command output.
-- **AC-02 (deterministic local verification):** Given the pinned local worktree, When the repository's existing validators (`validate-agents.sh`, `validate-workflows.sh`, `validate-framework.sh`, `validate-evaluation-fixtures.sh`) and context-lifecycle tests are run, Then every command exits 0 and reports PASS / 20 of 20 tests passing.
+- **AC-02 (deterministic local verification):** Given the pinned local worktree, When the repository's existing validators are run (`validate-agents.sh`: PASS across 25 roles; `validate-workflows.sh`: PASS; `validate-framework.sh`: PASS; `validate-evaluation-fixtures.sh`: 18 PASS self-tests) and the context-lifecycle tests are run (`node --test scripts/context-lifecycle/tests/*.test.mjs`), Then every command exits 0, and only the context-lifecycle suite reports 20 of 20 tests passing; the validators report their own counts above and are not part of the 20-test total.
 - **AC-03 (template completeness):** Given this synthetic engagement record, When checked against [docs/engagement-playbook.md](../engagement-playbook.md), Then all eight templates are completed with synthetic placeholders, plus an explicit admission record and change-control record, and every contractual/confidentiality/acceptance item is a placeholder referred to owner/legal.
 - **AC-04 (boundary safety):** Given every added file on this branch, When reviewed and linted/validated locally, Then no secret, PII, real client data, private board content, cloud resource, external exposure, legal commitment, or expenditure is present or implied; only placeholders and synthetic data appear.
+  - **Status: PASS (local review only; gitleaks pending in CI).** Local review, markdownlint, and framework validation found no secret, PII, or client data. At the time of the local review the CI secret scan had not run. Subsequent evidence: `gh pr checks 97` reports `lint` and `secrets` both pass for head `e1476bf238a62158290356874f75972329a01dc9` (workflow run 50607884819, conclusion success; the `secrets` job uses gitleaks 8.30.1 per `.github/workflows/`). That CI result is bound to that head SHA and must be re-confirmed after any new push.
 - **AC-05 (owner decision readiness):** Given the decision packet file on this branch, When reviewed, Then it presents concentrated owner decisions for contract, acceptance, confidentiality, environment, and security gates without recording any decision as approved or offering legal advice.
 
 Contractual acceptance, payment, service levels, remedies, and client sign-off remain owner/legal decisions and are **not** stated as commitments.
@@ -105,7 +106,7 @@ Risks and escalations:          Missing owner/legal gates (owner: <owner>, escal
 | Context measurement | `wc -l -w -c` measured 367 lines, 5,210 words, 41,002 bytes across `docs/engagement-playbook.md`, `agents/01-discovery/business-analyst.md`, `agents/meta/delivery-manager.md`, `agents/04-verify/product-qa.md` at 2026-12-20T00:56:46Z | Measured context size only; not token cost and not live usage attribution |
 | Quota / capacity | No cloud/API/provider quota requested or checked; local commands only; owner approval required for any real quota/context/review capacity | No auto-provisioning; provider usage Unavailable and not claimed |
 | Review capacity and competency | Roles assumed: business-analyst, delivery-manager, product-qa, security-reviewer, owner/legal; no new agent, tracker, or runtime role created | Independent reviews/approvals are not performed by this record |
-| Workspace isolation | Dedicated worktree `/Users/gnovoab/Development/ai-engineering-playbook-wt-wp06-dryrun`, branch `docs/wp06-synthetic-engagement-dry-run`, based on `origin/main` `276582ffae19e24108326af4035f555c32450ffc` | Main checkout and other repositories untouched; no push/merge |
+| Workspace isolation | Dedicated worktree `<local-dedicated-worktree>`, branch `docs/wp06-synthetic-engagement-dry-run`, based on `origin/main` `276582ffae19e24108326af4035f555c32450ffc` | Main checkout and other repositories untouched; no push/merge |
 | Stop conditions | Any need for cloud provisioning, client data, external exposure, client accounts, expenditure, legal/contractual commitment, credential/config change, board mutation, or cross-runtime communication | Stop and refer to the owner; do not proceed under this dry-run admission |
 
 ## 6. Template 5 — Change and scope-control record (synthetic)
@@ -138,7 +139,7 @@ Acceptance baseline:            Synthetic Engagement Alpha baseline v1.0 (sectio
 Client UAT scope:               Placeholder only: <client-signatory> to exercise <journeys-or-criteria> in a future owner-approved scope; not executed in this dry run
 UAT scripts / criteria:         Synthetic criteria AC-01 to AC-05 and the local commands in section 11 are rehearsal material only; no client UAT script approved
 Environment and data:           Local read-only worktree with existing synthetic fixture assets; no client environment, production access, client data, or real personal data; any real UAT requires an owner-approved controlled non-production environment with synthetic data only
-Scenarios and results:          Synthetic local rehearsal only: AC-01 PASS (baseline binding observed); AC-02 PASS (validators/tests exit 0, 20 of 20 tests pass); AC-03 PASS (this record covers all eight templates with placeholders); AC-04 PASS by local review/lint/validation boundary check (no cloud/client data/commitment/secret observed; CI secret scan not run locally); AC-05 PASS (decision packet prepared, all gates pending); real client UAT not executed
+Scenarios and results:          Synthetic local rehearsal only: AC-01 PASS (baseline binding observed); AC-02 PASS (all four validators exit 0 with the counts in AC-02; context-lifecycle tests 20 of 20 pass); AC-03 PASS (this record covers all eight templates with placeholders); AC-04 PASS (local review only; gitleaks pending in CI at time of local review; see AC-04 status for later CI evidence); AC-05 PASS (decision packet prepared, all gates pending); real client UAT not executed
 Final business state:           Pre-commit baseline clean; synthetic record added on worktree branch; no deployment, data change, or client state exists; owner verification placeholder <owner>
 Defects and triage:             None observed in local commands; limitations recorded in section 12; synthetic CR-SYN-001 pending owner decision, not a defect
 Product QA evidence:            Unavailable — no controlled non-production environment or running product; no Product QA independence claim
@@ -192,7 +193,7 @@ Owner release / handover gate:   Not approved — <owner> decision pending; no r
 
 ## 11. Executed local walkthrough: commands, results, and timestamps
 
-All commands were executed read-only in the dedicated worktree `/Users/gnovoab/Development/ai-engineering-playbook-wt-wp06-dryrun` on branch `docs/wp06-synthetic-engagement-dry-run` on 2026-12-20 (UTC). Raw command logs were kept local and untracked and are not committed. No cloud, client data, external system, client account, or commitment was involved.
+All commands were executed read-only in the dedicated worktree `<local-dedicated-worktree>` on branch `docs/wp06-synthetic-engagement-dry-run` on 2026-12-20 (UTC). Raw command logs were kept local and untracked and are not committed. No cloud, client data, external system, client account, or commitment was involved.
 
 | Step | Time (UTC) | Command | Observed result |
 | --- | --- | --- | --- |
@@ -206,6 +207,7 @@ All commands were executed read-only in the dedicated worktree `/Users/gnovoab/D
 
 ## 12. Limitations, residual risks, and evidence labels
 
+- **Evidence binding:** All local verification evidence in section 11 is bound to the base commit `276582ffae19e24108326af4035f555c32450ffc` (`origin/main` at the time of the run) and the artifact digests recorded in section 1, not to the PR head SHA. The PR head changes with each push and is verified separately by SHA-bound review and CI checks; only the CI `lint`/`secrets` result cited under AC-04 is head-bound.
 - **Synthetic only:** No real client, client sponsor, signatory, NDA, contract, SOW, environment, account, or client data exists. All client fields are placeholders; `Synthetic Engagement Alpha` is fictional.
 - **No commitments or expenditure:** No cloud provisioning, public exposure, client-data processing, legal/contractual terms, pricing, payment, or expenditure occurred or is implied.
 - **No Product QA or real UAT:** Product QA evidence is `Unavailable` because there is no running integrated product or controlled non-production environment; client UAT is a placeholder and unsigned.
@@ -218,3 +220,29 @@ All commands were executed read-only in the dedicated worktree `/Users/gnovoab/D
 - **Unavailable:** Real client acceptance/UAT, independent Product QA evidence, legal/confidentiality approval, approved client environment, production/operational readiness, live quota/usage attribution, and real business outcome evidence.
 
 **Documentation validation for this record:** `npx --yes markdownlint-cli2@0.24.2 "docs/commercial/*.md"` and `./scripts/validate-framework.sh` (plus `./scripts/validate-agents.sh` and `./scripts/validate-workflows.sh`) were executed on 2026-12-20T01:00:36Z–01:00:37Z and passed with exit 0; see step S7 in section 11. No canonical role, workflow, board, or other repository files are edited by this dry run; follow-up lessons in section 10 remain proposals for the owner.
+
+## 13. Requirements traceability (synthetic dry run)
+
+Requirement IDs below were checked against [docs/software-factory-requirements-baseline.md](../software-factory-requirements-baseline.md) in this branch; each exists there. Board references: [#221](https://github.com/gnovoab/ai-task-board/issues/221) (commercial readiness work package) and [#179](https://github.com/gnovoab/ai-task-board/issues/179) (umbrella requirements and roadmap). Traceability is by relevance only and does not change any requirement's status.
+
+| Dry-run item | Baseline row(s) | Board | Relationship and honest status |
+| --- | --- | --- | --- |
+| AC-01, AC-02 (baseline identity, deterministic local verification) | SF-REQ-14.01 | #221, #179 | Supports the end-to-end engagement exercise; local Verified evidence only |
+| AC-03 (eight-template completeness) | SF-REQ-14.01 | #221, #179 | Proxy evidence for first-engagement readiness; baseline row remains Draft |
+| AC-04 (boundary safety) | SF-REQ-14.02, SF-REQ-05.05 | #221, #179 | Demonstrates no secret/client data/commitment; existing gates preserved and not weakened |
+| AC-05 (owner decision readiness) | SF-REQ-14.02, SF-REQ-14.05 | #221, #179 | Packet only; owner/legal gates remain pending and nothing is approved |
+| OD-01 to OD-03, OD-06 (contract, commercial, legal, support) | SF-REQ-14.02, SF-REQ-14.05 | #221, #179 | Owner/legal decisions pending; no commitment |
+| OD-04, OD-05, OD-14 (acceptance, change control, Product QA level) | SF-REQ-04.01, SF-REQ-04.02, SF-REQ-04.10 | #221, #179 | Product QA evidence Unavailable; acceptance is artefact- and environment-bound |
+| OD-07, OD-08 (confidentiality, data) | SF-REQ-14.02 | #221, #179 | Pending owner/legal; synthetic data only |
+| OD-09 to OD-11 (environment, access, spend) | SF-REQ-06.01, SF-REQ-11.05 | #221, #179 | Pending owner decision; no environment, account, or credential created |
+| OD-12, OD-13 (security gates, risk acceptance) | SF-REQ-03.01, SF-REQ-05.05, SF-REQ-14.02 | #221, #179 | Existing gates preserved; no waiver granted |
+| Overall dry run and internal-readiness timing | SF-REQ-14.04, SF-REQ-14.06, SF-REQ-14.07 | #221, #179 | Contingent internal readiness by 31 December 2026; no completion claim; client-specific choices must not block independent engineering |
+
+## 14. Pilot-scope alignment note
+
+Source checked: `workflows/engineering-lifecycle.md`, section "Pre-development alignment" ("Pilot activation boundary"). Mandatory alignment applies only to tasks the human code owner explicitly designates as pilot-scoped; the task-class minimum gates and reviews apply to all tasks regardless.
+
+- **Is this task pilot-scoped?** Not established. This record contains no owner designation of WP-06 or PR #97 as pilot-scoped, and none was supplied to the author. It is treated as not pilot-scoped.
+- **Implementation Agreement / alignment tier reference:** Not applicable on that basis. No Implementation Agreement reference or Alignment Tier is cited, and none is fabricated. This is a documentation-only change with no code, dependency, auth, or exposed-endpoint content.
+- **Gap and contingency:** If the owner designates this task pilot-scoped, a digest-bound Implementation Agreement on the authoritative task issue (via `task-coordinator`) becomes mandatory, and its absence would be a Blocker under the merge rule. The coordinator should confirm the pilot designation status on #221 before merge.
+- **Unchanged gates:** Standard Code Reviewer SHA-bound review, required CI checks (`lint`, `secrets`), and human merge authority apply regardless.
