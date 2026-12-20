@@ -159,6 +159,10 @@ Keep these ledgers separate; never sum or net them, infer one from another, or c
 - No speculative telemetry, new dashboards, continuous profiling, cache warming, artificial workloads, or synthetic activity to improve a number. Any new telemetry still requires the separate named-gap proposal and approval process under Privacy, access, and retention.
 - Record whether a measure reflects the target operating model or current verified constraints. Do not compare across changed policy, model, or configuration versions without stating the change and its timing.
 
+### Daily runtime-evaluation scorecard
+
+- [Software Factory daily cost, capacity and performance scorecard — 2026-12-20](runtime-evaluation/daily-scorecard-2026-12-20.md)
+
 ## Privacy, access, and retention
 
 - Use authorized read-only access with least privilege. Do not create new tokens, CI secrets, or stored credentials for metrics.
