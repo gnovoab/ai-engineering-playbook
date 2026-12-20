@@ -3,10 +3,10 @@
 #
 # - Blank lines and lines beginning with `#` are ignored.
 # - `exact <path>` matches one tracked path exactly: approved root files, each tracked
-#   native OpenCode/Cursor configuration file individually, and the workspace markers
+#   native Claude Code/OpenCode/Cursor configuration file individually, and the workspace markers
 #   projects/.keep and stations/.keep (only those two markers are tracked).
 # - `prefix <directory/>` covers an approved framework-owned directory. Prefixes are
-#   never allowed for native OpenCode/Cursor configuration, projects/, or stations/.
+#   never allowed for native Claude Code/OpenCode/Cursor configuration, projects/, or stations/.
 
 # Approved framework root files
 exact .cursorignore
@@ -53,6 +53,37 @@ exact .cursor/agents/task-coordinator.md
 exact .cursor/agents/upgrade-advisor.md
 exact .cursor/rules/ai-engineering-core.mdc
 exact .cursor/rules/backend-java-gradle.mdc
+
+# Native Claude Code configuration (individually enumerated; no prefixes, wildcards, or globs)
+exact .claude/activation
+exact .claude/agents/ai-cost-optimizer.md
+exact .claude/agents/api-designer.md
+exact .claude/agents/architect.md
+exact .claude/agents/backend-developer.md
+exact .claude/agents/business-analyst.md
+exact .claude/agents/code-reviewer.md
+exact .claude/agents/delivery-manager.md
+exact .claude/agents/devops-cicd.md
+exact .claude/agents/enterprise-reviewer.md
+exact .claude/agents/frontend-developer.md
+exact .claude/agents/human-assurance-reviewer.md
+exact .claude/agents/idea-validator.md
+exact .claude/agents/playbook-curator.md
+exact .claude/agents/principal-developer.md
+exact .claude/agents/process-analyst.md
+exact .claude/agents/product-designer.md
+exact .claude/agents/product-manager.md
+exact .claude/agents/product-qa.md
+exact .claude/agents/project-coordinator.md
+exact .claude/agents/project-scaffolder.md
+exact .claude/agents/qa-engineer.md
+exact .claude/agents/security-reviewer.md
+exact .claude/agents/platform-operator.md
+exact .claude/agents/task-coordinator.md
+exact .claude/agents/upgrade-advisor.md
+exact .claude/hooks/ro-guard.py
+exact .claude/hooks/bash-guard.py
+exact .claude/settings.json
 
 # Native OpenCode configuration (individually enumerated; no prefixes, wildcards, or globs)
 exact .opencode/agents/ai-cost-optimizer.md

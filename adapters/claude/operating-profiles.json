@@ -1,0 +1,26 @@
+{
+  "_meta": {
+    "purpose": "Claude Code operating profiles aligned to the canonical funding Levels 0-4 in .opencode/modes/. Funding bands are NOT changed here; they stay owned by the owner and the Level definitions.",
+    "evidence": "Only `claude-pro-eval` is configured and usable today. Every other entry is a placeholder that states what is UNVERIFIED; no tier, price or free mode is invented.",
+    "paid_fallback": false,
+    "billing_note": "Subscription billing (fixed) is distinct from API-equivalent estimates and metered spend. Provider utilisation percentages are not compute units."
+  },
+  "profiles": {
+    "claude-pro-eval": {
+      "level": "1-2 (evaluation)",
+      "funding_band": "Claude Pro subscription, owner-reported about 20 USD/month (billing facts held in private tracking)",
+      "default_model": "sonnet",
+      "routing": {"default": "sonnet", "frontier_reviewers": "opus-on-demand-if-plan-allows (UNVERIFIED on Pro)", "light_roles": "haiku-selective"},
+      "max_concurrent_sessions": 6,
+      "recommended_active_sessions": 1,
+      "paid_fallback": false,
+      "usage_credits": "disabled; never invoke",
+      "status": "ACTIVE"
+    },
+    "level-0-free": {"level": 0, "status": "UNAVAILABLE", "note": "No documented free Claude Code execution mode verified. Level 0 remains an OpenCode/OpenRouter free-model profile."},
+    "level-1-baseline": {"level": 1, "status": "UNVERIFIED", "note": "Equivalent only through the Pro evaluation profile; no separate Claude Level 1 defined."},
+    "level-2-freelance": {"level": 2, "status": "UNVERIFIED", "note": "Higher Claude plan limits and model access not verified; owner approval and verification needed before any definition."},
+    "level-3-professional": {"level": 3, "status": "UNVERIFIED", "note": "Independent model-family separation between builders and reviewers cannot be met inside one provider; needs owner decision."},
+    "level-4-enterprise": {"level": 4, "status": "UNVERIFIED", "note": "Plan, metered API route and capacity not verified; any metered route needs explicit owner approval."}
+  }
+}
