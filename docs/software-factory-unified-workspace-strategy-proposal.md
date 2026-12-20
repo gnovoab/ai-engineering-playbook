@@ -1,18 +1,19 @@
 # Unified Collaborative Workspace and Stakeholder Experience: strategy and incremental delivery proposal
 
 **Status:** proposal for stakeholder review (2026-12-20). Assessment and proposal only. Board issues: [#233](https://github.com/gnovoab/ai-task-board/issues/233) (accountable: architect), [#232](https://github.com/gnovoab/ai-task-board/issues/232) (accountable: delivery-manager), [#179](https://github.com/gnovoab/ai-task-board/issues/179). **No implementation, expenditure, credential, permission, egress or authority change is authorised or performed by this document.** Every effort figure is **Proxy**; every claim about a tool that was not exercised is labelled **Unverified**.
+**Stakeholder decisions recorded 2026-12-20 (section 13):** D1 to D3 approved in principle, subject to existing governance and integration dependencies; D4 Orca not adopted, no trial, retained as a desk-assessment candidate; D5 autonomous response is an essential target, session-boundary pickup is interim only; D6 no additional expenditure; D7 approved. These decisions do not authorise implementation of any phase by themselves; each phase still follows its own gates.
 **Authoring workstream:** native Claude workstream (communication and stakeholder-experience scope handed over from 2026-12-20 14:30Z per #232/#233 handover comments). OpenCode continues the approved delivery plan; this proposal creates no cross-runtime messaging and does not touch OpenCode-owned work.
 **Specialist input:** Product Manager (market and platform evaluation), Architect (design options), Product Designer (UX), Security Reviewer (read-only advisory, not a SHA-bound verdict), Delivery Manager (reconciliation and phasing). Positions are consolidated below; conflicts are resolved explicitly in section 6.
 
 ## 1. Executive summary
 
-- **The inbox is the product.** Channels, threads and the project > feature > agent tree are drill-downs from it, not a chat application.
+- **The inbox is the entry point, not a substitute.** The complete stakeholder experience is the requirement: persistent channels, threaded conversations, planned-activity visibility and the expandable project > feature > agent hierarchy, alongside the four-category inbox. The inbox shows what needs you first; it never replaces or defers any of the others, and each of them has a named delivery phase below. (Earlier drafts called the inbox "the product"; the stakeholder corrected this.)
 - **No stock tool delivers the whole requirement.** Every candidate either depends on a live runtime session, copies private board data out of GitHub, or needs custom glue. GitHub already holds the durable, runtime-independent record and already covers threads, decisions, evidence links, mobile notifications and continuity.
 - **Recommended path (A, then B; C and D deferred):**
   1. **P0 conventions** using existing authority: one GitHub thread per request, class line on top-level messages, a coordinator inbox sweep at session start and natural boundaries.
   2. **P1 GitHub-native structure:** sub-issues for project > feature > task, `comm:*` and `channel:*` labels, saved Projects views, Task Coordinator maintained Communication Centre counts.
   3. **P2 read-only Control Centre Inbox and Work-tree pages** (ADR-0009 compatible), only after M1-A acceptance and owner scope approval. This is the first custom surface worth building.
-  4. **P3 reply-to-agent responder** is a separate owner decision (new ADR, Security Review, credential). Without it the honest promise is: your reply is durable and acted on at the next session start or boundary, with no relaying.
+  4. **Autonomous response (target, per D5):** replies must be acted on without you starting sessions, prompting agents or relaying messages. Boundary pickup is the interim capability only. Reaching the target needs an always-on trigger plus model capacity within the no-expenditure constraint; section 9a assesses the zero-spend routes and states what is not yet known.
 - **Not recommended now:** Slack, Zulip, Mattermost, Discord as a record or reply path; Orca as the stakeholder layer; any new tracker. Orca stays a possible developer-side trial only (section 5).
 - **Cost:** zero new spend in P0 to P2.
 
@@ -51,7 +52,7 @@ Source-of-truth precedence is unchanged: board fields, operational record, check
 | **A. GitHub-native** (issues, sub-issues, labels, Projects views, Communication Centre issue, GitHub Mobile) | Channels (approx.), threads, decisions, evidence, continuity, mobile pings | Single tree view, live presence, agent trigger; counts manual until labels exist | Zero / low | None for P0; owner approval for label and view schema | **Adopt** |
 | **B. A + read-only Control Centre Inbox and Work-tree pages** | Four-section inbox with derived counts and freshness, project > feature > agent tree as of last event | Presence, reply, push | Zero (existing Vercel) / moderate | Owner scope approval after M1-A; no new ADR if inside ADR-0009; Stage 1 blocks respected | **Adopt, phased** |
 | **C. A/B + external chat (Slack, Zulip, Mattermost, Discord) as notification/reply surface** | Channel feel, mobile push | Makes a second record unless link-only; does not make agents act; Slack free keeps 90 days, Zulip Cloud Free 10,000 messages, Mattermost Entry 10,000 viewable messages (third-party sources, Unverified) | Free at best / high | New ADR, Security Review, bot credential, new egress | **Defer.** Outbound link-only sink acceptable with conditions; inbound reply to agent not acceptable now. If ever needed, Zulip is the best fit |
-| **D. Orca ADE (MIT, desktop, worktrees, orchestration, mobile companion, bots)** | Developer-side parallel agent cockpit and notifications for local sessions | Durable independence from sessions (state is local; cloud queues about a day), stakeholder hierarchy, four-category inbox | Free / moderate (fast-moving third-party app) | Platform Operator install, owner approval, Security Review | **Not adopted.** Optional isolated trial only (section 5) |
+| **D. Orca ADE (MIT, desktop, worktrees, orchestration, mobile companion, bots)** (retained as a desk-assessment candidate per D4) | Developer-side parallel agent cockpit and notifications for local sessions | Durable independence from sessions (state is local; cloud queues about a day), stakeholder hierarchy, four-category inbox | Free / moderate (fast-moving third-party app) | Platform Operator install, owner approval, Security Review | **Not adopted.** Optional isolated trial only (section 5) |
 | **E. Native runtime features** (Claude Code Remote Control and Channels, OpenCode web UI) | Owner-side access to a live session | Runtime-session independence, cross-provider continuity, hierarchy | Included in subscriptions | Existing | **Use as owner convenience, not as the communication layer** |
 | **F. Other trackers (Linear etc.)** | None new | Would be a competing tracker | n/a | Prohibited | **Reject** |
 
@@ -63,7 +64,7 @@ Orca (github.com/stablyai/orca, orca.dev) is an MIT-licensed desktop agent devel
 
 Security Review (advisory) finds it **not acceptable now**: it launches agent CLIs with its own settings and could sidestep `.claude/settings.json`, the sandbox flags and the Bash guard hook; it stores integration credentials; its bots route through a third-party cloud (Orca Cloud account; queued requests held up to about a day); its multi-agent orchestration bypasses `project-coordinator` exclusive dispatch; and the mobile relay is a third-party control path. Market review rated it "pilot, developer-side only".
 
-**Resolution:** not adopted and not part of the record path. If the owner wants evidence for the one-month comparison, the only acceptable trial is: pinned reviewed release, auto-update off, disposable host or account without the owner `gh` credential, bots, mobile relay and remote/SSH disabled, telemetry off, synthetic data, time-boxed, with evidence that spawned CLIs load canonical settings and hooks. This needs an owner decision (D4) and a Security Review before anyone installs it. Orca facts above are from vendor docs and third-party reviews and are **Unverified** until exercised.
+**Resolution (D4, decided):** Orca is not adopted, no trial is initiated and nothing is installed. It is **retained as an assessment candidate**: a desk assessment (public documentation, source and licence review only, no execution) continues until there is sufficient evidence about whether existing solutions can meet the requirements more economically than custom development. The assessment questions are: can Orca Bots or its orchestration layer deliver autonomous response to a stakeholder message at zero cost without routing private board text through a third-party cloud; can it present a project > feature > agent view independent of local sessions; and can it be constrained to the canonical settings, sandbox and `project-coordinator` exclusive dispatch. Current evidence says no to all three (state is local; Slack, Linear and GitHub bots route through Orca Cloud; orchestration bypasses exclusive dispatch), which is why it is not recommended. The candidate is re-scored when the section 9a evidence is in. Orca facts here come from vendor docs and third-party reviews and are **Unverified** until exercised, and no exercise is authorised.
 
 ## 6. Specialist conflicts and how they are resolved
 
@@ -106,8 +107,18 @@ Effort and dates are **Proxy**. The review lane, not authoring, is the binding c
 | **P0 (21 to 24 Dec)** | Interim conventions: one thread per `SR-` request, class line, trace line, coordinator inbox sweep at session start and natural boundaries (event-triggered pull, not polling); COM S0 registration rows; C4 notification mapping as draft PR only; Claude lifecycle evidence tests needing no spend | Existing authority; labelled "interim, convention only", withdrawn if not approved | Withdraw convention | 2 to 3 agent-days |
 | **P1 (after D1)** | Canon S2 then S3 (hot files, sequential); sub-issues for project > feature > task; `comm:*` and `channel:*` labels; saved Projects views and Inbox view; Task Coordinator keeps counts from labels | Owner approval of G1/D2 and board schema change (ADR-0010 if fields are added) | Remove labels and views | 3 to 5 agent-days |
 | **P2 (after M1-A acceptance and D2)** | Read-only Control Centre Inbox and Work-tree pages, fetched on open, as-of time, `Unavailable` where no data | Owner scope approval; no new ADR inside ADR-0009; Stage 1 blocks respected | Revert the pages | 4 to 6 agent-days |
-| **P3 (separate decision)** | Acknowledge-and-route responder: one GitHub Actions workflow on `issue_comment`, owner-only, explicit command prefix, writes only to its thread, no code changes, turn and budget caps, kill switch | New ADR (amends ADR-0007 D3/D6 and SF-REQ-27.02), Security Review, repository secret with possible spend | Delete workflow, revoke secret | Unavailable until scoped |
+| **P3 (target per D5; evidence first)** | Autonomous acknowledge-and-route responder so a thread reply is acted on without the owner starting a session. Zero-spend route assessment in 9a; any implementation needs its own approval | New ADR (amends ADR-0007 D3/D6 and SF-REQ-27.02), Security Review; any credential or spend needs separate owner approval (D6: none authorised) | Remove trigger, revoke any credential | Unavailable until scoped |
 | **Deferred** | Chat sink (C), Orca trial (D), hooks or status-line telemetry (S12), live presence | Measured trigger plus owner decision plus Security Review | n/a | n/a |
+
+**Full experience coverage (the inbox does not replace these):**
+
+| Stakeholder experience element | Interim (P0/P1) | Target presentation (P2) | Gap still open |
+| --- | --- | --- | --- |
+| Persistent channels | `channel:<x>` labels and per-lane Projects views | Channels destination in the Control Centre, a derived view over threads | Chat-style presence not provided |
+| Threaded conversations | One issue thread per `SR-` request, reply by comment | Thread view linked to the GitHub record (read-only; replies stay on GitHub) | Reply-to-agent autonomy (9a) |
+| Planned activity visibility | Planned items from board status and sub-issues in `pending` | Work tree with planned/active/blocked/completed | Planned-work data quality depends on board hygiene |
+| Expandable project > feature > agent hierarchy | Sub-issues plus generated markdown tree in `pending` | Work-tree page with expand/collapse nodes, resource and evidence labels | Live agent presence needs telemetry export (gated) |
+| Four-category inbox | Communication Centre issue and `comm:*` labels | Inbox page with derived counts | None beyond label upkeep |
 
 **Switch triggers for P2:** counts drift from reality, the owner cannot find blocked work in under a minute, or the agent-level view is needed routinely. **Mobile trial first:** before choosing any tool, run J2 and J3 on GitHub Mobile to learn whether the owner will actually reply in an issue thread; this decides whether chat remains a want rather than a need.
 
@@ -118,14 +129,50 @@ Effort and dates are **Proxy**. The review lane, not authoring, is the binding c
 - **Pause pending owner decisions:** S2 and S3 canon slices, Governance S6 (D9).
 - **Defer:** S4/S5 validators, S11 protected edits (owner-executed), S8 to S10 behavioural runs, S12, SF-REQ-08.02, any chat tool or Orca.
 
+## 9a. Autonomous response assessment (D5 target, no expenditure)
+
+**Target:** a reply to a thread is received, acknowledged, classified and routed to the responsible coordinator without the owner starting a session, prompting an agent or relaying anything. **Constraint (D6):** no additional expenditure; D7: private board content stays within authorised boundaries.
+
+What autonomy needs: (1) something awake when the reply arrives; (2) model capacity to act on it; (3) a board-write path; (4) the safe pattern in section 6. The current evidence for each zero-spend route is below. Nothing here is implemented or authorised.
+
+| Route | Awake component | Model capacity | Status of evidence |
+| --- | --- | --- | --- |
+| R1. Deterministic GitHub Actions workflow on `issue_comment` that performs no model call: owner-only check, label, `SR-` ledger update, acknowledgement comment, and a queue marker that a coordinator session consumes | GitHub (event-driven, no daemon) | None needed for acknowledge-and-route; acting on the content still waits for a session | Free Actions allowance for a private repository is **Unverified**; credential for the write is the repository token only. Delivers instant acknowledgement and durable queueing, **not** autonomous action |
+| R2. Vendor-scheduled or event-driven cloud agent runs inside the existing Claude Max subscription | Vendor cloud | Subscription quota (no extra spend if included) | **Unverified**: whether such runs count against Max quota, whether they can reach a private repository safely, and whether repository secrets or an OAuth token would be needed (credential expansion, not authorised) |
+| R3. A resident local handler on the owner's machine | Local launchd job | Subscription | Conflicts with the no-daemon, no-scheduler baseline (ADR-0007 D3/D6, SF-REQ-27.02); needs an ADR and Security Review; machine must be on |
+| R4. OpenCode or Orca bot routes | Third-party cloud or local app | Existing subscriptions | Orca Bots route through Orca Cloud (D7 and Security objections); OpenCode has no verified event trigger. Kept as desk-assessment candidates only |
+
+**Assessment plan (desk only, no spend, no install):** (a) confirm from public documentation the Actions allowance and permissions for R1; (b) confirm from public documentation whether R2-style runs are included in Max quota and how repository access is granted; (c) record the minimum credential each route would need and whether it exceeds what is authorised; (d) re-score Orca against the three D4 questions. Output: a one-page decision record with Verified or Unverified labels and a recommended route, for your decision. Until then the interim capability is session-boundary pickup, labelled interim. **No route will be activated without your explicit approval, and any model-backed route needs a Security Review of the minimum safe pattern first.**
+
 ## 10. Synchronisation with OpenCode (authoritative records only)
 
-- Claude records one scoped claim comment on `#232` via `task-coordinator`: scope (communication and stakeholder experience), touched paths, epoch, next action. It owns COM S0, S1, C4 and the evidence tests.
+**Board-access limitation (current state).** The Claude runtime has no board-write path: the Claude `task-coordinator` is disabled and its credential decision (option A reuse of the owner's login for supervised use, or option B a board-only account for unattended use, per `docs/runtime-evaluation/claude-activation-path.md`) is undecided. This session cannot comment on issues #179, #232 or #233, move items, or record claims. Consequences: Claude's claim and any decisions must be recorded by OpenCode's `task-coordinator`, or by the owner, from this PR; the owner is currently the bridge, which is exactly the manual cross-runtime coordination to avoid.
+
+**Resolution to avoid a permanent manual model:**
+1. **Interim, no new authority:** Claude writes its claim, decisions and handoffs only as durable repository records (this PR and its description, plus the registration rows in S0). The OpenCode `task-coordinator`, at its own next lifecycle event, reads PR #107 and mirrors one claim comment and one decision comment on #232/#233/#179. No owner relaying is requested; if that mirroring does not happen, it is recorded as a governance gap rather than worked around.
+2. **Permanent:** one board-write path per runtime through its own `task-coordinator`, with a bounded board-only credential (option B, recommended in the activation path for unattended operation) so each runtime records its own claims on the same authoritative board. This is a credential decision that needs your approval (not yet requested here; no credential expansion is authorised) and the existing activation gates.
+3. **Neither runtime messages the other.** Coordination is by shared records and board claims only.
+
+- Claude records one scoped claim comment on `#232` via `task-coordinator` (see the limitation above for the interim route): scope (communication and stakeholder experience), touched paths, epoch, next action. It owns COM S0, S1, C4 and the evidence tests.
 - `#211` and its PRs stay OpenCode-owned; Claude comments evidence references only.
 - This proposal's reconciliation and decisions are recorded on `#233` and `#179`, one comment per item, with a checkpoint at each merge or state change.
 - Shared hot files (`engineering-lifecycle.md`, coordinator role files): each runtime declares paths in its claim; S2 before S3; separate branches or worktrees; conflicts escalate through `project-coordinator`; no claim is stolen.
 - No cross-runtime messaging or polling. Each runtime reads the other's records at its own start or event.
 - This session does not write to the board directly; board comments go through `task-coordinator`.
+
+## 10a. Position for synchronisation and the one integrated delivery plan
+
+**Principle:** one plan, one board, claims per scope, comparable valuable work and no duplicate or artificial workload. This section is Claude's position for synchronisation; it assigns nothing to OpenCode and records nothing as agreed. The Delivery Manager owns the integrated plan; sequencing and ownership are confirmed through the board.
+
+| Workstream | Claude position (offered, not claimed) | Left to OpenCode / existing owners | Dependency on the other runtime |
+| --- | --- | --- | --- |
+| **FRAMEWORK** | Communication and stakeholder-experience scope: COM S0 registration, S1 interim conventions, S2/S3 canon text for communication (sequenced after governance S2/S3), the 9a desk assessment, the P2 design package | `#211` lifecycle PRs #83/#84/#86/#87, PR #94, PR #96, `#228`, `#229`, governance slices, any hot-file canon not claimed by Claude | Hot files: `engineering-lifecycle.md`, coordinator role files; S2 before S3; declared paths per claim |
+| **TOOLING** | Claude runtime operational evidence (lifecycle evidence tests, quota ledger, activation path), inbox sweep convention at session start, C4 mapping draft | Platform Operator work for OpenCode, `#224` multi-provider execution | Board-write credential decision (D9) for unattended operation |
+| **CASINO** | Consumer of the workspace: per-project channel and feature hierarchy for the casino project; no casino implementation claimed by this workstream | Casino delivery plan on board #3 and its boundaries (#163 and others) unchanged | Needs P1 labels and sub-issues before the casino hierarchy is meaningful; no change to casino items from this proposal |
+
+**Conflict-free allocation rule:** each scope has exactly one claimant on the board; a runtime may claim only unowned or explicitly reassigned work; evidence from one runtime may be cited by the other but not edited. The comparison measures (section 11) use work that is valuable on its own merits, assigned by that rule, and never created to balance load.
+
+**Synchronisation inputs Claude will provide through records (no messaging):** this PR; a one-comment-per-item reconciliation on `#232`, `#233`, `#179` mirrored by the coordinator that holds board credentials; the 9a decision record; a list of touched paths per claim. **Inputs Claude needs through records:** OpenCode's operational position on `#211` and governance S2/S3 status, hot-file intentions, and its view of the integrated plan from the Delivery Manager.
 
 ## 11. Measures for the one-month comparison
 
@@ -147,7 +194,31 @@ No artificial workload. All drawn from existing PR and issue evidence.
 8. Tool facts (Orca, Slack, Zulip, Mattermost, Discord, Claude Code Channels, GitHub Discussions and notification filters) were not exercised; several come from third-party sources.
 9. Claude Max quota exhaustion; no spend is authorised.
 
-## 13. Decisions requiring stakeholder authority
+## 13. Stakeholder decisions
+
+### 13a. Outcomes recorded 2026-12-20
+
+| # | Outcome | Effect in this proposal |
+| --- | --- | --- |
+| D1 | Approved in principle, subject to existing governance and integration dependencies | P0 conventions may start as non-material interim conventions; P1 board schema changes, canon S2/S3 and any ADR-0010 field still follow their own gates and sequencing with OpenCode's governance slices |
+| D2 | Approved in principle (same condition) | P2 scoped after M1-A acceptance; no build before that and the owner scope approval at that time |
+| D3 | Approved in principle (same condition) | GitHub Mobile reply trial (J2, J3) to be prepared; results inform whether chat remains a need |
+| D4 | Orca not adopted; no unsafe trial; retained as assessment candidate until evidence shows whether existing solutions can satisfy requirements more economically than custom development | Section 5 and 9a desk assessment; nothing installed or executed |
+| D5 | Autonomous response is an essential business requirement; session-boundary pickup acceptable as interim only; target must not depend on the owner starting sessions, prompting agents or relaying messages | P3 becomes a target with an evidence plan (9a); interim boundary pickup is labelled interim |
+| D6 | No additional expenditure authorised (the attention-budget question put as D6 in the first draft is carried to D8) | All routes assessed at zero spend; any spend or credential stays unauthorised |
+| D7 | Approved: private board content stays within authorised security boundaries | No chat tool, third-party cloud or relay receives private board text |
+
+Additional direction: the complete stakeholder experience (channels, threads, planned-activity visibility and the expandable project > feature > agent hierarchy) must be preserved; the inbox does not replace it (see section 9). Reconcile with OpenCode and establish one integrated plan across FRAMEWORK, CASINO and TOOLING (section 10a). Manual cross-runtime coordination must not become the permanent operating model.
+
+### 13b. Open decisions (new)
+
+| # | Decision | Why the framework cannot decide | Recommendation |
+| --- | --- | --- | --- |
+| D8 | Confirm the attention budget (push only new or materially changed ACTION or DECISION; about three pushes a day suggested, unmeasured) | Interruption tolerance is yours | Confirm |
+| D9 | Board-write path for the Claude runtime: option A (owner login, supervised use) or option B (board-only account, unattended) per the activation path; or keep OpenCode mirroring as the interim only | Credential decision, owner-reserved; no credential expansion is authorised today | Plan for B as the permanent path; no action until you decide |
+| D10 | Approve the desk assessment in 9a (public documentation only, no install, no spend) and its one-page decision record | Scope of assessment work | Approve |
+
+### 13c. Original decision requests (first draft, for traceability; outcomes in 13a)
 
 | # | Decision | Why the framework cannot decide | Recommendation |
 | --- | --- | --- | --- |
@@ -163,6 +234,8 @@ Not authorised by this document: any of the above until decided, plus spend, cre
 
 ## 14. Governance gaps found
 
+- **Board-access limitation:** this session and the Claude runtime cannot write to the board (Task Coordinator credential undecided, D9). Until resolved, records route through PR #107 and OpenCode's `task-coordinator`; the permanent model is one board-write path per runtime, not owner relaying.
+- **Autonomy gap:** the D5 target (autonomous response) has no verified zero-spend route; 9a records the evidence plan and the unverified points.
 - The board claim for this workstream (scoped comment on `#232`) must be recorded by `task-coordinator`; this session cannot write it.
 - COM-AC and EXE-AC remain Unavailable; nothing here changes the 31 December claim boundary.
 - Protected edits (`AGENTS.md`, `agents/**`) for later canon slices are owner-executed.
