@@ -3,6 +3,21 @@
   "env": {
     "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1"
   },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) exec python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/bash-guard.py';; *) exec python3 -B -I \"${CLAUDE_PROJECT_DIR:?}/.claude/hooks/bash-guard.py\";; esac",
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  },
   "permissions": {
     "disableBypassPermissionsMode": "disable",
     "deny": [

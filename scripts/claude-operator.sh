@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Operator launcher for named Claude Code sessions. Merges the validated framework settings with
-# an operator overlay (status line + owner-intervention notification hook), writes it 0600 to a
-# temp file, and starts the named session from the framework root. Usage:
+# an operator overlay (status line + owner-intervention notification hook), deep-merging the
+# `hooks` object so existing hook events (the wired PreToolUse Bash guard) are preserved, writes
+# it 0600 to a temp file, and starts the named session from the framework root. Usage:
 #   scripts/claude-operator.sh [--dry-run] TOOLING|FRAMEWORK
 # TOOLING   -> platform-operator (global runtime role; not a coordinator)
 # FRAMEWORK -> project-coordinator; refused while .claude/activation != coordinator=enabled.
@@ -21,8 +22,12 @@ OVERLAY="$(jq -n --arg sl "$ROOT/scripts/claude-statusline.sh" --arg nt "$ROOT/s
   '{statusLine:{type:"command",command:$sl,refreshInterval:60},
     hooks:{Notification:[{matcher:"permission_prompt|elicitation_dialog|idle_prompt",hooks:[{type:"command",command:$nt,timeout:10}]}]}}')"
 TMP="$(mktemp "${TMPDIR:-/tmp}/claude-op-settings.XXXXXX")"; chmod 600 "$TMP"
-"$ROOT/scripts/claude-settings.sh" "$ROOT" | jq --argjson o "$OVERLAY" '. + $o' > "$TMP"
-if [[ $DRY -eq 1 ]]; then jq -c '{model,statusLine,hooks:(.hooks|keys),deny_count:(.permissions.deny|length)}' "$TMP"; echo "would run: claude --agent $AGENT --name $NAME --settings <tmp> --add-dir $ROOT"; rm -f "$TMP"; exit 0; fi
+"$ROOT/scripts/claude-settings.sh" "$ROOT" | jq --argjson o "$OVERLAY" '
+  . as $base
+  | ($base + $o)
+  | .hooks = (($base.hooks // {}) * ($o.hooks // {}))
+' > "$TMP"
+if [[ $DRY -eq 1 ]]; then jq -c '{model,statusLine,hooks:(.hooks|keys),pre_tool_use:(.hooks.PreToolUse[0] // null),notification:(.hooks.Notification[0] // null),deny_count:(.permissions.deny|length)}' "$TMP"; echo "would run: claude --agent $AGENT --name $NAME --settings <tmp> --add-dir $ROOT"; rm -f "$TMP"; exit 0; fi
 trap 'rm -f "$TMP"' EXIT
 cd "$ROOT"
 printf '\033]0;%s (Claude)\007' "$NAME"

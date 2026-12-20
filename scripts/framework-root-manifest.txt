@@ -82,6 +82,7 @@ exact .claude/agents/platform-operator.md
 exact .claude/agents/task-coordinator.md
 exact .claude/agents/upgrade-advisor.md
 exact .claude/hooks/ro-guard.py
+exact .claude/hooks/bash-guard.py
 exact .claude/settings.json
 
 # Native OpenCode configuration (individually enumerated; no prefixes, wildcards, or globs)
