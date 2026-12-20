@@ -177,6 +177,17 @@ Backend services are expected to pass, in order:
 
 Never weaken a gate to make a build pass. Suppress only with a written justification.
 
+### Framework root local CI and deterministic artifacts
+
+The framework root has no Gradle or npm build. Run the local CI entry point from the repository root:
+
+```sh
+./scripts/local-ci.sh                  # lint/validation checks plus artifact controls
+./scripts/local-ci.sh --artifacts-only # artifact controls only
+```
+
+`scripts/framework-artifacts.sh build` writes a timestamp-free SHA-256 manifest of every Git-tracked file to the gitignored `build/framework-artifacts/` directory, bound to the current `HEAD`. `verify MANIFEST` checks it byte-for-byte against the checked-out tracked files, and `--self-test` exercises reproducibility and tamper rejection. Generated artifacts are never committed. The root CI `lint` job runs `./scripts/local-ci.sh --artifacts-only`.
+
 ## Task Management Governance
 
 - **Source of truth:** GitHub Projects in `gnovoab/ai-task-board` is authoritative for live task state; `task-coordinator` is the sole board operator and `project-coordinator` is the parent-only entry point. The accepted Option D governance is recorded in [ADR-0003](docs/decisions/0003-task-management-option-d-governance.md) and [ADR-0004](docs/decisions/0004-suspend-task-board-web-evolution.md).
