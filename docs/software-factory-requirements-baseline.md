@@ -6,7 +6,7 @@
 **Canonical register:** this file is the single durable Product Requirements Register and Product Requirements Backlog.  
 **Live execution authority:** GitHub Projects #3 and #4 remain authoritative for execution; Task Coordinator is sole board mutation authority.
 
-**Staged additions (PR #102):** SF-REQ-26/27 proposal rows added; baseline version 0.1 and historical approvals unchanged.
+**Staged additions (PR #102):** SF-REQ-26/27 proposal rows added; baseline version 0.1 and historical approvals unchanged. **Staged amendment (stacked PR #103):** cross-runtime Go Plus/Claude Pro efficiency findings and permission-interruption defect D-01 are recorded in runtime-evaluation companion records and integrated into proposal S1/S3; baseline version and historical approvals unchanged.
 
 ## Purpose, governance and preservation rules
 
