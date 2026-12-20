@@ -18,6 +18,8 @@ Starts a top-level project-coordinator session after running read-only preflight
 Options:
   --cli <tool>   Override CLI detection (or set COORDINATE_CLI env var).
                  Supported: opencode, claude, codex, grok, agent, print.
+                 `claude` starts the native project-coordinator shim with the
+                 framework settings and agents attached (see adapters/claude/).
   -h, --help     Show this help message.
 EOF
 }
@@ -29,6 +31,15 @@ fi
 
 PROJECT=""
 CLI="${COORDINATE_CLI:-}"
+
+# Activation interlock for the Claude runtime. .claude/activation is protected from Claude sessions
+# (Edit deny + sandbox denyWrite) and changes only through a reviewed PR; see adapters/claude/README.md.
+claude_gate() {
+  if [[ "$(cat "$ROOT_DIR/.claude/activation" 2>/dev/null)" != "coordinator=enabled" ]]; then
+    echo "Error: Claude coordinator activation is disabled (.claude/activation). Merge/push containment (L4), sandbox risk acceptance and Phase 1 probes are still gated; see adapters/claude/README.md." >&2
+    exit 1
+  fi
+}
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -82,6 +93,8 @@ if [[ ! -f "$ROOT_DIR/AGENTS.md" || ! -f "$ROOT_DIR/agents/meta/project-coordina
 fi
 
 cd "$ROOT_DIR"
+
+if [[ "$CLI" == "claude" ]]; then claude_gate; fi
 
 # (a) Verify gh CLI and authentication (read-only)
 if ! command -v gh >/dev/null 2>&1; then
@@ -202,7 +215,16 @@ case "$CLI" in
     exec opencode mini --agent project-coordinator --prompt "$BOOTSTRAP_PROMPT"
     ;;
   claude)
-    exec claude "$BOOTSTRAP_PROMPT"
+    claude_gate  # also covers auto-detection of claude when no other CLI is installed
+    # Runs from the framework root like every other CLI here, so shim pointers resolve.
+    # Settings and agents travel with the launch because sessions started inside a nested
+    # projects/* repository do not read the framework settings or discover its agents.
+    # --agent selects the shim; no generic Claude session may act as coordinator.
+    CLAUDE_SETTINGS="$(umask 077 && mktemp "${TMPDIR:-/tmp}/claude-settings.XXXXXX")"
+    trap 'rm -f "$CLAUDE_SETTINGS"' EXIT
+    "$SCRIPT_DIR/claude-settings.sh" "$ROOT_DIR" > "$CLAUDE_SETTINGS"
+    claude --agent project-coordinator --settings "$CLAUDE_SETTINGS" --add-dir="$ROOT_DIR" -- "$BOOTSTRAP_PROMPT"
+    exit $?
     ;;
   codex)
     exec codex "$BOOTSTRAP_PROMPT"

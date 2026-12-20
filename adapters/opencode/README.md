@@ -43,7 +43,7 @@ Agent IDs are the file basenames, written kebab-case to mirror `agents/<stage>/<
 
 ## Why There Is No Copy Step
 
-Claude Code still ships files that are copied into `.claude/agents/`; Cursor and OpenCode are both discovered from their own directory and need no copy. OpenCode's config directory is already the install path, so copying would create a second copy of the same 24 files and a drift risk that only a manual diff would catch. Keeping one copy makes the shim the single source of truth for the adapter, and leaves the core definitions untouched.
+Claude Code, Cursor and OpenCode are each discovered from their own directory (`.claude/agents/`, `.cursor/agents/`, `.opencode/agents/`) and need no copy. OpenCode's config directory is already the install path, so copying would create a second copy of the same 24 files and a drift risk that only a manual diff would catch. Keeping one copy makes the shim the single source of truth for the adapter, and leaves the core definitions untouched.
 
 ## Using It
 
