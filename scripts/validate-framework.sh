@@ -26,7 +26,7 @@ FIXTURE_REL_DIR="scripts/fixtures/validate-framework"
 APPROVED_PREFIXES="agents/ skills/ workflows/ adapters/ scripts/ docs/ .github/"
 FIXED_REF_FILES="AGENTS.md README.md adapters/README.md docs/decisions/README.md"
 
-TMP_DIR="$(mktemp -d)"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/validate-framework.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 ERRORS=0

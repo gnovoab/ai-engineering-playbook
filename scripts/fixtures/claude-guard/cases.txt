@@ -1,0 +1,44 @@
+# verdict|agent_type|command. Guard self-test for .claude/hooks/ro-guard.py (run by scripts/validate-agents.sh).
+allow|code-reviewer|git log --oneline -n 5
+allow|code-reviewer|git show HEAD~1:AGENTS.md
+allow|security-reviewer|git diff --stat origin/main...HEAD
+allow|principal-developer|git ls-tree -r --name-only abc1234
+allow|human-assurance-reviewer|git cat-file -p abc1234
+allow|code-reviewer|gh pr view 79 --json state,headRefOid
+allow|code-reviewer|gh pr diff 79 --name-only
+allow|code-reviewer|gh pr checks 79
+passthru|backend-developer|git push origin main
+passthru|project-coordinator|ls /
+deny|code-reviewer|git push origin main
+deny|code-reviewer|git commit -m x
+deny|code-reviewer|git -C . log
+deny|code-reviewer|git diff --output=out.txt
+deny|code-reviewer|git config core.fsmonitor x
+deny|code-reviewer|/usr/bin/git log
+deny|code-reviewer|ls
+deny|code-reviewer|cat AGENTS.md
+deny|code-reviewer|python3 -c print(1)
+deny|code-reviewer|git log; id
+deny|code-reviewer|git log && id
+deny|code-reviewer|git log | cat
+deny|code-reviewer|git log > out.txt
+deny|code-reviewer|git log $(id)
+deny|code-reviewer|env git log
+deny|code-reviewer|sh -c "git log"
+deny|code-reviewer|xargs git log
+deny|code-reviewer|gh api repos/x/y -X POST
+deny|code-reviewer|gh pr merge 79
+deny|code-reviewer|gh pr comment 79 --body x
+deny|code-reviewer|gh issue edit 1
+deny|code-reviewer|gh pr view 79 --web
+deny|security-reviewer|git log ~/x
+# Regression: trailing-newline token re-joined into an unquoted command separator (Security Reviewer finding 1). \n \r \0 are decoded by the test driver.
+deny|code-reviewer|git log "x\n" touch /tmp/pwn
+deny|code-reviewer|git log HEAD\n
+deny|code-reviewer|git log\ntouch /tmp/pwn
+deny|code-reviewer|git log\rid
+deny|code-reviewer|git log\0id
+deny|code-reviewer|gh pr view 79\n--json state
+passthru||git push origin main
+passthru||git log
+deny|code-reviewer|
