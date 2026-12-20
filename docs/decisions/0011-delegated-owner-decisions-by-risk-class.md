@@ -67,7 +67,7 @@ Everything in this section is proposed. None of it is approved or in force.
    - **Shadow mode first.** The proxy only proposes. Its proposals are sealed: each is recorded with its digest before the owner answers, and is not shown to the owner until the owner has answered.
    - **Scoring.** The owner, or a scorer working from the owner's recorded answers, scores class agreement and answer agreement separately.
    - **Count-based minimum (proposal only).** A class can go live only after a minimum number of scored decisions in that class. The owner sets the number. This ADR proposes no binding value.
-   - **Suspension.** One R3 item classified as R1 suspends R1 delegation for every class until the owner re-approves it.
+   - **Suspension.** One R3 item classified as R1 suspends R1 delegation for every class until the owner re-approves it. This rule applies during the shadow trial and continues to apply after any go-live. Other errors, such as a wrong R1 answer or an owner overrule, are reported to the owner, who decides whether to suspend the affected rule or class.
    - **Evidence labels.** Results use the Verified, Proxy or Unavailable labels from [`docs/metrics.md`](../metrics.md). In that document, "Proxy" is an evidence label and is unrelated to the decision proxy role.
    - **Event-triggered only.** The trial and live operation run only when items appear in the existing `pending` queue. There is no poller, daemon, scheduler, artificial workload or synthetic decision.
    - **Per-class enablement.** The owner enables each class separately, after the trial, as an R3 decision.
@@ -97,7 +97,7 @@ Everything in this section is proposed. None of it is approved or in force.
 
 - **Positive:** fewer owner interruptions for truly mechanical items, a complete per-decision audit trail, and quality held by the fixed catalogue, the second-family check, the sealed shadow trial and the owner's veto. The design reuses the existing `pending` queue, issue comments and HAR, and adds no infrastructure.
 - **Negative:** a new mode and a new review step for each R1 item. More reviewer capacity is used for each delegated answer. Some R1 items will escalate anyway when no different-family reviewer is available in the runtime. Maintaining the catalogue is owner work.
-- **Main risk:** an R3 item misclassified as R1. Mitigations: a fixed, owner-approved catalogue, fail-closed classification, an explicit R3 list and catch-all, a second-family check, suspension after a single error, and owner sampling of the digest.
+- **Main risk:** an R3 item misclassified as R1. Mitigations: a fixed, owner-approved catalogue, fail-closed classification, an explicit R3 list and catch-all, a second-family check, and owner sampling of the digest. Suspension (item 7): one R3 item classified as R1 suspends R1 delegation for every class until the owner re-approves it, during the shadow trial and after any go-live. Other errors, such as a wrong R1 answer or an owner overrule, are reported to the owner, who decides whether to suspend the affected rule or class.
 - **Secondary risk:** a proxy record treated as owner approval by some other rule or prompt. Mitigations: the reserved token, the explicit never-approval rule, and the follow-up validator edits.
 - **Reversibility:** fully reversible. The owner can suspend any class or the whole mode at any time. Each R1 action carries its own reversal steps.
 - **Not changed:** human merge, release and risk authority, SHA-bound review, CI and security gates, the delegated merge pilot's own owner-approval requirement, the sole board operator, and the no-daemon, no-poller and no-cross-runtime constraints.
@@ -112,7 +112,7 @@ Everything in this section is proposed. None of it is approved or in force.
 
 ## Links
 
-- Board issue and PR: board issue to be linked by `project-coordinator` (`task-coordinator` creates it); PR: this pull request.
+- Board issue and PR: board issue [gnovoab/ai-task-board#253](https://github.com/gnovoab/ai-task-board/issues/253); PR: this pull request.
 - Related ADRs: [ADR-0003](0003-task-management-option-d-governance.md), [ADR-0007](0007-consolidated-platform-architecture.md), [ADR-0008](0008-organisational-roles-and-operating-model.md).
 - Related requirements: SF-REQ-27.02, SF-REQ-21.01, SF-REQ-18.01, SF-REQ-11.07, SF-REQ-22.04, SF-REQ-20.02 ([register](../software-factory-requirements-baseline.md)).
 - Related procedures: [`workflows/pr-review-loop.md`](../../workflows/pr-review-loop.md) "Pilot — Delegated Capability Merge Execution" (a bounded merge pilot, unchanged by this ADR); [`agents/04-verify/human-assurance-reviewer.md`](../../agents/04-verify/human-assurance-reviewer.md); [`docs/metrics.md`](../metrics.md).
