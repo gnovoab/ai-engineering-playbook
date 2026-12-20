@@ -154,7 +154,7 @@ What autonomy needs: (1) something awake when the reply arrives; (2) model capac
 
 **Resolution to avoid a permanent manual model:**
 1. **Interim, no new authority:** Claude writes its claim, decisions and handoffs only as durable repository records (this PR and its description, plus the registration rows in S0). The OpenCode `task-coordinator`, at its own next lifecycle event, reads PR #107 and mirrors one claim comment and one decision comment on #232/#233/#179. No owner relaying is requested; if that mirroring does not happen, it is recorded as a governance gap rather than worked around.
-2. **Permanent:** one board-write path per runtime through its own `task-coordinator`, with a bounded board-only credential (option B, recommended in the activation path for unattended operation) so each runtime records its own claims on the same authoritative board. This is a credential decision that needs your approval (not yet requested here; no credential expansion is authorised) and the existing activation gates.
+2. **Permanent:** one board-write path per runtime through its own `task-coordinator`, with a bounded board-only credential (option B, recommended in the activation path for unattended operation) so each runtime records its own claims on the same authoritative board. Option B is approved in principle (D9), not provisioned, and subject to least privilege, Security Review and no additional expenditure. The Security advisory (see `docs/runtime-evaluation/claude-activation-path.md`, PR #108) finds a fine-grained token probably unachievable for a user-owned Projects board, so the practical route is a classic token with a recorded ADR-0002 waiver and an isolated `GH_CONFIG_DIR`; these are unverified platform statements to confirm before use.
 3. **Neither runtime messages the other.** Coordination is by shared records and board claims only.
 
 - Claude proposes one scoped claim for `#232`; OpenCode's `task-coordinator` records it (interim, see the limitation above): scope (communication and stakeholder experience), touched paths, epoch, next action. It owns COM S0, S1, C4 and the evidence tests.
@@ -204,7 +204,7 @@ No artificial workload. All drawn from existing PR and issue evidence.
 
 | # | Outcome | Effect in this proposal |
 | --- | --- | --- |
-| D1 | Approved in principle, subject to existing governance and integration dependencies | P0 conventions may start as non-material interim conventions; P1 board schema changes, canon S2/S3 and any ADR-0010 field still follow their own gates and sequencing with OpenCode's governance slices |
+| D1 | Approved in principle, subject to existing governance and integration dependencies | P0 conventions may start as non-material interim conventions; P1 board schema changes, canon S2/S3 and any future ADR field still follow their own gates and sequencing with OpenCode's governance slices |
 | D2 | Approved in principle (same condition) | P2 scoped after M1-A acceptance; no build before that and the owner scope approval at that time |
 | D3 | Approved in principle (same condition) | GitHub Mobile reply trial (J2, J3) to be prepared; results inform whether chat remains a need |
 | D4 | Orca not adopted; no unsafe trial; retained as assessment candidate until evidence shows whether existing solutions can satisfy requirements more economically than custom development | Section 5 and 9a desk assessment; nothing installed or executed |
