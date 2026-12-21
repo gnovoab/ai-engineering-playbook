@@ -9,9 +9,15 @@ import importlib.util, json, os, subprocess, sys, tempfile
 guard, cases = sys.argv[1], sys.argv[2]
 spec = importlib.util.spec_from_file_location("g", guard); g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
 bad, seen = [], {"allow": 0, "deny": 0, "passthru": 0}
+_log_dir = tempfile.TemporaryDirectory(prefix="claude-bash-guard-log-")
+_default_log = os.path.join(_log_dir.name, "fixture-would-deny.jsonl")
+os.environ["CLAUDE_BASH_GUARD_DENY_LOG"] = _default_log  # keep fixture runs out of the local log
 
-def run_main(payload):
-    r = subprocess.run([sys.executable, "-B", "-I", guard], input=payload, capture_output=True, text=True, timeout=20)
+def run_main(payload, log_path=None):
+    env = dict(os.environ)
+    if log_path is not None:
+        env["CLAUDE_BASH_GUARD_DENY_LOG"] = log_path
+    r = subprocess.run([sys.executable, "-B", "-I", guard], input=payload, capture_output=True, text=True, timeout=20, env=env)
     return r.returncode, r.stdout
 
 def inert(rewritten):
@@ -90,6 +96,155 @@ if os.path.isdir("/private/tmp"):
         cmd = "gh issue comment 1 -R gnovoab/ai-task-board --body-file " + real
         v = g.decide({"tool_name": "Bash", "agent_type": "task-coordinator", "tool_input": {"command": cmd}})
         if not v or v[0] != "allow": bad.append("--body-file /private/tmp path should be allowed: %s" % (v,))
+# --- PR A log-only would-be-deny checks (proposal section B; no behaviour change) ----------
+def log_probe(payload, log_path):
+    if os.path.exists(log_path): os.remove(log_path)
+    rc, out = run_main(json.dumps(payload), log_path)
+    entries = []
+    if os.path.exists(log_path):
+        with open(log_path, encoding="utf-8") as fh:
+            for line in fh:
+                if line.strip(): entries.append(json.loads(line))
+    return rc, out, entries
+
+with tempfile.TemporaryDirectory(prefix="claude-bash-guard-logcase-") as d:
+    probe_log = os.path.join(d, "would-deny.jsonl")
+    # New B1 settings deny patterns: an unlisted/builder role stays passthrough today, logged once.
+    b1_cases = [
+        ("git push origin +HEAD:main", "b1_git_push_plus_head_main"),
+        ("git push origin HEAD:main", "b1_git_push_head_main"),
+        ("git push origin refs/heads/main", "b1_git_push_refs_heads_main"),
+        ("git push --force-with-lease origin feature/x", "b1_git_push_force_with_lease"),
+        ("git push --mirror origin", "b1_git_push_mirror"),
+        ("git push --delete origin feature/x", "b1_git_push_delete"),
+        ("gh api -X DELETE repos/gnovoab/x", "b1_gh_api_x_delete"),
+        ("gh api --method DELETE repos/gnovoab/x", "b1_gh_api_method_delete"),
+        ("gh api --method=PUT repos/gnovoab/x", "b1_gh_api_method_eq_put"),
+        ("gh api --method=DELETE repos/gnovoab/x", "b1_gh_api_method_eq_delete"),
+        ("gh api -XPUT repos/gnovoab/x", "b1_gh_api_xput"),
+        ("gh api -XDELETE repos/gnovoab/x", "b1_gh_api_xdelete"),
+        ("git -C . push origin feature/x", "b1_git_c_push"),
+        ("gh -R gnovoab/x pr merge 5", "b1_gh_r_pr_merge"),
+        ("gh api -X PATCH repos/gnovoab/x", "b1_gh_api_x_patch"),
+        ("gh api --method PATCH repos/gnovoab/x", "b1_gh_api_method_patch"),
+    ]
+    for cmd, rule in b1_cases:
+        payload = {"tool_name": "Bash", "agent_type": "devops-cicd", "tool_input": {"command": cmd}}
+        if g.decide(payload) is not None: bad.append("log-only changed current decide for %r" % cmd)
+        rc, out, entries = log_probe(payload, probe_log)
+        if rc != 0 or out != "": bad.append("log-only changed passthrough output/exit for %r: rc=%r out=%r" % (cmd, rc, out))
+        if len(entries) != 1: bad.append("expected one would-deny entry for %r, got %r" % (cmd, entries)); continue
+        e = entries[0]
+        if e.get("event") != "would_deny" or e.get("mode") != "log_only" or e.get("agent_type") != "devops-cicd" or e.get("rule") != rule:
+            bad.append("wrong would-deny entry for %r: %r" % (cmd, e))
+        if not isinstance(e.get("command_summary"), str) or not e["command_summary"]:
+            bad.append("missing command summary for %r: %r" % (cmd, e))
+
+    # Role coverage / allowlist proposals (B2): builder, reviewer, design and unknown roles.
+    role_cases = [
+        ("backend-developer", "gh pr merge 5", "b2_builder_denied_gh_pr_merge"),
+        ("backend-developer", "gh api -X POST repos/gnovoab/x/issues", "b2_builder_denied_gh_api_write"),
+        ("backend-developer", "gh auth token", "b2_builder_denied_gh_auth_token"),
+        ("backend-developer", "git push origin main", "b2_builder_denied_git_push"),
+        ("devops-cicd", "gh pr create -R gnovoab/x --title x", None),
+        ("architect", "ls", "b2_design_role_bash_denied"),
+        ("architect", "git status", None),
+        ("architect", "gh pr view 1", None),
+        ("code-reviewer", "gh pr view 1", "b2_reviewer_no_bash"),
+        ("product-qa", "npm run check", "b2_reviewer_no_bash"),
+        ("unknown-role-xyz", "ls", "b2_unlisted_role_default_deny"),
+    ]
+    for role, cmd, rule in role_cases:
+        payload = {"tool_name": "Bash", "agent_type": role, "tool_input": {"command": cmd}}
+        if g.decide(payload) is not None: bad.append("log-only changed current decide for %s %r" % (role, cmd))
+        rc, out, entries = log_probe(payload, probe_log)
+        if rc != 0 or out != "": bad.append("log-only changed passthrough output/exit for %s %r" % (role, cmd))
+        if rule is None:
+            if entries: bad.append("unexpected would-deny for allowed %s %r: %r" % (role, cmd, entries))
+        elif len(entries) != 1 or entries[0].get("rule") != rule or entries[0].get("agent_type") != role:
+            bad.append("wrong would-deny for %s %r: want %s got %r" % (role, cmd, rule, entries))
+
+    # Builder allow cases: passthrough today and no would-deny logged under the proposed allowlist.
+    builder_ok = [
+        "./gradlew check", "npm run check", "docker ps", "git status --short",
+        "git diff --stat", "git log --oneline -n 5", "git show HEAD:README.md",
+        "git add file.txt", "git commit -m x", "git switch -c feature/x",
+        "git push origin feature/x", "git push origin HEAD:feature/x",
+        "gh pr create --title x", "gh pr view 1", "gh pr checks 1", "gh pr diff 1",
+        "gh run view 1", "gh run list",
+        "gh api repos/gnovoab/ai-engineering-playbook/git/refs/tags/v1.0.0",
+    ]
+    for cmd in builder_ok:
+        payload = {"tool_name": "Bash", "agent_type": "backend-developer", "tool_input": {"command": cmd}}
+        if g.decide(payload) is not None: bad.append("builder allow case changed decide for %r" % cmd)
+        rc, out, entries = log_probe(payload, probe_log)
+        if rc != 0 or out != "" or entries:
+            bad.append("builder allow %r logged would-deny or changed output: rc=%r out=%r entries=%r" % (cmd, rc, out, entries))
+
+    # Missing agent_type stays unguarded/passthrough; only the global B1 pattern simulation matches.
+    for cmd, want_rule in (("git status", None), ("gh pr merge 5", None), ("git push origin HEAD:main", "b1_git_push_head_main")):
+        payload = {"tool_name": "Bash", "tool_input": {"command": cmd}}
+        if g.decide(payload) is not None: bad.append("missing agent_type changed decide for %r" % cmd)
+        rc, out, entries = log_probe(payload, probe_log)
+        if rc != 0 or out != "": bad.append("missing agent_type changed output/exit for %r" % cmd)
+        if want_rule is None:
+            if entries: bad.append("missing agent_type should not log B2 would-deny for %r: %r" % (cmd, entries))
+        elif len(entries) != 1 or entries[0].get("rule") != want_rule or entries[0].get("agent_type") is not None:
+            bad.append("missing agent_type B1 log wrong for %r: %r" % (cmd, entries))
+
+    # A logging failure must never alter a decision or output (deny, allow, passthrough, would-deny).
+    blocker = os.path.join(d, "not-a-dir")
+    with open(blocker, "w", encoding="utf-8") as fh: fh.write("x")
+    failing_log = os.path.join(blocker, "deny.jsonl")
+    unchanged_cases = [
+        ("deny", {"tool_name": "Bash", "agent_type": "project-coordinator", "tool_input": {"command": "git push origin main"}}),
+        ("allow", {"tool_name": "Bash", "agent_type": "project-coordinator", "tool_input": {"command": "git status -s"}}),
+        ("passthru", {"tool_name": "Bash", "agent_type": "backend-developer", "tool_input": {"command": "git push origin HEAD:main"}}),
+        ("passthru", {"tool_name": "Bash", "tool_input": {"command": "git status"}}),
+    ]
+    for label, payload in unchanged_cases:
+        rc1, out1 = run_main(json.dumps(payload), probe_log)
+        rc2, out2 = run_main(json.dumps(payload), failing_log)
+        if (rc1, out1) != (rc2, out2):
+            bad.append("logging failure changed %s decision/output: %r/%r vs %r/%r" % (label, rc1, out1, rc2, out2))
+        if label == "deny" and '"deny"' not in out2: bad.append("deny lost with failing log")
+        if label == "allow" and '"allow"' not in out1: bad.append("allow lost in log-only mode")
+        if label == "passthru" and out1 != "": bad.append("passthrough printed output in log-only mode")
+
+    # Secret redaction: flag values, secret tokens and KEY=value assignments are never logged.
+    # Fixture values are built at runtime so the committed source has no secret-like literal.
+    redaction_values = [
+        "".join(["gh", "p_", "demo", "fixture", "payload"]),
+        "".join(["demo", "fixture", "payload", "value"]),
+        "".join(["s", "k-", "demo", "fixture", "payload"]),
+        "".join(["demo", "url", "fixture", "value"]),
+    ]
+    redaction_cmds = [
+        g.shlex.join(["gh", "pr", "comment", "88", "-R", "gnovoab/x", "--body", redaction_values[0]]),
+        g.shlex.join(["".join(["TOK", "EN="]) + redaction_values[1], "gh", "pr", "view", "1"]),
+        g.shlex.join(["gh", "pr", "view", "1", "--body", redaction_values[2]]),
+        g.shlex.join(["gh", "pr", "view", "https://user:" + redaction_values[3] + "@github.com/x"]),
+    ]
+    for cmd in redaction_cmds:
+        payload = {"tool_name": "Bash", "agent_type": "code-reviewer", "tool_input": {"command": cmd}}
+        rc, out, entries = log_probe(payload, probe_log)
+        raw = ""
+        if os.path.exists(probe_log):
+            with open(probe_log, encoding="utf-8") as fh: raw = fh.read()
+        for s in redaction_values:
+            if s in raw: bad.append("secret leaked into would-deny log: %r" % s)
+        if len(entries) != 1 or "<redacted>" not in entries[0].get("command_summary", ""):
+            bad.append("secret command summary was not redacted: %r" % entries)
+
+    # Documented default local log path is under .claude/logs and overridable for tests.
+    saved = os.environ.pop("CLAUDE_BASH_GUARD_DENY_LOG", None)
+    try:
+        default_log = g._log_path()
+        if not default_log.endswith(os.path.join(".claude", "logs", "bash-guard-would-deny.log")):
+            bad.append("unexpected default would-deny log path: %r" % default_log)
+    finally:
+        if saved is not None: os.environ["CLAUDE_BASH_GUARD_DENY_LOG"] = saved
+
 if not g.GIT_BRANCH_RO_FLAGS <= g.GIT_FLAGS: bad.append("GIT_BRANCH_RO_FLAGS must be a subset of GIT_FLAGS (no dead flags)")
 if min(seen.values()) == 0 or sum(seen.values()) < 100: bad.append("fixture too small or lacks a category: %r" % seen)
 for raw in ("not json", "[]", json.dumps({"tool_name": "Bash", "agent_type": "task-coordinator", "tool_input": None}),

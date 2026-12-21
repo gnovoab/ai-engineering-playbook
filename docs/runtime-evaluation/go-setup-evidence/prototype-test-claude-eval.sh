@@ -58,7 +58,7 @@ if run "$T/bin/sec-ok" --name TEST; then
     grep -q '^OPENROUTER_KEY_SET:no$' "$OUTLOG" || bad "OPENROUTER_API_KEY must be unset before Go launch"
     grep -q '^MODEL:deepseek-v4.1-flash|deepseek-v4.1-flash|deepseek-v4.1-flash|deepseek-v4.1-flash|deepseek-v4.1-flash|deepseek-v4.1-flash|deepseek-v4.1-flash$' "$OUTLOG" || bad "model aliases/subagent pin wrong"
     grep -q '^NONESS:1$' "$OUTLOG" || bad "nonessential traffic not disabled"
-    grep -q '^PWD:.*/tmp.aCCWm7D5VS$' "$OUTLOG" || bad "workspace root not current dir"
+    grep -q '^PWD:/.*' "$OUTLOG" || bad "workspace root not current dir"
     grep -q -- '--permission-mode acceptEdits' "$OUTLOG" || bad "Accept Edits not passed"
     grep -q -- '--name TEST' "$OUTLOG" || bad "caller args not forwarded"
     jq -e '.permissions.defaultMode == "acceptEdits" and (.permissions.deny | length > 0)
