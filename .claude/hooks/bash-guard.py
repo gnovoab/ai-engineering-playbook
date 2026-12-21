@@ -31,8 +31,20 @@ not complete containment. Secret-path basenames are filtered statically, not res
 blob-hash or history content discovery (`git show <blob-hash>`, history diffs/logs by object) is
 not fully filterable and remains a residual limit; `--body-file` has a same-user check-to-open
 TOCTOU between the hook lstat and the later open.
+
+Log-only would-be-deny mode (PR A, proposal section B, 2026-12-21): main() also evaluates each
+Bash call against the proposed B1 settings deny patterns and the proposed B2 role
+default-deny/allowlists and appends one local JSONL record (`event: would_deny`, agent_type,
+rule, redacted command summary) to <framework root>/.claude/logs/bash-guard-would-deny.log
+(git-ignored; override the path with CLAUDE_BASH_GUARD_DENY_LOG for tests). It is purely
+observational: decide() and the hook's allow/deny/passthrough answers and exit status are
+unchanged, logging failures are swallowed, and there is no network, daemon, poller or
+telemetry. A call with no agent_type stays passthrough for B2 role policy (whether a main-thread
+`claude --agent <role>` carries agent_type for the newly proposed roles is unprobed/Unavailable);
+only the global B1 pattern simulation can match it. The summary never logs raw secrets:
+sensitive flag values, secret-looking tokens and KEY=value assignments are redacted.
 """
-import json, os, re, shlex, stat, sys
+import json, os, re, shlex, stat, sys, time
 
 OWNER = "gnovoab"
 BOARD = OWNER + "/ai-task-board"
@@ -97,6 +109,273 @@ POLICY = {
     "task-coordinator": {"gh": {**BOARD_READ_ONLY_REPO, **BOARD_WRITE}, "git": False, "exact": [], "board_only": True},
     "platform-operator": {"gh": {**READ_GH}, "git": True, "exact": CLAUDE_EXACT},
 }
+
+# ---------------------------------------------------------------------------
+# Log-only would-be-deny evaluation (PR A). None of this feeds a decision:
+# decide() and main()'s hook output are unchanged. Records are appended locally
+# and every failure is swallowed in main().
+# ---------------------------------------------------------------------------
+WOULD_DENY_LOG_ENV = "CLAUDE_BASH_GUARD_DENY_LOG"
+DEFAULT_WOULD_DENY_LOG = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    ".claude", "logs", "bash-guard-would-deny.log")
+
+# Proposed B1 additions to permissions.deny (anchored prefix/glob simulation of the
+# Claude Code Bash(...) patterns; existing settings denies are already enforced and
+# are not re-logged here).
+B1_WOULD_DENY_PATTERNS = [
+    ("b1_git_push_plus_head_main", re.compile(r"^git push\b.*\+HEAD:main")),
+    ("b1_git_push_head_main", re.compile(r"^git push\b.*HEAD:main")),
+    ("b1_git_push_refs_heads_main", re.compile(r"^git push\b.*refs/heads/main")),
+    ("b1_git_push_force_with_lease", re.compile(r"^git push --force-with-lease\b")),
+    ("b1_git_push_mirror", re.compile(r"^git push --mirror\b")),
+    ("b1_git_push_delete", re.compile(r"^git push --delete\b")),
+    ("b1_gh_api_x_delete", re.compile(r"^gh api -X DELETE\b")),
+    ("b1_gh_api_method_delete", re.compile(r"^gh api --method DELETE\b")),
+    ("b1_gh_api_method_eq_put", re.compile(r"^gh api --method=PUT\b")),
+    ("b1_gh_api_method_eq_delete", re.compile(r"^gh api --method=DELETE\b")),
+    ("b1_gh_api_xput", re.compile(r"^gh api -XPUT\b")),
+    ("b1_gh_api_xdelete", re.compile(r"^gh api -XDELETE\b")),
+    ("b1_git_c_push", re.compile(r"^git -C\b.* push\b")),
+    ("b1_gh_r_pr_merge", re.compile(r"^gh -R\b.* pr merge\b")),
+    ("b1_gh_api_x_patch", re.compile(r"^gh api -X PATCH\b")),
+    ("b1_gh_api_method_patch", re.compile(r"^gh api --method PATCH\b")),
+]
+
+PROPOSED_BUILDER_ROLES = frozenset({
+    "backend-developer", "frontend-developer", "devops-cicd", "project-scaffolder", "qa-engineer",
+})
+PROPOSED_REVIEWER_ROLES = frozenset({
+    "code-reviewer", "principal-developer", "security-reviewer", "enterprise-reviewer",
+    "human-assurance-reviewer", "product-qa",
+})
+PROPOSED_DESIGN_ROLES = frozenset({
+    "ai-cost-optimizer", "api-designer", "architect", "business-analyst", "delivery-manager",
+    "idea-validator", "playbook-curator", "process-analyst", "product-designer", "product-manager",
+    "upgrade-advisor",
+})
+
+SENSITIVE_FLAG_NAMES = frozenset({
+    "--body", "--body-file", "--token", "-f", "-F", "--field", "--raw-field", "--input",
+    "--header", "-H", "--password", "--secret",
+})
+SENSITIVE_ASSIGNMENT = re.compile(r"(?i)(token|secret|password|passwd|key|credential|auth|cookie)")
+SECRET_TOKEN = re.compile(
+    r"(?:gh[pousr]_[A-Za-z0-9]{10,}|github_pat_[A-Za-z0-9_]{10,}|sk-[A-Za-z0-9_-]{10,}"
+    r"|AKIA[0-9A-Z]{12,}|xox[baprs]-[A-Za-z0-9-]{10,})")
+URL_USERINFO = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://[^/]*@")
+LONG_OPAQUE = re.compile(r"[A-Za-z0-9_\-+/=]{32,}")
+
+
+def _log_path():
+    return os.environ.get(WOULD_DENY_LOG_ENV) or DEFAULT_WOULD_DENY_LOG
+
+
+def _redact_token(tok):
+    tok = CONTROL.sub("?", tok)
+    if "=" in tok and not tok.startswith("-"):
+        key, _, val = tok.partition("=")
+        if val and (SENSITIVE_ASSIGNMENT.search(key) or len(val) >= 20 or SECRET_TOKEN.search(val)):
+            return key + "=<redacted>"
+    if SECRET_TOKEN.search(tok) or URL_USERINFO.match(tok) or LONG_OPAQUE.search(tok):
+        return "<redacted>"
+    if len(tok) > 80:
+        return tok[:80] + "..."
+    return tok
+
+
+def _command_summary(command):
+    """Short, redacted single-line command summary for the local would-deny log."""
+    try:
+        toks = shlex.split(command, posix=True)
+    except ValueError:
+        toks = command.split()
+    parts = []
+    redact_next = False
+    for tok in toks:
+        if len(parts) >= 8:
+            break
+        if redact_next:
+            parts.append("<redacted>")
+            redact_next = False
+            continue
+        if tok in SENSITIVE_FLAG_NAMES:
+            parts.append(tok)
+            redact_next = True
+            continue
+        if tok.startswith("-") and "=" in tok:
+            key = tok.split("=", 1)[0]
+            if key in SENSITIVE_FLAG_NAMES:
+                parts.append(key + "=<redacted>")
+                continue
+        parts.append(_redact_token(tok))
+    summary = " ".join(parts)
+    if len(toks) > len(parts):
+        summary += " ..."
+    return summary[:240]
+
+
+def _canonical_argv(command):
+    if len(command) > MAX_COMMAND or CONTROL.search(command):
+        return None
+    try:
+        argv = shlex.split(command, posix=True)
+    except ValueError:
+        return None
+    if not argv or command.strip(" ") != shlex.join(argv):
+        return None
+    return argv
+
+
+def _builder_git_push_ok(argv):
+    if len(argv) < 4 or argv[2] != "origin":
+        return False
+    for a in argv[3:]:
+        if not a or a.startswith(("-", ":")) or not STRUCT.fullmatch(a):
+            return False
+        if "+" in a:
+            return False
+        dest = a.rsplit(":", 1)[-1] if ":" in a else a
+        if dest in ("main", "refs/heads/main", "HEAD"):
+            return False
+    return True
+
+
+def _builder_git_ok(argv):
+    sub = argv[1]
+    if sub in ("status", "diff", "log", "show"):
+        return _parse_git(argv)[0] == "allow"
+    if sub == "push":
+        return _builder_git_push_ok(argv)
+    if sub in ("add", "commit"):
+        if len(argv) < 3:
+            return False
+        for a in argv[2:]:
+            if not STRUCT.fullmatch(a) or not _git_value_ok(a) or _git_secret_path(a):
+                return False
+        return True
+    if sub == "switch":
+        return (len(argv) == 4 and argv[2] == "-c" and STRUCT.fullmatch(argv[3]) is not None
+                and not _git_secret_path(argv[3]) and argv[3] not in ("main", "refs/heads/main"))
+    return False
+
+
+def _builder_gh_api_get_ok(argv):
+    method, path, i = "GET", None, 2
+    while i < len(argv):
+        a = argv[i]
+        if a in ("-X", "--method"):
+            i += 1
+            if i >= len(argv):
+                return False
+            method = argv[i].upper()
+        elif a.startswith("--method="):
+            method = a.split("=", 1)[1].upper()
+        elif a.startswith("-X") and len(a) > 2:
+            method = a[2:].upper()
+        elif a in ("-f", "-F", "--field", "--raw-field", "--input"):
+            return False
+        elif a.startswith(("--field=", "--raw-field=", "--input=")):
+            return False
+        elif a.startswith("-"):
+            return False
+        else:
+            if path is not None:
+                return False
+            path = a
+        i += 1
+    if method != "GET" or path is None:
+        return False
+    if ".." in path.split("/") or not STRUCT.fullmatch(path) or not _git_value_ok(path):
+        return False
+    segs = path.split("/")
+    return len(segs) >= 3 and segs[0] == "repos" and segs[1] == OWNER and bool(segs[2])
+
+
+def _builder_reason(argv):
+    prog = argv[0]
+    if prog in ("./gradlew", "gradlew", "npm", "docker"):
+        return None
+    if prog == "gh":
+        if len(argv) < 3:
+            return "b2_builder_not_allowlisted"
+        key = (argv[1], argv[2])
+        if key == ("pr", "merge"):
+            return "b2_builder_denied_gh_pr_merge"
+        if key == ("auth", "token"):
+            return "b2_builder_denied_gh_auth_token"
+        if argv[1] == "api":
+            return None if _builder_gh_api_get_ok(argv) else "b2_builder_denied_gh_api_write"
+        if key in {("pr", "create"), ("pr", "view"), ("pr", "checks"), ("pr", "diff"),
+                   ("run", "view"), ("run", "list")}:
+            return None
+        return "b2_builder_not_allowlisted"
+    if prog == "git":
+        if len(argv) < 2:
+            return "b2_builder_not_allowlisted"
+        if argv[1] == "push":
+            return None if _builder_git_push_ok(argv) else "b2_builder_denied_git_push"
+        return None if _builder_git_ok(argv) else "b2_builder_not_allowlisted"
+    return "b2_builder_not_allowlisted"
+
+
+def _design_readonly_allowed(argv):
+    if argv[0] == "git":
+        return _parse_git(argv)[0] == "allow"
+    if argv[0] == "gh" and len(argv) >= 3 and (argv[1], argv[2]) == ("pr", "view"):
+        return _parse_gh(argv, {("pr", "view"): READ_GH[("pr", "view")]}, False)[0] == "allow"
+    return False
+
+
+def proposed_would_deny(data, verdict):
+    """Rule id a PR B enforcement would deny, or None. Pure; never used for a decision."""
+    if not isinstance(data, dict) or data.get("tool_name") != "Bash":
+        return None
+    if isinstance(verdict, tuple) and verdict and verdict[0] == "deny":
+        return None  # already denied today; not a new would-be deny
+    ti = data.get("tool_input")
+    command = ti.get("command") if isinstance(ti, dict) else None
+    if not isinstance(command, str) or not command.strip():
+        return None
+    for rule_id, rx in B1_WOULD_DENY_PATTERNS:
+        if rx.search(command):
+            return rule_id
+    role = data.get("agent_type")
+    if not isinstance(role, str) or not role or role in POLICY:
+        return None
+    if role in PROPOSED_BUILDER_ROLES:
+        argv = _canonical_argv(command)
+        if argv is None:
+            return "b2_noncanonical_or_unparseable_command"
+        return _builder_reason(argv)
+    if role in PROPOSED_REVIEWER_ROLES:
+        return "b2_reviewer_no_bash"
+    if role in PROPOSED_DESIGN_ROLES:
+        argv = _canonical_argv(command)
+        if argv is None:
+            return "b2_noncanonical_or_unparseable_command"
+        return None if _design_readonly_allowed(argv) else "b2_design_role_bash_denied"
+    return "b2_unlisted_role_default_deny"
+
+
+def record_would_deny(data, verdict):
+    rule = proposed_would_deny(data, verdict)
+    if rule is None:
+        return
+    entry = {
+        "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "event": "would_deny",
+        "mode": "log_only",
+        "agent_type": data.get("agent_type") if isinstance(data.get("agent_type"), str) else None,
+        "rule": rule,
+        "command_summary": _command_summary(data["tool_input"]["command"]),
+    }
+    path = _log_path()
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    with open(path, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(entry, ensure_ascii=True, separators=(",", ":")) + "\n")
 
 
 def _tmp_path_ok(v):
@@ -269,10 +548,17 @@ def decide(data):
 
 
 def main():
+    data = None
     try:
-        verdict = decide(json.load(sys.stdin))
+        data = json.load(sys.stdin)
+        verdict = decide(data)
     except Exception as exc:  # fail closed on anything unexpected
         verdict = ("deny", "guard error (fail closed): %s" % exc)
+    try:
+        if isinstance(data, dict):
+            record_would_deny(data, verdict)
+    except Exception:
+        pass  # log-only: a logging failure never changes a decision or blocks
     if verdict is None:
         return
     out = {"hookEventName": "PreToolUse", "permissionDecision": verdict[0]}
