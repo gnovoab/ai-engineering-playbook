@@ -42,9 +42,9 @@ Commands:
   status              Show current active mode and configuration
   0                   Switch to Level 0 — Free (zero-cost cloud inference)
   1                   Switch to Level 1 — OpenCode Go (everyday development) [DEFAULT]
-  2                   Switch to Level 2 — Freelance (personal commercial, ~$20-35/mo)
-  3                   Switch to Level 3 — Professional (production systems, ~$60-120/mo)
-  4                   Switch to Level 4 — Enterprise (critical systems, ~$350-850/mo)
+  2                   Switch to Level 2 — Freelance (personal commercial)
+  3                   Switch to Level 3 — Professional (production systems)
+  4                   Switch to Level 4 — Enterprise (critical systems)
   adaptive            Enable Adaptive Mode (selective per-task escalation from base Level 1)
   adaptive status     Show Adaptive Mode state
   adaptive off        Disable Adaptive Mode
@@ -203,7 +203,6 @@ with open("$ROOT_DIR/.opencode/budget.json") as f:
 print(f"  Monthly API Budget: \${b.get('monthly_api_budget_usd', 'N/A')}")
 print(f"  Warning Threshold: {b.get('warning_threshold_pct', 'N/A')}% (\${b.get('warning_threshold_usd', 'N/A')})")
 print(f"  Hard Budget (requires approval): \${b.get('hard_api_budget_usd', 'N/A')}")
-print(f"  OpenCode Go Subscription: ~\${b.get('opencode_go_subscription_usd', 'N/A')}/mo (separate)")
 PYEOF
   fi
   echo

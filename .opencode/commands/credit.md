@@ -45,5 +45,5 @@ OpenCode Go status is checked via CLI if available; for live usage meters, use `
 
 - Free tier: 1,000 requests/day reset at 00:00 UTC
 - Monthly API budget: $40 (warning at $30, hard limit $50 requires approval)
-- OpenCode Go subscription (~$10–12/mo) tracked separately from pay-as-you-go API spend
+- OpenCode Go subscription: tracked separately from pay-as-you-go API spend; amount held in private tracking
 - Local config cannot hard-block upstream billing — set provider-side caps in dashboards

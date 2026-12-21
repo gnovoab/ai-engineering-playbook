@@ -39,7 +39,7 @@
   "_meta": {
     "level": 0,
     "name": "Free",
-    "description": "Zero-cost cloud inference (subject to free-tier availability and rate limits). Target: $0/month.",
+    "description": "Zero-cost cloud inference (subject to free-tier availability and rate limits). Target: zero cost.",
     "target_monthly_cost_usd": 0
   }
 }
