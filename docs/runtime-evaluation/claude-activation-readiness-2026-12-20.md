@@ -1,6 +1,6 @@
 # Claude coordinator activation readiness — evidence record, 2026-12-20
 
-Status: evidence record against the checklist in [claude-activation-path.md](claude-activation-path.md). It activates nothing. `.claude/activation` still reads `coordinator=disabled` and stays so until the owner authorises the activation review. Evidence labels: **Verified** (observed in this session on 2026-12-20, model `claude-sonnet-5-5`), **Proxy**, **Unavailable**.
+Status: evidence record against the checklist in [claude-activation-path.md](claude-activation-path.md). It activates nothing. `.claude/activation` read `coordinator=disabled` when this record was taken; PR #113 (merge commit `cf61c92`, board #216) later changed it to `coordinator=enabled` under Option A, which supersedes the "stays disabled" statement here, while every evidence label below remains as observed on 2026-12-20. Evidence labels: **Verified** (observed in this session on 2026-12-20, model `claude-sonnet-5-5`), **Proxy**, **Unavailable**.
 
 ## Checklist status
 
