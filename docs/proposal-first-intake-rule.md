@@ -2,7 +2,7 @@
 
 How agents handle incoming suggestions and requests: evaluate first, propose with the views of the affected roles, build only after a decision.
 
-Tracking: [gnovoab/ai-task-board#298](https://github.com/gnovoab/ai-task-board/issues/298). Related: Owner Message Standard ([gnovoab/ai-task-board#275](https://github.com/gnovoab/ai-task-board/issues/275), PR #122, `docs/owner-message-standard.md`).
+Tracking: [gnovoab/ai-task-board#298](https://github.com/gnovoab/ai-task-board/issues/298). Related: Owner Message Standard ([gnovoab/ai-task-board#275](https://github.com/gnovoab/ai-task-board/issues/275), playbook PR #122, `docs/owner-message-standard.md`).
 
 **Status:** proposed. By owner direction, all coordinators apply it from 2026-12-21 until it is merged. That is interim owner direction, not framework policy.
 
@@ -28,18 +28,21 @@ If in doubt, it is a proposal.
 
 ## Proportionality
 
-- **R1:** mechanical, reversible work inside an approved item (Alignment Tier 0 or 1) needs no review round.
-- **Larger or riskier work** involves the roles named by the existing alignment tiers and collaborative pre-planning in [`workflows/engineering-lifecycle.md`](../workflows/engineering-lifecycle.md). R2 maps to Alignment Tier 2. R3 and Alignment Tier 3 go to the owner.
+- **R1:** mechanical, reversible work inside an approved item (Alignment Tier 0 or 1); needs no review round.
+- **R2:** limited blast radius (Alignment Tier 2); involves the roles that tier names.
+- **R3:** owner-only decision (Alignment Tier 3); goes to the owner.
+- **Security floor.** A change that the lifecycle's security rule puts at Tier 2 or above is never R1, so "no review round" never skips a required Security Reviewer.
+- **Larger or riskier work** involves the roles named by the existing alignment tiers and collaborative pre-planning in [`workflows/engineering-lifecycle.md`](../workflows/engineering-lifecycle.md).
 - **The alignment tiers are authoritative.** R1 to R3 are shorthand only, because ADR-0011 is proposed and not in force.
 - **No new machinery.** No new tracker, field, label or status. The proposal and the role views live in the existing item comment or Implementation Agreement.
 
 ## Proposal format
 
-A proposal is an Owner Message Standard message (`docs/owner-message-standard.md`), with these additions:
+A proposal is a message in the Owner Message Standard format (`docs/owner-message-standard.md`), with these additions:
 
 - One line per consulted role. Roles that agree collapse into `no objection: <roles>`. Dissent is never collapsed.
 - Roles are consulted in parallel. A view that was not gathered is marked `not consulted`.
-- For R1 and R2, nobody waits on a role view; the proposal goes out with what is available.
+- For R1 and R2, nobody waits on a role view; the proposal goes out with what is available. This only relaxes the proposal's turnaround; it never removes a participant that the alignment tiers or an objective trigger require before implementation.
 - Independent, unaffected work continues; only the affected scope waits.
 - Proposals are batched and ranked by critical-path impact.
 
@@ -60,7 +63,7 @@ From the Security Reviewer:
 - `task-coordinator` marks the item Blocked with the finding ID. The Security Reviewer classifies it.
 - **Critical and High** keep the stop. **Medium and Low** are tracked and do not stop work.
 - **Only two things lift a stop:** the Security Reviewer resolving it, or an owner waiver that records the owner and an expiry. The coordinator, the raiser, and a directive that does not name the stop cannot lift it.
-- A concern with no concrete scenario is logged and does not stop work.
+- A concern with no concrete scenario is still routed to the Security Reviewer for classification; only the stop is withheld.
 
 ## Adviser input
 
@@ -91,9 +94,9 @@ Ask: "Does this change what we build or in what order, rather than how?" If yes,
 
 ## Adoption
 
-- **Role files.** A later OpenCode pass, after the owner approves this text, adds one combined line per owner-facing coordinator role file and its runtime shims. Proposed line:
+- **Role files.** A later OpenCode pass, after the owner approves this text, adds one combined line per owner-facing coordinator role file and its runtime shims, within about one week of that approval (the bound is also recorded on board item #298). Proposed line:
 
   `Owner messages follow docs/owner-message-standard.md; incoming suggestions and requests follow docs/proposal-first-intake-rule.md (propose first; only "OWNER DIRECTIVE:" from the owner executes directly).`
 
 - **Station coordinators** get the Owner Message Standard line only, unless they have intake duties.
-- **Decision record.** An ADR record follows after PR #122 merges. This document does not change `docs/decisions/`.
+- **Decision record.** An ADR record follows after playbook PR #122 merges. This document does not change `docs/decisions/`.
