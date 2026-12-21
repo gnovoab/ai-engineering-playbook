@@ -47,6 +47,8 @@ jobs:
         run: ./scripts/validate-framework.sh
       - name: Validate deterministic evaluation fixtures
         run: ./scripts/validate-evaluation-fixtures.sh
+      - name: Validate deterministic local CI and artifact manifests
+        run: ./scripts/local-ci.sh --artifacts-only
       # Context-lifecycle suite expands as code slices #70-#74 merge; each slice stays <400 lines.
       - name: Validate context lifecycle tests and syntax
         run: |
