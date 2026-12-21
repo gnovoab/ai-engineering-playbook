@@ -223,7 +223,7 @@ case "$CLI" in
     CLAUDE_SETTINGS="$(umask 077 && mktemp "${TMPDIR:-/tmp}/claude-settings.XXXXXX")"
     trap 'rm -f "$CLAUDE_SETTINGS"' EXIT
     "$SCRIPT_DIR/claude-settings.sh" "$ROOT_DIR" > "$CLAUDE_SETTINGS"
-    claude --agent project-coordinator --settings "$CLAUDE_SETTINGS" --add-dir="$ROOT_DIR" -- "$BOOTSTRAP_PROMPT"
+    claude --name "coordinator: ${PROJECT}" --agent project-coordinator --settings "$CLAUDE_SETTINGS" --add-dir="$ROOT_DIR" -- "$BOOTSTRAP_PROMPT"
     exit $?
     ;;
   codex)
