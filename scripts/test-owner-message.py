@@ -20,7 +20,11 @@ MAX_STATE_TEXT = 80
 MAX_SUMMARY_LINES = 5
 NOTHING_RE = re.compile(r"^Nothing needed from you\.?$")
 ACTION_RE = re.compile(r"^Action: \S.* \| Where: \S.* \| Paste: \S.*$")
-DECISION_RE = re.compile(r"^(\d+)\. \S.*\bDefault: \S.*\bRisk: (routine|high-risk|irreversible)\.?$")
+# Risk classes R1-R3 as defined in ADR-0011 (PR #117, proposed, not in force). Format labels only.
+RISK_CLASSES = ("R1", "R2", "R3")
+RETIRED_CLASSES = ("routine", "high-risk", "irreversible")
+DECISION_RE = re.compile(r"^(\d+)\. \S.*\bDefault: \S.*\bRisk: (R1|R2|R3)\.?$")
+NUMBERED_RE = re.compile(r"^\d+\. ")
 # Section markers and their required order (non-decreasing rank).
 RANK = {"decisions": 1, "paste": 2, "details": 3, "ask": 4}
 
@@ -113,7 +117,13 @@ def check(message: str) -> list[str]:
             decision_lines += 1
             dm = DECISION_RE.match(line)
             if not dm:
-                errors.append(f"decision line needs '<n>. ... Default: ... Risk: routine|high-risk|irreversible', got {line!r}")
+                retired = [c for c in RETIRED_CLASSES if re.search(rf"\bRisk: {re.escape(c)}\b", line)]
+                if retired:
+                    errors.append(f"risk class {retired[0]!r} is retired; use R1, R2 or R3, got {line!r}")
+                elif NUMBERED_RE.match(line):
+                    errors.append(f"numbered decision needs 'Default: ...' and 'Risk: R1|R2|R3', got {line!r}")
+                else:
+                    errors.append(f"decision line needs '<n>. ... Default: ... Risk: R1|R2|R3', got {line!r}")
             else:
                 decision_numbers.append(int(dm.group(1)))
     if expect_fence_after_paste:
@@ -165,8 +175,8 @@ VALID = {
         "Default if no answer: nothing ships.\n"
         "\n"
         "Decisions\n"
-        "1. Ship slice A first? Default: yes. Risk: routine.\n"
-        "2. Rotate the token now? Default: no. Risk: irreversible.\n"
+        "1. Ship slice A first? Default: yes. Risk: R2.\n"
+        "2. Rotate the token now? Default: no. Risk: R3.\n"
         "\n"
         "Paste to: devops-cicd\n"
         "```text\n"
@@ -181,6 +191,9 @@ VALID = {
     "running": "RUNNING: tests\nNothing needed from you.\nTests are running.",
     "done-details": "DONE\nNothing needed from you.\n\nDetails\nHead abc123.",
     "blocked": "BLOCKED: waits for PR #115\nNothing needed from you\nDefault: resume after merge.",
+    "waiting-r1": (
+        "WAITING ON YOU\nAction: a | Where: b | Paste: c\n\nDecisions\n1. Confirm default? Default: yes. Risk: R1\n\nAsk: a."
+    ),
 }
 
 INVALID = {
@@ -208,7 +221,29 @@ INVALID = {
     "decision-unknown-risk": (
         "WAITING ON YOU\nAction: a | Where: b | Paste: c\n\nDecisions\n1. Merge? Default: yes. Risk: medium.\n\nAsk: a."
     ),
-    "decisions-when-done": "DONE\nNothing needed from you.\n\nDecisions\n1. X? Default: y. Risk: routine.",
+    "decisions-when-done": "DONE\nNothing needed from you.\n\nDecisions\n1. X? Default: y. Risk: R1.",
+    "decision-retired-routine": (
+        "WAITING ON YOU\nAction: a | Where: b | Paste: c\n\nDecisions\n1. Merge? Default: yes. Risk: routine.\n\nAsk: a."
+    ),
+    "decision-retired-high-risk": (
+        "WAITING ON YOU\nAction: a | Where: b | Paste: c\n\nDecisions\n1. Merge? Default: yes. Risk: high-risk.\n\nAsk: a."
+    ),
+    "decision-retired-irreversible": (
+        "WAITING ON YOU\nAction: a | Where: b | Paste: c\n\nDecisions\n1. Merge? Default: yes. Risk: irreversible.\n\nAsk: a."
+    ),
+    "decision-empty-risk": (
+        "WAITING ON YOU\nAction: a | Where: b | Paste: c\n\nDecisions\n1. Merge? Default: yes. Risk:\n\nAsk: a."
+    ),
+    "decision-unknown-class-r4": (
+        "WAITING ON YOU\nAction: a | Where: b | Paste: c\n\nDecisions\n1. Merge? Default: yes. Risk: R4.\n\nAsk: a."
+    ),
+    "decision-lowercase-class": (
+        "WAITING ON YOU\nAction: a | Where: b | Paste: c\n\nDecisions\n1. Merge? Default: yes. Risk: r1.\n\nAsk: a."
+    ),
+    "decision-second-missing-class": (
+        "WAITING ON YOU\nAction: a | Where: b | Paste: c\n\nDecisions\n"
+        "1. Merge? Default: yes. Risk: R3.\n2. Hold? Default: no.\n\nAsk: a."
+    ),
     "paste-without-fence": "DONE\nNothing needed from you.\n\nPaste to: qa-engineer\nrun the tests",
     "unclosed-fence": "DONE\nNothing needed from you.\n\nPaste to: qa-engineer\n```\nrun the tests",
 }
@@ -219,8 +254,28 @@ def doc_examples() -> list[str]:
     return re.findall(r"^````text\n(.*?)\n````$", text, flags=re.S | re.M)
 
 
+def doc_risk_class_problems() -> list[str]:
+    """The doc must define exactly R1-R3, mark ADR-0011 as proposed, and not use retired classes."""
+    text = DOC.read_text(encoding="utf-8")
+    problems: list[str] = []
+    for c in RISK_CLASSES:
+        if not re.search(rf"^\| `{c}` \|", text, flags=re.M):
+            problems.append(f"risk class table has no row for {c}")
+    if "ADR-0011 is proposed and not in force" not in text:
+        problems.append("doc must state that ADR-0011 is proposed and not in force")
+    for c in RETIRED_CLASSES:
+        if f"`{c}`" in text or re.search(rf"\bRisk: {re.escape(c)}\b", text):
+            problems.append(f"doc still uses retired class {c!r}")
+    return problems
+
+
 def self_test() -> int:
     failures = 0
+    class_problems = doc_risk_class_problems()
+    for problem in class_problems:
+        print(f"FAIL doc risk classes: {problem}")
+    if class_problems:
+        failures += 1
     for name, msg in VALID.items():
         errs = check(msg)
         if errs:
@@ -244,7 +299,7 @@ def self_test() -> int:
     if missing:
         failures += 1
         print(f"FAIL doc examples missing states: {sorted(missing)}")
-    total = len(VALID) + len(INVALID) + len(examples) + 1
+    total = len(VALID) + len(INVALID) + len(examples) + 2
     print(f"owner-message: {total - failures}/{total} checks passed")
     return 1 if failures else 0
 

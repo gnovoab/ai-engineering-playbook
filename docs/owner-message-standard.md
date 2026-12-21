@@ -21,12 +21,12 @@ Coordinator messages put the owner's action at the end or left it implicit, and 
    - `WAITING ON YOU`: the owner must act before this work can continue. Use it whenever the owner is the one who can unblock the work, even if the work is also blocked.
    - `RUNNING`: work is in progress and the owner has nothing to do.
    - `DONE`: the requested work is finished and the owner has nothing to do.
-   - `BLOCKED`: work is stopped by something the owner cannot clear, for example an external dependency or a failing upstream gate that another lane owns.
+   - `BLOCKED`: work is stopped only by something the owner cannot clear, for example an external dependency or a failing upstream gate that another lane owns. If the owner can unblock it, the state is `WAITING ON YOU`.
 2. **One action, or none.** Line two is one of these:
    - For `WAITING ON YOU`, exactly one line in the form `Action: <what the owner does> | Where: <place, link, or terminal> | Paste: <exact text, or "nothing">`. Put several decisions under one action, for example "reply with your answers to decisions 1-3".
    - For every other state, exactly `Nothing needed from you.`
 3. **Five short lines at most** follow: what happened, the recommendation with its reason, and the default that applies if the owner does not answer.
-4. **Decisions** (only with `WAITING ON YOU`) go under a line `Decisions`, numbered `1.`, `2.`, and so on. Each one states the question, `Default: <recommended choice>` and `Risk: <class>`, using the [risk classes](#risk-classes) below.
+4. **Decisions** (only with `WAITING ON YOU`) go under a line `Decisions`, numbered `1.`, `2.`, and so on. Each one states the question, `Default: <recommended choice>` and `Risk: <class>`, where the class is `R1`, `R2` or `R3` (see [risk classes](#risk-classes) below).
 5. **Text for another agent** goes in a block labelled `Paste to: <who>` followed by a fenced code block, one block per recipient. Never mix text for another agent into the owner lines.
 6. **Details go last.** History, evidence labels (Verified, Proxy, Unavailable per [`docs/metrics.md`](metrics.md)), SHAs, links, and board numbers go under a line `Details`. Nothing else follows that section except the restated ask. Do not repeat details given in an earlier turn. Link them or write "unchanged since my last message".
 7. **Restate the ask.** For `WAITING ON YOU`, the final paragraph begins with `Ask:` and repeats the one action in plain words, so it is visible at the bottom of a long message as well as at the top.
@@ -35,15 +35,18 @@ Order of sections: state line, action or `Nothing needed from you.`, summary (up
 
 ## Risk classes
 
-This standard adds no new risk scheme. It names three existing framework terms so that each decision has one short label. If more than one applies, use the highest.
+Each numbered decision carries one of the classes `R1`, `R2` or `R3`, as defined in ADR-0011 (`docs/decisions/0011-delegated-owner-decisions-by-risk-class.md`, [PR #117](https://github.com/gnovoab/ai-engineering-playbook/pull/117)). **ADR-0011 is proposed and not in force.**
 
-| Class | Meaning | Existing source |
-| --- | --- | --- |
-| `routine` | Reversible, within authority already recorded, no high-risk path touched | "Routine PRs" in [`AGENTS.md`](../AGENTS.md); routine operations in `agents/meta/project-coordinator.md` |
-| `high-risk` | Touches a high-risk path, or a security, trust-boundary, permission, or governance change that needs extra review | Trigger list in [`workflows/pr-review-loop.md`](../workflows/pr-review-loop.md); mandatory-ADR rows in [`docs/decisions/README.md`](decisions/README.md) |
-| `irreversible` | Outward-facing or hard to undo: push, merge, release, deploy, publish, credential change, deletion | Owner-approval list in [`agents/meta/platform-operator.md`](../agents/meta/platform-operator.md); human gates in `agents/meta/project-coordinator.md` |
+| Class | Meaning (summary of ADR-0011, Decision item 1) |
+| --- | --- |
+| `R1` | Mechanical and reversible: the question exactly matches a rule in the owner-approved R1 rule catalogue, and the resulting action can be fully reversed. |
+| `R2` | Limited blast radius: the question needs judgement, but its effect is bounded and reversible. |
+| `R3` | Owner-only: the owner decides. ADR-0011 item 5 lists what is always R3, including any merge, release, activation, spend, credential, permission or security change, governance change, gate override, and anything an existing rule reserves to the owner. |
 
-The class labels a decision for the owner. It does not create or remove a gate.
+ADR-0011 classifies fail-closed: with no matching catalogue rule the class is `R2` or `R3`, and with doubt between two classes the higher class applies. Use the same rule when labelling a decision here.
+
+- **Format labels only.** In this standard, `R1`, `R2` and `R3` are labels that tell the owner how weighty a decision is. They delegate nothing: every decision in an owner message still needs the owner's answer, whatever its class. They create, remove or change no gate, and no agent may act on a decision because it is labelled `R1`.
+- **Follows ADR-0011.** If ADR-0011 is changed before acceptance, or is rejected, the labels and meanings here follow its final text, and this section and `scripts/test-owner-message.py` are updated to match.
 
 ## Rendering the Decision / Evidence Card
 
@@ -70,7 +73,7 @@ Recommendation: merge now; the next slice stacks on it.
 Default if no answer: the PR stays open and the next slice waits.
 
 Decisions
-1. Merge PR #900 now or hold until Monday? Default: merge now. Risk: irreversible.
+1. Merge PR #900 now or hold until Monday? Default: merge now. Risk: R3.
 
 Paste to: task-coordinator
 ```text
