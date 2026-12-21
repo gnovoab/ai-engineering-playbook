@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Claude Code status line: role/session, profile, model, workspace+branch, context, 5h/7d capacity
-# with reset times, PR for the branch (cached 120 s, read-only gh). Reads session JSON on stdin.
+# with reset times, PR + CI aggregate (pass/fail/pending/none) for the branch (cached 120 s, read-only gh). Reads session JSON on stdin.
 # Never prints prompts, credentials or file content; always exits 0.
 IN="$(cat)"; j() { printf '%s' "$IN" | jq -r "$1" 2>/dev/null; }
 SESSION="$(j '.session_name // "unnamed"')"; AGENT="$(j '.agent.name // empty')"; MODEL="$(j '.model.display_name // "?"')"
@@ -14,7 +14,7 @@ PR=""
 if [ -n "$BR" ] && [ -n "$DIR" ] && command -v gh >/dev/null 2>&1; then
   C="${TMPDIR:-/tmp}/claude-sl-$(printf '%s' "$DIR:$BR" | shasum | cut -c1-12)"
   if [ ! -f "$C" ] || [ $(( $(date +%s) - $(stat -f %m "$C" 2>/dev/null || echo 0) )) -gt 120 ]; then
-    (cd "$DIR" && timeout 5 gh pr view --json number,state,statusCheckRollup --jq '"#\(.number) \(.state|ascii_downcase)"' 2>/dev/null) > "$C.t" && mv "$C.t" "$C" || : > "$C"
+    (cd "$DIR" && timeout 5 gh pr view --json number,state,statusCheckRollup --jq '"#\(.number) \(.state|ascii_downcase) ci:" + (((.statusCheckRollup // [])) as $c | if ($c|length)==0 then "none" elif any($c[]; (.conclusion // .state // "") | IN("FAILURE","ERROR","TIMED_OUT","CANCELLED","STARTUP_FAILURE","ACTION_REQUIRED")) then "fail" elif any($c[]; ((.status // "COMPLETED") != "COMPLETED") or ((.state // "") | IN("PENDING","EXPECTED"))) then "pending" else "pass" end)' 2>/dev/null) > "$C.t" && mv "$C.t" "$C" || : > "$C"
   fi
   PR="$(cat "$C" 2>/dev/null)"
 fi
