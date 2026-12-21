@@ -29,7 +29,7 @@ Coordinator messages put the owner's action at the end or left it implicit, and 
 4. **Decisions** (only with `WAITING ON YOU`) go under a line `Decisions`, numbered `1.`, `2.`, and so on. Each one states the question, `Default: <recommended choice>` and `Risk: <class>`, where the class is `R1`, `R2` or `R3` (see [risk classes](#risk-classes) below).
 5. **Text for another agent** goes in a block labelled `Paste to: <who>` followed by a fenced code block, one block per recipient. Never mix text for another agent into the owner lines.
 6. **Details go last.** History, evidence labels (Verified, Proxy, Unavailable per [`docs/metrics.md`](metrics.md)), SHAs, links, and board numbers go under a line `Details`. Nothing else follows that section except the restated ask. Do not repeat details given in an earlier turn. Link them or write "unchanged since my last message".
-7. **Restate the ask.** For `WAITING ON YOU`, the final paragraph begins with `Ask:` and repeats the one action in plain words, so it is visible at the bottom of a long message as well as at the top.
+7. **Restate the ask.** For `WAITING ON YOU`, the final paragraph begins with `Ask:` and repeats the one action in plain words, so it is visible at the bottom of a long message as well as at the top. `Ask:` applies only to the `WAITING ON YOU` state; messages in any other state have no `Ask:` paragraph.
 
 Order of sections: state line, action or `Nothing needed from you.`, summary (up to five lines), `Decisions`, `Paste to:` blocks, `Details`, final `Ask:` paragraph. Leave out any section that has no content, except the first two lines and, when waiting, the `Ask:` paragraph.
 
@@ -106,13 +106,13 @@ Head 0123456789abcdef0123456789abcdef01234567. Validation: Verified pass.
 ````
 
 ````text
-BLOCKED: launcher prompt update waits for PR #115
+BLOCKED: release notes wait for PR #901
 Nothing needed from you.
-The launcher pointer cannot land until PR #115 merges; you already plan to merge it.
-Default: I resume automatically after #115 merges.
+The release notes cannot land until PR #901 merges; another lane owns it.
+Default: I resume automatically after #901 merges.
 
 Details
-Board #268 holds the launcher change. Unchanged since my last message.
+Illustrative example; PR #901 is fictional. Unchanged since my last message.
 ````
 
 ## Adoption
@@ -123,7 +123,7 @@ The standard is one document; everything else points to it.
 
   `Owner-facing messages follow docs/owner-message-standard.md (first line: WAITING ON YOU, RUNNING, DONE or BLOCKED).`
 
-- **Launcher bootstrap prompts** for Claude and OpenCode get this one line, word for word the same in both runtimes, after PR #115 and board item #268 land:
+- **Launcher bootstrap prompts** for Claude and OpenCode get this one line, word for word the same in both runtimes, after board item #268 is released:
 
   `Format every message to the owner per docs/owner-message-standard.md: first line WAITING ON YOU, RUNNING, DONE or BLOCKED; one action or "Nothing needed from you."; Details last; restate the ask.`
 

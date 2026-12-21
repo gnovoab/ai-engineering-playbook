@@ -18,7 +18,7 @@ STATES = ("WAITING ON YOU", "RUNNING", "DONE", "BLOCKED")
 STATE_RE = re.compile(r"^(WAITING ON YOU|RUNNING|DONE|BLOCKED)(?:: (\S.*))?$")
 MAX_STATE_TEXT = 80
 MAX_SUMMARY_LINES = 5
-NOTHING_RE = re.compile(r"^Nothing needed from you\.?$")
+NOTHING_RE = re.compile(r"^Nothing needed from you\.$")
 ACTION_RE = re.compile(r"^Action: \S.* \| Where: \S.* \| Paste: \S.*$")
 # Risk classes R1-R3 as defined in ADR-0011 (PR #117, proposed, not in force). Format labels only.
 RISK_CLASSES = ("R1", "R2", "R3")
@@ -190,7 +190,7 @@ VALID = {
     ),
     "running": "RUNNING: tests\nNothing needed from you.\nTests are running.",
     "done-details": "DONE\nNothing needed from you.\n\nDetails\nHead abc123.",
-    "blocked": "BLOCKED: waits for PR #115\nNothing needed from you\nDefault: resume after merge.",
+    "blocked": "BLOCKED: waits for PR #901\nNothing needed from you.\nDefault: resume after merge.",
     "waiting-r1": (
         "WAITING ON YOU\nAction: a | Where: b | Paste: c\n\nDecisions\n1. Confirm default? Default: yes. Risk: R1\n\nAsk: a."
     ),
@@ -211,6 +211,8 @@ INVALID = {
     ),
     "done-with-action": "DONE\nNothing needed from you.\nAction: a | Where: b | Paste: c",
     "running-without-nothing-line": "RUNNING\nTests are running.",
+    "nothing-line-missing-period": "BLOCKED: waits for PR #901\nNothing needed from you\nDefault: resume after merge.",
+    "ask-when-not-waiting": "DONE\nNothing needed from you.\n\nAsk: nothing.",
     "details-not-last": (
         "DONE\nNothing needed from you.\n\nDetails\nBoard #1.\n\nPaste to: qa-engineer\n```\nhi\n```"
     ),
