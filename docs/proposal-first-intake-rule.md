@@ -2,7 +2,7 @@
 
 How agents handle incoming suggestions and requests: evaluate first, propose with the views of the affected roles, build only after a decision.
 
-Tracking: [gnovoab/ai-task-board#298](https://github.com/gnovoab/ai-task-board/issues/298). Related: Owner Message Standard ([gnovoab/ai-task-board#275](https://github.com/gnovoab/ai-task-board/issues/275), playbook PR #122, `docs/owner-message-standard.md`).
+Tracking: [gnovoab/ai-task-board#298](https://github.com/gnovoab/ai-task-board/issues/298). Related: Owner Message Standard ([gnovoab/ai-task-board#275](https://github.com/gnovoab/ai-task-board/issues/275), playbook PR #122, [`docs/owner-message-standard.md`](owner-message-standard.md)).
 
 **Status:** proposed. By owner direction, all coordinators apply it from 2026-12-21 until it is merged. That is interim owner direction, not framework policy.
 
@@ -38,7 +38,7 @@ If in doubt, it is a proposal.
 
 ## Proposal format
 
-A proposal is a message in the Owner Message Standard format (`docs/owner-message-standard.md`), with these additions:
+A proposal is a message in the Owner Message Standard format ([`docs/owner-message-standard.md`](owner-message-standard.md)), with these additions:
 
 - One line per consulted role. Roles that agree collapse into `no objection: <roles>`. Dissent is never collapsed.
 - Roles are consulted in parallel. A view that was not gathered is marked `not consulted`.
@@ -82,7 +82,22 @@ Ask: "Does this change what we build or in what order, rather than how?" If yes,
 - About four weeks on one scope. R1 work is exempt.
 - Evidence only as Verified, Proxy or Unavailable per [`docs/metrics.md`](metrics.md). No ticket counts and no agent-activity metrics.
 - Earliest signals to watch: proposal fatigue, rubber-stamping, role-view theatre, prefix overuse or spoofing, request ambiguity, R1 latency.
-- **Trial thresholds: proposed separately, owner approval required before the trial starts.** (Placeholder: the Process Analyst proposes them.)
+- **Start.** The trial starts only after the owner merges this rule.
+
+### Trial thresholds (Set A, owner-approved 2026-12-21)
+
+Three thresholds, checked weekly in the Framework-stream pilot against a baseline of the last 10 merged framework PRs.
+
+| Measure | Label | Continue | Adjust | Stop |
+| --- | --- | --- | --- | --- |
+| Time from request to build start, non-R1 work | Proxy | Within 20% of baseline | 20% to 50% slower | Over 50% slower for two weeks |
+| R1 items held that should have proceeded | Verified | 0 | 1 to 2 | 3 or more |
+| Text from anyone but the owner accepted under the prefix | Verified | 0 | 1 | 2, or any spoof that executed |
+
+- **Request-to-build-start is Proxy:** request = board item created time; build start = first commit time on the linked branch. Both timestamps exist, but chat requests are not logged.
+- **Recorded, no stop rule:** review rounds and rework; proposals changed after role input (Proxy); misrouted scope tests (Proxy); decision latency (Unavailable).
+- **Week-2 check-in line:** `Trial status: continue, adjust, or stop; name any tripped measure.`
+- Evidence labels follow [`docs/metrics.md`](metrics.md). No ticket counts and no activity metrics are used.
 
 ## Options considered and dissent
 
