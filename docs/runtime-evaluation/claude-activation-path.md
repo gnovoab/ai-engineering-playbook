@@ -1,6 +1,22 @@
 # Claude Code activation path and bounded credential proposal
 
-Status: proposal for owner decision. Nothing here activates the Claude coordinator, widens a credential or changes a gate. Restricted adapter integration (pull request #82: shims, settings, disabled launcher, staged guard) is distinct from unrestricted activation (`.claude/activation` reading `coordinator=enabled`).
+Status: owner decision recorded (2026-12-20): Option A, supervised use only. `.claude/activation` is set to `coordinator=enabled` by the reviewed change linked to [#216](https://github.com/gnovoab/ai-task-board/issues/216). No new credential is created; the historical proposal and checklist below are retained.
+
+## Recorded owner decision (2026-12-20)
+
+**Decision (owner, 2026-12-20): Option A.** The Claude runtime reuses the owner's existing GitHub CLI login (`gnovoab`, scopes `gist`, `project`, `read:org`, `repo`, `workflow`) for Task Coordinator board writes. No new credential is created.
+
+**Use limit:** restricted, supervised use only, as the activation path rates Option A. The owner stays reachable and reads progress from `#238` and the board. Unattended operation requires switching to Option B (separate free account) as a separate, reviewed decision.
+
+**Residual risk accepted by the owner:**
+
+- The login can merge pull requests, push and change boards. Merge is blocked for Claude by pattern denies and the sandbox only (documented gap L4), not technically.
+- `main` on the framework and `online-casino` requires 0 approving reviews, so a write token can merge.
+- A Claude Bash role can reach the login (evidence: `gh auth status` succeeds inside the Claude sandbox).
+
+**Compensating controls in force:** sandbox fail-closed with no unsandboxed retry; deny rules for merge, force-push, push to `main`, `gh api` PUT; no Edit on `.claude/**`, `AGENTS.md`, `agents/`; subagent depth 1; read-only reviewer shims; the owner performs every merge.
+
+**Termination conditions:** set `.claude/activation` back to `coordinator=disabled` on unexpected merge/push/board action, on a failed Phase 1 probe, or on the owner's instruction. Revisit Option B if supervision becomes a bottleneck.
 
 ## Shortest compliant sequence
 
@@ -32,8 +48,18 @@ Board writes use GitHub Projects, which for a user-owned project needs a token t
 
 Proposed bounded token for option B: fine-grained where the platform allows it, read and write on issues and projects of the task-board repository only, 30-day expiry, stored in the operating-system keychain through the CLI login (never in files or chat), revoked on a reviewed termination condition (activation rollback, expiry, unexpected use). A classic token would need a recorded ADR-0002 waiver and is not proposed.
 
+## Security advisory on option B (2026-12-20, design only)
+
+The stakeholder approved option B in principle, subject to least privilege, Security Review and no additional expenditure. Nothing is provisioned. The Security Reviewer advisory is `ACCEPTABLE WITH CONDITIONS`; its platform statements are recollections that could not be verified from the repository and must be confirmed against GitHub documentation before use.
+
+- **Fine-grained token is probably not achievable as written.** Fine-grained tokens have historically not covered user-owned Projects (v2), and one token covers one resource owner, so a collaborator account may not use it against another user's personal repository. The practical fallback is a classic token (`repo` and `project`, possibly `read:org` for `gh`), which needs a recorded ADR-0002 waiver. Least privilege then comes from the account boundary, not the token scope.
+- **Account conditions:** repository role Triage (not Write) on `gnovoab/ai-task-board` and project collaborator role Write (not Admin); no organisation membership, SSH keys, OAuth or GitHub apps or other tokens; two-factor on with recovery material held by the owner; compliance of a machine account with GitHub terms confirmed.
+- **Token conditions:** expiry at most 30 days, one live token at a time; revoked on activation rollback, expiry or unexpected use (activity outside the task-board repository or project, an `auth token` call, or the token appearing in a transcript, log or file).
+- **Isolation:** subagents in one macOS user and session share the environment and keychain, so the bot credential must not be added to the owner's `gh` keyring. The task-coordinator runs in its own session with a dedicated `GH_CONFIG_DIR` holding only the bot credential, the guard keeps denying `gh auth` (except `status`) and `security`, and the shim has no `Agent` tool. Option B does not by itself provide L4 for the runtime because the owner's credential stays reachable by other Bash roles.
+- **Before activating the task-coordinator:** the waiver decision is recorded; the isolation above is probed; a denial probe shows push, merge and access to any other repository fail for the bot; termination conditions are recorded. Board actions are attributed to the bot account; check last-used date and its security log at each rotation (full API audit logs for personal accounts are unverified).
+
 ## Owner decisions required
 
-1. Choose the credential option (A for supervised restricted use, B for unattended operation).
+1. Choose the credential option (A for supervised restricted use, B for unattended operation). **Decided 2026-12-20: Option A for supervised use only; Option B remains required for unattended operation.**
 2. Authorise the activation review once the checklist is evidenced.
 3. Merge the pull requests in the order above.

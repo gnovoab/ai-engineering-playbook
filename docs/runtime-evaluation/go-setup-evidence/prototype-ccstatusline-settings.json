@@ -25,7 +25,7 @@
         "id": "quota",
         "type": "custom-command",
         "color": "cyan",
-        "commandPath": "/private/var/folders/bt/277gf03167x9mhs_87433c680000gn/T/tmp.aCCWm7D5VS/bin/provider-quota.sh",
+        "commandPath": "<EVAL_WORKSPACE_ROOT>/bin/provider-quota.sh",
         "timeout": 5000
       },
       { "id": "sep9", "type": "separator" },
@@ -33,7 +33,7 @@
         "id": "agents",
         "type": "custom-command",
         "color": "magenta",
-        "commandPath": "/private/var/folders/bt/277gf03167x9mhs_87433c680000gn/T/tmp.aCCWm7D5VS/bin/agent-activity.sh",
+        "commandPath": "<EVAL_WORKSPACE_ROOT>/bin/agent-activity.sh",
         "timeout": 5500
       }
     ]

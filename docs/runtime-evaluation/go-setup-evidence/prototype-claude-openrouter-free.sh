@@ -5,7 +5,7 @@
 # never enables paid fallback. Applies canonical framework settings plus Accept Edits.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-FWROOT="/Users/gnovoab/Development/ai-engineering-playbook"
+FWROOT="<FRAMEWORK_ROOT>"
 BASE="https://openrouter.ai/api"
 FREE_MODEL="z-ai/glm-5.3:free"
 
