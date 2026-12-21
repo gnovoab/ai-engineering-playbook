@@ -50,6 +50,18 @@ This change keeps the tool-agnostic plain Markdown core, the existing GitHub Pro
 - New skills: [`skills/backend/jvm-performance-and-observability.md`](../../skills/backend/jvm-performance-and-observability.md), [`skills/product/product-qa-journey-assurance.md`](../../skills/product/product-qa-journey-assurance.md).
 - Measurement: [`docs/metrics.md`](../metrics.md).
 
+## Addendum — 2026-12-21: Owner Message Standard
+
+Owner direction, 2026-12-21. Tracking: [gnovoab/ai-task-board#275](https://github.com/gnovoab/ai-task-board/issues/275). No decision above changes.
+
+- **Context:** coordinator messages put the owner's action at the end or left it implicit, and did not state clearly whether work was waiting, running, done, or blocked.
+- **Decision:** adopt one runtime-neutral [Owner Message Standard](../owner-message-standard.md) for agent messages addressed to the owner. The first line is the state (`WAITING ON YOU`, `RUNNING`, `DONE`, `BLOCKED`); the message has exactly one owner action or "Nothing needed from you."; the summary is five lines at most; decisions are numbered, each with a default and a risk class (`R1`, `R2` or `R3`, see the next bullet); text for another agent goes in `Paste to:` blocks; `Details` comes last; and the ask is restated at the end. The document is the only source. Role files and launcher prompts carry a one-line pointer with the same wording on Claude and OpenCode.
+- **Risk classes:** `R1` (mechanical and reversible), `R2` (limited blast radius) and `R3` (owner-only) are the classes defined in ADR-0011 (`docs/decisions/0011-delegated-owner-decisions-by-risk-class.md`, [PR #117](https://github.com/gnovoab/ai-engineering-playbook/pull/117)). ADR-0011 is proposed and not in force. In the Owner Message Standard these are format labels only: they delegate nothing, every decision still needs the owner's answer, and no gate changes. If ADR-0011 changes before acceptance or is rejected, the labels follow its final text and the standard and its test are updated to match.
+- **Boundaries:** format only. No gate, authority, approval rule, review tier, merge rule, or human gate changes. The Decision / Evidence Card keeps every field and is placed inside the new format. PR bodies, board comments, and SHA-bound verdict lines keep their existing formats.
+- **Verification:** `scripts/test-owner-message.py` checks the format of sample messages and of the document's examples. It checks presence and format only, not whether the state or risk class is correct.
+- **Alternatives considered:** the labels `routine`, `high-risk` and `irreversible` were dropped on owner direction (2026-12-21) in favour of the ADR-0011 classes, so that the framework has one class vocabulary; a separate scheme for this standard was rejected for the same reason. Per-runtime wording was rejected because it would drift. A blocking hook or CI check on live messages was rejected because it is runtime-specific and cannot judge correctness. The four-category class line in [`docs/software-factory-communication-execution-visibility-proposal.md`](../software-factory-communication-execution-visibility-proposal.md) is still a proposal. If it is approved, it must be reconciled with this standard rather than run beside it.
+- **Reversibility:** revert the document, this addendum, the test, and the one-line pointers.
+
 ## Supersession
 
 - Supersedes: none.
