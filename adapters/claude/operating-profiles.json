@@ -1,14 +1,14 @@
 {
   "_meta": {
     "purpose": "Claude Code operating profiles aligned to the canonical funding Levels 0-4 in .opencode/modes/. Funding bands are NOT changed here; they stay owned by the owner and the Level definitions.",
-    "evidence": "claude-pro-eval is the ACTIVE default profile. The manual_launch_only provider profiles are explicit experimental/evaluation profiles (status UNVERIFIED until independent review/evaluation/activation); placeholders remain UNVERIFIED and are not selectable.",
+    "evidence": "claude-pro-eval is the ACTIVE default profile. claude-max-eval is a manual, time-boxed evaluation profile (Claude Max, owner exception to SF-REQ-13.05, expiry 2027-01-20; status UNVERIFIED, not the active default). The manual_launch_only provider profiles are explicit experimental/evaluation profiles (status UNVERIFIED until independent review/evaluation/activation); placeholders remain UNVERIFIED and are not selectable.",
     "paid_fallback": false,
     "billing_note": "Subscription billing (fixed) is distinct from API-equivalent estimates and metered spend. Provider utilisation percentages are not compute units."
   },
   "profiles": {
     "claude-pro-eval": {
       "level": "1-2 (evaluation)",
-      "funding_band": "Claude Pro subscription, owner-reported about 20 USD/month (billing facts held in private tracking)",
+      "funding_band": "Claude Pro subscription; plan facts held in private tracking",
       "default_model": "sonnet",
       "routing": {"default": "sonnet", "frontier_reviewers": "opus-on-demand-if-plan-allows (UNVERIFIED on Pro)", "light_roles": "haiku-selective"},
       "max_concurrent_sessions": 6,
@@ -16,6 +16,20 @@
       "paid_fallback": false,
       "usage_credits": "disabled; never invoke",
       "status": "ACTIVE"
+    },
+    "claude-max-eval": {
+      "level": "evaluation, not Level 3",
+      "expiry": "2027-01-20",
+      "funding_band": "Claude Max plan, time-boxed evaluation to 2027-01-20 (owner exception to SF-REQ-13.05); plan facts held in private tracking",
+      "default_model": "sonnet",
+      "routing": {"default": "sonnet", "frontier_reviewers": "opus 5.5 / fable 5.2 trial on the few UAT gate reviews only", "light_roles": "haiku-selective"},
+      "max_concurrent_sessions": 6,
+      "recommended_active_sessions": 1,
+      "paid_fallback": false,
+      "usage_credits": "disabled; never invoke",
+      "rollback": "claude-profile.sh set claude-pro-eval",
+      "selection": "manual only",
+      "status": "UNVERIFIED"
     },
     "level-0-free": {"level": 0, "status": "UNAVAILABLE", "note": "No documented free Claude Code execution mode verified. Level 0 remains an OpenCode/OpenRouter free-model profile."},
     "level-1-baseline": {"level": 1, "status": "UNVERIFIED", "note": "Equivalent only through the Pro evaluation profile; no separate Claude Level 1 defined."},
