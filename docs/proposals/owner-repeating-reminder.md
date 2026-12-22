@@ -20,14 +20,14 @@ What can be done without a scheduler is a reminder that repeats on events that a
 
 ### (c) Weekly owner digest
 
-When the coordinator sends its first owner message of a calendar week, it adds one short `Details` paragraph: every owner action open for more than 7 days, with its age and the link to the card that first asked for it. The trigger is the message itself, so nothing runs on a timer. The coordinator knows whether a message is the first of the week from its own session history; after context compaction, or when it cannot tell, it includes the digest (a repeat is harmless; a miss is not). It writes no state file.
+When the coordinator sends its first owner message of a calendar week, it adds one short `Details` paragraph: every owner action open for more than 7 days, with its age and the link to the card that first asked for it. Items follow the Content rule of the `STILL WAITING ON YOU` line. The trigger is the message itself, so nothing runs on a timer. The coordinator knows whether a message is the first of the week from its own session history; after context compaction, or when it cannot tell, it includes the digest (a repeat is harmless; a miss is not). It writes no state file.
 
 This is the same trigger pattern as the weekly review proposed in the restriction-blocker rule (PR #127). This option does not depend on that PR; if both are adopted, the two can share the same first-message-of-the-week trigger.
 
 Proposed role line (NOT APPLIED; `agents/meta/project-coordinator.md`, `## Core Responsibilities`, after the owner waiting line):
 
 ```text
-- **Weekly owner digest:** In your first owner-facing message of each calendar week, add one Details paragraph listing every owner action open more than 7 days, with its age and the link to the card that first asked for it. The message itself is the trigger; add no scheduler, daemon, poller or state file. If you cannot tell whether this is the first message of the week, include it.
+- **Weekly owner digest:** In your first owner-facing message of each calendar week, add one Details paragraph listing every owner action open more than 7 days, with its age and the link to the card that first asked for it; items follow the Content rule of the STILL WAITING ON YOU line (docs/owner-message-standard.md). The message itself is the trigger; add no scheduler, daemon, poller or state file. If you cannot tell whether this is the first message of the week, include it.
 ```
 
 ## What a real timed reminder would need
