@@ -42,3 +42,7 @@ Claude Code and OpenCode are independent, competing runtimes sharing the same ca
 - Session ended or terminal closed: start `scripts/claude-operator.sh <NAME>`, then resume by session id, or read the latest continuity checkpoint on the assignment's pull request.
 - Quota exhausted: stop; checkpoint is already durable; resume after the reset time in the status line. No paid fallback, no credits.
 - Undo everything: delete the copied iTerm2 profile file and the state file `~/.claude/gnovoa-profile`; the scripts change nothing else.
+
+## Environment diagnostic (`scripts/doctor.sh`)
+
+Agents run `scripts/doctor.sh` (or `--json`) to read the environment state; the owner does not. It is read-only: no network calls, no secrets, no writes outside `$TMPDIR`. Each check carries a status (`PASS`, `FAIL`, `INFO`, `UNAVAILABLE`) and an evidence label (`Verified`, `Unavailable`). Exit codes: `0` no check failed (`UNAVAILABLE` does not fail), `1` at least one `FAIL`, `2` usage error. Inside the Claude sandbox, checks that need writes outside `$TMPDIR` (the guard tests) and the Docker socket report `UNAVAILABLE` with the reason; rerun outside the sandbox to verify them.
