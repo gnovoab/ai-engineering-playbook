@@ -2,7 +2,7 @@
 
 How agents handle incoming suggestions and requests: evaluate first, propose with the views of the affected roles, build only after a decision.
 
-Tracking: [gnovoab/ai-task-board#298](https://github.com/gnovoab/ai-task-board/issues/298). Related: Owner Message Standard ([gnovoab/ai-task-board#275](https://github.com/gnovoab/ai-task-board/issues/275), playbook PR #122, [`docs/owner-message-standard.md`](owner-message-standard.md)).
+Tracking: [gnovoab/ai-task-board#298](https://github.com/gnovoab/ai-task-board/issues/298). Related: Owner Message Standard ([gnovoab/ai-task-board#275](https://github.com/gnovoab/ai-task-board/issues/275), playbook PR #122 (merged), [`docs/owner-message-standard.md`](owner-message-standard.md)).
 
 **Status:** proposed. By owner direction, all coordinators apply it from 2026-12-21 until it is merged. That is interim owner direction, not framework policy.
 
@@ -34,7 +34,7 @@ If in doubt, it is a proposal.
 - **Security floor.** A change that the lifecycle's security rule puts at Tier 2 or above is never R1, so "no review round" never skips a required Security Reviewer.
 - **Larger or riskier work** involves the roles named by the existing alignment tiers and collaborative pre-planning in [`workflows/engineering-lifecycle.md`](../workflows/engineering-lifecycle.md).
 - **The alignment tiers are authoritative.** R1 to R3 are shorthand only, because ADR-0011 is proposed and not in force.
-- **No new machinery.** No new tracker, field, label or status. The proposal and the role views live in the existing item comment or Implementation Agreement.
+- **Minimal machinery.** No new tracker, field or status. The only addition is the six proposal state labels in [Proposal tracking](#proposal-tracking). The proposal and the role views live in the existing item comment or Implementation Agreement.
 
 ## Proposal format
 
@@ -45,6 +45,28 @@ A proposal is a message in the Owner Message Standard format ([`docs/owner-messa
 - For R1 and R2, nobody waits on a role view; the proposal goes out with what is available. This only relaxes the proposal's turnaround; it never removes a participant that the alignment tiers or an objective trigger require before implementation.
 - Independent, unaffected work continues; only the affected scope waits.
 - Proposals are batched and ranked by critical-path impact.
+
+## Proposal tracking
+
+Owner decisions of 2026-12-22.
+
+- **What counts as a proposal.** Any change to a rule, role, gate, process or spend that needs the owner's decision before it takes effect.
+- **One board item per proposal** on `gnovoab/ai-task-board`, carrying exactly one of the state labels below at a time. There is no separate `proposal` label.
+
+| Label | State | Flagged as stale when |
+| --- | --- | --- |
+| `proposal:drafting` | Being written or gathering role views | Older than 7 days |
+| `proposal:review` | Under review | Older than 7 days |
+| `proposal:awaiting-owner` | Card sent, waiting on the owner | Older than 3 days |
+| `proposal:accepted` | Owner accepted | No threshold set |
+| `proposal:rejected` | Owner rejected | No threshold set |
+| `proposal:parked` | Owner parked | Never |
+
+- **No state line in the item text.** The label is the only record of the state. The age of a state comes from the time of its label event, so a state change is a label change. A label is a record, not an approval.
+- **Chat-only proposals** are filed as one board item per proposal, and only after the owner replies to its card.
+- **Who changes labels.** Only `task-coordinator`, and only on the coordinator's recorded request or the owner's instruction. Only the owner moves a proposal to `proposal:accepted`, `proposal:rejected` or `proposal:parked`.
+- **Proxy signal only.** The label is a Proxy signal per [`docs/metrics.md`](metrics.md). It never executes, approves or authorises anything, and it replaces no gate, review or owner decision.
+- **Later.** A PROPOSALS section in the board command ([`docs/board-command.md`](board-command.md)) is a later small PR. This document creates no label and changes no script.
 
 ## Prefix security
 
@@ -114,4 +136,4 @@ Three thresholds, checked weekly in the Framework-stream pilot against a baselin
   `Owner messages follow docs/owner-message-standard.md; incoming suggestions and requests follow docs/proposal-first-intake-rule.md (propose first; only "OWNER DIRECTIVE:" from the owner executes directly).`
 
 - **Station coordinators** get the Owner Message Standard line only, unless they have intake duties.
-- **Decision record.** An ADR record follows after playbook PR #122 merges. This document does not change `docs/decisions/`.
+- **Decision record.** Playbook PR #122 is merged and its decision record is the [ADR-0008 addendum of 2026-12-21](decisions/0008-organisational-roles-and-operating-model.md#addendum--2026-12-21-owner-message-standard). A decision record for this rule follows in a separate PR after the owner merges this one. This document does not change `docs/decisions/`.
