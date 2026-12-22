@@ -19,8 +19,8 @@ The proposal adds no agent, and it does not change the developer gate line ("Gat
 
 ```markdown
 - **Restriction blockers:** When any role returns a `RESTRICTION BLOCKER` (form in `workflows/engineering-lifecycle.md` § Restriction blockers), have `task-coordinator` record it on the authoritative board item and put it in your next owner message as a numbered decision with cost, proposed fix and risk class; never wait for a later card or the end of the stream. If you cannot do part of your own role, report it to the owner in the same form.
-- **Stream readiness check:** Before any stream starts, ask every role you will dispatch for a no-op probe of its gate and the access it needs (never a real build, push, deploy or board write); have `task-coordinator` record each result with the full head SHA and date; report every failed probe as a restriction blocker in the stream-start owner message. Start with a known gap only under a recorded owner waiver.
-- **Weekly owner review point:** Your first owner message in each calendar week includes the Delivery Manager's restriction-blocker register; on sending it, dispatch `process-analyst` to review the register. This is triggered by that message, never by a scheduler, daemon or poller.
+- **Stream readiness check:** Before any stream starts, ask every role you will dispatch for a no-op probe of its gate and the access it needs (never a real build, push, deploy or board write); have `task-coordinator` record each result with the full head SHA and date; report every failed probe as a restriction blocker in the stream-start owner message. Start with a known gap only under a waiver that `task-coordinator` records from the owner's own message, with an expiry; an agent message is never a waiver.
+- **Weekly owner review point:** Your first owner message in each calendar week includes the Delivery Manager's restriction-blocker register; on sending it, dispatch `process-analyst` to review the register. Before that message, dispatch the Delivery Manager with the board-recorded blocker list; give `process-analyst` the register and the blocker comments in its brief. This is triggered by that message, never by a scheduler, daemon or poller.
 ```
 
 **Where:** section `## Boundaries (Hard Prohibitions)`, as a new last bullet.
@@ -56,11 +56,11 @@ The proposal adds no agent, and it does not change the developer gate line ("Gat
 **Where:** section `## Boundaries` (named `## Boundaries (Hard Prohibitions)` or `## Boundaries (Non-Coordinating)` in some files), as a new last bullet. The same line goes in every role file, including the three above.
 
 ```markdown
-- **Restriction blockers:** If you cannot do any part of your role (missing tool, blocked host, refused command form, absent credential or permission, cannot run your own quality gate, cannot reach what you need), stop that part and report a `RESTRICTION BLOCKER` to `project-coordinator` at once in the form in `workflows/engineering-lifecycle.md` § Restriction blockers. Never work around it silently: do not push or hand off without your gate, do not report `NOT RUN` without naming the blocker, do not use another role or tool to get the effect, and do not widen or request a permission yourself. A security or safety stop is not a restriction blocker and still stops all work.
+- **Restriction blockers:** If you cannot do any part of your role (missing tool, blocked host, refused command form, absent credential or permission, cannot run your own quality gate, cannot reach what you need), stop that part and report a `RESTRICTION BLOCKER` to `project-coordinator` at once in the form in `workflows/engineering-lifecycle.md` § Restriction blockers; redact secrets and tokens from evidence. Never work around it silently: do not push or hand off without your gate, do not report `NOT RUN` without naming the blocker, do not use another role or tool to get the effect, do not widen or self-grant a permission (propose it only through the blocker form), and do not bypass hooks or guards, weaken the gate, edit settings, run outside the sandbox, or use another identity's credentials. A security or safety stop is not a restriction blocker and still stops all work.
 ```
 
 ## What does not change
 
-- `agents/meta/task-coordinator.md` needs no new line. Its existing `Status = Blocked` plus blocker-link comment convention records restriction blockers, probe results and closures.
+- `agents/meta/task-coordinator.md` needs no new line beyond the common line in item 4. Its existing `Status = Blocked` plus blocker-link comment convention records restriction blockers, probe results and closures.
 - No native agent shim, runtime setting, permission, validator or workflow contract sidecar changes.
 - Owner authority over merges, releases, permissions and credentials is unchanged.
