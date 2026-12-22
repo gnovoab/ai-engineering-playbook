@@ -48,10 +48,10 @@ A proposal is a message in the Owner Message Standard format ([`docs/owner-messa
 
 ## Proposal tracking
 
-Owner decisions of 2026-12-22.
+Owner decisions, 2026-12-22:
 
-- **What counts as a proposal.** Any change to a rule, role, gate, process or spend that needs the owner's decision before it takes effect.
-- **One board item per proposal** on `gnovoab/ai-task-board`, carrying exactly one of the state labels below at a time. There is no separate `proposal` label.
+- **What counts as a proposal.** For tracking purposes, a proposal is any change to a rule, role, gate, process or spend that needs the owner's decision before it takes effect.
+- **One board item per proposal** on `gnovoab/ai-task-board`, carrying exactly one of the state labels below at a time. There is no separate `proposal` label. An item with zero or more than one `proposal:` label is invalid and is reported as such; it is never read as any state.
 
 | Label | State | Flagged as stale when |
 | --- | --- | --- |
@@ -62,9 +62,9 @@ Owner decisions of 2026-12-22.
 | `proposal:rejected` | Owner rejected | No threshold set |
 | `proposal:parked` | Owner parked | Never |
 
-- **No state line in the item text.** The label is the only record of the state. The age of a state comes from the time of its label event, so a state change is a label change. A label is a record, not an approval.
+- **No state line in the item text.** The label is the only record of the state, and the linked owner message is the record of the decision. The age of a state comes from the time of its label event, so a state change is a label change. Removing and re-applying the same label resets the age; it is allowed only on a real state change, and `task-coordinator` records the reason in an item comment. A label is a record, not an approval. Label names are fixed to the six above and never carry private or project-identifying information.
 - **Chat-only proposals** are filed as one board item per proposal, and only after the owner replies to its card.
-- **Who changes labels.** Only `task-coordinator`, and only on the coordinator's recorded request or the owner's instruction. Only the owner moves a proposal to `proposal:accepted`, `proposal:rejected` or `proposal:parked`.
+- **Who changes labels.** Only `task-coordinator`, and only on the coordinator's recorded request or the owner's instruction. Only the owner moves a proposal to `proposal:accepted`, `proposal:rejected` or `proposal:parked`. A `proposal:accepted`, `proposal:rejected` or `proposal:parked` label must link the owner message that decided it; without that link the board command and coordinators report it as unverified, never as an owner decision.
 - **Proxy signal only.** The label is a Proxy signal per [`docs/metrics.md`](metrics.md). It never executes, approves or authorises anything, and it replaces no gate, review or owner decision.
 - **Later.** A PROPOSALS section in the board command ([`docs/board-command.md`](board-command.md)) is a later small PR. This document creates no label and changes no script.
 
