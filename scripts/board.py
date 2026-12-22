@@ -36,6 +36,11 @@ STREAM_KEYS = {"uat": "UAT", "casino": "Casino other", "football": "Football", "
 PROJECT_FIELD_STREAM = {"online-casino": "Casino other", "football": "Football", "slots": "Slots",
                         "task-board-web": "Framework", "cv": "CV", "career-workstation": "CV"}
 MEDIUM_LABEL = "medium-article"
+# A pull request with no linked board item goes to its repository's default stream.
+PR_DEFAULT_STREAM = {"playbook": "Framework", "casino": "Unassigned stream"}
+# Explicit "parked" signals for human-owned items: shown as [PARKED], not counted in WAITING ON YOU.
+PARKED_LABEL = "parked"
+PARKED_STATUSES = ("Backlog", "Parked")
 STALE_SECONDS = 15 * 60
 FIELD_MAX = 120
 WIDTH = 80
@@ -104,9 +109,11 @@ def check_argv(argv):
 def _exec(argv):
     """Start gh with shell=False and no stdin. Tests replace this function; run() always checks first."""
     env = dict(os.environ)
-    # GH_DEBUG is cleared so gh never writes request/response debug output (which can include headers).
+    # GH_DEBUG is set to 0 and the legacy DEBUG removed so gh never writes request/response debug output
+    # (which can include headers).
+    env.pop("DEBUG", None)
     env.update({"GH_PROMPT_DISABLED": "1", "GH_NO_UPDATE_NOTIFIER": "1", "NO_COLOR": "1", "GH_PAGER": "cat",
-                "GH_DEBUG": ""})
+                "GH_DEBUG": "0"})
     return subprocess.run(list(argv), shell=False, stdin=subprocess.DEVNULL, capture_output=True,
                           text=True, timeout=60, env=env, check=False)
 
@@ -305,7 +312,9 @@ def build(data, sources, now):
         if prev is None or (not prev["has_project"] and it.get("project")):
             by_num[key] = {"num": num, "repo": key[0], "title": clean(it.get("title")),
                            "status": clean(it.get("status")), "owner": it.get("owner"), "stream": stream,
-                           "has_project": bool(it.get("project"))}
+                           "has_project": bool(it.get("project")),
+                           "parked": (PARKED_LABEL in (it.get("labels") or [])
+                                      or it.get("status") in PARKED_STATUSES)}
         for url in it.get("linked pull requests") or []:
             by_url.setdefault(str(url), key)
     board_repos = sorted({k[0] for k in by_num if k[0] != "?"})
@@ -322,12 +331,17 @@ def build(data, sources, now):
             draft = bool(p.get("isDraft"))
             changes = rv == "changes" or p.get("reviewDecision") == "CHANGES_REQUESTED"
             needs_update = changes or ck == "failing"
-            merge_now = (not draft and mss == "CLEAN" and ck == "green" and rv == "reviewed" and not changes)
+            num = p.get("number")
+            number = num if isinstance(num, int) and not isinstance(num, bool) else "?"
+            merge_now = (not draft and mss == "CLEAN" and ck == "green" and rv == "reviewed" and not changes
+                         and number != "?")
             linked = by_url.get(str(p.get("url")))
             if linked is None and ref_re:
                 m = ref_re.search(str(p.get("body") or ""))
                 linked = (m.group(1), int(m.group(2))) if m else None
-            stream = by_num[linked]["stream"] if linked in by_num else "Unassigned stream"
+            # A linked board item's stream wins; otherwise the repository default (playbook: Framework).
+            stream = (by_num[linked]["stream"] if linked in by_num
+                      else PR_DEFAULT_STREAM.get(short, "Unassigned stream"))
             state = []
             if draft:
                 state.append("draft")
@@ -339,7 +353,7 @@ def build(data, sources, now):
                 state.append({"CLEAN": "clean", "DIRTY": "conflict", "BEHIND": "behind", "BLOCKED": "blocked",
                               "UNSTABLE": "unstable"}.get(mss, "?"))
             reqs = [str((r or {}).get("login") or "") for r in (p.get("reviewRequests") or [])]
-            prs.append({"repo": short, "number": p.get("number"), "title": clean(p.get("title")),
+            prs.append({"repo": short, "number": number, "title": clean(p.get("title")),
                         "url": clean(p.get("url")), "head": clean(head, 40), "draft": draft,
                         "merge_state": clean(mss.lower(), 20), "checks": ck, "verdict": rv,
                         "review_word": REVIEW_WORDS[rv], "state": ", ".join(state), "needs_update": needs_update,
@@ -347,13 +361,16 @@ def build(data, sources, now):
                         "board_item": linked[1] if linked in by_num else None,
                         "review_requested": OWNER in reqs})
 
-    waiting = []
+    waiting, parked = [], []
     markers = {"Todo": "[DECIDE]", "Blocked": "[DECIDE]", "In Progress": "[OWN]"}
     for it in sorted(by_num.values(), key=lambda i: (i["repo"], i["num"])):
-        marker = markers.get(it["status"])
-        if it["owner"] == "human" and marker:
-            waiting.append({"marker": marker, "kind": "board", "ref": "#%s" % it["num"], "title": it["title"],
-                            "stream": it["stream"], "status": it["status"]})
+        if it["owner"] != "human" or it["status"] == "Done":
+            continue
+        marker = "[PARKED]" if it["parked"] else markers.get(it["status"])
+        if marker:
+            (parked if it["parked"] else waiting).append(
+                {"marker": marker, "kind": "board", "ref": "#%s" % it["num"], "title": it["title"],
+                 "stream": it["stream"], "status": it["status"]})
     for p in prs:
         if p["review_requested"] and not p["draft"]:
             waiting.append({"marker": "[REVIEW]", "kind": "pr", "ref": "%s #%s" % (p["repo"], p["number"]),
@@ -387,13 +404,13 @@ def build(data, sources, now):
             "partial": partial, "stale": stale,
             "sources": {k: {"ok": v["ok"], "note": v["note"]} for k, v in sources.items()},
             "merge_now": [p for p in prs if p["merge_now"]], "merge_now_complete": pr_complete,
-            "waiting": waiting, "waiting_complete": pr_complete and board_complete,
+            "waiting": waiting, "waiting_complete": pr_complete and board_complete, "parked": parked,
             "streams": streams, "ci": ci}
 
 
 # --- rendering ------------------------------------------------------------------------------------
-COLORS = {"[MERGE]": "32", "[DECIDE]": "33", "[REVIEW]": "36", "[OWN]": "35", "+reviewed": "32",
-          "PARTIAL": "31", "STALE": "33"}
+COLORS = {"[MERGE]": "32", "[DECIDE]": "33", "[REVIEW]": "36", "[OWN]": "35", "[PARKED]": "90",
+          "+reviewed": "32", "PARTIAL": "31", "STALE": "33"}
 
 
 def count_word(n, complete):
@@ -407,7 +424,8 @@ def fit(line):
 
 
 def render(model, stream=None, color=False):
-    caps = {"top": 25, "wait": 25, "prs": 40} if stream else {"top": 5, "wait": 6, "prs": 3}
+    caps = ({"top": 25, "wait": 25, "prs": 40, "parked": 25} if stream
+            else {"top": 5, "wait": 6, "prs": 3, "parked": 2})
     want = (lambda s: s == stream) if stream else (lambda s: True)
     out = []
     flags = [w for w, on in (("PARTIAL", model["partial"]), ("STALE", model["stale"])) if on]
@@ -415,6 +433,7 @@ def render(model, stream=None, color=False):
         out.append(" ".join(flags) + " - data incomplete or old; unknown values are shown as ?")
     merge = [p for p in model["merge_now"] if want(p["stream"])]
     wait = [w for w in model["waiting"] if want(w["stream"])]
+    parked = [w for w in model.get("parked", []) if want(w["stream"])]
     ci_top = ", ".join("%s %s" % (k, v["overall"]) for k, v in model["ci"].items())
     out.append("MERGE NOW: %s | WAITING ON YOU: %s | CI main: %s" % (
         count_word(len(merge), model["merge_now_complete"]), count_word(len(wait), model["waiting_complete"]),
@@ -444,6 +463,11 @@ def render(model, stream=None, color=False):
             caps["top"], "(none)" if model["merge_now_complete"] else "? (PR data incomplete)")
     section("WAITING ON YOU", ["%-8s %s %s" % (w["marker"], w["ref"], w["title"]) for w in wait], caps["wait"],
             "(none)" if model["waiting_complete"] else "? (data incomplete)")
+    # Parked owner backlog is listed after the counted rows, one line per item, and never counted.
+    for w in parked[: caps["parked"]]:
+        out.append("  %-8s %s %s" % (w["marker"], w["ref"], w["title"]))
+    if len(parked) > caps["parked"]:
+        out.append("  +%d more parked (use --stream or --json)" % (len(parked) - caps["parked"]))
     out.append("STREAMS")
     for s in STREAMS:
         if not want(s):

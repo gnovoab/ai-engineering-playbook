@@ -3,9 +3,10 @@
 
 Stdlib only; no network and no gh process: the single process launcher board._exec is replaced by a
 fake, so every argv still passes through board.run() and its allowlist. Checks write refusal, that the
-allowlist holds exactly the shapes collect() uses, GH_DEBUG cleared for gh, a source
+allowlist holds exactly the shapes collect() uses, GH_DEBUG=0 and DEBUG removed for gh, a source
 scan for mutation/shell primitives outside the allowlist block, approval parsing and exact-head
-binding, MERGE NOW rules, stream mapping, sanitising, partial failure, rate-limit honesty, STALE,
+binding, MERGE NOW rules, stream mapping (including the per-repository default for unlinked PRs),
+[PARKED] owner backlog, integer PR numbers, sanitising, partial failure, rate-limit honesty, STALE,
 layout width and JSON output. Exit 0 when every check passes, 1 otherwise.
 """
 import importlib.util, io, json, os, re, sys, time
@@ -81,19 +82,20 @@ check(re.search(r"\n    check_argv\(argv\)\n    try:\n        r = _exec\(argv\)"
 check(len(re.findall(r"\b_exec\(", src)) == 2, "_exec must be defined once and called only from run()")
 check(b.PINNED_GRAPHQL is None, "no GraphQL query is expected; pin one constant if ever needed")
 check(not hasattr(b, "_API_PATH"), "the unused gh api path pattern must stay removed")
-# GH_DEBUG is cleared in the environment passed to gh (no debug output with request headers).
+# GH_DEBUG is 0 and the legacy DEBUG is removed in the environment passed to gh (no debug output with headers).
 seen_env = {}
 class _Done:
     returncode, stdout, stderr = 0, "[]", ""
 def fake_run(argv, **kw): seen_env.update(kw.get("env") or {}); seen_env["_shell"] = kw.get("shell"); return _Done()
 real_run = b.subprocess.run
-os.environ["GH_DEBUG"] = "api"
+os.environ["GH_DEBUG"] = "api"; os.environ["DEBUG"] = "api"
 b.subprocess.run = fake_run
 try:
     real_exec(["gh", "run", "list", "--repo", PB, "--branch", "main", "--limit", "1", "--json", "status"])
 finally:
-    b.subprocess.run = real_run; os.environ.pop("GH_DEBUG", None)
-check(seen_env.get("GH_DEBUG") == "" and seen_env.get("_shell") is False, "gh must run with GH_DEBUG empty and no shell")
+    b.subprocess.run = real_run; os.environ.pop("GH_DEBUG", None); os.environ.pop("DEBUG", None)
+check(seen_env.get("GH_DEBUG") == "0" and "DEBUG" not in seen_env and seen_env.get("_shell") is False,
+      "gh must run with GH_DEBUG=0, no DEBUG and no shell")
 
 # --- 3. approval parsing and exact-head binding ---------------------------------------------------
 def c(body, t, who="gnovoab"): return {"author": {"login": who}, "body": body, "createdAt": "2026-12-22T00:%02d:00Z" % t}
@@ -166,8 +168,9 @@ body = lambda n: "Board: gnovoab/boardrepo#%d" % n
 pb = [pr(1, body=body(2)), pr(2, draft=True), pr(3, mss="BEHIND"), pr(4, mss="UNKNOWN"),
       pr(5, checks=[{"status": "IN_PROGRESS", "conclusion": ""}]), pr(6, checks=[{"state": "FAILURE"}]), pr(7, checks=[]),
       pr(8, comments=[c(A(H2), 1)]), pr(9, comments=[c(A(H1), 1), c("Code Reviewer: REQUEST CHANGES", 2)]),
-      pr(10, decision="CHANGES_REQUESTED", body="https://github.com/gnovoab/boardrepo/issues/4"), pr(11, reqs=["gnovoab"], mss="BLOCKED", body=body(5))]
-rc, out, calls = report(responses(pb, [pr(31, head=H2, comments=[c(A(H2), 1)], body=body(21))]))
+      pr(10, decision="CHANGES_REQUESTED", body="https://github.com/gnovoab/boardrepo/issues/4"), pr(11, reqs=["gnovoab"], mss="BLOCKED", body=body(5)),
+      pr(12, draft=True, body=body(6))]
+rc, out, calls = report(responses(pb, [pr(31, head=H2, comments=[c(A(H2), 1)], body=body(21)), pr(32, draft=True)]))
 check(rc == 0, "complete data exits 0, got %d" % rc)
 n_reads = len(calls)
 m = b.collect()
@@ -175,7 +178,12 @@ ready = sorted((p["repo"], p["number"]) for p in m["merge_now"])
 check(ready == [("casino", 31), ("playbook", 1)], "MERGE NOW must be exactly playbook #1 and casino #31, got %r" % ready)
 streams = {p["number"]: p["stream"] for p in sum((s["prs"] for s in m["streams"].values()), [])}
 check(streams[1] == "UAT" and streams[10] == "Football" and streams[11] == "Slots", "PR follows linked item stream: %r" % streams)
-check(streams[31] == "Medium" and streams[5] == "Framework" and streams[2] == "Unassigned stream", "medium / linked field / unlinked: %r" % streams)
+check(streams[31] == "Medium" and streams[5] == "Framework", "medium / linked field: %r" % streams)
+# A PR with no linked board item: playbook defaults to Framework, casino stays Unassigned stream;
+# a linked item's stream still wins, even when that stream is Unassigned stream.
+check(streams[2] == "Framework" and streams[3] == "Framework", "unlinked playbook PR goes to Framework: %r" % streams)
+check(streams[32] == "Unassigned stream", "unlinked casino PR stays Unassigned stream: %r" % streams)
+check(streams[12] == "Unassigned stream", "linked item stream wins over the playbook default: %r" % streams)
 byp = {p["number"]: p for p in sum((s["prs"] for s in m["streams"].values()), [])}
 check(byp[6]["needs_update"] and byp[9]["needs_update"] and byp[10]["needs_update"], "failing check or changes requested is needs update")
 check(not byp[3]["needs_update"] and byp[3]["state"] == "behind", "behind alone is not needs update")
@@ -214,10 +222,30 @@ check(ist(item(1, "x", project="task-board-web"), "engineering") == "Framework",
 check(ist(item(1, "x", project="cv"), "engineering") == "CV", "cv maps to CV")
 check(ist(item(1, "x", project="career-workstation"), "engineering") == "CV", "career-workstation maps to CV")
 # [DECIDE] only for Todo/Blocked, [OWN] only for In Progress; other statuses are not waiting on the owner.
-odd = [item(40, "a", "Blocked", owner="human"), item(41, "b", "Backlog", owner="human"), item(42, "c", None, owner="human")]
+# Human-owned items with the label "parked" or status Backlog/Parked are [PARKED]: listed, never counted.
+odd = [item(40, "a", "Blocked", owner="human"), item(41, "b", "Backlog", owner="human"), item(42, "c", None, owner="human"),
+       item(43, "parked one", owner="human", labels=["parked", "P2"]), item(44, "parked done", "Done", owner="human", labels=["parked"]),
+       item(45, "act now", owner="human", labels=["P2"]), item(46, "agent parked", owner="architect", labels=["parked"]),
+       item(47, "parked doing", "In Progress", owner="human", labels=["parked"])]
 fake(responses([], [], eng=odd, ws=[]))
 m2 = b.collect()
-check(sorted((w["marker"], w["ref"]) for w in m2["waiting"]) == [("[DECIDE]", "#40")], "DECIDE is Todo/Blocked only: %r" % m2["waiting"])
+check(sorted((w["marker"], w["ref"]) for w in m2["waiting"]) == [("[DECIDE]", "#40"), ("[DECIDE]", "#45")], "DECIDE is Todo/Blocked only: %r" % m2["waiting"])
+check([(w["marker"], w["ref"]) for w in m2["parked"]] == [("[PARKED]", "#41"), ("[PARKED]", "#43"), ("[PARKED]", "#47")],
+      "parked owner backlog is [PARKED], not Done, not agent-owned: %r" % m2["parked"])
+rc, out2, _ = report(responses([], [], eng=odd, ws=[]))
+l2 = out2.splitlines()
+check(l2[0].startswith("MERGE NOW: 0 | WAITING ON YOU: 2 |"), "[PARKED] is not counted in WAITING ON YOU: %r" % l2[0])
+check("  [PARKED] #41 b" in l2 and "  +1 more parked (use --stream or --json)" in l2, "[PARKED] rows shown, capped: %r" % l2)
+check(l2.index("  [PARKED] #41 b") < l2.index("STREAMS") and l2.index("WAITING ON YOU") < l2.index("  [PARKED] #41 b"),
+      "[PARKED] rows sit under WAITING ON YOU")
+check(all(len(ln) <= 80 for ln in l2), "a line exceeds 80 columns (parked)")
+# The PR number must be an integer before it is printed; otherwise it is ? and never MERGE NOW.
+odd_prs = [pr(60), pr(61)]; odd_prs[0]["number"] = "7\x1b[2J"; odd_prs[1]["number"] = True
+rc, out3, _ = report(responses(odd_prs, []))
+m4 = b.collect()
+check([p["number"] for p in m4["streams"]["Framework"]["prs"]] == ["?", "?"] and not m4["merge_now"],
+      "non-integer PR numbers render as ? and are never MERGE NOW: %r" % m4["streams"]["Framework"]["prs"])
+check("\x1b" not in out3 and "playbook #? " in out3, "non-integer PR number printed as ?")
 # Items are keyed by (repository, number); the same number in two repositories is two items; numberless items skipped.
 other = item(1, "other repo item", project="football"); other["content"]["repository"] = "gnovoab/another"
 draft_item = {"content": {"type": "DraftIssue", "title": "draft"}, "title": "draft", "status": "Todo", "owner": "human"}
