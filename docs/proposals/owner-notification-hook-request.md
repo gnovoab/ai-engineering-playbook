@@ -15,7 +15,7 @@ Request from the owner (owner-pasted), risk class R3 (label only; ADR-0011 is pr
 
 Goal: when a Claude Code session ends its turn with a final assistant message whose first line begins with "WAITING ON YOU", give one signal the owner notices: ring the terminal bell once and/or set an iTerm2 tab badge (OSC 1337 SetBadgeFormat, or the owner's existing it2 tooling). On the next turn end that is not WAITING ON YOU, clear the badge.
 
-Mechanism: a native Claude Code hook only. Stop is the first choice; Notification only if Stop cannot see the message. Proposed shape: on every main-session Stop, read the hook input once; if the final message starts with "WAITING ON YOU", ring once and set the badge; otherwise clear the badge. Because every Stop sets or clears, no state is needed to remember the badge. Optionally clear the badge on UserPromptSubmit as well.
+Mechanism: a native Claude Code hook only. Stop is the first choice; Notification only if Stop cannot see the message. Proposed shape: on every main-session Stop, read the hook input once; if the final message starts with "WAITING ON YOU", ring once and set the badge; otherwise clear the badge. Because every Stop sets or clears, no state is needed to remember the badge. Optionally clear the badge on UserPromptSubmit as well, only as part of the same R3 decision and counted against requirement 7; it writes nothing to stdout.
 
 Requirements:
 1. No daemon, no poller, no timer, no background process left running after the hook returns. Makes no network call and sends nothing off the machine; the only output is the bell and the fixed badge written to the local terminal.
