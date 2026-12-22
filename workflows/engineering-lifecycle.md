@@ -4,6 +4,8 @@ Compact task-class applicability router. Existing domain workflows remain author
 
 ## Task tracks
 
+**Read first:** the Simple Request Rule in docs/simple-request-rule.md. Small work is the default: a simple request gets a working answer in the same session with at most one specialist, and the full process runs only when the owner asks for it.
+
 | Task class | Baseline Alignment Tier | Minimum path | Minimum gates and reviews | Triggered reviews and human approvals |
 | --- | --- | --- | --- | --- |
 | `docs-only` | Alignment Tier 0 for non-policy docs | Direct edit to PR | Markdown and reference checks, Tier 1 `code-reviewer`, human merge | Security or Principal only when a risk path applies; merge approval |
