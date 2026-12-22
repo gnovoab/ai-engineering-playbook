@@ -28,7 +28,8 @@ SOURCES: 6/6 ok (gh: board, PRs, CI) | read 2026-12-22T10:15:00Z
 MERGE NOW
   [MERGE] playbook #130 +reviewed docs: example change
 WAITING ON YOU
-  [DECIDE] #153 Example item owned by the owner
+  [DECIDE] #323 Example item the owner must act on
+  [PARKED] #153 Example parked owner backlog (not counted)
 STREAMS
   UAT               todo 19, doing 5, blocked 0 | open PRs 1
     casino #114 needs update | changes requested | fix(uat): example
@@ -40,18 +41,21 @@ CI ON MAIN
 - **Top line:** the MERGE NOW count, the WAITING ON YOU count, and the latest CI result on `main` per repository.
 - **SOURCES:** how many reads succeeded, the reason for each failed read, and when the data was read (UTC).
 - **MERGE NOW:** open pull requests that meet every rule below.
-- **WAITING ON YOU:** board items owned by the owner (status Todo, Blocked or In Progress), and pull requests that request the owner's review.
+- **WAITING ON YOU:** board items owned by the owner (status Todo, Blocked or In Progress), and pull requests that request the owner's review. Parked owner backlog is listed under it as `[PARKED]` and is not counted.
 - **STREAMS:** per stream, open board item counts (Todo, In Progress, Blocked; Done is not counted) and its open pull requests, each with repository, state and review marker.
 - **CI ON MAIN:** the latest run of each workflow on `main`, taken from the 20 most recent runs on `main` per repository. A workflow that has not run within those 20 runs is not listed. A cancelled run counts as a failure and shows `red`.
 
 Long lists end with `+N more`; use `--stream` or `--json` to see all of them.
+
+WAITING ON YOU shows board items and pull requests only. The script does not see owner steps that live elsewhere, for example a GitHub environment approval for `uat-release` or the SLOTS checkpoint. To appear in WAITING ON YOU, such a step must be filed through `task-coordinator` as a board item with Owner `human` and status Todo or Blocked.
 
 ## Markers
 
 | Marker | Meaning |
 | --- | --- |
 | `[MERGE]` | Candidate to merge: not a draft, merge state clean, every check finished and green, and `+reviewed` (a Code Reviewer approval comment on the exact head SHA). `+reviewed` is a Proxy, not proof of review: any agent posting as the owner's login can produce an approval line. `[MERGE]` does not check the Principal Developer Tier-2 sign-off or any advisory Security Reviewer verdict. The owner still reads the approval comment, and any other required sign-off, before merging. The owner merges; the script never does. |
-| `[DECIDE]` | Board item whose Owner field is `human`, status Todo or Blocked: the owner needs to decide or start it. Other statuses are not listed. |
+| `[DECIDE]` | Board item whose Owner field is `human`, status Todo or Blocked, and not parked: the owner needs to decide or start it. Other statuses are not listed. |
+| `[PARKED]` | Board item whose Owner field is `human`, not Done, and marked parked: the issue has the label `parked`, or its status is `Backlog` or `Parked`. It is shown under WAITING ON YOU but not counted there. The board has no such label or status by default; `task-coordinator` adds the `parked` label when the owner parks an item. Without that signal an owner item stays `[DECIDE]`: the script does not guess from priority, title or age. |
 | `[OWN]` | Board item whose Owner field is `human`, status In Progress: the owner is doing it. |
 | `[REVIEW]` | Open, non-draft pull request that requests the owner's review. This rarely appears: reviews here are posted as comments, and GitHub review requests to the owner are uncommon. |
 | `+reviewed` | The newest Code Reviewer verdict by the owner's login is a line exactly `Code Reviewer: APPROVED @ <40 lowercase hex>` and that SHA equals the pull request head. |
@@ -59,7 +63,7 @@ Long lists end with `+N more`; use `--stream` or `--json` to see all of them.
 | `approval not in exact form` | An approval line exists, but not in the exact form above (for example bold or with trailing text). It does not count as reviewed. |
 | `changes requested` | The newest Code Reviewer verdict requests changes. A later Request Changes cancels an earlier approval. The match is not anchored to the start of a line, so a `Code Reviewer: Request Changes` anywhere in a line, even inside a quote of an older comment, also cancels the approval. This fails safe: at worst a pull request is left out of MERGE NOW until a new approval is posted. |
 | `needs update` | Changes were requested, or a check is failing. |
-| `?` | Unknown. Unknown is never shown as blank or as 0. |
+| `?` | Unknown. Unknown is never shown as blank or as 0. A pull request number that is not an integer is shown as `?`, and that pull request is never in MERGE NOW. |
 | `n+?` | At least `n`; part of the data could not be read. |
 | `PARTIAL` | First line, when any source failed, was rate-limited or may be truncated. A board read with no total count is treated as possibly truncated when it returns 1000 items (the read limit). The exit code is then non-zero. |
 | `STALE` | First line, when any source was read more than 15 minutes before the report was printed. This is a guard for slow runs only; a normal run reads everything within seconds, so STALE is not expected in practice. |
@@ -76,15 +80,15 @@ Each board item goes to the first stream that matches:
 4. Items on the workspace board: Framework.
 5. Anything else: Unassigned stream.
 
-Board items are identified by repository and issue number; draft items with no issue number are skipped. A pull request goes under the stream of the board item it links (the item's linked pull requests, or the first board issue reference in the pull request body). A pull request with no linked item goes under Unassigned stream. CV shows 0 until board items with Project value `cv` or `career-workstation` exist.
+Board items are identified by repository and issue number; draft items with no issue number are skipped. A pull request goes under the stream of the board item it links (the item's linked pull requests, or the first board issue reference in the pull request body). A pull request with no linked item goes to its repository's default stream: Framework for `ai-engineering-playbook`, Unassigned stream for `online-casino`. A linked item's stream always wins over the default. CV shows 0 until board items with Project value `cv` or `career-workstation` exist.
 
 ## Read-only and safety
 
-- Every `gh` call goes through one function that accepts only three fixed read-only command shapes, exactly the ones the script uses: `pr list --json`, `run list --json` and `project item-list --format json`. Anything else, including `pr view`, `gh api`, `-X`, `--method`, `-f`, `-F`, `--input`, headers and GraphQL, is refused before a process starts. A test fails if a shape is added that the script does not use. Commands run without a shell, and with `GH_DEBUG` set to empty so `gh` prints no debug output.
+- Every `gh` call goes through one function that accepts only three fixed read-only command shapes, exactly the ones the script uses: `pr list --json`, `run list --json` and `project item-list --format json`. Anything else, including `pr view`, `gh api`, `-X`, `--method`, `-f`, `-F`, `--input`, headers and GraphQL, is refused before a process starts. A test fails if a shape is added that the script does not use. Commands run without a shell, with `GH_DEBUG` set to `0` and the legacy `DEBUG` variable removed, so `gh` prints no debug output.
 - Read-only is enforced by the script, not by the token's scopes.
 - Every value from GitHub is cleaned before printing: control, escape and bidirectional characters are removed, fields are cut to about 120 characters, and token-shaped strings (GitHub token prefixes, `Bearer <x>`, and `Authorization: <x>` headers) are replaced with `[redacted]`.
 - There is no write action, auto-merge, watch loop or background process.
-- Tests: `python3 scripts/test-board.py` (no network). They check write refusal, that the allowlist holds exactly the shapes the script uses, that `GH_DEBUG` is empty for `gh`, a source scan for mutation and shell primitives, approval parsing and exact-head binding, MERGE NOW rules, stream mapping, sanitising, partial failure, rate-limit reporting and layout width.
+- Tests: `python3 scripts/test-board.py` (no network). They check write refusal, that the allowlist holds exactly the shapes the script uses, that `GH_DEBUG` is `0` and `DEBUG` is absent for `gh`, a source scan for mutation and shell primitives, approval parsing and exact-head binding, MERGE NOW rules, stream mapping, `[PARKED]` items, integer pull request numbers, sanitising, partial failure, rate-limit reporting and layout width.
 
 ## Evidence labels
 
