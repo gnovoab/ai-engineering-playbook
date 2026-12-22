@@ -18,18 +18,18 @@ Goal: when a Claude Code session ends its turn with a final assistant message wh
 Mechanism: a native Claude Code hook only. Stop is the first choice; Notification only if Stop cannot see the message. Proposed shape: on every main-session Stop, read the hook input once; if the final message starts with "WAITING ON YOU", ring once and set the badge; otherwise clear the badge. Because every Stop sets or clears, no state is needed to remember the badge. Optionally clear the badge on UserPromptSubmit as well.
 
 Requirements:
-1. No daemon, no poller, no timer, no background process left running after the hook returns.
+1. No daemon, no poller, no timer, no background process left running after the hook returns. Makes no network call and sends nothing off the machine; the only output is the bell and the fixed badge written to the local terminal.
 2. No stored state: writes no file, no de-dupe stamp, no cache, no log. (The existing Notification hook script keeps de-dupe stamps under TMPDIR; this hook must not.)
 3. Reads only the hook input it is given (stdin JSON). If that input does not contain the final message text, stop and tell me before reading anything else (see question 1).
-4. Prints nothing sensitive: no message text, paths, tool names or session IDs in the badge, bell, stdout or stderr. Badge text is fixed, for example "WAITING".
-5. Fails open: always exits 0, never prints a decision to stdout (a Stop hook's JSON output can make the session continue), bounded short timeout, never blocks or delays the turn, never alters the transcript.
+4. Prints nothing sensitive: no message text, paths, tool names or session IDs in the badge, bell, stdout or stderr. Badge text is fixed, for example "WAITING". Compare in-process with a literal, case-sensitive prefix test on the first line only (no regex built from input, no shell evaluation). Never interpolate any input field (message, cwd, session_id, transcript_path) into the escape sequence, a shell command or an it2 argument. Write the bell and OSC sequence only to the terminal device, never to stdout.
+5. Fails open: always exits 0, writes nothing to stdout (a Stop hook's JSON output can make the session continue), bounded short timeout, never blocks or delays the turn, never alters the transcript.
 6. Runs only on the owner's Claude Code sessions, main session only (not SubagentStop), at the narrowest settings scope that achieves that. Tell me which scope you propose and why.
-7. Minimum scope: one hook entry and one small script; no other permission, sandbox, network or deny-list change.
-8. Hooks live in protected .claude/** (or the user-level settings). Apply it through the reviewed route: a PR with the settings validator passing, Code Reviewer and Security Reviewer on the exact head, and my merge. Do not apply it directly.
+7. Minimum scope: one hook entry and one small script; no other permission, sandbox, network or deny-list change. The script lives under .claude/hooks/ (covered by the Edit deny and sandbox denyWrite), is invoked by absolute path in the same form as the bash-guard entry (python3 -B -I, no shell interpolation of input), and is not placed in scripts/ or any other agent-writable path.
+8. Hooks live in protected .claude/**. Apply it through the reviewed route: a PR with the settings validator passing, Code Reviewer and Security Reviewer on the exact head, and my merge. If you believe user-level settings are the only scope that works, stop and bring me the exact proposed diff and the reason as an R3 decision; do not apply anything outside the repository yourself. Do not apply it directly.
 
 Acceptance tests (show evidence for each, labelled Verified, Proxy or Unavailable):
 A. A turn whose final message starts with "WAITING ON YOU" rings exactly once and sets the badge.
-B. Turns ending RUNNING, DONE or BLOCKED do not ring, and clear the badge.
+B. Turns ending RUNNING, DONE or BLOCKED do not ring and clear the badge, including when their last line is a STILL WAITING ON YOU line with open items.
 C. A failing hook (script missing, bad input, tty not writable) does not block or delay the turn and leaves the transcript unchanged.
 D. No file is written by the hook (compare a listing of TMPDIR and the project before and after).
 E. Subagent turn ends do not ring.
@@ -43,7 +43,15 @@ Questions, please answer before building (do not assume):
 5. Does the operator launcher's deep-merged hook overlay need a change for this hook to survive operator-launched sessions?
 ```
 
+## Existing Notification hook script
+
+`scripts/claude-notify.sh` is already wired to the Claude Code `Notification` hook and already fires on `idle_prompt` ("is waiting for your input"). That does not meet this need: a session goes idle after a turn whatever its state, and the script reads only the notification type (by design it uses no message text), so it cannot tell a `WAITING ON YOU` turn from a `RUNNING`, `DONE` or `BLOCKED` one, and it de-dupes with stamp files under `TMPDIR`, which requirement 2 rules out for this hook.
+
+The script is also a pre-existing hook script in an agent-writable path (`scripts/`), unlike `.claude/hooks/`, which the Edit deny and sandbox `denyWrite` protect. Moving it under `.claude/hooks/` is recommended as a separate owner decision (`R3`, label only). This change set does not touch it.
+
 ## What is not known
+
+This request rests on documentation and the owner's description only; no hook has been run or tested.
 
 These are open questions for TOOLING, not assumptions of this proposal:
 
