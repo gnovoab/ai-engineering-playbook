@@ -34,6 +34,10 @@ Coordinator messages put the owner's action at the end or left it implicit, and 
 
 Order of sections: state line, action or `Nothing needed from you.`, summary (up to five lines), `Decisions`, `Paste to:` blocks, `Details`, final `Ask:` paragraph, `STILL WAITING ON YOU` line. Leave out any section that has no content, except the first two lines, the `STILL WAITING ON YOU` line and, when waiting, the `Ask:` paragraph.
 
+## Owner role
+
+[`docs/owner-role.md`](owner-role.md) defines what the owner does and nothing else (OWNER DIRECTIVE, 2026-12-22). The owner merges on GitHub, decides, and acts only where the owner's identity is needed: creating accounts that need it and approving a release gate. Everything else is an agent's job, including dispatching workflows, running scripts, reading run results and copying values between tools. That document lists each UAT go-live step as Owner or Agent, and each blocked agent step with its restriction blocker and proposed fix. The Owner boundary below applies it to every message.
+
 ## Owner boundary
 
 Source: OWNER DIRECTIVE, 2026-12-22, in force at once for every agent and every runtime. The owner is not a developer, tester or DevOps engineer and runs nothing on their machine. This section applies to every card, message, PR, board comment and brief an agent writes, including texts whose format this standard does not govern.
