@@ -39,6 +39,8 @@ MEDIUM_LABEL = "medium-article"
 # A pull request with no linked board item goes to its repository's default stream.
 PR_DEFAULT_STREAM = {"playbook": "Framework", "casino": "Unassigned stream"}
 # Explicit "parked" signals for human-owned items: shown as [PARKED], not counted in WAITING ON YOU.
+# Status Blocked outranks the parked label: a Blocked owner item stays [DECIDE] and is counted.
+# In Progress does not outrank it: an item the owner parked while doing it stays [PARKED].
 PARKED_LABEL = "parked"
 PARKED_STATUSES = ("Backlog", "Parked")
 STALE_SECONDS = 15 * 60
@@ -217,6 +219,20 @@ def checks_state(rollup):
 
 
 # --- model ----------------------------------------------------------------------------------------
+def item_labels(item):
+    """Labels as a list of strings; any other shape (for example one string) is treated as no labels."""
+    labels = item.get("labels")
+    return [str(x) for x in labels] if isinstance(labels, list) else []
+
+
+def is_parked(item):
+    """Explicit parked signal (label or status); status Blocked always outranks it."""
+    status = item.get("status")
+    if status == "Blocked":
+        return False
+    return PARKED_LABEL in item_labels(item) or status in PARKED_STATUSES
+
+
 def item_stream(item, board):
     title = str(item.get("title") or "").lstrip(" [")
     if title.startswith("UAT"):
@@ -224,7 +240,7 @@ def item_stream(item, board):
     proj = item.get("project")
     if proj:
         return PROJECT_FIELD_STREAM.get(str(proj), "Unassigned stream")
-    if MEDIUM_LABEL in (item.get("labels") or []):
+    if MEDIUM_LABEL in item_labels(item):
         return "Medium"
     if board == WORKSPACE_BOARD:
         return "Framework"
@@ -313,8 +329,7 @@ def build(data, sources, now):
             by_num[key] = {"num": num, "repo": key[0], "title": clean(it.get("title")),
                            "status": clean(it.get("status")), "owner": it.get("owner"), "stream": stream,
                            "has_project": bool(it.get("project")),
-                           "parked": (PARKED_LABEL in (it.get("labels") or [])
-                                      or it.get("status") in PARKED_STATUSES)}
+                           "parked": is_parked(it)}
         for url in it.get("linked pull requests") or []:
             by_url.setdefault(str(url), key)
     board_repos = sorted({k[0] for k in by_num if k[0] != "?"})
@@ -405,6 +420,7 @@ def build(data, sources, now):
             "sources": {k: {"ok": v["ok"], "note": v["note"]} for k, v in sources.items()},
             "merge_now": [p for p in prs if p["merge_now"]], "merge_now_complete": pr_complete,
             "waiting": waiting, "waiting_complete": pr_complete and board_complete, "parked": parked,
+            "parked_complete": board_complete,
             "streams": streams, "ci": ci}
 
 
@@ -435,9 +451,17 @@ def render(model, stream=None, color=False):
     wait = [w for w in model["waiting"] if want(w["stream"])]
     parked = [w for w in model.get("parked", []) if want(w["stream"])]
     ci_top = ", ".join("%s %s" % (k, v["overall"]) for k, v in model["ci"].items())
-    out.append("MERGE NOW: %s | WAITING ON YOU: %s | CI main: %s" % (
+    parked_complete = bool(model.get("parked_complete", model["waiting_complete"]))
+    parked_word = (" (+%s parked)" % count_word(len(parked), parked_complete)
+                   if parked or not parked_complete else "")
+    top = "MERGE NOW: %s | WAITING ON YOU: %s%s" % (
         count_word(len(merge), model["merge_now_complete"]), count_word(len(wait), model["waiting_complete"]),
-        ci_top))
+        parked_word)
+    ci_line = "CI main: %s" % ci_top
+    if len(top) + 3 + len(ci_line) <= WIDTH:
+        out.append(top + " | " + ci_line)
+    else:  # keep the CI result whole instead of truncating it away
+        out.extend([top, ci_line])
     srcs = model["sources"]
     bad = ["%s %s" % (k, v["note"]) for k, v in srcs.items() if not v["ok"]]
     good = sum(1 for v in srcs.values() if v["ok"])
@@ -468,6 +492,8 @@ def render(model, stream=None, color=False):
         out.append("  %-8s %s %s" % (w["marker"], w["ref"], w["title"]))
     if len(parked) > caps["parked"]:
         out.append("  +%d more parked (use --stream or --json)" % (len(parked) - caps["parked"]))
+    if not parked_complete:
+        out.append("  [PARKED] (may be incomplete: board read partial)")
     out.append("STREAMS")
     for s in STREAMS:
         if not want(s):
