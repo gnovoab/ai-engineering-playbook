@@ -3,6 +3,11 @@
   "env": {
     "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1"
   },
+  "statusLine": {
+    "type": "command",
+    "command": "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) exec /bin/bash --norc --noprofile '__FRAMEWORK_ROOT__/.claude/hooks/claude-statusline.sh';; *) exec /bin/bash --norc --noprofile \"${CLAUDE_PROJECT_DIR:?}/.claude/hooks/claude-statusline.sh\";; esac",
+    "refreshInterval": 60
+  },
   "hooks": {
     "PreToolUse": [
       {
@@ -13,6 +18,38 @@
             "command": "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) exec python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/bash-guard.py';; *) exec python3 -B -I \"${CLAUDE_PROJECT_DIR:?}/.claude/hooks/bash-guard.py\";; esac",
             "timeout": 10,
             "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/terminal-state.py' working >/dev/null 2>&1;; *) python3 -B -I \"${CLAUDE_PROJECT_DIR:-/nonexistent}/.claude/hooks/terminal-state.py\" working >/dev/null 2>&1;; esac; exit 0",
+            "timeout": 1
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/terminal-state.py' working >/dev/null 2>&1;; *) python3 -B -I \"${CLAUDE_PROJECT_DIR:-/nonexistent}/.claude/hooks/terminal-state.py\" working >/dev/null 2>&1;; esac; exit 0",
+            "timeout": 1
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/terminal-state.py' done >/dev/null 2>&1;; *) python3 -B -I \"${CLAUDE_PROJECT_DIR:-/nonexistent}/.claude/hooks/terminal-state.py\" done >/dev/null 2>&1;; esac; exit 0",
+            "timeout": 1
           }
         ]
       }
