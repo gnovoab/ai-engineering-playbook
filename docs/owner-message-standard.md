@@ -28,10 +28,58 @@ Coordinator messages put the owner's action at the end or left it implicit, and 
 3. **Five short lines at most** follow: what happened, the recommendation with its reason, and the default that applies if the owner does not answer.
 4. **Decisions** (only with `WAITING ON YOU`) go under a line `Decisions`, numbered `1.`, `2.`, and so on. Each one states the question, `Default: <recommended choice>` and `Risk: <class>`, where the class is `R1`, `R2` or `R3` (see [risk classes](#risk-classes) below).
 5. **Text for another agent** goes in a block labelled `Paste to: <who>` followed by a fenced code block, one block per recipient. Never mix text for another agent into the owner lines.
-6. **Details go last.** History, evidence labels (Verified, Proxy, Unavailable per [`docs/metrics.md`](metrics.md)), SHAs, links, and board numbers go under a line `Details`. Nothing else follows that section except the restated ask. Do not repeat details given in an earlier turn. Link them or write "unchanged since my last message".
+6. **Details go last.** History, evidence labels (Verified, Proxy, Unavailable per [`docs/metrics.md`](metrics.md)), SHAs, links, and board numbers go under a line `Details`. Nothing else follows that section except the restated ask and the `STILL WAITING ON YOU` line. Do not repeat details given in an earlier turn. Link them or write "unchanged since my last message".
 7. **Restate the ask.** For `WAITING ON YOU`, the final paragraph begins with `Ask:` and repeats the one action in plain words, so it is visible at the bottom of a long message as well as at the top. `Ask:` applies only to the `WAITING ON YOU` state; messages in any other state have no `Ask:` paragraph.
+8. **Last line: everything still waiting on the owner.** Every owner-facing message, whatever its state, ends with exactly one `STILL WAITING ON YOU` line that lists every open owner action with its age. The latest message therefore always carries the full list. See [The STILL WAITING ON YOU line](#the-still-waiting-on-you-line).
 
-Order of sections: state line, action or `Nothing needed from you.`, summary (up to five lines), `Decisions`, `Paste to:` blocks, `Details`, final `Ask:` paragraph. Leave out any section that has no content, except the first two lines and, when waiting, the `Ask:` paragraph.
+Order of sections: state line, action or `Nothing needed from you.`, summary (up to five lines), `Decisions`, `Paste to:` blocks, `Details`, final `Ask:` paragraph, `STILL WAITING ON YOU` line. Leave out any section that has no content, except the first two lines, the `STILL WAITING ON YOU` line and, when waiting, the `Ask:` paragraph.
+
+## The STILL WAITING ON YOU line
+
+Why: a `WAITING ON YOU` message is soon followed by `RUNNING` and `DONE` messages, and the owner misses the earlier action. This line repeats every open action at the bottom of every message, so the owner only has to read the latest message.
+
+- **Form.** Exactly one line, the last line of the message:
+  - `STILL WAITING ON YOU: <n> open: 1) <short action> (<age>); 2) <short action> (<age>)`
+  - `STILL WAITING ON YOU: nothing open.`
+- **Placement.** It comes straight after the last line of the message, with no blank line before it: after the `Ask:` paragraph when the state is `WAITING ON YOU`, and after the last section in any other state. It is a status line, not a new paragraph, so the `Ask:` paragraph remains the last paragraph of the message. It does not count towards the five summary lines.
+- **What is listed.** Every action the owner has been asked to take and has not yet reported as done or decided, including the action in the current message. An action leaves the list only when the owner says it is done or decided. A paste the owner was asked to send stays open until the owner says it was sent. An agent never assumes it was sent or handled.
+- **Order and cap.** Oldest first. List at most the oldest 8; if there are more, end with `+<k> more` and keep `<n>` as the full count. The full detail of each action stays in the card that first asked for it.
+- **Length.** About 200 characters at most. Shorten each action to a few words (`merge PR #900`, `decide 1-3 on #127`, `paste to TOOLING`). If the line is still too long, list fewer items and use `+<k> more`.
+- **Age.** Time since the owner was first shown that action: `new` for an action first shown in this message, `<N>h` under a day, `<N>d` after that, followed by the date first shown as `MM-DD`, for example `(5h, 12-22)` or `(2d, 12-20)`. The age is a Proxy taken from the coordinator's own earlier messages. When the coordinator cannot find when the action was first shown, it writes `age unknown`. It never guesses.
+- **Source.** The line is rebuilt for each message from the coordinator's record of open owner actions: its own earlier owner messages in the session and the `Yours to decide/merge` part of its `pending` report. No new tracker, stored state file, scheduler, daemon or poller is added.
+- **After context compaction.** When the session history no longer shows the earlier messages, the coordinator rebuilds the list from the board (through `task-coordinator`) and the open PRs, and marks it: `STILL WAITING ON YOU: <n> open (rebuilt): ...`. Ages taken from board or PR timestamps are Proxy; when no timestamp shows when the owner was asked, the age is `age unknown`. It keeps `(rebuilt)` until the owner confirms the list or every listed action closes.
+- **Ordering with an approval question.** Some runtimes require an approval question to be the final paragraph of a message. The `STILL WAITING ON YOU` line is a single status line after that paragraph, not a paragraph of its own and not a second question. The owner confirms this ordering before adoption.
+- **Check.** `scripts/test-owner-message.py` does not yet check this line. It accepts it in the examples below because the line follows the last paragraph with no blank line. A checker update is a separate follow-up.
+
+Worked example, waiting (three actions open, one of them new):
+
+````text
+WAITING ON YOU: re-check PR #127 at the new head
+Action: Reply "go" to dispatch both reviewers | Where: this chat | Paste: go
+One small push landed on PR #127; both earlier verdicts were for the old head.
+Recommendation: re-run Code Reviewer and Security Reviewer on the new head.
+Default if no answer: PR #127 stays open with no current verdicts.
+
+Details
+Head 0123456789abcdef0123456789abcdef01234567. Checks: Verified green.
+
+Ask: reply "go" in this chat to send both reviewers to the new head of PR #127.
+STILL WAITING ON YOU: 3 open: 1) merge PR #900 (2d, 12-20); 2) paste to TOOLING (5h, 12-22); 3) go for PR #127 reviews (new)
+````
+
+Worked example, running (the same open actions carried forward):
+
+````text
+RUNNING: Code Reviewer checking PR #127
+Nothing needed from you.
+Security Reviewer runs next on the same head.
+
+Details
+Head 0123456789abcdef0123456789abcdef01234567. Unchanged since my last message.
+STILL WAITING ON YOU: 2 open: 1) merge PR #900 (2d, 12-20); 2) paste to TOOLING (6h, 12-22)
+````
+
+In the running example the `go` action has closed because the owner replied; the TOOLING paste is still open because the owner has not said it was sent.
 
 ## Risk classes
 
@@ -54,7 +102,7 @@ Each card field goes in one place in the message. Nothing is dropped:
 
 | Card field | Where it goes |
 | --- | --- |
-| Required human action | `Action:` line and the final `Ask:` paragraph |
+| Required human action | `Action:` line and the final `Ask:` paragraph; while open, also every later message's `STILL WAITING ON YOU` line |
 | Decision required | `Decisions` (numbered, with default and risk class) |
 | What changed | Summary lines |
 | Exact head SHA, verification evidence and outcomes, authoritative links, not done / residual risk, visual evidence | `Details` |
@@ -84,6 +132,7 @@ Details
 Head 0123456789abcdef0123456789abcdef01234567. Checks: Verified green. Board #275.
 
 Ask: merge PR #900 on GitHub; nothing to paste.
+STILL WAITING ON YOU: 1 open: 1) merge PR #900 (new)
 ````
 
 ````text
@@ -94,6 +143,7 @@ The validator and markdownlint run before the PR opens.
 
 Details
 Board #275. Branch chore/owner-message-standard.
+STILL WAITING ON YOU: nothing open.
 ````
 
 ````text
@@ -103,6 +153,7 @@ OpenCode adds the role-file pointers on the same branch next.
 
 Details
 Head 0123456789abcdef0123456789abcdef01234567. Validation: Verified pass.
+STILL WAITING ON YOU: 1 open: 1) merge PR #900 (1d, 12-21)
 ````
 
 ````text
@@ -113,6 +164,7 @@ Default: I resume automatically after #901 merges.
 
 Details
 Illustrative example; PR #901 is fictional. Unchanged since my last message.
+STILL WAITING ON YOU: nothing open.
 ````
 
 ## Adoption
@@ -126,5 +178,7 @@ The standard is one document; everything else points to it.
 - **Launcher bootstrap prompts** for Claude and OpenCode get this one line, word for word the same in both runtimes, after board item #268 is released:
 
   `Format every message to the owner per docs/owner-message-standard.md: first line WAITING ON YOU, RUNNING, DONE or BLOCKED; one action or "Nothing needed from you."; Details last; restate the ask.`
+
+- **`STILL WAITING ON YOU` line:** the role-file and launcher lines for rule 8 are proposed, not applied, in [`docs/proposals/owner-waiting-line-role-lines.md`](proposals/owner-waiting-line-role-lines.md).
 
 - **Check:** `scripts/test-owner-message.py` checks the format of sample messages and of the examples above. It checks format only. It cannot tell whether the chosen state, action, or risk class is correct.
