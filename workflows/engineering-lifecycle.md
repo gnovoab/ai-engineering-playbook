@@ -123,6 +123,60 @@ The following nine logical evidence milestones are checkpoints for evidence comp
 4. **Act boundedly:** Take only the permitted bounded action through existing channels — dispatch, collect evidence, record a checkpoint, update integration visibility, or present a consolidated decision/blocker report; board writes remain with `task-coordinator`.
 5. **Verify or contain:** Verify the outcome against authoritative state and record concise evidence; on failure or conflict, contain the lane, retry at most a bounded idempotent action where safe, and otherwise stop and escalate.
 
+## Restriction blockers
+
+A role that cannot do part of its job must say so at once. A missing capability that is worked around or left unreported means the owner cannot see it or decide on it, and this section exists to prevent that.
+
+### The rule
+
+- **Trigger:** any agent that cannot do part of its role raises a restriction blocker. Examples are a missing tool, a blocked host, a refused command form, an absent credential or permission, being unable to run its own quality gate, or being unable to reach a system, file, or service it needs.
+- **Stop and report at once:** the agent stops the affected part and reports to `project-coordinator` in the same turn it finds the restriction, using exactly this form:
+
+```text
+RESTRICTION BLOCKER: <role>; cannot: <what>; evidence: <exact command or error>; since: <ISO date and time>; cost: <what it blocks>; proposed fix: <smallest change> (<R1|R2|R3>)
+```
+
+- **Risk class:** the proposed fix carries an `R1`, `R2`, or `R3` label as defined in ADR-0011 (docs/decisions/0011-delegated-owner-decisions-by-risk-class.md) and rendered per docs/owner-message-standard.md. ADR-0011 is proposed and not in force, so the label shows weight only and delegates nothing. Any fix that changes a permission, credential, network reach, or sandbox is `R3`.
+- **Independent work continues:** parts of the role that the restriction does not touch continue. Failure isolation under `### Parallel-first execution` applies.
+- **Coordinator handling:** `project-coordinator` asks `task-coordinator` to record the blocker on the authoritative board item (a comment, plus `Status = Blocked` when the item can no longer progress, per `## Concurrency and ownership`), or on a new framework item when no item exists. The coordinator then puts the blocker in its next owner message as a numbered decision with cost, proposed fix, and risk class. It does not wait for a later card or for the stream to finish. If the recording path is itself blocked, the owner message says the blocker is not yet recorded.
+- **Silent workarounds are forbidden.** These count as silent workarounds: pushing or handing off without running the role's own gate; reporting a gate or check as `NOT RUN` without naming the restriction blocker; using another role, tool, runtime, or command form to get the blocked effect; and widening, requesting, or self-granting any permission, host, or credential outside the owner's decision. A finding of a silent workaround is a significant governance deviation under the focused-retrospective rule in `## Mandatory gates and exceptions`.
+- **Security and safety stops are separate:** a security or safety stop (a suspected secret exposure, a destructive or irreversible action, an authority or integrity breach) still stops all work and follows the existing escalation path. It is not a restriction blocker and is never downgraded to one.
+- **Closure:** a restriction blocker closes only when (a) the fix is applied and the agent shows the previously blocked command succeeding, with the full head SHA where code is involved, or (b) the owner records a decision to accept the restriction. Either way, `task-coordinator` records the closure with a reference to the evidence or the owner decision. No agent closes a blocker by deciding the restriction does not matter.
+
+### Stream readiness check
+
+- **Before any stream starts,** `project-coordinator` confirms that every role it will dispatch in that stream can run its own gate and reach what it needs: the gate command, the hosts and tools the gate and the task use, the board and repository-host command forms it needs, and its working identity.
+- **No-op probe:** the coordinator asks each such role for a no-op probe, for example a version or help command for the gate tool, a read-only reachability check for each required host, and a read-only board or repository query. A probe never runs a real build, test suite, push, deploy, or board write. Roles with no gate and no shell (for example Delivery Manager and Product Manager) confirm only the read access they need.
+- **Record:** `task-coordinator` records each probe result on the stream's board item with the full head SHA of the branch or base, the date, the role, the exact probe, and pass or fail.
+- **Gaps are blockers:** each failed probe becomes a restriction blocker and appears in the stream-start owner message. No stream starts silently with a known gap. The owner may start the stream anyway with a recorded waiver that names the gap, and the blocker stays open until it is closed under `### The rule`.
+- **Limit:** a probe shows that a tool and host can be reached, not that the full gate passes. Roles that push code still run their full gate before each push. A failure there is a restriction blocker even if the probe passed.
+
+### Standing restriction-blocker register
+
+- **Delivery Manager:** keeps a standing section of the integrated delivery plan that lists every unresolved restriction blocker with: id (board item and comment reference), role, first reported, days open, cost, proposed fix with risk class, and owner decision (`none yet`, or the recorded reference). The Delivery Manager builds this from coordinator-provided board evidence. It does not read or write the board directly, and the register is a section of an existing plan, not a new tracker, field, label, or status.
+- **Weekly review:** the owner's weekly review point is the first owner message `project-coordinator` sends in each calendar week. That message includes the register. On sending it, the coordinator dispatches `process-analyst` to review the register: blockers open longer than seven days, repeated blockers for the same role or restriction, closures without evidence, and any silent workaround found. The findings go into that owner message or the next one. The trigger is the owner message, not a timer, and no scheduler, daemon, poller, or reminder is introduced.
+- **Restating:** every unresolved blocker is listed again in each weekly owner message until it is closed, so a blocker cannot stay open without the owner seeing it.
+
+### Role coverage
+
+Existing roles cover these rules, so no new agent is added:
+
+| Need | Owner | Existing basis |
+| --- | --- | --- |
+| Detect and report a restriction | Every role (the blocked agent) | Failure states and hard-stop escalation in `## Concurrency and ownership` |
+| Route, run the readiness check, and write owner messages | `project-coordinator` | Exclusive dispatch and the Decision / Evidence Card in `agents/meta/project-coordinator.md` |
+| Record blockers, probe results, and closures | `task-coordinator` | Sole board operator; `Status = Blocked` plus blocker-link comment in `agents/meta/task-coordinator.md` |
+| Track open blockers and days open | Delivery Manager | Risk, blocker, and replanning responsibilities in `agents/meta/delivery-manager.md` |
+| Weekly review and retrospective | `process-analyst` | Focused retrospective and governed improvement lifecycle in `agents/meta/process-analyst.md` |
+| Decide, accept, or waive | Human owner | Human gates; any permission or credential change is owner-only |
+
+Known gaps (none of them needs a new agent):
+
+- **Role-file wording:** the role files do not state these duties yet. The proposed lines are kept outside this file and are not applied until the owner approves a separate governance change.
+- **Procedural enforcement only:** nothing technically stops an agent from pushing without its gate. A silent workaround is caught afterwards by review, CI, and the weekly review, not prevented.
+- **Probe depth:** a no-op probe can pass while a dependency host that only the full gate uses is still blocked. The pre-push full-gate duty covers this.
+- **Recording path:** if the board command forms themselves are restricted, recording depends on the coordinator reporting the blocker to the owner directly, as stated under `### The rule`.
+
 ## Mandatory gates and exceptions
 
 - **Reviewers:** Tier 1 `code-reviewer` reviews every PR. Tier 2 `principal-developer` is required for high-risk paths listed in `workflows/pr-review-loop.md`, including CI workflow changes. `enterprise-reviewer` reviews phase and milestone gates when required. API Designer, Product Designer, and DevOps are invoked when their domains are touched.
