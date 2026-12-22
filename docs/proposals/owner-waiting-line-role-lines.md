@@ -1,4 +1,4 @@
-# Proposal: role lines for the STILL WAITING ON YOU line
+# Proposal: role lines for the STILL WAITING ON YOU line and the owner boundary
 
 **Status: NOT APPLIED.** This file holds proposed text only. No role file, shim, launcher or validator is changed by the pull request that adds it. The owner's framework session (OpenCode) applies the lines below, after the owner approves, as a separate governance change. Editing `agents/**` needs the owner's explicit approval under the playbook and governance gate in `agents/meta/project-coordinator.md`.
 
@@ -30,6 +30,14 @@ Place: `## Core Responsibilities`, as the last list item.
 
 ```text
 - **Owner-action rebuild:** When `project-coordinator` rebuilds its `STILL WAITING ON YOU` line after context compaction (docs/owner-message-standard.md rule 8), return read-only the board items awaiting an owner decision or action, each with the earliest timestamp on the item that shows when the owner was asked, labelled Proxy, or `age unknown` when there is none. This is a read; it changes no board field, status or comment.
+```
+
+### `agents/meta/project-coordinator.md` (owner boundary)
+
+Place: `## Core Responsibilities`, directly after the owner waiting line above. Source: [Owner boundary](../owner-message-standard.md#owner-boundary) in `docs/owner-message-standard.md`. The coordinator carries this line because it writes the owner cards and assigns machine steps to roles; other roles follow the standard through their existing pointer line.
+
+```text
+- **Owner boundary:** Ask the owner only to decide, merge on GitHub, do a browser-side account or approval step, or type an `OWNER DIRECTIVE` line or numbered decision replies, per docs/owner-message-standard.md "Owner boundary". Never ask the owner to run a command, test, script, install or configuration step, and never put a shell command in `Paste:`. Assign every machine step to its owning role (`devops-cicd`, `backend-developer`, `qa-engineer`, `platform-operator`) and name that role in the card; where the runtime sandbox blocks it, route it to another runtime session through a brief the owner pastes, stating target session, exact steps, expected output and what to report back. If no agent can do it, report a restriction blocker with its cost and a proposed fix, never a task for the owner. Protected floors are unchanged.
 ```
 
 ## Launcher bootstrap line (also not applied)

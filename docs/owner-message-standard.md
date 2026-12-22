@@ -11,7 +11,7 @@ Coordinator messages put the owner's action at the end or left it implicit, and 
 ## Scope and what does not change
 
 - **Governs:** the format of messages an agent sends directly to the owner in a session. That covers replies, status reports, `pending` reports, and hand-offs from `project-coordinator`, `task-coordinator`, `platform-operator`, and any other role that talks to the owner.
-- **Format only.** This standard changes no gate, authority, approval rule, review tier, or merge rule. The human gates in [`agents/meta/project-coordinator.md`](../agents/meta/project-coordinator.md) and the merge policy in [`AGENTS.md`](../AGENTS.md) still apply in full.
+- **Format only, plus the owner boundary.** This standard changes no gate, authority, approval rule, review tier, or merge rule. The one content rule is the [Owner boundary](#owner-boundary), which limits what any agent may ask the owner to do; it also changes no gate. The human gates in [`agents/meta/project-coordinator.md`](../agents/meta/project-coordinator.md) and the merge policy in [`AGENTS.md`](../AGENTS.md) still apply in full.
 - **Decision / Evidence Card content stays the same.** The card defined in `agents/meta/project-coordinator.md` keeps all of its fields. This standard only decides where they go in the message (see [Rendering the Decision / Evidence Card](#rendering-the-decision--evidence-card)).
 - **Not governed:** PR bodies, issue and board comments, SHA-bound verdict lines (for example `Code Reviewer: APPROVED @ <sha>`), commit messages, and specialist-to-coordinator returns. Each keeps its existing format.
 
@@ -23,7 +23,7 @@ Coordinator messages put the owner's action at the end or left it implicit, and 
    - `DONE`: the requested work is finished and the owner has nothing to do.
    - `BLOCKED`: work is stopped only by something the owner cannot clear, for example an external dependency or a failing upstream gate that another lane owns. If the owner can unblock it, the state is `WAITING ON YOU`.
 2. **One action, or none.** Line two is one of these:
-   - For `WAITING ON YOU`, exactly one line in the form `Action: <what the owner does> | Where: <place, link, or terminal> | Paste: <exact text, or "nothing">`. Put several decisions under one action, for example "reply with your answers to decisions 1-3".
+   - For `WAITING ON YOU`, exactly one line in the form `Action: <what the owner does> | Where: <place, link, chat or agent session> | Paste: <exact text, or "nothing">`. Put several decisions under one action, for example "reply with your answers to decisions 1-3". The action is always one the [Owner boundary](#owner-boundary) allows: a decision, a merge on GitHub, a browser-side account or approval step, or pasting an `OWNER DIRECTIVE` line, decision replies, or a brief to another agent session. `Paste:` never holds a shell command. When it is a brief, `Paste:` names the `Paste to:` block that holds the brief, and `Where:` names the target session.
    - For every other state, exactly `Nothing needed from you.`
 3. **Five short lines at most** follow: what happened, the recommendation with its reason, and the default that applies if the owner does not answer.
 4. **Decisions** (only with `WAITING ON YOU`) go under a line `Decisions`, numbered `1.`, `2.`, and so on. Each one states the question, `Default: <recommended choice>` and `Risk: <class>`, where the class is `R1`, `R2` or `R3` (see [risk classes](#risk-classes) below).
@@ -33,6 +33,17 @@ Coordinator messages put the owner's action at the end or left it implicit, and 
 8. **Last line: everything still waiting on the owner.** Every owner-facing message, whatever its state, ends with exactly one `STILL WAITING ON YOU` line that lists every open owner action with its age. The latest message therefore always carries the full list. See [The STILL WAITING ON YOU line](#the-still-waiting-on-you-line).
 
 Order of sections: state line, action or `Nothing needed from you.`, summary (up to five lines), `Decisions`, `Paste to:` blocks, `Details`, final `Ask:` paragraph, `STILL WAITING ON YOU` line. Leave out any section that has no content, except the first two lines, the `STILL WAITING ON YOU` line and, when waiting, the `Ask:` paragraph.
+
+## Owner boundary
+
+Source: OWNER DIRECTIVE, 2026-12-22, in force at once for every agent and every runtime. The owner is not a developer, tester or DevOps engineer and runs nothing on their machine. This section applies to every card, message, PR, board comment and brief an agent writes, including texts whose format this standard does not govern.
+
+1. **What the owner does.** The owner only decides, merges on GitHub, does browser-side account or approval steps, and types `OWNER DIRECTIVE` lines and numbered decision replies.
+2. **No machine steps for the owner.** No agent asks the owner to run a command, test, script, install or configuration step, in any card, message, PR, board comment or brief.
+3. **What `Paste:` holds.** The `Paste:` field of the `Action:` line holds only an `OWNER DIRECTIVE` line, decision replies, a brief addressed to another agent session, or `nothing`. It never holds a shell command. Commands may appear inside a brief only as steps for the receiving agent to run, never as steps for the owner.
+4. **Machine actions go to the owning role.** Every machine action is assigned to the role that owns it (`devops-cicd`, `backend-developer`, `qa-engineer`, `platform-operator`), and the card names that role. Where a runtime sandbox blocks the action, the card routes it to a session in another runtime (for example an OpenCode session) through a brief the owner pastes. The brief states the target session, the exact steps, the expected output, and what to report back.
+5. **No agent can do it.** If no agent can perform the action, report a restriction blocker: what is blocked, its cost, and a proposed fix given as an owner decision or as a brief. Never turn it into a task for the owner. When the fix needs the owner's decision or paste, the state is `WAITING ON YOU`; otherwise it is `BLOCKED`.
+6. **Verification gates.** The owner's verification gate is UAT. The agents' verification gate is the dev environment, and agents may use the owner's machine for it, including containers and the container runtime, inside the existing protected floors: credential reads, merge and push to `main`, agent-rule edits, and permission or sandbox changes remain `R3` owner decisions typed as an `OWNER DIRECTIVE`; a security stop still stops; and a directive never waives a floor unless it names that floor.
 
 ## The STILL WAITING ON YOU line
 
@@ -103,7 +114,7 @@ Each card field goes in one place in the message. Nothing is dropped:
 
 | Card field | Where it goes |
 | --- | --- |
-| Required human action | `Action:` line and the final `Ask:` paragraph; while open, also every later message's `STILL WAITING ON YOU` line |
+| Required human action | `Action:` line and the final `Ask:` paragraph; while open, also every later message's `STILL WAITING ON YOU` line. Only an action the [Owner boundary](#owner-boundary) allows; a machine step appears instead as its owning role, or as a brief in a `Paste to:` block |
 | Decision required | `Decisions` (numbered, with default and risk class) |
 | What changed | Summary lines |
 | Exact head SHA, verification evidence and outcomes, authoritative links, not done / residual risk, visual evidence | `Details` |
@@ -112,7 +123,7 @@ If the card says "None" for decision and action, the state is not `WAITING ON YO
 
 ## Examples
 
-One example for each state. `scripts/test-owner-message.py` reads these examples and checks them.
+One example for each state, then one that routes a machine step to its owning role through a brief. No example puts a shell command in `Paste:`. `scripts/test-owner-message.py` reads these examples and checks them.
 
 ````text
 WAITING ON YOU: merge PR #900
@@ -168,6 +179,30 @@ Illustrative example; PR #901 is fictional. Unchanged since my last message.
 STILL WAITING ON YOU: nothing open.
 ````
 
+Routed machine step: the dev container setup is owned by `devops-cicd`, and the runtime sandbox blocks it in this session, so the owner only pastes a brief into an OpenCode session.
+
+````text
+WAITING ON YOU: paste the dev container setup brief to OpenCode
+Action: Paste the devops-cicd brief | Where: OpenCode framework session | Paste: the brief in the block below
+The dev container setup is a machine step owned by devops-cicd.
+The Claude sandbox blocks it here, so an OpenCode session runs it.
+Default if no answer: dev checks stay unverified; other work continues.
+
+Paste to: OpenCode framework session (devops-cicd)
+```text
+Role: devops-cicd. Target: this OpenCode session.
+Steps: run the approved dev container setup from board item #902: copy, checksum, check mode, real run.
+Expected output: the last line reports success and no FAIL lines.
+Report back: the last line of output and every FAIL line.
+```
+
+Details
+Illustrative example; board item #902 is fictional. Restriction: Claude sandbox; owning role devops-cicd.
+
+Ask: paste the devops-cicd brief above into the OpenCode framework session, then tell me it was sent.
+STILL WAITING ON YOU: 1 open: 1) paste brief to OpenCode (new)
+````
+
 ## Adoption
 
 The standard is one document; everything else points to it.
@@ -182,4 +217,4 @@ The standard is one document; everything else points to it.
 
 - **`STILL WAITING ON YOU` line:** the role-file and launcher lines for rule 8 are proposed, not applied, in [`docs/proposals/owner-waiting-line-role-lines.md`](proposals/owner-waiting-line-role-lines.md).
 
-- **Check:** `scripts/test-owner-message.py` checks the format of sample messages and of the examples above. It checks format only. It cannot tell whether the chosen state, action, or risk class is correct.
+- **Check:** `scripts/test-owner-message.py` checks the format of sample messages and of the examples above. It checks format only. It cannot tell whether the chosen state, action, or risk class is correct, and it does not check the [Owner boundary](#owner-boundary): it accepts any text in `Paste:`, so a shell command there or an owner step inside a brief is caught only by the coordinator and reviewers reading the message. A checker test that flags command-like `Paste:` text is a possible follow-up board item, not part of this change.
