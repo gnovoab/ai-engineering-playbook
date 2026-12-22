@@ -6,7 +6,8 @@ fake, so every argv still passes through board.run() and its allowlist. Checks w
 allowlist holds exactly the shapes collect() uses, GH_DEBUG=0 and DEBUG removed for gh, a source
 scan for mutation/shell primitives outside the allowlist block, approval parsing and exact-head
 binding, MERGE NOW rules, stream mapping (including the per-repository default for unlinked PRs),
-[PARKED] owner backlog, integer PR numbers, sanitising, partial failure, rate-limit honesty, STALE,
+[PARKED] owner backlog (Blocked outranks the label, parked count on the top line, "may be
+incomplete" when the board read is partial, labels read as a list only), integer PR numbers, sanitising, partial failure, rate-limit honesty, STALE,
 layout width and JSON output. Exit 0 when every check passes, 1 otherwise.
 """
 import importlib.util, io, json, os, re, sys, time
@@ -88,14 +89,19 @@ class _Done:
     returncode, stdout, stderr = 0, "[]", ""
 def fake_run(argv, **kw): seen_env.update(kw.get("env") or {}); seen_env["_shell"] = kw.get("shell"); return _Done()
 real_run = b.subprocess.run
+saved_env = {k: os.environ.get(k) for k in ("GH_DEBUG", "DEBUG")}
 os.environ["GH_DEBUG"] = "api"; os.environ["DEBUG"] = "api"
 b.subprocess.run = fake_run
 try:
     real_exec(["gh", "run", "list", "--repo", PB, "--branch", "main", "--limit", "1", "--json", "status"])
 finally:
-    b.subprocess.run = real_run; os.environ.pop("GH_DEBUG", None); os.environ.pop("DEBUG", None)
+    b.subprocess.run = real_run
+    for k, v in saved_env.items():  # restore the caller's environment exactly, set or unset
+        if v is None: os.environ.pop(k, None)
+        else: os.environ[k] = v
 check(seen_env.get("GH_DEBUG") == "0" and "DEBUG" not in seen_env and seen_env.get("_shell") is False,
       "gh must run with GH_DEBUG=0, no DEBUG and no shell")
+check(all(os.environ.get(k) == v for k, v in saved_env.items()), "the env test must restore GH_DEBUG and DEBUG")
 
 # --- 3. approval parsing and exact-head binding ---------------------------------------------------
 def c(body, t, who="gnovoab"): return {"author": {"login": who}, "body": body, "createdAt": "2026-12-22T00:%02d:00Z" % t}
@@ -226,19 +232,50 @@ check(ist(item(1, "x", project="career-workstation"), "engineering") == "CV", "c
 odd = [item(40, "a", "Blocked", owner="human"), item(41, "b", "Backlog", owner="human"), item(42, "c", None, owner="human"),
        item(43, "parked one", owner="human", labels=["parked", "P2"]), item(44, "parked done", "Done", owner="human", labels=["parked"]),
        item(45, "act now", owner="human", labels=["P2"]), item(46, "agent parked", owner="architect", labels=["parked"]),
-       item(47, "parked doing", "In Progress", owner="human", labels=["parked"])]
+       item(47, "parked doing", "In Progress", owner="human", labels=["parked"]),
+       item(48, "blocked parked", "Blocked", owner="human", labels=["parked"])]
+odd.append(item(49, "string label", owner="human")); odd[-1]["labels"] = "not-parked-at-all"
 fake(responses([], [], eng=odd, ws=[]))
 m2 = b.collect()
-check(sorted((w["marker"], w["ref"]) for w in m2["waiting"]) == [("[DECIDE]", "#40"), ("[DECIDE]", "#45")], "DECIDE is Todo/Blocked only: %r" % m2["waiting"])
+check(sorted((w["marker"], w["ref"]) for w in m2["waiting"]) == [("[DECIDE]", "#40"), ("[DECIDE]", "#45"), ("[DECIDE]", "#48"), ("[DECIDE]", "#49")],
+      "DECIDE is Todo/Blocked only; Blocked outranks the parked label; a string label is not a list: %r" % m2["waiting"])
 check([(w["marker"], w["ref"]) for w in m2["parked"]] == [("[PARKED]", "#41"), ("[PARKED]", "#43"), ("[PARKED]", "#47")],
-      "parked owner backlog is [PARKED], not Done, not agent-owned: %r" % m2["parked"])
+      "parked owner backlog is [PARKED], not Done, not agent-owned, In Progress does not outrank: %r" % m2["parked"])
+check(m2["parked_complete"] is True, "complete board read: parked_complete true")
+# Labels are read as a list only: a string containing the label text is not the label.
+check(not b.is_parked({"status": "Todo", "labels": "parked"}) and b.is_parked({"status": "Todo", "labels": ["parked"]}),
+      "a string labels value is not a parked label")
+check(b.item_stream({"title": "x", "labels": "medium-article"}, "engineering") == "Unassigned stream",
+      "a string labels value is not the medium-article label")
+check(not b.is_parked({"status": "Blocked", "labels": ["parked"]}) and b.is_parked({"status": "In Progress", "labels": ["parked"]}),
+      "Blocked outranks the parked label; In Progress does not")
+# Stream counts describe the board, not owner load: a parked Todo item still counts in its stream.
+check(m2["streams"]["Unassigned stream"]["board"] == {"todo": 4, "in_progress": 1, "blocked": 2}, "parked Todo items still count in stream totals: %r" % m2["streams"]["Unassigned stream"])
 rc, out2, _ = report(responses([], [], eng=odd, ws=[]))
 l2 = out2.splitlines()
-check(l2[0].startswith("MERGE NOW: 0 | WAITING ON YOU: 2 |"), "[PARKED] is not counted in WAITING ON YOU: %r" % l2[0])
+check(l2[0] == "MERGE NOW: 0 | WAITING ON YOU: 4 (+3 parked)" and l2[1] == "CI main: playbook green, casino green",
+      "[PARKED] is not counted; parked count on the top line; CI on its own line when too wide: %r" % l2[:2])
+check(l2[2].startswith("SOURCES: 6/6 ok"), "sources line follows the split top line: %r" % l2[2])
+check("may be incomplete" not in out2, "no incomplete note when the board read is complete")
 check("  [PARKED] #41 b" in l2 and "  +1 more parked (use --stream or --json)" in l2, "[PARKED] rows shown, capped: %r" % l2)
 check(l2.index("  [PARKED] #41 b") < l2.index("STREAMS") and l2.index("WAITING ON YOU") < l2.index("  [PARKED] #41 b"),
       "[PARKED] rows sit under WAITING ON YOU")
 check(all(len(ln) <= 80 for ln in l2), "a line exceeds 80 columns (parked)")
+check(sum(1 for ln in l2 if ln.startswith("  [DECIDE] ")) == 4 and "  [DECIDE] #48 blocked parked" in l2, "Blocked parked item is a counted [DECIDE] row")
+# Partial board read: parked rows are still listed, marked as possibly incomplete, count is a lower bound.
+resp = responses([], [], eng=odd, ws=[]); resp["gh project item-list 4"] = (1, "", "HTTP 502: Bad Gateway")
+rc, out5, _ = report(resp)
+l5 = out5.splitlines()
+check(rc == 1 and any(ln.startswith("MERGE NOW: 0 | WAITING ON YOU: 4+? (+3+? parked)") for ln in l5), "partial parked count is a lower bound: %r" % l5[:3])
+check("  [PARKED] (may be incomplete: board read partial)" in l5 and "  [PARKED] #41 b" in l5, "parked rows flagged may be incomplete: %r" % l5)
+check(all(len(ln) <= 80 for ln in l5), "a line exceeds 80 columns (partial parked)")
+rc, j5, _ = report(resp, ("--json",))
+j5 = json.loads(j5)
+check(j5["parked_complete"] is False and [p["ref"] for p in j5["parked"]] == ["#41", "#43", "#47"], "JSON parked and parked_complete")
+# Partial board read with no parked rows: count is ? and the note still shows.
+resp = responses([], [], eng=[], ws=[]); resp["gh project item-list 3"] = (1, "", "HTTP 502: Bad Gateway")
+rc, out6, _ = report(resp)
+check("(+? parked)" in out6 and "may be incomplete" in out6, "unknown parked count is ?, never 0: %r" % out6)
 # The PR number must be an integer before it is printed; otherwise it is ? and never MERGE NOW.
 odd_prs = [pr(60), pr(61)]; odd_prs[0]["number"] = "7\x1b[2J"; odd_prs[1]["number"] = True
 rc, out3, _ = report(responses(odd_prs, []))
