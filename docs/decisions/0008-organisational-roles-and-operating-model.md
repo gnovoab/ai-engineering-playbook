@@ -62,6 +62,17 @@ Owner direction, 2026-12-21. Tracking: [gnovoab/ai-task-board#275](https://githu
 - **Alternatives considered:** the labels `routine`, `high-risk` and `irreversible` were dropped on owner direction (2026-12-21) in favour of the ADR-0011 classes, so that the framework has one class vocabulary; a separate scheme for this standard was rejected for the same reason. Per-runtime wording was rejected because it would drift. A blocking hook or CI check on live messages was rejected because it is runtime-specific and cannot judge correctness. The four-category class line in [`docs/software-factory-communication-execution-visibility-proposal.md`](../software-factory-communication-execution-visibility-proposal.md) is still a proposal. If it is approved, it must be reconciled with this standard rather than run beside it.
 - **Reversibility:** revert the document, this addendum, the test, and the one-line pointers.
 
+## Addendum — 2026-12-22: Owner Message Standard cards
+
+OWNER DIRECTIVE, 2026-12-22. Tracking: [gnovoab/ai-task-board#275](https://github.com/gnovoab/ai-task-board/issues/275). The 2026-12-21 addendum stays in force except where this one changes it.
+
+- **Context:** owner messages still mixed several waiting actions in one message, repeated unchanged content, reached the owner for items only agents could clear, and a proposed trailing footer (draft PR #128) added more repetition.
+- **Decision:** every owner message is a card. Line 1 is `<STATE> | CARD <n> | <time>` in capitals, never shown by colour. `WAITING ON YOU` only with exactly one owner action, line 2 `Actions: 1`, one card per action, a paste block counting as an action. Action cards use `ACTION`, `LINK`, `WHY`, `NEXT`, then `DETAILS` as a link and `PARKED: N (oldest Nd)`. Code blocks hold only text to paste, labelled `PASTE INTO <tab>`. Decisions carry `Default`, `Risk` (class and cost if wrong) and a `BLOCKS UAT (step N)` or `PARKED (date)` tag set by `task-coordinator` from the board; an untagged decision counts as `BLOCKS UAT`. No footer; the phrases `STILL WAITING`, `reminder` and `open items` are banned. GitHub state is checked before sending; an unchanged card is not resent (`No change.`). Items blocked on agents go to `project-coordinator` as `BLOCKED`.
+- **Kept:** the final `Ask:` paragraph on `WAITING ON YOU` cards, the R1 to R3 class labels, `Nothing needed from you.` and the five-line summary with a `Details` section on cards that wait on nobody.
+- **Boundaries:** format only; no gate, authority, review tier or merge rule changes. Prompt relaying between tabs is a [separate proposal](../proposals/prompt-relay-between-tabs.md).
+- **Verification:** `scripts/test-owner-message.py` checks the card format, the banned phrases and the document's examples.
+- **Reversibility:** revert the document, this addendum and the test.
+
 ## Supersession
 
 - Supersedes: none.
