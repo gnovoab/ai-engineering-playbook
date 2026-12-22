@@ -47,6 +47,9 @@ jobs:
         run: ./scripts/validate-framework.sh
       - name: Validate deterministic evaluation fixtures
         run: ./scripts/validate-evaluation-fixtures.sh
+      # Read-only board command: allowlist refusal, parsing and layout tests (no network, no gh).
+      - name: Board command tests
+        run: python3 -B -I scripts/test-board.py
       # Context-lifecycle suite expands as code slices #70-#74 merge; each slice stays <400 lines.
       - name: Validate context lifecycle tests and syntax
         run: |
