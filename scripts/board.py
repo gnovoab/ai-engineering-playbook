@@ -54,16 +54,13 @@ _REPO = re.compile(r"gnovoab/(?:ai-engineering-playbook|online-casino)")
 _NUM = re.compile(r"[0-9]{1,7}")
 _FIELDS = re.compile(r"[A-Za-z]+(?:,[A-Za-z]+)*")
 _LIMIT = re.compile(r"[1-9][0-9]{0,3}")
-_API_PATH = re.compile(r"(?!.*\.\.)repos/gnovoab/(?:ai-engineering-playbook|online-casino)/[A-Za-z0-9_./-]+(?:\?[A-Za-z0-9_=&.-]*)?")
 # GraphQL is permitted only as this pinned constant. None means no GraphQL query is permitted.
 PINNED_GRAPHQL = None
+# Exactly the three shapes collect() uses; the tests fail if a shape is added that collect() does not use.
 ALLOWED_SHAPES = (
     ("gh", "pr", "list", "--repo", _REPO, "--state", "open", "--limit", _LIMIT, "--json", _FIELDS),
-    ("gh", "pr", "view", _NUM, "--repo", _REPO, "--json", _FIELDS),
-    ("gh", "pr", "checks", _NUM, "--repo", _REPO, "--json", _FIELDS),
     ("gh", "run", "list", "--repo", _REPO, "--branch", "main", "--limit", _LIMIT, "--json", _FIELDS),
     ("gh", "project", "item-list", _NUM, "--owner", OWNER, "--format", "json", "--limit", _LIMIT),
-    ("gh", "api", _API_PATH),  # no fields, no -X: gh api issues a GET
 )
 # Defence in depth: refused anywhere in argv even if a shape above were loosened by mistake.
 FORBIDDEN_TOKENS = frozenset({"-X", "--method", "-f", "-F", "--field", "--raw-field", "--input", "-H", "--header",
@@ -107,7 +104,9 @@ def check_argv(argv):
 def _exec(argv):
     """Start gh with shell=False and no stdin. Tests replace this function; run() always checks first."""
     env = dict(os.environ)
-    env.update({"GH_PROMPT_DISABLED": "1", "GH_NO_UPDATE_NOTIFIER": "1", "NO_COLOR": "1", "GH_PAGER": "cat"})
+    # GH_DEBUG is cleared so gh never writes request/response debug output (which can include headers).
+    env.update({"GH_PROMPT_DISABLED": "1", "GH_NO_UPDATE_NOTIFIER": "1", "NO_COLOR": "1", "GH_PAGER": "cat",
+                "GH_DEBUG": ""})
     return subprocess.run(list(argv), shell=False, stdin=subprocess.DEVNULL, capture_output=True,
                           text=True, timeout=60, env=env, check=False)
 
@@ -134,7 +133,8 @@ def run(argv):
 
 
 # --- sanitising -----------------------------------------------------------------------------------
-_TOKEN_RE = re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,})|(?i:bearer\s+)\S+")
+_TOKEN_RE = re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,})"
+                       r"|(?i:authorization:\s*(?:(?:token|bearer|basic)\s+)?)\S+|(?i:bearer\s+)\S+")
 _UNSAFE_RE = re.compile("[\x00-\x1f\x7f-\x9f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]")
 
 
@@ -249,7 +249,8 @@ def collect(now=None):
             if d is not None:
                 sources["board " + board].update(ok=False, note="unexpected shape")
             continue
-        if isinstance(d.get("totalCount"), int) and d["totalCount"] > len(d["items"]):
+        total = d.get("totalCount")
+        if (total > len(d["items"])) if isinstance(total, int) else len(d["items"]) >= int(ITEM_LIMIT):
             sources["board " + board].update(ok=False, note="truncated")
             board_ok = False
         for it in d["items"]:
@@ -290,21 +291,26 @@ def ci_summary(runs):
 
 
 def build(data, sources, now):
-    board_repo = None
+    # Board items are keyed by (repository, number); items without a number (draft items) are skipped,
+    # because they cannot be linked from a pull request and would otherwise collide on a None key.
     by_num, by_url = {}, {}
     for board, it in data["items"] or []:
         content = it.get("content") or {}
         num = content.get("number")
-        if board_repo is None and content.get("repository"):
-            board_repo = str(content["repository"])
+        if not isinstance(num, int) or isinstance(num, bool):
+            continue
+        key = (str(content.get("repository") or "?"), num)
         stream = item_stream(it, board)
-        prev = by_num.get(num)
+        prev = by_num.get(key)
         if prev is None or (not prev["has_project"] and it.get("project")):
-            by_num[num] = {"num": num, "title": clean(it.get("title")), "status": clean(it.get("status")),
-                           "owner": it.get("owner"), "stream": stream, "has_project": bool(it.get("project"))}
+            by_num[key] = {"num": num, "repo": key[0], "title": clean(it.get("title")),
+                           "status": clean(it.get("status")), "owner": it.get("owner"), "stream": stream,
+                           "has_project": bool(it.get("project"))}
         for url in it.get("linked pull requests") or []:
-            by_url.setdefault(str(url), num)
-    ref_re = re.compile(re.escape(board_repo) + r"(?:#|/issues/)([0-9]+)") if board_repo else None
+            by_url.setdefault(str(url), key)
+    board_repos = sorted({k[0] for k in by_num if k[0] != "?"})
+    ref_re = (re.compile("(" + "|".join(re.escape(r) for r in board_repos) + r")(?:#|/issues/)([0-9]+)")
+              if board_repos else None)
 
     prs = []
     for short, lst in data["prs"].items():
@@ -320,7 +326,7 @@ def build(data, sources, now):
             linked = by_url.get(str(p.get("url")))
             if linked is None and ref_re:
                 m = ref_re.search(str(p.get("body") or ""))
-                linked = int(m.group(1)) if m else None
+                linked = (m.group(1), int(m.group(2))) if m else None
             stream = by_num[linked]["stream"] if linked in by_num else "Unassigned stream"
             state = []
             if draft:
@@ -337,13 +343,15 @@ def build(data, sources, now):
                         "url": clean(p.get("url")), "head": clean(head, 40), "draft": draft,
                         "merge_state": clean(mss.lower(), 20), "checks": ck, "verdict": rv,
                         "review_word": REVIEW_WORDS[rv], "state": ", ".join(state), "needs_update": needs_update,
-                        "merge_now": merge_now, "stream": stream, "board_item": linked,
+                        "merge_now": merge_now, "stream": stream,
+                        "board_item": linked[1] if linked in by_num else None,
                         "review_requested": OWNER in reqs})
 
     waiting = []
-    for it in sorted(by_num.values(), key=lambda i: (i["num"] or 0)):
-        if it["owner"] == "human" and it["status"] != "Done":
-            marker = "[OWN]" if it["status"] == "In Progress" else "[DECIDE]"
+    markers = {"Todo": "[DECIDE]", "Blocked": "[DECIDE]", "In Progress": "[OWN]"}
+    for it in sorted(by_num.values(), key=lambda i: (i["repo"], i["num"])):
+        marker = markers.get(it["status"])
+        if it["owner"] == "human" and marker:
             waiting.append({"marker": marker, "kind": "board", "ref": "#%s" % it["num"], "title": it["title"],
                             "stream": it["stream"], "status": it["status"]})
     for p in prs:

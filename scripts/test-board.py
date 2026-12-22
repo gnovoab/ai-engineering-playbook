@@ -2,7 +2,8 @@
 """Behavioural tests for scripts/board.py. Usage: python3 scripts/test-board.py [path/to/board.py].
 
 Stdlib only; no network and no gh process: the single process launcher board._exec is replaced by a
-fake, so every argv still passes through board.run() and its allowlist. Checks write refusal, a source
+fake, so every argv still passes through board.run() and its allowlist. Checks write refusal, that the
+allowlist holds exactly the shapes collect() uses, GH_DEBUG cleared for gh, a source
 scan for mutation/shell primitives outside the allowlist block, approval parsing and exact-head
 binding, MERGE NOW rules, stream mapping, sanitising, partial failure, rate-limit honesty, STALE,
 layout width and JSON output. Exit 0 when every check passes, 1 otherwise.
@@ -22,6 +23,7 @@ PB, CA = "gnovoab/ai-engineering-playbook", "gnovoab/online-casino"
 
 # --- 1. write and out-of-shape argv are refused before any process starts ----------------------------
 started = []
+real_exec = b._exec
 def no_exec(argv): started.append(argv); raise FileNotFoundError("refused argv reached the process launcher")
 b._exec = no_exec
 refuse = [
@@ -46,6 +48,9 @@ refuse = [
     ["gh", "pr", "view", "1", "--repo", PB, "--json", "body", "--jq", ".body"],
     ["gh", "project", "item-list", "4", "--owner", "someoneelse", "--format", "json", "--limit", "10"],
     ["sh", "-c", "gh pr list"], ["git", "push"], [], "gh pr list", ["gh", "pr", "list", 1],
+    # shapes removed because collect() never used them
+    ["gh", "pr", "view", "1", "--repo", PB, "--json", "body"], ["gh", "pr", "checks", "1", "--repo", PB, "--json", "state"],
+    ["gh", "api", "repos/%s/pulls" % PB], ["gh", "api", "repos/%s/issues/1/comments" % PB],
 ]
 for argv in refuse:
     try:
@@ -75,6 +80,20 @@ check(re.search(r"subprocess\.run\(list\(argv\), shell=False", src) is not None,
 check(re.search(r"\n    check_argv\(argv\)\n    try:\n        r = _exec\(argv\)", src) is not None, "run() must check argv before _exec")
 check(len(re.findall(r"\b_exec\(", src)) == 2, "_exec must be defined once and called only from run()")
 check(b.PINNED_GRAPHQL is None, "no GraphQL query is expected; pin one constant if ever needed")
+check(not hasattr(b, "_API_PATH"), "the unused gh api path pattern must stay removed")
+# GH_DEBUG is cleared in the environment passed to gh (no debug output with request headers).
+seen_env = {}
+class _Done:
+    returncode, stdout, stderr = 0, "[]", ""
+def fake_run(argv, **kw): seen_env.update(kw.get("env") or {}); seen_env["_shell"] = kw.get("shell"); return _Done()
+real_run = b.subprocess.run
+os.environ["GH_DEBUG"] = "api"
+b.subprocess.run = fake_run
+try:
+    real_exec(["gh", "run", "list", "--repo", PB, "--branch", "main", "--limit", "1", "--json", "status"])
+finally:
+    b.subprocess.run = real_run; os.environ.pop("GH_DEBUG", None)
+check(seen_env.get("GH_DEBUG") == "" and seen_env.get("_shell") is False, "gh must run with GH_DEBUG empty and no shell")
 
 # --- 3. approval parsing and exact-head binding ---------------------------------------------------
 def c(body, t, who="gnovoab"): return {"author": {"login": who}, "body": body, "createdAt": "2026-12-22T00:%02d:00Z" % t}
@@ -182,8 +201,34 @@ check("\x1b" not in out, "--no-color output has no escapes")
 for cmd in calls:
     check(cmd[0] == "gh" and cmd[1] in ("pr", "run", "project"), "unexpected executed argv %r" % cmd)
 check(n_reads == 6, "expected 6 reads per report, got %d" % n_reads)
+# The allowlist holds exactly the shapes collect() uses: every shape is used, every call fits a shape.
+used = [s for s in b.ALLOWED_SHAPES if any(b._shape_ok(cmd, s) for cmd in calls)]
+check(len(b.ALLOWED_SHAPES) == 3 and len(used) == len(b.ALLOWED_SHAPES),
+      "allowlist must have exactly the shapes collect() uses: %d shapes, %d used" % (len(b.ALLOWED_SHAPES), len(used)))
+check(all(sum(b._shape_ok(cmd, s) for s in b.ALLOWED_SHAPES) == 1 for cmd in calls), "each call fits exactly one shape")
 rc, one, _ = report(responses(pb, []), ("--no-color", "--stream", "uat"))
 check("STREAM FILTER: UAT" in one and "Framework " not in one and "#1 " in one, "--stream filters to one stream")
+# Project field mapping for Framework and CV.
+ist = b.item_stream
+check(ist(item(1, "x", project="task-board-web"), "engineering") == "Framework", "task-board-web maps to Framework")
+check(ist(item(1, "x", project="cv"), "engineering") == "CV", "cv maps to CV")
+check(ist(item(1, "x", project="career-workstation"), "engineering") == "CV", "career-workstation maps to CV")
+# [DECIDE] only for Todo/Blocked, [OWN] only for In Progress; other statuses are not waiting on the owner.
+odd = [item(40, "a", "Blocked", owner="human"), item(41, "b", "Backlog", owner="human"), item(42, "c", None, owner="human")]
+fake(responses([], [], eng=odd, ws=[]))
+m2 = b.collect()
+check(sorted((w["marker"], w["ref"]) for w in m2["waiting"]) == [("[DECIDE]", "#40")], "DECIDE is Todo/Blocked only: %r" % m2["waiting"])
+# Items are keyed by (repository, number); the same number in two repositories is two items; numberless items skipped.
+other = item(1, "other repo item", project="football"); other["content"]["repository"] = "gnovoab/another"
+draft_item = {"content": {"type": "DraftIssue", "title": "draft"}, "title": "draft", "status": "Todo", "owner": "human"}
+fake(responses([pr(50, body="gnovoab/another#1"), pr(51, body=body(1))], [],
+               eng=[item(1, "UAT one", project="online-casino"), other, draft_item], ws=[]))
+m3 = b.collect()
+c3 = {k: v["board"]["todo"] for k, v in m3["streams"].items()}
+s3 = {p["number"]: p["stream"] for p in sum((s["prs"] for s in m3["streams"].values()), [])}
+check(c3["UAT"] == 1 and c3["Football"] == 1 and c3["Unassigned stream"] == 0, "same number in two repos kept apart: %r" % c3)
+check(s3 == {50: "Football", 51: "UAT"}, "PR body reference resolves by repository and number: %r" % s3)
+check(not m3["waiting"], "numberless draft items are skipped")
 
 # --- 5. sanitising and redaction ----------------------------------------------------------------------
 evil = "ok\x1b[31mRED\x1b]0;title\x07 \u202egnp.exe\u2066 \u200bz\r\nnext ghp_" + "A" * 36 + " github_pat_" + "B" * 40 + " Bearer xyz"
@@ -192,6 +237,13 @@ check(not re.search("[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069\u200b-\u200f]
 check("ghp_" not in s and "github_pat_" not in s and "xyz" not in s and s.count("[redacted]") == 3, "token-shaped strings redacted: %r" % s)
 check(len(b.clean("x" * 500)) == 120 and b.clean("x" * 500).endswith("..."), "fields truncated to 120")
 check(b.clean(None) == "?", "None renders as ?")
+s = b.clean("a\u061cb\u2028c\u2029d")
+check("\u061c" not in s and "\u2028" not in s and "\u2029" not in s and s == "a b c d", "U+061C/U+2028/U+2029 stripped: %r" % s)
+s = b.clean("curl -H 'Authorization: token " + "q" * 20 + "' x")
+check("q" * 20 not in s and "[redacted]" in s, "Authorization: token <x> redacted: %r" % s)
+s = b.clean("authorization: Bearer " + "z" * 20)
+check("z" * 20 not in s, "Authorization: Bearer <x> redacted: %r" % s)
+check(b.clean("token refresh fails") == "token refresh fails", "the plain word token is not redacted")
 hostile = [pr(1, body=body(2))]; hostile[0]["title"] = "\x1b[2J\x1b]8;;http://e\x07click\u202e ghp_" + "C" * 36
 rc, out, _ = report(responses(hostile, []))
 check("\x1b" not in out and "\u202e" not in out and "ghp_" not in out, "hostile PR title sanitised in text output")
@@ -214,6 +266,12 @@ check(rc == 1 and "CI main: playbook ?" in out, "unreadable CI shows ?")
 resp = responses([], []); resp["gh project item-list 4"] = (0, {"items": WS[:1], "totalCount": 500})
 rc, out, _ = report(resp)
 check(rc == 1 and "truncated" in out, "truncated board read is PARTIAL")
+resp = responses([], []); resp["gh project item-list 4"] = (0, {"items": [item(100 + i, "w%d" % i) for i in range(1000)]})
+rc, out, _ = report(resp)
+check(rc == 1 and "board workspace truncated" in out, "1000 items without totalCount may be truncated: PARTIAL")
+resp = responses([], []); resp["gh project item-list 4"] = (0, {"items": WS})
+rc, out, _ = report(resp)
+check(rc == 0, "few items without totalCount are complete")
 resp = responses([pr(i) for i in range(100)], [])
 rc, out, _ = report(resp)
 check(rc == 1 and "playbook PRs truncated" in out, "100 PRs may be truncated: PARTIAL")
