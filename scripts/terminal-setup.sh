@@ -31,12 +31,48 @@ for candidate in /usr/bin/jq /opt/homebrew/bin/jq /usr/local/bin/jq; do
 done
 [[ -n "$JQ" ]] || { echo "Error: jq not found in fixed allowlist" >&2; exit 1; }
 
+# Test seams (used only by scripts/test-terminal-setup.sh): GNOVOA_DEFAULTS_BIN replaces
+# /usr/bin/defaults and GNOVOA_IT2_BIN replaces the it2 lookup (empty disables config-reload).
+DEFAULTS_BIN="${GNOVOA_DEFAULTS_BIN:-/usr/bin/defaults}"
 IT2=""
-for candidate in "$HOME/.config/iterm2/it2" "/Applications/iTerm.app/Contents/Resources/utilities/it2"; do
-  [[ -x "$candidate" ]] && { IT2="$candidate"; break; }
-done
+if [[ -n "${GNOVOA_IT2_BIN+x}" ]]; then
+  IT2="$GNOVOA_IT2_BIN"
+else
+  for candidate in "$HOME/.config/iterm2/it2" "/Applications/iTerm.app/Contents/Resources/utilities/it2"; do
+    [[ -x "$candidate" ]] && { IT2="$candidate"; break; }
+  done
+fi
 
 die() { echo "Error: $*" >&2; exit 1; }
+
+# Same rule as .claude/hooks/terminal-state.py safe_dir: never follow a symlink, must be a directory.
+safe_dir() {
+  local path="$1"
+  if [[ -L "$path" ]]; then echo "Error: refusing symlink: $path" >&2; return 1; fi
+  if [[ -e "$path" && ! -d "$path" ]]; then echo "Error: not a directory: $path" >&2; return 1; fi
+  if [[ ! -d "$path" ]]; then mkdir -m 700 "$path" || return 1; fi
+  chmod 700 "$path" || return 1
+}
+
+ensure_state_dirs() {
+  mkdir -p "$(dirname "$STATE")" || return 1
+  safe_dir "$STATE" || return 1
+  safe_dir "$BACKUP_ROOT" || return 1
+}
+
+# apply writes live profiles from the working tree, so refuse unless the checkout is reviewed
+# code: HEAD must be contained in local origin/main and the two inputs must be clean.
+require_reviewed_checkout() {
+  local rel_t="adapters/claude/iterm2/gnovoa-profiles.template.json" rel_s="scripts/terminal-setup.sh"
+  git -C "$REPO_ROOT" rev-parse --verify -q refs/remotes/origin/main >/dev/null \
+    || die "apply refused: no local origin/main ref (run git fetch)"
+  git -C "$REPO_ROOT" merge-base --is-ancestor HEAD refs/remotes/origin/main \
+    || die "apply refused: HEAD is not an ancestor of origin/main (check out merged main)"
+  git -C "$REPO_ROOT" diff --quiet HEAD -- "$rel_t" "$rel_s" \
+    || die "apply refused: template or script has uncommitted changes"
+  [[ -z "$(git -C "$REPO_ROOT" ls-files --others -- "$rel_t" "$rel_s")" ]] \
+    || die "apply refused: untracked files at template or script path"
+}
 
 utc_ts() { date -u +%Y%m%dT%H%M%SZ; }
 
@@ -96,7 +132,7 @@ PY
 
 toolbelt_is_target() {
   local raw cleaned
-  raw="$(defaults read "$DEFAULTS_DOMAIN" ToolbeltTools 2>/dev/null || true)"
+  raw="$("$DEFAULTS_BIN" read "$DEFAULTS_DOMAIN" ToolbeltTools 2>/dev/null || true)"
   cleaned="$(printf '%s' "$raw" | tr -d '[:space:]"')"
   [[ "$cleaned" == "(SessionStatus)" ]]
 }
@@ -123,42 +159,47 @@ check_manifest() {
 }
 
 create_backup() {
-  local marker="${1:-}" ts dir n original profsha tbsha slsha tbfile slfile m
+  local marker="${1:-}" ts dir n original=0 rc
   ts="$(utc_ts)"
+  scan_token_like "$LIVE_PROFILE" || return 1
+  ensure_state_dirs || return 1
   dir="$BACKUP_ROOT/$ts"
   n=1
   while [[ -e "$dir" ]]; do
     dir="$BACKUP_ROOT/${ts}-$n"
     n=$((n + 1))
   done
-  scan_token_like "$LIVE_PROFILE" || return 1
-  original=0
   if ! find "$BACKUP_ROOT" -mindepth 2 -maxdepth 2 -name ORIGINAL -print -quit 2>/dev/null | grep -q .; then
     original=1
   fi
-  mkdir -p "$BACKUP_ROOT" || return 1
-  chmod 700 "$STATE" "$BACKUP_ROOT" || return 1
   mkdir -m 700 "$dir" || return 1
-  if [[ "$original" -eq 1 ]]; then
-    : > "$dir/ORIGINAL"
-    chmod 600 "$dir/ORIGINAL"
-  fi
-  if [[ "$marker" == "revert" ]]; then
-    : > "$dir/REVERT"
-    chmod 600 "$dir/REVERT"
-  fi
-  if [[ ! -f "$LIVE_PROFILE" ]]; then
-    rmdir "$dir" 2>/dev/null || true
-    echo "Error: live dynamic profile not found: $LIVE_PROFILE" >&2
+  build_backup "$dir" "$original" "$marker"
+  rc=$?
+  if [[ "$rc" -ne 0 ]]; then
+    rm -rf -- "${dir:?}"
     return 1
   fi
-  mkdir -p "$dir/DynamicProfiles" || return 1
-  cp "$LIVE_PROFILE" "$dir/DynamicProfiles/0-gnovoa-workstations.json" || return 1
-  chmod 600 "$dir/DynamicProfiles/0-gnovoa-workstations.json"
-  profsha="$(sha_file "$dir/DynamicProfiles/0-gnovoa-workstations.json")" || return 1
+  printf '%s\n' "$dir"
+}
+
+# Fills $1 (a fresh, empty directory). Markers are created only after the manifest is complete.
+# An absent live profile is a valid saved state (manifest ABSENT; revert deletes the file).
+build_backup() {
+  local dir="$1" original="$2" marker="$3" profsha tbsha slsha tbfile slfile m
+  if [[ -f "$LIVE_PROFILE" && ! -L "$LIVE_PROFILE" ]]; then
+    mkdir -p "$dir/DynamicProfiles" || return 1
+    cp "$LIVE_PROFILE" "$dir/DynamicProfiles/0-gnovoa-workstations.json" || return 1
+    chmod 600 "$dir/DynamicProfiles/0-gnovoa-workstations.json"
+    profsha="$(sha_file "$dir/DynamicProfiles/0-gnovoa-workstations.json")" || return 1
+  elif [[ -e "$LIVE_PROFILE" || -L "$LIVE_PROFILE" ]]; then
+    echo "Error: live profile is not a regular file: $LIVE_PROFILE" >&2
+    return 1
+  else
+    profsha="ABSENT"
+  fi
 
   tbfile="$dir/ToolbeltTools.txt"
-  if defaults read "$DEFAULTS_DOMAIN" ToolbeltTools > "$tbfile" 2>/dev/null; then
+  if "$DEFAULTS_BIN" read "$DEFAULTS_DOMAIN" ToolbeltTools > "$tbfile" 2>/dev/null; then
     chmod 600 "$tbfile"
     tbsha="$(sha_file "$tbfile")" || return 1
   else
@@ -166,30 +207,32 @@ create_backup() {
     tbsha="ABSENT"
   fi
 
-  slfile="$dir/statusline-previous.txt"
+  slfile="$dir/statusline-previous.json"
+  slsha="ABSENT"
   if statusline_present; then
-    "$JQ" -r '.statusLine.command // empty' "$SETTINGS_LOCAL" > "$slfile" 2>/dev/null || rm -f "$slfile"
-    if [[ -f "$slfile" ]]; then
-      chmod 600 "$slfile"
-      slsha="$(sha_file "$slfile")" || return 1
-    else
-      slsha="ABSENT"
-    fi
-  else
-    slsha="ABSENT"
+    "$JQ" -c '.statusLine' "$SETTINGS_LOCAL" > "$slfile" 2>/dev/null || return 1
+    chmod 600 "$slfile"
+    scan_token_like "$slfile" || return 1
+    slsha="$(sha_file "$slfile")" || return 1
   fi
 
   m="$dir/manifest.txt"
   {
     printf 'MANIFEST v1 %s%s\n' "$(basename "$dir")" "$([[ "$original" -eq 1 ]] && printf ' [ORIGINAL]')"
-    printf 'file\tDynamicProfiles/0-gnovoa-workstations.json\t%s\tcopy-back\n' "$profsha"
+    printf 'file\tDynamicProfiles/0-gnovoa-workstations.json\t%s\t%s\n' "$profsha" "$([[ "$profsha" == ABSENT ]] && echo delete || echo copy-back)"
     printf 'defaults\tToolbeltTools\t%s\trestore-toolbelt\n' "$tbsha"
     printf 'statusline\tstatusLine\t%s\trestore-statusline\n' "$slsha"
     printf 'END 3\n'
   } > "$m" || return 1
   chmod 600 "$m"
   check_manifest "$dir" || return 1
-  printf '%s\n' "$dir"
+  if [[ "$original" -eq 1 ]]; then
+    : > "$dir/ORIGINAL" && chmod 600 "$dir/ORIGINAL" || return 1
+  fi
+  if [[ "$marker" == "revert" ]]; then
+    : > "$dir/REVERT" && chmod 600 "$dir/REVERT" || return 1
+  fi
+  return 0
 }
 
 remove_statusline_key() {
@@ -230,7 +273,7 @@ apply_set() {
   if [[ "$dry" == "1" ]]; then
     if [[ "$profile_changed" -eq 1 ]]; then
       printf -- '--- %s\n+++ rendered target\n' "$LIVE_PROFILE"
-      diff -u "$LIVE_PROFILE" <(render_profile_stdout) || true
+      diff -u "$([[ -f "$LIVE_PROFILE" ]] && echo "$LIVE_PROFILE" || echo /dev/null)" <(render_profile_stdout) || true
     else
       printf 'profile: unchanged\n'
     fi
@@ -242,6 +285,7 @@ apply_set() {
     printf 'settings.local.json statusLine: would remove (present=%s)\n' "$([[ "$sl_changed" -eq 1 ]] && echo true || echo false)"
     return 0
   fi
+  require_reviewed_checkout
   if state_is_target; then
     printf 'state already equals target; skipping backup\n'
   else
@@ -260,7 +304,7 @@ apply_set() {
   fi
   chmod 644 "$tmp"
   mv "$tmp" "$LIVE_PROFILE" || return 1
-  defaults write "$DEFAULTS_DOMAIN" ToolbeltTools -array "Session Status" || return 1
+  "$DEFAULTS_BIN" write "$DEFAULTS_DOMAIN" ToolbeltTools -array "Session Status" || return 1
   if ! remove_statusline_key; then
     die "failed to remove statusLine key safely"
   fi
@@ -277,14 +321,14 @@ restore_toolbelt() {
   sha="${raw#*$'\t'}"
   [[ -n "$key" ]] || return 1
   if [[ "$sha" == "ABSENT" ]]; then
-    defaults delete "$DEFAULTS_DOMAIN" "$key" >/dev/null 2>&1 || true
+    "$DEFAULTS_BIN" delete "$DEFAULTS_DOMAIN" "$key" >/dev/null 2>&1 || true
     return 0
   fi
   file="$dir/$key.txt"
   [[ -f "$file" && "$(sha_file "$file")" == "$sha" ]] || return 1
-  python3 -B -I - "$file" "$DEFAULTS_DOMAIN" "$key" <<'PY'
+  python3 -B -I - "$file" "$DEFAULTS_DOMAIN" "$key" "$DEFAULTS_BIN" <<'PY'
 import subprocess, sys
-path, domain, key = sys.argv[1:4]
+path, domain, key, defaults_bin = sys.argv[1:5]
 raw = open(path, encoding="utf-8").read().strip()
 body = raw
 if body.startswith("(") and body.endswith(")"):
@@ -311,40 +355,35 @@ for ch in body:
         buf.append(ch)
 s = "".join(buf).strip()
 if s: items.append(s)
-subprocess.run(["/usr/bin/defaults", "write", domain, key, "-array"] + items, check=True)
+subprocess.run([defaults_bin, "write", domain, key, "-array"] + items, check=True)
 PY
 }
 
 restore_statusline() {
-  local dir="$1" manifest="$1/manifest.txt" sha file cmd tmp ok
+  local dir="$1" manifest="$1/manifest.txt" sha file tmp expect
   sha="$(awk -F '\t' '$1=="statusline"{print $3}' "$manifest" | head -n1)"
   if [[ "$sha" == "ABSENT" ]]; then
     remove_statusline_key >/dev/null 2>&1 || true
     return 0
   fi
-  file="$dir/statusline-previous.txt"
+  file="$dir/statusline-previous.json"
   [[ -f "$file" && "$(sha_file "$file")" == "$sha" ]] || return 1
-  cmd="$(cat "$file")"
-  [[ -f "$SETTINGS_LOCAL" ]] || SETTINGS_LOCAL="$FRAMEWORK_ROOT/.claude/settings.local.json"
+  "$JQ" -e 'type == "object"' "$file" >/dev/null 2>&1 || return 1
   mkdir -p "$(dirname "$SETTINGS_LOCAL")" || return 1
   tmp="$(mktemp "$(dirname "$SETTINGS_LOCAL")/.settings.local.XXXXXX")" || return 1
   chmod 600 "$tmp"
   if [[ -f "$SETTINGS_LOCAL" ]]; then
-    "$JQ" --arg cmd "$cmd" '.statusLine = {type:"command", command:$cmd}' "$SETTINGS_LOCAL" > "$tmp" || { rm -f "$tmp"; return 1; }
+    "$JQ" --argjson sl "$(cat "$file")" '.statusLine = $sl' "$SETTINGS_LOCAL" > "$tmp" 2>/dev/null || { rm -f "$tmp"; return 1; }
   else
-    "$JQ" -n --arg cmd "$cmd" '{statusLine:{type:"command",command:$cmd}}' > "$tmp" || { rm -f "$tmp"; return 1; }
+    "$JQ" -n --argjson sl "$(cat "$file")" '{statusLine:$sl}' > "$tmp" 2>/dev/null || { rm -f "$tmp"; return 1; }
   fi
-  if [[ "$("$JQ" -S --arg cmd "$cmd" '.statusLine = {type:"command", command:$cmd}' "${SETTINGS_LOCAL:-/dev/null}" 2>/dev/null)" == "$("$JQ" -S . "$tmp" 2>/dev/null)" ]]; then
-    ok=true
-  else
-    ok=false
+  # Independent expectation: the saved object equals what landed, and every other key is unchanged.
+  expect="$("$JQ" -S . "$file" 2>/dev/null)"
+  if [[ "$("$JQ" -S '.statusLine' "$tmp" 2>/dev/null)" != "$expect" ]]; then rm -f "$tmp"; return 1; fi
+  if [[ -f "$SETTINGS_LOCAL" ]]; then
+    [[ "$("$JQ" -S 'del(.statusLine)' "$tmp" 2>/dev/null)" == "$("$JQ" -S 'del(.statusLine)' "$SETTINGS_LOCAL" 2>/dev/null)" ]] || { rm -f "$tmp"; return 1; }
   fi
-  printf '%s\n' "$ok"
-  if [[ "$ok" != true ]]; then
-    rm -f "$tmp"
-    return 1
-  fi
-  mv "$tmp" "$SETTINGS_LOCAL" || return 1
+  mv "$tmp" "$SETTINGS_LOCAL" || { rm -f "$tmp"; return 1; }
   chmod 600 "$SETTINGS_LOCAL"
   return 0
 }
@@ -353,6 +392,11 @@ restore_profile() {
   local dir="$1" manifest="$1/manifest.txt" sha src tmp
   sha="$(awk -F '\t' '$1=="file"{print $3}' "$manifest" | head -n1)"
   src="$dir/DynamicProfiles/0-gnovoa-workstations.json"
+  if [[ "$sha" == "ABSENT" ]]; then
+    [[ -L "$LIVE_PROFILE" ]] && return 1
+    rm -f -- "$LIVE_PROFILE"
+    return 0
+  fi
   [[ -f "$src" && "$(sha_file "$src")" == "$sha" ]] || return 1
   mkdir -p "$LIVE_DIR" || return 1
   tmp="$(mktemp "$LIVE_DIR/.0-gnovoa.XXXXXX")" || return 1

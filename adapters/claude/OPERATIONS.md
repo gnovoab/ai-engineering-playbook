@@ -9,14 +9,14 @@ Claude Code and OpenCode are independent, competing runtimes sharing the same ca
 | Roster, skills, workflows | Native shims in `.opencode/agents/` | `.claude/agents/` shims (PR #82) plus canonical Markdown | Verified in isolated sessions; merge pending |
 | Platform Operator | Global role | Canonical `agents/meta/platform-operator.md` plus Claude shim | Configured (branch); merge pending |
 | Notifications | `macos-notifications` plugin | `scripts/claude-notify.sh` Notification hook (generic text, de-dupe, no content) | Configured; real hook delivery unverified (hook never fired in `-p`) |
-| Status line | Subagent status line plugin | `scripts/claude-statusline.sh`: session, role, profile, model, workspace and branch, context, 5h and 7d use with resets, PR | Verified offline with sample input; interactive render unverified |
+| Status line | Subagent status line plugin | `.claude/hooks/claude-statusline.sh` (protected, local only, no network): time, session, role, model, workspace and branch, active-tab state, context only at 60% or more, one 5-hour usage figure, UAT and PR status from the local status cache | Verified offline with sample input; interactive render unverified |
 | PR sidebar | `opencode-pr-sidebar` plugin | PR number and state in the status line (read-only `gh`, 2-minute cache) | Configured; no sidebar equivalent |
 | Quota and capacity | `opencode-quota` plugin | Native `/usage`, status-line rate limits, `usage-snapshot` at milestones | Verified |
 | Secret guard | `envsitter-guard` | Settings deny rules on credential paths, sandbox | Verified by validators |
 | Docs lookup | Context7 MCP | Not installed; web fetch is available; no MCP added (security and redundancy) | Unavailable by decision |
 | Funding Levels 0-4 | `.opencode/modes/level-*.json`, `/mode` | `adapters/claude/operating-profiles.json`, `scripts/claude-profile.sh`; only the Pro evaluation profile is ACTIVE | Verified; other levels UNVERIFIED, not invented |
 | Model routing | Per-agent models per level | Sonnet default; Opus and Haiku per shim; Pro access to Opus unverified | Configured |
-| Terminal identity | OpenCode terminal profiles | iTerm2 dynamic profiles `TOOLING (Claude)` and `FRAMEWORK (Claude)` (distinct colours, badge, window title) | Configured; owner opens them |
+| Terminal identity | OpenCode terminal profiles | Seven iTerm2 dynamic profiles from `adapters/claude/iterm2/gnovoa-profiles.template.json`, rendered per machine by `scripts/terminal-setup.sh` (distinct colours, badge, window title, tab-state symbols) | Configured; owner opens them |
 | Session naming and resume | Session titles | `--name`; resume by id from any directory, by title only from the same directory; fork | Verified (scratch) |
 | Compaction continuity | Context-lifecycle work | `PreCompact`, `SessionStart`, `PostCompact` hooks can inject a checkpoint | Verified (scratch); not enabled in live sessions |
 | Independent assurance | Reviewer shims | Isolated read-only reviewer sessions; SHA-bound; evidence records | Verified on M1-A; authoritative recording gated |
@@ -41,4 +41,4 @@ Claude Code and OpenCode are independent, competing runtimes sharing the same ca
 
 - Session ended or terminal closed: start `scripts/claude-operator.sh <NAME>`, then resume by session id, or read the latest continuity checkpoint on the assignment's pull request.
 - Quota exhausted: stop; checkpoint is already durable; resume after the reset time in the status line. No paid fallback, no credits.
-- Undo everything: delete the copied iTerm2 profile file and the state file `~/.claude/gnovoa-profile`; the scripts change nothing else.
+- Undo everything: `scripts/terminal-setup.sh revert latest` restores the saved profile file (or deletes it if none existed), the toolbelt setting and the status line key from the backup under `${XDG_STATE_HOME:-~/.local/state}/gnovoa/terminal-backup`; `revert ORIGINAL` returns to the first saved state. Delete the state file `~/.claude/gnovoa-profile` separately if you also want the profile selection reset.
