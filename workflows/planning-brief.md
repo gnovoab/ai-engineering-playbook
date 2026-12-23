@@ -10,11 +10,11 @@ For work that spans several parts. Not for small fixes.
 
 ## What happens next
 
-1. **Plan first, no code.** In parallel and read-only, gather: board state, plus open designs and PRs from other lanes that touch the same parts. Architect, devops, security, and delivery manager each give their view.
+1. **Plan first, no code.** The project coordinator dispatches, in parallel and read-only: board state, plus open designs and PRs from other open work touching the same parts. Architect, devops, security, and delivery manager each give their view.
 2. **Challenge the estimate.** The delivery manager questions the estimate and names the smallest version that works.
-3. **Specialists settle technical choices.** Ask the owner only about new spending, a real security risk, a product choice, or a step only the owner can do. Put these in one message with a recommendation.
-4. **Review the design before any code starts.**
-5. **Size each PR before it is written.** Every PR must fit under the size limit before work on it begins.
+3. **Specialists settle technical choices.** The project coordinator asks the owner only about new spending, a real security risk, a product choice, or a step only the owner can do. Put these in one message with a recommendation.
+4. **The architect reviews the design before any code starts.**
+5. **Plan each PR to fit the size limit; the existing exception path in [slice-delivery.md](slice-delivery.md) is unchanged.**
 
 ## Existing authority
 
