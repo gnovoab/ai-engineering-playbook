@@ -10,7 +10,12 @@ card must carry a TOP: line in the stated form; a RUNNING, DONE or BLOCKED card
 may carry one and only its form is checked. This checks the shape of a reply;
 it cannot judge whether the chosen state, action, tag, risk class or ranking is
 right, whether GitHub state was checked first, or whether a card repeats an
-earlier one.
+earlier one. Approval-claim checks are a heuristic on wording; they still cannot
+tell whether the SHA is the current head: they check only that an approval claim
+carries a full 40-character SHA and that a stale-approval line is well formed.
+Known limit (accepted residual risk): a bare "#<digits> approved" claim without
+"PR", "head" or "Reviewer" is not caught; the card convention is to write
+"PR #<digits>" for pull requests and "issue #<digits>" for board items.
 """
 from __future__ import annotations
 
@@ -41,6 +46,15 @@ TOP_RE = re.compile(
     r"^TOP: \S.*?\. This card (serves it|runs in parallel without delaying it|"
     r"displaces it \((owner directive|security or safety stop|blocked on owner): \S[^)]*\))\.$"
 )
+STALE_RE = re.compile(
+    r"approval stale for new head: PR #[1-9]\d* approved @ ([0-9a-f]{40}), "
+    r"head now @ ([0-9a-f]{40})\.$"
+)
+STALE_LINE_ERROR = (
+    "stale-approval line must be 'approval stale for new head: PR #<n> approved @ "
+    "<40-hex SHA>, head now @ <different 40-hex SHA>.'"
+)
+APPROVAL_CLAIM_RE = re.compile(r"(?i:approved) @ [0-9a-f]{40}\b")
 PASTE_RE = re.compile(r"^PASTE INTO \S.*$")
 FENCE_OPEN_OK = ("```", "```text")
 # Obvious commentary inside a paste block (heuristic; the block must be pasted as it stands).
@@ -156,6 +170,19 @@ def check_card(card: str) -> list[str]:
             body.append((i, line.rstrip()))
     if in_fence:
         errors.append("unclosed fenced block")
+
+    for _, line in body:
+        if re.search(r"approval stale", line, re.I):
+            sm = STALE_RE.search(line)
+            if not sm or sm.group(1) == sm.group(2):
+                errors.append(STALE_LINE_ERROR)
+        elif re.search(r"\bapproved\b", line, re.I) and (
+            re.search(r"PR #\d+", line, re.I)
+            or re.search(r"\bhead\b", line, re.I)
+            or re.search(r"\breviewer\b", line, re.I)
+        ):
+            if not APPROVAL_CLAIM_RE.search(line):
+                errors.append("PR approval claim must carry the full 40-character head SHA: 'approved @ <sha>'")
 
     for marker, why in RETIRED_MARKERS:
         if any(line.startswith(marker) for _, line in body):
@@ -390,6 +417,19 @@ VALID = {
         "TOP: Build environment. This card runs in parallel without delaying it.\nTests are running."
     ),
     "done-without-top": "DONE | CARD 7 | 2026-12-22 15:20 UTC\nNothing needed from you.\nCompleted work.",
+    "waiting-approval-sha": (HEAD + TAIL).replace(
+        "WHY: Checks are green.",
+        "WHY: PR #900 approved @ 0123456789abcdef0123456789abcdef01234567 by the Code Reviewer.",
+    ),
+    "waiting-approval-stale": (HEAD + TAIL).replace(
+        "WHY: Checks are green.",
+        "WHY: approval stale for new head: PR #900 approved @ 0123456789abcdef0123456789abcdef01234567, head now @ fedcba9876543210fedcba9876543210fedcba98.",
+    ),
+    "running-approval-stale": (
+        "RUNNING | CARD 11 | 2026-12-22 15:55 UTC\nNothing needed from you.\n"
+        "approval stale for new head: PR #900 approved @ 0123456789abcdef0123456789abcdef01234567, "
+        "head now @ fedcba9876543210fedcba9876543210fedcba98."
+    ),
 }
 
 INVALID = {
@@ -510,6 +550,20 @@ INVALID = {
     "running-top-titlecase": (
         "RUNNING | CARD 10 | 2026-12-22 15:50 UTC\nNothing needed from you.\n"
         "Top: Build environment. This card serves it.\nTests are running."
+    ),
+    "approval-no-sha": (HEAD + TAIL).replace(
+        "WHY: Checks are green.", "WHY: Code Reviewer approved PR #900."
+    ),
+    "approval-short-sha": (HEAD + TAIL).replace(
+        "WHY: Checks are green.", "WHY: PR #900 approved @ 0123abc by the Code Reviewer."
+    ),
+    "approval-stale-same-sha": (HEAD + TAIL).replace(
+        "WHY: Checks are green.",
+        "WHY: approval stale for new head: PR #900 approved @ 0123456789abcdef0123456789abcdef01234567, "
+        "head now @ 0123456789abcdef0123456789abcdef01234567.",
+    ),
+    "approval-stale-malformed": (HEAD + TAIL).replace(
+        "WHY: Checks are green.", "WHY: approval stale for new head: PR #900."
     ),
 }
 
