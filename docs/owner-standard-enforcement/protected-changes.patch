@@ -1,0 +1,222 @@
+diff --git a/.claude/hooks/owner-state.py b/.claude/hooks/owner-state.py
+new file mode 100755
+index 0000000..780ce8f
+--- /dev/null
++++ b/.claude/hooks/owner-state.py
+@@ -0,0 +1,55 @@
++#!/usr/bin/env python3
++"""Claude Code Stop hook: reject an owner-facing reply without a valid state line.
++
++Checks line 1 only, per docs/owner-message-standard.md. Stop fires for the main
++session, not for subagents. A rejected reply is sent back once; if the second
++attempt is still invalid the owner sees a warning instead of an endless loop.
++"""
++import datetime
++import json
++import re
++import sys
++
++STATE_RE = re.compile(
++    r"^(WAITING ON YOU|RUNNING|DONE|BLOCKED) \| CARD ([1-9]\d*) \| "
++    r"(\d{4}-\d{2}-\d{2} \d{2}:\d{2}) (UTC|[+-]\d{2}:\d{2})(?: \| (\S.*))?$"
++)
++REASON = (
++    "Owner Message Standard: the reply has no valid state line. Send it again with line 1 as "
++    "'<WAITING ON YOU|RUNNING|DONE|BLOCKED> | CARD <n> | YYYY-MM-DD HH:MM UTC' (clock time), "
++    "or the whole reply 'No change.'. See docs/owner-message-standard.md."
++)
++
++
++def valid(message):
++    text = message.strip()
++    if text == "No change.":
++        return True
++    match = STATE_RE.match(text.split("\n", 1)[0].rstrip())
++    if not match:
++        return False
++    try:
++        datetime.datetime.strptime(match.group(3), "%Y-%m-%d %H:%M")
++    except ValueError:
++        return False
++    return True
++
++
++def main():
++    try:
++        data = json.load(sys.stdin)
++        message = data["last_assistant_message"]
++        assert isinstance(message, str)
++    except Exception:
++        print(json.dumps({"systemMessage": "Owner Message Standard check did not run: no reply text in the hook input."}))
++        return
++    if valid(message):
++        return
++    if data.get("stop_hook_active"):
++        print(json.dumps({"systemMessage": "This reply has no valid state line (Owner Message Standard)."}))
++        return
++    print(json.dumps({"decision": "block", "reason": REASON}))
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/.claude/settings.json b/.claude/settings.json
+index 9e652a9..fa1a9d9 100644
+--- a/.claude/settings.json
++++ b/.claude/settings.json
+@@ -52,6 +52,15 @@
+             "timeout": 1
+           }
+         ]
++      },
++      {
++        "hooks": [
++          {
++            "type": "command",
++            "command": "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) exec python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/owner-state.py';; *) exec python3 -B -I \"${CLAUDE_PROJECT_DIR:?}/.claude/hooks/owner-state.py\";; esac",
++            "timeout": 10
++          }
++        ]
+       }
+     ]
+   },
+diff --git a/AGENTS.md b/AGENTS.md
+index 63d2659..8922b65 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -13,6 +13,14 @@ Agent configuration for **gnovoa-ai-space**, a multi-project workspace with back
+ - **Profiles:** `dev` enables Swagger UI, `/v3/api-docs`, and Prometheus. `bootRun` activates `dev` by default. Deployed environments run without it.
+ - **Quality gates (per backend service):** `./gradlew check` (Spotless, Error Prone, NullAway, ArchUnit, tests, JaCoCo). `./gradlew pitest` for mutation testing (threshold 80%).
+ 
++## Owner Message Standard (every session, with or without a role)
++Every reply to the human owner follows [docs/owner-message-standard.md](docs/owner-message-standard.md), without being asked. It applies to plain sessions, role sessions and every runtime; read that document before the first reply.
++
++- **Line 1 is the state line:** `<STATE> | CARD <n> | <YYYY-MM-DD HH:MM> <UTC or +HH:MM>`, optionally ` | <short text>`. `<STATE>` is `WAITING ON YOU`, `RUNNING`, `DONE` or `BLOCKED`. Read the time from the system clock. A reply with nothing new is exactly `No change.`
++- **`WAITING ON YOU`** means one owner action is pending. Line 2 is `Actions: 1`, followed by `ACTION:`, `LINK:`, `WHY:`, `NEXT:`, `TOP:`, `DETAILS:`, `PARKED:` and a final `Ask:` paragraph. If anything is waiting on the owner, the state is `WAITING ON YOU`, never `DONE`.
++- **Other states** have line 2 `Nothing needed from you.` and at most five summary lines, then an optional `Details` section.
++- **Runtime job markers** (for example `result:` or `needs input:` in a Claude background session) never replace the state line. On a card that waits on the owner they go above the `DETAILS:` line, so `Ask:` stays last.
++
+ ## Specialist Agents (`agents/`)
+ Organized by lifecycle stage (**when you use them**). Delegate or adopt the appropriate specialist role depending on the task:
+ 
+diff --git a/scripts/test-owner-state-hook.py b/scripts/test-owner-state-hook.py
+new file mode 100755
+index 0000000..7be45a7
+--- /dev/null
++++ b/scripts/test-owner-state-hook.py
+@@ -0,0 +1,40 @@
++#!/usr/bin/env python3
++"""Behaviour tests for .claude/hooks/owner-state.py (Owner Message Standard state line)."""
++import json
++import pathlib
++import subprocess
++import sys
++
++HOOK = pathlib.Path(__file__).resolve().parent.parent / ".claude" / "hooks" / "owner-state.py"
++LINE = " | CARD 3 | 2026-12-23 22:30 UTC"
++
++
++def run(payload):
++    out = subprocess.run([sys.executable, "-B", "-I", str(HOOK)], input=payload, capture_output=True, text=True, check=True).stdout
++    return json.loads(out) if out.strip() else {}
++
++
++def outcome(message, active=False):
++    result = run(json.dumps({"last_assistant_message": message, "stop_hook_active": active}))
++    return "block" if result.get("decision") == "block" else "warn" if "systemMessage" in result else "pass"
++
++
++CASES = [(state + LINE + "\nNothing needed from you.", False, "pass") for state in ("WAITING ON YOU", "RUNNING", "DONE", "BLOCKED")] + [
++    ("DONE" + LINE + " | PR opened", False, "pass"),
++    ("No change.", False, "pass"),
++    ("I opened the PR.", False, "block"),
++    ("\n\nHere is the summary\nDONE" + LINE, False, "block"),
++    ("Done" + LINE, False, "block"),
++    ("DONE | CARD 0 | 2026-12-23 22:30 UTC", False, "block"),
++    ("DONE | CARD 3 | 2026-13-40 22:30 UTC", False, "block"),
++    ("**DONE" + LINE + "**", False, "block"),
++    ("", False, "block"),
++    ("I opened the PR.", True, "warn"),
++]
++failed = [(m, a, e, outcome(m, a)) for m, a, e in CASES if outcome(m, a) != e]
++if "systemMessage" not in run("not json"):
++    failed.append(("not json", False, "warn", "other"))
++for item in failed:
++    print("FAIL", repr(item), file=sys.stderr)
++print(f"owner-state hook: {len(CASES) + 1 - len(failed)}/{len(CASES) + 1} passed")
++sys.exit(1 if failed else 0)
+diff --git a/scripts/validate-agents.sh b/scripts/validate-agents.sh
+index 8a8a64a..cd971f9 100755
+--- a/scripts/validate-agents.sh
++++ b/scripts/validate-agents.sh
+@@ -750,6 +750,7 @@ mutations = {
+   "PreToolUse length 3": lambda s: s["hooks"]["PreToolUse"].append(json.loads(json.dumps(s["hooks"]["PreToolUse"][1]))),
+   "PreToolUse[1] matcher changed": lambda s: s["hooks"]["PreToolUse"][1].__setitem__("matcher", "Write"),
+   "second element in state hooks array": lambda s: s["hooks"]["Stop"][0]["hooks"].append(json.loads(json.dumps(s["hooks"]["Stop"][0]["hooks"][0]))),
++  "owner-state check removed": lambda s: s["hooks"]["Stop"].pop(),
+   "statusLine command changed": lambda s: s["statusLine"].__setitem__("command", "true"),
+   "statusLine type changed": lambda s: s["statusLine"].__setitem__("type", "text"),
+   "statusLine refreshInterval changed": lambda s: s["statusLine"].__setitem__("refreshInterval", 30),
+@@ -842,6 +843,7 @@ if run_settings(".claude/settings.json", ".claude/settings.json").returncode !=
+ for b in bad: print("  - " + b, file=sys.stderr)
+ sys.exit(1 if bad else 0)
+ PY
++  python3 -B -I scripts/test-owner-state-hook.py || fail "owner-state Stop hook tests failed"
+   python3 -B -I scripts/test-bash-guard.py ".claude/hooks/bash-guard.py" "scripts/fixtures/claude-guard/bash-cases.txt" || fail "Claude Bash guard behavioural tests failed"
+   READONLY_REVIEWERS="$READONLY_REVIEWERS" python3 -B -I - ".claude/hooks/ro-guard.py" "scripts/fixtures/claude-guard/cases.txt" <<'PY' || fail "Claude guard self-test failed"
+ import importlib.util, json, os, subprocess, sys
+diff --git a/scripts/validate-claude-settings.py b/scripts/validate-claude-settings.py
+index 6f779fc..00722fa 100755
+--- a/scripts/validate-claude-settings.py
++++ b/scripts/validate-claude-settings.py
+@@ -73,6 +73,13 @@ EXPECTED_STATE_HOOKS = {
+     },
+ }
+ 
++OWNER_STATE_CMD = (
++    "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) exec python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/owner-state.py';; "
++    "*) exec python3 -B -I \"${CLAUDE_PROJECT_DIR:?}/.claude/hooks/owner-state.py\";; esac"
++)
++OWNER_STATE_ENTRY = {"hooks": [{"type": "command", "command": OWNER_STATE_CMD, "timeout": 10}]}
++EXPECTED_STOP = [EXPECTED_STATE_HOOKS["Stop"], OWNER_STATE_ENTRY]
++
+ if set(tmpl) != {"model", "env", "hooks", "statusLine", "permissions", "sandbox"}:
+     bad.append("unexpected top-level keys (a new block needs Security Reviewer approval and a validator change)")
+ 
+@@ -121,19 +128,10 @@ if len(pre) >= 2:
+     elif hlist[0] != exp["hooks"][0]:
+         bad.append("PreToolUse[1] state hook must equal the exact silent working wrapper with type, command and timeout 1-5")
+ 
+-for key in ("UserPromptSubmit", "Stop"):
+-    exp_ent = EXPECTED_STATE_HOOKS[key]
+-    val = hk.get(key)
+-    if not isinstance(val, list) or len(val) != 1:
+-        bad.append(f"{key} must have exactly one hook entry")
+-    elif val[0] != exp_ent:
+-        bad.append(f"{key} hook must equal the exact silent wrapper entry (no matcher, no onFailure, timeout 1-5)")
+-    if isinstance(val, list):
+-        for ent in val:
+-            if isinstance(ent, dict) and "hooks" in ent:
+-                hl = ent.get("hooks")
+-                if isinstance(hl, list) and len(hl) != 1:
+-                    bad.append(f"{key} hooks must have exactly one element")
++if hk.get("UserPromptSubmit") != [EXPECTED_STATE_HOOKS["UserPromptSubmit"]]:
++    bad.append("UserPromptSubmit must be exactly the silent state wrapper entry")
++if hk.get("Stop") != EXPECTED_STOP:
++    bad.append("Stop must be exactly the silent state wrapper, then the owner-state check")
+ 
+ EXPECTED_ALLOW = [
+     "Bash(gh pr view:*)", "Bash(gh pr list:*)", "Bash(gh pr diff:*)", "Bash(gh pr checks:*)",
+@@ -256,10 +254,9 @@ if g_sl != json.loads(json.dumps(EXPECTED_STATUSLINE).replace(R, root)):
+     bad.append("generated statusLine is not the exact expected object")
+ if isinstance(g_sl, dict) and (root + "/.claude/hooks/claude-statusline.sh") not in g_sl.get("command", ""):
+     bad.append("generated statusLine does not point at the protected claude-statusline.sh path")
+-for key in ("UserPromptSubmit", "Stop"):
+-    exp_ent = json.loads(json.dumps(EXPECTED_STATE_HOOKS[key]).replace(R, root))
+-    if g_hooks.get(key) != [exp_ent]:
+-        bad.append(f"generated {key} hook is not the exact expected object")
++for key, expected in (("UserPromptSubmit", [EXPECTED_STATE_HOOKS["UserPromptSubmit"]]), ("Stop", EXPECTED_STOP)):
++    if g_hooks.get(key) != json.loads(json.dumps(expected).replace(R, root)):
++        bad.append(f"generated {key} hooks are not the exact expected objects")
+ if gen.get("permissions", {}).get("defaultMode") != "acceptEdits" or gen.get("permissions", {}).get("allow") != EXPECTED_ALLOW:
+     bad.append("generated permissions lost defaultMode/allow narrow rules")
+ if gen.get("sandbox", {}).get("autoAllowBashIfSandboxed") is not True:
