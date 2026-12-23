@@ -128,6 +128,12 @@ check_common_settings() {
     and (.permissions.deny | length >= 20)
     and (.permissions.deny | index("Bash(gh pr merge:*)") != null)
     and (.permissions.deny | index("Bash(git push --force:*)") != null)
+    and (.permissions.deny | index("Edit(~/.colima/**)") != null)
+    and (.permissions.deny | index("Edit(~/.docker-agent/**)") != null)
+    and (.permissions.deny | index("Read(~/.colima/_lima/_config/**)") != null)
+    and (.permissions.deny | index("Edit(~/.colima-agents-setup/**)") != null)
+    and (.permissions.deny | index("Edit(~/.colima-agents-empty/**)") != null)
+    and (.permissions.deny | index("Edit(~/agents-setup/**)") != null)
     and .sandbox.enabled == true
     and .sandbox.failIfUnavailable == true
     and .sandbox.allowUnsandboxedCommands == false
@@ -136,6 +142,12 @@ check_common_settings() {
     and .sandbox.network == {"allowedDomains":["github.com","api.github.com","registry.npmjs.org","services.gradle.org"],"allowLocalBinding":true}
     and (.sandbox.filesystem.denyWrite | length >= 3)
     and (.sandbox.filesystem.denyRead | length >= 10)
+    and (.sandbox.filesystem.denyWrite | index("~/.colima") != null)
+    and (.sandbox.filesystem.denyWrite | index("~/.docker-agent") != null)
+    and (.sandbox.filesystem.denyWrite | index("~/.colima-agents-setup") != null)
+    and (.sandbox.filesystem.denyWrite | index("~/.colima-agents-empty") != null)
+    and (.sandbox.filesystem.denyWrite | index("~/agents-setup") != null)
+    and (.sandbox.filesystem.denyRead | index("~/.colima/_lima/_config") != null)
     and (.permissions.allow | length == 8)
     and ([.permissions.allow[] | test("^Bash\\(gh (pr view|pr list|pr diff|pr checks|issue view|issue list|run view|repo view):\\*\\)$")] | all)
     and .hooks.Notification != null

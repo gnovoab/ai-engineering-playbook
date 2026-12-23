@@ -91,7 +91,13 @@
       "Read(**/.env.local)",
       "Read(**/*.pem)",
       "Read(**/*.key)",
-      "Read(**/credentials.json)"
+      "Read(**/credentials.json)",
+      "Edit(~/.colima/**)",
+      "Edit(~/.docker-agent/**)",
+      "Read(~/.colima/_lima/_config/**)",
+      "Edit(~/.colima-agents-setup/**)",
+      "Edit(~/.colima-agents-empty/**)",
+      "Edit(~/agents-setup/**)"
     ],
     "defaultMode": "acceptEdits",
     "allow": [
@@ -121,6 +127,11 @@
     },
     "filesystem": {
       "denyWrite": [
+        "~/.colima",
+        "~/.docker-agent",
+        "~/.colima-agents-setup",
+        "~/.colima-agents-empty",
+        "~/agents-setup",
         ".claude",
         "AGENTS.md",
         "agents",
@@ -129,6 +140,7 @@
         "__FRAMEWORK_ROOT__/agents"
       ],
       "denyRead": [
+        "~/.colima/_lima/_config",
         "~/.ssh",
         "~/.aws",
         "~/.claude.json",
