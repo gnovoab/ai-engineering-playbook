@@ -1,0 +1,61 @@
+# Exact-head release verdict gate for this framework repository.
+#
+# Required status check context: release-verdicts (a GitHub Actions check run posted to the PR
+# head SHA by scripts/check_release_verdicts.py). Every PR needs an unedited owner-account comment
+# line `Code Reviewer: APPROVED @ <40 lowercase hex head SHA>`. Protected-path PRs (AGENTS.md,
+# agents/**, .claude/**, .opencode/**, root scripts/*.sh launchers, or
+# scripts/context-lifecycle/launcher/**) also need `Security Reviewer: APPROVED @ <head SHA>`.
+#
+# Event triggers re-evaluate the live head when commits change or a PR comment is created, edited,
+# or deleted. pull_request_target and issue_comment run from the trusted base/default branch and
+# never check out or execute PR-head code; the only write scope is checks: write for the PR head
+# check run. This is a procedural visible brake, not a technical boundary: owner-account comment
+# impersonation, admin/branch-protection override, and owner bypass remain outside its control.
+name: release-verdicts
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+  issue_comment:
+    types: [created, edited, deleted]
+
+# Least privilege: read the base branch, read PR files/comments, publish one check run.
+permissions:
+  contents: read
+  pull-requests: read
+  checks: write
+
+# One live evaluation per PR; a newer commit or comment event supersedes an older run.
+concurrency:
+  group: release-verdicts-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  verdicts:
+    name: release-verdicts-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    if: github.event_name == 'pull_request_target' || github.event.issue.pull_request != null
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Release verdict gate tests
+        run: python3 -B -I scripts/test_check_release_verdicts.py
+      - name: Evaluate exact-head verdicts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          FALLBACK_HEAD_SHA: ${{ github.event.pull_request.head.sha || '' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 -B -I scripts/check_release_verdicts.py \
+            --repo "$REPO" \
+            --owner "$OWNER" \
+            --pr "$PR_NUMBER" \
+            --fallback-head-sha "$FALLBACK_HEAD_SHA" \
+            --run-url "$RUN_URL"
