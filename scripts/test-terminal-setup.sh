@@ -50,6 +50,7 @@ BK="$F/state/gnovoa/terminal-backup"
 SL="$F/repo/.claude/settings.local.json"
 
 bash -n "$ROOT/scripts/terminal-setup.sh" || bad "bash -n terminal-setup.sh"
+bash -n "$ROOT/scripts/board-tab.sh" || bad "bash -n board-tab.sh"
 
 # 1. Clean machine: no profile, no toolbelt, no settings.local.json. Backup, apply, revert.
 mkfixture
@@ -62,9 +63,12 @@ ok "clean-machine backup"
 
 ts apply >"$F/out" 2>&1 || bad "apply on clean machine failed: $(cat "$F/out")"
 [[ -f "$LIVE" ]] || bad "apply did not write the live profile"
-"$JQ" -e '.Profiles | length == 7' "$LIVE" >/dev/null || bad "rendered profile is not 7 profiles"
+"$JQ" -e '.Profiles | length == 8' "$LIVE" >/dev/null || bad "rendered profile is not 8 profiles"
 if grep -q '__REPO_ROOT__\|__HOME__' "$LIVE"; then bad "placeholders left in rendered profile"; fi
-"$JQ" -e --arg r "$F/repo" '[.Profiles[].Command | select(contains("cd \"" + $r + "\"") or contains("cd \"" + $r + "/"))] | length == 7' "$LIVE" >/dev/null || bad "REPO_ROOT not double-quoted in all 7 commands"
+"$JQ" -e --arg r "$F/repo" '[.Profiles[].Command | select(contains("cd \"" + $r + "\"") or contains("cd \"" + $r + "/"))] | length == 8' "$LIVE" >/dev/null || bad "REPO_ROOT not double-quoted in all 8 commands"
+"$JQ" -e '[.Profiles[] | select(.Name == "BOARD" and ."Badge Text" == "BOARD" and .Guid == "7c1f0a10-board-0003")] | length == 1' "$LIVE" >/dev/null || bad "BOARD profile missing or invalid"
+"$JQ" -e '[.Profiles[].Guid] | length == (unique | length)' "$LIVE" >/dev/null || bad "profile GUIDs are not unique"
+"$JQ" -e --arg r "$F/repo" '[.Profiles[] | select(.Name == "BOARD") | .Command | contains("cd \"" + $r + "\" && ./scripts/board-tab.sh; exec zsh -l")] | length == 1' "$LIVE" >/dev/null || bad "BOARD command does not launch board-tab.sh"
 [[ "$(tr -d '[:space:]"' < "$F/db")" == "SessionStatus" ]] || bad "toolbelt not set"
 ok "clean-machine apply and renderer"
 

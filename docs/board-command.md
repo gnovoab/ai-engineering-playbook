@@ -21,6 +21,10 @@ With `--json`, counted owner rows are under the top-level key `waiting` and park
 
 Exit codes: `0` all sources read in full; `1` PARTIAL (a source failed, was rate-limited, or may be truncated); `2` usage error.
 
+## BOARD terminal tab (foreground refresh)
+
+The `BOARD` iTerm2 profile in `adapters/claude/iterm2/gnovoa-profiles.template.json` runs `./scripts/board-tab.sh` from the repository root (install or refresh profiles with `scripts/terminal-setup.sh apply`). `scripts/board-tab.sh` is a small foreground wrapper: it clears the screen and runs `python3 -B -I scripts/board.py` immediately, then once every 300 seconds (5 minutes) while the tab stays open. Ctrl-C or closing the tab exits it. It starts no background process, daemon, scheduler or timer, keeps no state or cache, and makes no AI/model call; GitHub remains authoritative and the existing read-only `gh` shapes are the only reads. Each frame shows the same view below, including `PARTIAL`, `STALE`, failed-source reasons and `?`/`Unavailable` values. A non-zero exit from one frame (for example `PARTIAL`) does not stop the refresh; the next frame reports fresh status. The 5-minute interval keeps GitHub reads modest while remaining current for a human glance, and never writes to GitHub. `./scripts/board-tab.sh` can also be run directly.
+
 ## What the screen shows
 
 ```text
@@ -46,7 +50,7 @@ CI ON MAIN
 - **SOURCES:** how many reads succeeded, the reason for each failed read, and when the data was read (UTC).
 - **MERGE NOW:** open pull requests that meet every rule below.
 - **WAITING ON YOU:** board items owned by the owner (status Todo, Blocked or In Progress), and pull requests that request the owner's review. Parked owner backlog is listed under it as `[PARKED]` and is not counted.
-- **STREAMS:** per stream, open board item counts (Todo, In Progress, Blocked; Done is not counted) and its open pull requests, each with repository, state and review marker.
+- **STREAMS:** per stream, open board item counts (Todo, In Progress, Blocked; Done is not counted), compact rows for In Progress and Blocked board items (status, repository#number, title, owner, with Blocked first) when the board read is complete, and its open pull requests, each with repository, state and review marker. If the board read is partial, `board ?` is shown and active rows are omitted rather than shown as complete.
 - **CI ON MAIN:** the latest run of each workflow on `main`, taken from the 20 most recent runs on `main` per repository. A workflow that has not run within those 20 runs is not listed. A cancelled run counts as a failure and shows `red`.
 
 Long lists end with `+N more`; use `--stream` or `--json` to see all of them.
@@ -94,7 +98,7 @@ A parked item with status Todo or Blocked still counts in its stream's totals: s
 - Read-only is enforced by the script, not by the token's scopes.
 - Every value from GitHub is cleaned before printing: control, escape and bidirectional characters are removed, fields are cut to about 120 characters, and token-shaped strings (GitHub token prefixes, `Bearer <x>`, and `Authorization: <x>` headers) are replaced with `[redacted]`.
 - There is no write action, auto-merge, watch loop or background process.
-- Tests: `python3 scripts/test-board.py` (no network). They check write refusal, that the allowlist holds exactly the shapes the script uses, that `GH_DEBUG` is `0` and `DEBUG` is absent for `gh`, a source scan for mutation and shell primitives, approval parsing and exact-head binding, MERGE NOW rules, stream mapping, `[PARKED]` items (Blocked outranks the label, the parked count, the partial-read note, labels read as a list only), integer pull request numbers, sanitising, partial failure, rate-limit reporting and layout width.
+- Tests: `python3 scripts/test-board.py` (no network). They check write refusal, that the allowlist holds exactly the shapes the script uses, that `GH_DEBUG` is `0` and `DEBUG` is absent for `gh`, a source scan for mutation and shell primitives, approval parsing and exact-head binding, MERGE NOW rules, stream mapping, active/blocked board item rows, `[PARKED]` items (Blocked outranks the label, the parked count, the partial-read note, labels read as a list only), integer pull request numbers, sanitising, partial failure, rate-limit reporting and layout width. `scripts/test-terminal-setup.sh` covers the rendered `BOARD` profile and `bash -n scripts/board-tab.sh` checks the wrapper.
 
 ## Evidence labels
 
@@ -105,4 +109,5 @@ Labels follow [metrics.md](metrics.md).
 | Check results, merge state, CI on `main` | Verified | For the head SHA and time of the read only. |
 | `+reviewed` | Proxy | Shows only that an exact-form approval comment for the head SHA exists from the owner's login. Any agent posting as that login can produce it; the script reads the comment, not the review. |
 | Board counts per stream | Verified snapshot of the board at read time | A state snapshot, not a throughput or productivity measure. |
+| Active board item rows (In Progress, Blocked) | Verified snapshot of board title, status and owner fields at read time | Shown only when the board read is complete; omitted when partial (`Unavailable`). |
 | Any `?`, `n+?` or PARTIAL value | Unavailable | Shown as unknown, never estimated. |
