@@ -4,8 +4,34 @@ import copy
 import json
 import sys
 
-tmpl = json.load(open(sys.argv[1]))
-gen = json.load(open(sys.argv[2]))
+
+class DuplicateKeyError(ValueError):
+    """A JSON object had a repeated key."""
+
+
+def reject_dups(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise DuplicateKeyError(key)
+        obj[key] = value
+    return obj
+
+
+def load_json(path):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle, object_pairs_hook=reject_dups)
+    except DuplicateKeyError as exc:
+        print(f"duplicate JSON key: {exc} in {path}", file=sys.stderr)
+        sys.exit(1)
+    except (json.JSONDecodeError, UnicodeDecodeError, OSError):
+        print(f"invalid JSON in {path}", file=sys.stderr)
+        sys.exit(1)
+
+
+tmpl = load_json(sys.argv[1])
+gen = load_json(sys.argv[2])
 root = sys.argv[3]
 if sys.argv[1] == sys.argv[2]:
     gen = json.loads(json.dumps(tmpl).replace("__FRAMEWORK_ROOT__", root))
@@ -113,6 +139,16 @@ EXPECTED_ALLOW = [
     "Bash(gh pr view:*)", "Bash(gh pr list:*)", "Bash(gh pr diff:*)", "Bash(gh pr checks:*)",
     "Bash(gh issue view:*)", "Bash(gh issue list:*)", "Bash(gh run view:*)", "Bash(gh repo view:*)",
 ]
+COLIMA_DENY = [
+    "Edit(~/.colima/**)", "Edit(~/.docker-agent/**)", "Read(~/.colima/_lima/_config/**)",
+    "Edit(~/.colima-agents-setup/**)", "Edit(~/.colima-agents-empty/**)", "Edit(~/agents-setup/**)",
+]
+COLIMA_DENYWRITE = ["~/.colima", "~/.docker-agent", "~/.colima-agents-setup", "~/.colima-agents-empty", "~/agents-setup"]
+COLIMA_DENYREAD = ["~/.colima/_lima/_config"]
+
+
+def colima_selected(entries):
+    return [e for e in entries if isinstance(e, str) and any(tag in e.lower() for tag in ("colima", "docker-agent", "agents-setup"))]
 if set(p) != {"disableBypassPermissionsMode", "deny", "defaultMode", "allow"}:
     bad.append("permissions may only hold disableBypassPermissionsMode, deny, defaultMode and the reviewed narrow allow rules")
 if not isinstance(p.get("deny"), list) or any(not isinstance(x, str) for x in p.get("deny", [])):
@@ -165,6 +201,21 @@ if not isinstance(fs.get("denyWrite"), list) or any(not isinstance(x, str) for x
     bad.append("filesystem.denyWrite must be an array of strings")
 if not isinstance(fs.get("denyRead"), list) or any(not isinstance(x, str) for x in fs.get("denyRead", [])):
     bad.append("filesystem.denyRead must be an array of strings")
+for entry in COLIMA_DENY:
+    if entry not in deny:
+        bad.append("missing Colima/docker-agent permissions.deny entry: " + entry)
+for entry in COLIMA_DENYWRITE:
+    if entry not in fs.get("denyWrite", []):
+        bad.append("missing Colima/docker-agent sandbox.filesystem.denyWrite entry: " + entry)
+for entry in COLIMA_DENYREAD:
+    if entry not in fs.get("denyRead", []):
+        bad.append("missing Colima/docker-agent sandbox.filesystem.denyRead entry: " + entry)
+if sorted(colima_selected(deny)) != sorted(COLIMA_DENY):
+    bad.append("permissions.deny Colima/docker-agent entries must be exactly the six reviewed entries, each once")
+if sorted(colima_selected(fs.get("denyWrite", []))) != sorted(COLIMA_DENYWRITE):
+    bad.append("sandbox.filesystem.denyWrite Colima/docker-agent entries must be exactly the five reviewed paths, each once")
+if sorted(colima_selected(fs.get("denyRead", []))) != sorted(COLIMA_DENYREAD):
+    bad.append("sandbox.filesystem.denyRead Colima/docker-agent entry must be exactly ~/.colima/_lima/_config")
 for w in (".claude", "AGENTS.md", "agents", R + "/.claude", R + "/AGENTS.md", R + "/agents"):
     if w not in fs.get("denyWrite", []):
         bad.append("sandbox denyWrite missing " + w)

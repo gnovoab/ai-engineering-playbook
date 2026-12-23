@@ -715,6 +715,19 @@ import json, subprocess, sys
 tmp, root = sys.argv[1], sys.argv[2]
 base = json.load(open(".claude/settings.json"))
 def drop(d): return lambda s: s["permissions"].__setitem__("deny", [x for x in s["permissions"]["deny"] if x != d])
+def sub(path, old, new):
+    def f(s):
+        a = s
+        for k in path: a = a[k]
+        a[a.index(old)] = new
+    return f
+def drop_from(path, old):
+    def f(s):
+        a = s
+        for k in path: a = a[k]
+        a.remove(old)
+    return f
+P = ("permissions", "deny"); DW = ("sandbox", "filesystem", "denyWrite"); DR = ("sandbox", "filesystem", "denyRead")
 mutations = {
   "drop agents/** deny": drop("Edit(/agents/**)"), "drop absolute .claude anchor": drop("Edit(/__FRAMEWORK_ROOT__/.claude/**)"),
   "drop gh pr merge deny": drop("Bash(gh pr merge:*)"), "add Write rule": lambda s: s["permissions"]["deny"].append("Write(/.claude/**)"),
@@ -762,12 +775,70 @@ mutations = {
   "filesystem gains allowWrite ~/.gradle-agent": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["~/.gradle-agent"]),
   "filesystem gains allowRead": lambda s: s["sandbox"]["filesystem"].__setitem__("allowRead", ["/tmp"]),
   "network not an object": lambda s: s["sandbox"].__setitem__("network", []),
+  "network host GitHub.com": lambda s: s["sandbox"]["network"]["allowedDomains"].__setitem__(0, "GitHub.com"),
+  "network host trailing dot github.com.": lambda s: s["sandbox"]["network"]["allowedDomains"].__setitem__(0, "github.com."),
+  "drop deny Edit(~/.colima/**)": drop_from(P, "Edit(~/.colima/**)"),
+  "drop deny Edit(~/.docker-agent/**)": drop_from(P, "Edit(~/.docker-agent/**)"),
+  "drop deny Read(~/.colima/_lima/_config/**)": drop_from(P, "Read(~/.colima/_lima/_config/**)"),
+  "drop deny Edit(~/.colima-agents-setup/**)": drop_from(P, "Edit(~/.colima-agents-setup/**)"),
+  "drop deny Edit(~/.colima-agents-empty/**)": drop_from(P, "Edit(~/.colima-agents-empty/**)"),
+  "drop deny Edit(~/agents-setup/**)": drop_from(P, "Edit(~/agents-setup/**)"),
+  "drop denyWrite ~/.colima": drop_from(DW, "~/.colima"),
+  "drop denyWrite ~/.docker-agent": drop_from(DW, "~/.docker-agent"),
+  "drop denyWrite ~/.colima-agents-setup": drop_from(DW, "~/.colima-agents-setup"),
+  "drop denyWrite ~/.colima-agents-empty": drop_from(DW, "~/.colima-agents-empty"),
+  "drop denyWrite ~/agents-setup": drop_from(DW, "~/agents-setup"),
+  "drop denyRead ~/.colima/_lima/_config": drop_from(DR, "~/.colima/_lima/_config"),
+  "alter deny Edit(~/.colima/*)": sub(P, "Edit(~/.colima/**)", "Edit(~/.colima/*)"),
+  "alter deny Edit(~/.docker-agent/*)": sub(P, "Edit(~/.docker-agent/**)", "Edit(~/.docker-agent/*)"),
+  "alter deny Read(~/.colima/_lima/*)": sub(P, "Read(~/.colima/_lima/_config/**)", "Read(~/.colima/_lima/*)"),
+  "alter denyWrite ~/.colima/agents": sub(DW, "~/.colima", "~/.colima/agents"),
+  "alter denyWrite ~/.docker-agent/x": sub(DW, "~/.docker-agent", "~/.docker-agent/x"),
+  "alter denyRead ~/.colima/_lima": sub(DR, "~/.colima/_lima/_config", "~/.colima/_lima"),
+  "swap deny action Edit(~/.colima/_lima/_config/**)": sub(P, "Read(~/.colima/_lima/_config/**)", "Edit(~/.colima/_lima/_config/**)"),
+  "extra deny Edit(~/.colima-extra/**)": lambda s: s["permissions"]["deny"].append("Edit(~/.colima-extra/**)"),
+  "duplicate deny Edit(~/.colima/**)": lambda s: s["permissions"]["deny"].append("Edit(~/.colima/**)"),
+  "case variant deny Edit(~/.Colima/**)": sub(P, "Edit(~/.colima/**)", "Edit(~/.Colima/**)"),
+  "extra deny Read(~/.docker-agent/**)": lambda s: s["permissions"]["deny"].append("Read(~/.docker-agent/**)"),
 }
 bad = []
 for name, mutate in mutations.items():
     s = json.loads(json.dumps(base)); mutate(s); path = tmp + "/mut.json"; json.dump(s, open(path, "w"))
     r = subprocess.run([sys.executable, "-B", "-I", "scripts/validate-claude-settings.py", path, path, root], capture_output=True)
     if r.returncode == 0 or b'Traceback' in r.stderr: bad.append('mutation accepted or crashed: ' + name)
+def run_settings(a1, a2):
+    return subprocess.run([sys.executable, "-B", "-I", "scripts/validate-claude-settings.py", a1, a2, root], capture_output=True)
+text = open(".claude/settings.json", encoding="utf-8").read()
+dup_cases = {
+  "model": ('"model": "sonnet",', '"model": "sonnet",\n  "model": "sonnet",'),
+  "network": ('"network": {', '"network": {},\n    "network": {'),
+  "allowLocalBinding": ('"allowLocalBinding": true', '"allowLocalBinding": true,\n      "allowLocalBinding": true'),
+  "deny": ('"deny": [', '"deny": [],\n    "deny": ['),
+}
+for label, (old, new) in dup_cases.items():
+    mutated = text.replace(old, new, 1)
+    if mutated == text: bad.append("duplicate-key text edit did not change text: " + label); continue
+    try: json.loads(mutated)
+    except ValueError as exc: bad.append("duplicate-key plain json.loads failed: %s: %s" % (label, exc)); continue
+    path = tmp + "/dup-" + label + ".json"
+    open(path, "w", encoding="utf-8").write(mutated)
+    r = run_settings(path, path)
+    if r.returncode == 0 or b"Traceback" in r.stderr or b"duplicate JSON key" not in r.stderr:
+        bad.append("duplicate-key case not rejected cleanly: " + label)
+old, new = dup_cases["model"]
+mutated = text.replace(old, new, 1)
+if mutated == text: bad.append("duplicate-key template/generated split edit did not change text")
+else:
+    try: json.loads(mutated)
+    except ValueError as exc: bad.append("duplicate-key split plain json.loads failed: %s" % exc)
+    else:
+        path = tmp + "/dup-generated.json"
+        open(path, "w", encoding="utf-8").write(mutated)
+        r = run_settings(".claude/settings.json", path)
+        if r.returncode == 0 or b"Traceback" in r.stderr or b"duplicate JSON key" not in r.stderr:
+            bad.append("duplicate-key template/generated split not rejected cleanly")
+if run_settings(".claude/settings.json", ".claude/settings.json").returncode != 0:
+    bad.append("unmodified .claude/settings.json rejected")
 for b in bad: print("  - " + b, file=sys.stderr)
 sys.exit(1 if bad else 0)
 PY
