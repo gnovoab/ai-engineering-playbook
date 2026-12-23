@@ -1,21 +1,16 @@
 #!/usr/bin/env python3
 """Exact-head release verdict gate for protected-path pull requests.
-
-Publishes commit status ``release-verdicts`` on the live PR head SHA via
-POST /repos/{owner}/{repo}/statuses/{sha}: pending before evaluation, then success or
-commands. Every PR needs an unedited owner-account comment line
-``Code Reviewer: APPROVED @ <40 lowercase hex head SHA>``; protected paths (AGENTS.md,
-agents/**, .claude/**, .opencode/**, .github/workflows/**, root scripts/*.sh, launcher
-scripts/context-lifecycle/launcher/**, scripts/check_release_verdicts.py, and its test)
-also need ``Security Reviewer: APPROVED @ <head SHA>``. API errors, malformed payloads,
-closed/retargeted PRs, and possibly truncated lists fail closed. Limits: one-second edit
-timestamp granularity; clean-merge carry-over from workflows/pr-review-loop.md is not
-implemented (exact current-head verdict required, fails closed/stricter); owner-account
-comments are not cryptographic independence.
+Publishes status ``release-verdicts`` on the live PR head SHA: pending once known
+(event head on pull_request_target before API lookups), then success or failure. Needs
+unedited owner-account ``Code Reviewer: APPROVED @ <40-hex head>``; protected paths
+(AGENTS.md, agents/, .claude/, .opencode/, .github/workflows/, root scripts/*.sh,
+scripts/context-lifecycle/launcher/, this script/test) also need ``Security Reviewer``.
+Errors/malformed payloads/closed/retargeted PRs/truncation/live state changes fail closed;
+retries are bounded (15s/call, 150s overall) transient-only. Limits: 1s edit granularity;
+same-repo statuses:write workflows can spoof statuses; clean-merge carry-over not
+implemented (fails closed); owner comments not independent; fence/HTML best-effort; failed/canceled pending/failure publication may leave prior status.
 """
-from __future__ import annotations
-import argparse, json, os, re, subprocess, sys, time
-
+import argparse, json, os, re, subprocess, sys, time, unicodedata
 CONTEXT = "release-verdicts"
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 ROLE_LINE_RE = re.compile(r"^(Code Reviewer|Security Reviewer): APPROVED @ ([0-9a-f]{40})$")
@@ -27,20 +22,28 @@ COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
 CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 TOKEN_RE = re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,})\b")
 HTML_TAG_RE = re.compile(r"^ {0,3}<([A-Za-z][A-Za-z0-9-]*)(?:\s[^>]*)?>\s*$")
-HTML_TAGS = frozenset(
-    "article aside blockquote center dd details div dl dt fieldset figure figcaption footer form "
-    "h1 h2 h3 h4 h5 h6 header iframe li main menu nav ol p pre script section style summary table "
-    "tbody td textarea tfoot th thead tr ul".split())
-PROTECTED_FILES = frozenset(
-    ("AGENTS.md", "scripts/check_release_verdicts.py", "scripts/test_check_release_verdicts.py"))
+TRANSIENT_RE = re.compile(r"\bHTTP (?:429|5\d\d)\b|rate limit|timed out|timeout|connection (?:reset|refused)|temporary failure", re.I)
+PROTECTED_FILES = frozenset(("AGENTS.md", "scripts/check_release_verdicts.py", "scripts/test_check_release_verdicts.py"))
 PROTECTED_PREFIXES = ("agents/", ".claude/", ".opencode/", ".github/workflows/", "scripts/context-lifecycle/launcher/")
-MAX_FILES, MAX_COMMENTS = 3000, 2000
+MAX_FILES, MAX_COMMENTS, CALL_TIMEOUT, TOTAL_BUDGET = 3000, 2000, 15.0, 150.0
+_DEADLINE = None
+def _is_transient(message):
+    return bool(TRANSIENT_RE.search(str(message)))
 class GateError(Exception):
-    """A fail-closed data, API, or parsing error (message is safe to print)."""
+    def __init__(self, message, transient=None):
+        super().__init__(message)
+        self.transient = _is_transient(message) if transient is None else transient
+def _remaining():
+    if _DEADLINE is None:
+        return CALL_TIMEOUT
+    rem = _DEADLINE - time.monotonic()
+    if rem <= 0:
+        raise GateError("overall deadline exceeded", transient=False)
+    return min(CALL_TIMEOUT, rem)
 def _clean(value, limit=200):
-    text = " ".join(CONTROL_RE.sub(" ", str(value)).split())
-    return TOKEN_RE.sub("[redacted]", text)[:limit]
-
+    chars = [" " if CONTROL_RE.match(ch) or unicodedata.category(ch) in ("Cf", "Zl", "Zp") else ch
+             for ch in str(value)]
+    return TOKEN_RE.sub("[redacted]", " ".join("".join(chars).split()))[:limit]
 def is_protected_path(path):
     if not isinstance(path, str) or not path or path.startswith("/") or "\\" in path:
         raise GateError("malformed changed path")
@@ -49,7 +52,6 @@ def is_protected_path(path):
     if path in PROTECTED_FILES or path.startswith(PROTECTED_PREFIXES):
         return True
     return bool(re.fullmatch(r"scripts/[^/]+\.sh", path))
-
 def approval_lines(body):
     """Return exact (role, sha) approval lines outside fences, HTML comments, and HTML blocks."""
     if not isinstance(body, str):
@@ -57,7 +59,7 @@ def approval_lines(body):
     body = COMMENT_RE.sub(lambda m: "\n" * m.group(0).count("\n"), body)
     if "<!--" in body:
         body = body.split("<!--", 1)[0]
-    found, fence, html = set(), None, None
+    found, fence, html, depth = set(), None, None, 0
     for raw in body.split("\n"):
         line = raw.rstrip("\r")
         if fence is not None:
@@ -66,7 +68,9 @@ def approval_lines(body):
                 fence = None
             continue
         if html is not None:
-            if ("</%s>" % html).lower() in line.lower():
+            for tag in re.finditer(r"</?%s(?:\s[^>]*)?/?>" % re.escape(html), line, re.I):
+                depth += -1 if tag.group(0).startswith("</") else 1
+            if depth <= 0:
                 html = None
             continue
         opened = FENCE_OPEN_RE.match(line)
@@ -74,14 +78,13 @@ def approval_lines(body):
             fence = (opened.group(1)[0], len(opened.group(1)))
             continue
         tag = HTML_TAG_RE.match(line)
-        if tag and tag.group(1).lower() in HTML_TAGS:
-            html = tag.group(1)
+        if tag:
+            html, depth = tag.group(1).lower(), 1
             continue
         match = ROLE_LINE_RE.match(line)
         if match:
             found.add((match.group(1), match.group(2)))
     return found
-
 def _valid_comment(comment):
     if not isinstance(comment, dict):
         raise GateError("comment entry is not an object")
@@ -94,7 +97,6 @@ def _valid_comment(comment):
     if not isinstance(created, str) or not isinstance(updated, str) or not created or not updated:
         raise GateError("comment timestamps missing")
     return body, user["login"], created, updated
-
 def _changed_names(files):
     if not isinstance(files, list):
         raise GateError("changed-file list is not a list")
@@ -112,13 +114,11 @@ def _changed_names(files):
                 raise GateError("changed-file previous filename is malformed")
             names.append(previous)
     return names
-
 def validate_pr(state, base_ref):
     if state != "open":
         raise GateError("pull request is not open (state=%s)" % _clean(state))
     if base_ref != "main":
         raise GateError("pull request base is %s, not main" % _clean(base_ref))
-
 def evaluate_pr(head_sha, files, comments, owner):
     """Evaluate exact-head verdicts; return a result dict or raise GateError."""
     if not isinstance(head_sha, str) or not SHA_RE.fullmatch(head_sha):
@@ -141,33 +141,32 @@ def evaluate_pr(head_sha, files, comments, owner):
     return {"ok": not missing, "head": head_sha, "protected": bool(protected_paths),
             "protected_paths": protected_paths, "required": required,
             "approved": sorted(approved), "missing": missing}
-
 def run_gh(argv, stdin=None):
     """Run one internal gh command safely (no shell) and parse its JSON output."""
     env = dict(os.environ)
     env.pop("DEBUG", None)
     env.update({"GH_PROMPT_DISABLED": "1", "GH_NO_UPDATE_NOTIFIER": "1", "NO_COLOR": "1",
                 "GH_PAGER": "cat", "GH_DEBUG": "0"})
+    timeout = _remaining()
     try:
         proc = subprocess.run(
             ["gh", *argv], shell=False, stdin=subprocess.DEVNULL if stdin is None else None,
-            input=stdin, capture_output=True, text=True, timeout=60, env=env, check=False)
+            input=stdin, capture_output=True, text=True, timeout=timeout, env=env, check=False)
     except FileNotFoundError:
-        raise GateError("gh not found") from None
+        raise GateError("gh not found", transient=False) from None
     except subprocess.TimeoutExpired:
-        raise GateError("gh api timed out") from None
+        raise GateError("gh api timed out", transient=True) from None
     if proc.returncode != 0:
         lines = [ln for ln in (proc.stderr or "").splitlines() if ln.strip()]
         detail = _clean(lines[0]) if lines else "exit %d" % proc.returncode
         raise GateError("gh api failed: %s" % detail)
     raw = proc.stdout or ""
     if not raw.strip():
-        raise GateError("gh api returned an empty response")
+        raise GateError("gh api returned an empty response", transient=False)
     try:
         return json.loads(raw)
     except ValueError:
-        raise GateError("gh api returned unparseable JSON") from None
-
+        raise GateError("gh api returned unparseable JSON", transient=False) from None
 def _retry(fn, *args):
     last = None
     for attempt in range(3):
@@ -175,10 +174,10 @@ def _retry(fn, *args):
             return fn(*args)
         except GateError as exc:
             last = exc
-            if attempt < 2:
-                time.sleep(0.5 * (attempt + 1))
+            if not exc.transient or attempt == 2:
+                break
+            time.sleep(0.5 * (attempt + 1))
     raise last
-
 def _paginated(endpoint):
     data = run_gh(["api", "--paginate", "--slurp", endpoint])
     if not isinstance(data, list):
@@ -189,7 +188,6 @@ def _paginated(endpoint):
             raise GateError("unexpected paginated page")
         items.extend(page)
     return items
-
 def fetch_pr(repo, pr):
     data = run_gh(["api", "repos/%s/pulls/%d" % (repo, pr)])
     if not isinstance(data, dict):
@@ -204,7 +202,6 @@ def fetch_pr(repo, pr):
     if not isinstance(ref, str) or not ref:
         raise GateError("pull request base ref is missing or malformed")
     return sha, data["state"], ref
-
 def fetch_head_ref(repo, pr):
     data = run_gh(["api", "repos/%s/git/ref/pull/%d/head" % (repo, pr)])
     obj = data.get("object") if isinstance(data, dict) else None
@@ -212,19 +209,16 @@ def fetch_head_ref(repo, pr):
     if not isinstance(sha, str) or not SHA_RE.fullmatch(sha):
         raise GateError("pull ref SHA is missing or malformed")
     return sha
-
 def fetch_files(repo, pr):
     files = _paginated("repos/%s/pulls/%d/files?per_page=100" % (repo, pr))
     if len(files) >= MAX_FILES:
         raise GateError("changed-file list may be truncated")
     return files
-
 def fetch_comments(repo, pr):
     comments = _paginated("repos/%s/issues/%d/comments?per_page=100" % (repo, pr))
     if len(comments) >= MAX_COMMENTS:
         raise GateError("comment list may be truncated")
     return comments
-
 def publish_status(repo, head_sha, state, description, run_url):
     if state not in ("pending", "success", "failure"):
         raise GateError("invalid commit status state")
@@ -237,7 +231,6 @@ def publish_status(repo, head_sha, state, description, run_url):
     data = _retry(run_gh, ["api", "--method", "POST", endpoint, "--input", "-"], json.dumps(payload))
     if not isinstance(data, dict) or data.get("context") != CONTEXT or data.get("state") != state:
         raise GateError("unexpected commit status response")
-
 def _post_failure(repo, head_sha, description, run_url):
     try:
         publish_status(repo, head_sha, "failure", description, run_url)
@@ -250,8 +243,12 @@ def _post_pending(repo, head_sha, run_url):
         publish_status(repo, head_sha, "pending", "re-evaluating exact-head verdicts", run_url)
     except GateError as exc:
         print("WARN: could not publish pending status: %s" % exc, file=sys.stderr)
-
+def _snapshot(repo, pr, head_sha, owner):
+    files = _retry(fetch_files, repo, pr)
+    comments = _retry(fetch_comments, repo, pr)
+    return evaluate_pr(head_sha, files, comments, owner)
 def main(argv=None):
+    global _DEADLINE
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", required=True)
     parser.add_argument("--owner", required=True)
@@ -272,6 +269,9 @@ def main(argv=None):
     if fallback and not SHA_RE.fullmatch(fallback):
         print("ERROR: malformed fallback head SHA", file=sys.stderr)
         return 2
+    _DEADLINE = time.monotonic() + TOTAL_BUDGET
+    if fallback:
+        _post_pending(args.repo, fallback, args.run_url)
     try:
         head_sha, state, base_ref = _retry(fetch_pr, args.repo, args.pr)
     except GateError as exc:
@@ -286,12 +286,11 @@ def main(argv=None):
             _post_failure(args.repo, head, reason, args.run_url)
         print("FAIL: %s" % reason)
         return 1
-    _post_pending(args.repo, head_sha, args.run_url)
+    if head_sha != fallback:
+        _post_pending(args.repo, head_sha, args.run_url)
     try:
         validate_pr(state, base_ref)
-        files = _retry(fetch_files, args.repo, args.pr)
-        comments = _retry(fetch_comments, args.repo, args.pr)
-        result = evaluate_pr(head_sha, files, comments, args.owner)
+        result = _snapshot(args.repo, args.pr, head_sha, args.owner)
     except GateError as exc:
         reason = "evaluation failed closed: %s" % exc
         _post_failure(args.repo, head_sha, reason, args.run_url)
@@ -300,12 +299,10 @@ def main(argv=None):
     paths = ", ".join(_clean(p, 80) for p in result["protected_paths"][:10]) or "none"
     if not result["ok"]:
         missing = ", ".join(result["missing"])
-        summary = (
-            "head=%s; protected=%s; protected_paths=%s; required=%s; approved=%s; missing=%s. "
-            "Verdict comments must be unedited repository-owner comment lines in canonical form "
-            "and must name this exact head SHA."
-            % (head_sha, str(result["protected"]).lower(), paths,
-               ", ".join(result["required"]), ", ".join(result["approved"]) or "none", missing))
+        summary = ("head=%s; protected=%s; protected_paths=%s; required=%s; approved=%s; missing=%s. "
+                   "Verdict comments must be unedited repository-owner comment lines naming this exact head SHA."
+                   % (head_sha, str(result["protected"]).lower(), paths, ", ".join(result["required"]),
+                      ", ".join(result["approved"]) or "none", missing))
         description = "Missing exact-head verdict: %s" % missing
         if result["protected"]:
             description += " (protected: %s)" % paths
@@ -313,21 +310,29 @@ def main(argv=None):
             return 1
         print("FAIL: %s" % summary)
         return 1
-    summary = (
-        "head=%s; protected=%s; required=%s; approved=%s. Provenance: owner-account comment lines; "
-        "this gate does not attest independent assurance."
-        % (head_sha, str(result["protected"]).lower(),
-           ", ".join(result["required"]), ", ".join(result["approved"])))
     try:
-        publish_status(args.repo, head_sha, "success",
-                       "Exact-head verdicts present: %s" % ", ".join(result["required"]),
-                       args.run_url)
+        live_sha, live_state, live_ref = _retry(fetch_pr, args.repo, args.pr)
+        validate_pr(live_state, live_ref)
+        if live_sha != head_sha:
+            raise GateError("live head changed from %s to %s during evaluation" % (head_sha, live_sha))
+        result = _snapshot(args.repo, args.pr, head_sha, args.owner)
+        if not result["ok"]:
+            raise GateError("verdicts changed during evaluation; missing %s" % ", ".join(result["missing"]))
+    except GateError as exc:
+        reason = "final re-validation failed closed: %s" % exc
+        _post_failure(args.repo, head_sha, reason, args.run_url)
+        print("FAIL: %s" % reason)
+        return 1
+    summary = ("head=%s; protected=%s; required=%s; approved=%s. Provenance: owner-account comment lines; "
+               "this gate does not attest independent assurance."
+               % (head_sha, str(result["protected"]).lower(), ", ".join(result["required"]), ", ".join(result["approved"])))
+    try:
+        publish_status(args.repo, head_sha, "success", "Exact-head verdicts present: %s" % ", ".join(result["required"]), args.run_url)
     except GateError as exc:
         print("FAIL: could not publish success status: %s" % exc)
         _post_failure(args.repo, head_sha, "Could not publish success status", args.run_url)
         return 1
     print("PASS: %s" % summary)
     return 0
-
 if __name__ == "__main__":
     sys.exit(main())

@@ -10,6 +10,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import sys
 from contextlib import redirect_stderr, redirect_stdout
 
@@ -46,12 +47,12 @@ def approve(role, sha=H1):
 def fake_gh(pr_sha=H1, state="open", base_ref="main", files=None, comments=None,
             file_pages=None, comment_pages=None, pr_error=None, pr_fail_times=0,
             ref_sha=None, ref_error=None, files_error=None, comments_error=None,
-            status_failures=None):
+            status_failures=None, pr_shas=None, file_sets=None, comment_sets=None):
     files = [{"filename": "README.md"}] if files is None else files
     comments = [] if comments is None else comments
     status_failures = dict(status_failures or {})
     attempts, posts, calls, counts = [], [], [], {}
-    state_box = {"pr_calls": 0}
+    boxes = {"pr": 0, "files": 0, "comments": 0}
 
     def fake(argv, stdin=None):
         calls.append((argv, stdin))
@@ -66,22 +67,28 @@ def fake_gh(pr_sha=H1, state="open", base_ref="main", files=None, comments=None,
             return {"state": st, "context": g.CONTEXT, "description": payload["description"]}
         endpoint = argv[-1]
         if endpoint == "repos/%s/pulls/7" % REPO:
-            state_box["pr_calls"] += 1
-            if pr_error or state_box["pr_calls"] <= pr_fail_times:
+            boxes["pr"] += 1
+            if pr_error or boxes["pr"] <= pr_fail_times:
                 raise g.GateError(pr_error or "HTTP 502")
-            return {"head": {"sha": pr_sha}, "state": state,
-                    "base": {"ref": base_ref}}
+            sha = pr_shas[min(boxes["pr"] - 1, len(pr_shas) - 1)] if pr_shas else pr_sha
+            return {"head": {"sha": sha}, "state": state, "base": {"ref": base_ref}}
         if endpoint == "repos/%s/git/ref/pull/7/head" % REPO:
             if ref_error:
                 raise g.GateError(ref_error)
             return {"object": {"sha": ref_sha or H1}}
         if endpoint == "repos/%s/pulls/7/files?per_page=100" % REPO:
+            boxes["files"] += 1
+            if file_sets is not None:
+                return [file_sets[min(boxes["files"] - 1, len(file_sets) - 1)]]
             if file_pages is not None:
                 return file_pages
             if files_error:
                 raise g.GateError(files_error)
             return [files]
         if endpoint == "repos/%s/issues/7/comments?per_page=100" % REPO:
+            boxes["comments"] += 1
+            if comment_sets is not None:
+                return [comment_sets[min(boxes["comments"] - 1, len(comment_sets) - 1)]]
             if comment_pages is not None:
                 return comment_pages
             if comments_error:
@@ -103,6 +110,7 @@ def invoke(fake, extra=()):
         return rc, out.getvalue(), err.getvalue()
     finally:
         g.run_gh = old
+        g._DEADLINE = None
 
 
 def evaluate(files, comments, head=H1):
@@ -147,11 +155,33 @@ check(evaluate([{"filename": "README.md"}], [comment("<!-- note -->\n" + approve
       "approval after an HTML comment line is accepted")
 check(not evaluate([{"filename": "README.md"}], [comment("<!-- unclosed\n" + approve("Code Reviewer"))])["ok"],
       "approval after unclosed HTML comment fails closed")
+nested_hidden = ("<details>\n<details>\n<summary>note</summary>\n" + approve("Code Reviewer")
+                 + "\n</details>\n</details>")
+check(not evaluate([{"filename": "README.md"}], [comment(nested_hidden)])["ok"],
+      "approval inside nested details/summary block fails")
+inner_closed = ("<details>\n<details>\nnote\n</details>\n" + approve("Code Reviewer") + "\n</details>")
+check(not evaluate([{"filename": "README.md"}], [comment(inner_closed)])["ok"],
+      "approval after inner close but inside outer HTML block fails")
+nested_closed = "<details>\n<details>\n</details>\n</details>\n" + approve("Code Reviewer")
+check(evaluate([{"filename": "README.md"}], [comment(nested_closed)])["ok"],
+      "approval after fully closed nested HTML block is accepted")
+unknown_tag = "<custom-widget>\n" + approve("Code Reviewer") + "\n</custom-widget>"
+check(not evaluate([{"filename": "README.md"}], [comment(unknown_tag)])["ok"],
+      "approval inside other single-line HTML tag block fails closed")
 try:
     g.approval_lines(9)
     check(False, "non-text comment body should fail closed")
 except g.GateError:
     check(True, "non-text comment body failed closed")
+# Deletion/edit paths: edited or deleted approvals cannot satisfy the gate.
+check(not evaluate([{"filename": "README.md"}],
+                   [comment(approve("Code Reviewer"), updated="2026-12-23T15:00:01Z")])["ok"],
+      "edited approval cannot satisfy verdicts")
+check(not evaluate([{"filename": "README.md"}], [])["ok"],
+      "deleted approval (now absent) cannot satisfy verdicts")
+check(not evaluate([{"filename": "README.md"}],
+                   [comment(approve("Code Reviewer"), login="other", updated="2026-12-23T15:00:01Z")])["ok"],
+      "edited non-owner approval cannot satisfy verdicts")
 
 # --- 2. protected paths including gate self-protection -------------------------------------------
 protected = ["AGENTS.md", "agents/04-verify/code-reviewer.md", ".claude/hooks/bash-guard.py",
@@ -267,10 +297,72 @@ check(len(f.calls) == 5, "PR lookup retried 3 times, then ref fallback and failu
 
 f = fake_gh(pr_error="HTTP 502", ref_error="HTTP 500")
 rc, out, err = invoke(f, ("--fallback-head-sha", H2))
-check(rc == 1 and len(f.posts) == 1 and f.posts[0]["state"] == "failure", "fallback SHA posts failure")
-check(any(endpoint == "repos/%s/statuses/%s" % (REPO, H2) for endpoint in status_endpoints(f)),
-      "fallback head SHA used for failure status")
-check("pull ref fallback failed" in f.posts[0]["description"], "both lookup failures recorded")
+check(rc == 1 and [p["state"] for p in f.posts] == ["pending", "failure"], "fallback SHA posts pending then failure")
+check(all(endpoint == "repos/%s/statuses/%s" % (REPO, H2) for endpoint in status_endpoints(f)),
+      "fallback head SHA used for pending and failure status")
+check("pull ref fallback failed" in f.posts[-1]["description"], "both lookup failures recorded")
+
+# --- 4b. pending-first ordering on pull_request_target and bounded retries/deadline ---------------
+f = fake_gh(comments=[comment(approve("Code Reviewer"))])
+rc, out, err = invoke(f, ("--fallback-head-sha", H1))
+first_argv = f.calls[0][0]
+check(first_argv[:2] == ["api", "--method"] and "/statuses/%s" % H1 in first_argv[3]
+      and json.loads(f.calls[0][1])["state"] == "pending",
+      "pull_request_target publishes pending on event head before any API lookup")
+check(f.calls[1][0][-1] == "repos/%s/pulls/7" % REPO, "event pending precedes PR lookup")
+check(rc == 0 and [p["state"] for p in f.posts] == ["pending", "success"],
+      "event pending is followed by re-validated success")
+
+f = fake_gh(comments=[comment(approve("Code Reviewer"))])
+rc, out, err = invoke(f, ("--fallback-head-sha", H2))
+check(rc == 0 and [p["state"] for p in f.posts] == ["pending", "pending", "success"]
+      and any(endpoint == "repos/%s/statuses/%s" % (REPO, H2) for endpoint in status_endpoints(f)),
+      "live head differing from event head gets pending before evaluation then success")
+
+f = fake_gh(pr_error="HTTP 404 not found", ref_sha=H2)
+rc, out, err = invoke(f)
+check(rc == 1 and len(f.calls) == 3, "non-transient PR lookup failure is not retried")
+
+called = []
+def flaky():
+    called.append(1)
+    raise g.GateError("HTTP 503 unavailable")
+try:
+    g._retry(flaky)
+    check(False, "transient _retry should exhaust and raise")
+except g.GateError:
+    check(len(called) == 3, "transient error retried 3 times")
+
+called[:] = []
+def fatal():
+    called.append(1)
+    raise g.GateError("HTTP 400 bad request")
+try:
+    g._retry(fatal)
+    check(False, "non-transient _retry should raise")
+except g.GateError:
+    check(len(called) == 1, "non-transient error is not retried")
+
+orig_run = g.subprocess.run
+g.subprocess.run = lambda *a, **k: (_ for _ in ()).throw(
+    g.subprocess.TimeoutExpired(cmd="gh", timeout=1))
+try:
+    try:
+        g.run_gh(["api", "x"])
+        check(False, "subprocess timeout should fail closed")
+    except g.GateError as exc:
+        check("timed out" in str(exc) and exc.transient, "subprocess timeout is a transient GateError")
+finally:
+    g.subprocess.run = orig_run
+g._DEADLINE = g.time.monotonic() - 1
+try:
+    try:
+        g.run_gh(["api", "x"])
+        check(False, "expired overall deadline should fail closed")
+    except g.GateError as exc:
+        check("deadline" in str(exc), "expired overall deadline fails closed")
+finally:
+    g._DEADLINE = None
 
 f = fake_gh(pr_error="HTTP 502", ref_error="HTTP 500")
 rc, out, err = invoke(f)
@@ -280,6 +372,26 @@ f = fake_gh(pr_fail_times=2, comments=[comment(approve("Code Reviewer"))])
 rc, out, err = invoke(f)
 check(rc == 0 and [p["state"] for p in f.posts] == ["pending", "success"],
       "transient PR lookup failure retries then succeeds")
+
+# Re-validation before success: live head/comment changes supersede with failure, never stale green.
+f = fake_gh(pr_shas=[H1, H2], comments=[comment(approve("Code Reviewer"))])
+rc, out, err = invoke(f)
+check(rc == 1 and [p["state"] for p in f.posts] == ["pending", "failure"]
+      and "live head changed" in f.posts[-1]["description"],
+      "head change during evaluation fails closed without success")
+
+f = fake_gh(file_sets=[[{"filename": "README.md"}], [{"filename": "AGENTS.md"}]],
+            comments=[comment(approve("Code Reviewer"))])
+rc, out, err = invoke(f)
+check(rc == 1 and [p["state"] for p in f.posts] == ["pending", "failure"]
+      and "verdicts changed" in f.posts[-1]["description"],
+      "changed protected files on re-read fails closed without success")
+
+f = fake_gh(comment_sets=[[comment(approve("Code Reviewer"))], []])
+rc, out, err = invoke(f)
+check(rc == 1 and [p["state"] for p in f.posts] == ["pending", "failure"]
+      and "verdicts changed" in f.posts[-1]["description"],
+      "deleted verdict comment on re-read fails closed without success")
 
 # PR state/base validation: closed and retargeted PRs supersede prior green with failure.
 for kwargs, needle in (({"state": "closed"}, "not open"),
@@ -365,11 +477,23 @@ check("Spoof" not in desc or "agents/evil" in desc, "sanitized path remains read
 
 check(g._clean("line1\n\x1b[31mEvil\tvalue") == "line1 [31mEvil value",
       "control characters/newlines are stripped before collapsing whitespace")
+hidden = "a\u202eb\u200bc\u2066d\u2067e\u2028f"
+cleaned = g._clean(hidden)
+check(cleaned == "a b c d e f" and all(c not in cleaned for c in "\u202e\u200b\u2066\u2067\u2028"),
+      "Unicode format/bidi/zero-width controls are stripped from status output")
 token = "ghp_" + "A" * 36
 check(token not in g._clean("failed " + token) and "[redacted]" in g._clean("failed " + token),
       "token-shaped strings are redacted")
 check(len(g._clean("x" * 300, 20)) == 20, "clean truncates to limit")
 check(not hasattr(g, "LINKED_ROLES"), "unused LINKED_ROLES removed")
+
+for key, bad_value in (("file_pages", {"not": "list"}), ("file_pages", ["bad-page"]),
+                       ("comment_pages", {"not": "list"}), ("comment_pages", ["bad-page"])):
+    f = fake_gh(**{key: bad_value, "comments": [comment(approve("Code Reviewer"))]})
+    rc, out, err = invoke(f)
+    check(rc == 1 and f.posts[-1]["state"] == "failure"
+          and "unexpected paginated" in f.posts[-1]["description"],
+          "malformed pagination payload fails closed: %s=%r" % (key, bad_value))
 
 for bad in ("0" * 39, "A" * 40, "", None):
     try:
@@ -414,22 +538,36 @@ with open(os.path.join(HERE, "..", ".github", "workflows", "release-verdicts.yml
     release = fh.read()
 check("\n  lint:\n" in root and "\n  secrets:\n" in root, "existing lint and secrets job ids preserved")
 check("Release verdict gate tests" in root, "root lint runs release verdict gate tests")
-for token_text in ("pull_request_target:", "issue_comment:", "statuses: write", "pull-requests: read",
-                   "contents: read", "release-verdicts", "edited", "ready_for_review",
-                   "github.event.action == 'deleted'",
+for token_text in ("pull_request_target:", "issue_comment:", "types: [created, edited, deleted]",
+                   "types: [opened, synchronize, reopened, edited, ready_for_review]",
+                   "statuses: write", "pull-requests: read", "contents: read", "release-verdicts",
+                   "github.event.issue.pull_request != null",
                    "github.event.comment.user.login == github.repository_owner",
                    "python3 -B -I scripts/check_release_verdicts.py"):
     check(token_text in release, "release workflow missing " + token_text)
+check("github.event.action == 'deleted'" not in release,
+      "deleted comments use the same owner-login filter, not an unconditional deletion path")
 check("checks: write" not in release, "release workflow must not request checks: write")
 check("Release verdict gate tests" not in release, "no pre-gate test step can skip superseding")
 check("pull_request:\n" not in release and "\n  pull_request:" not in release,
       "no PR-code pull_request trigger")
 check("release-verdicts" in release and "statuses: write" in release,
       "release workflow publishes status context with statuses write")
+check(not re.search(r"(?m)^concurrency:", release),
+      "concurrency must be job-level, not workflow-level (skipped jobs must not join/cancel)")
+check("\n    concurrency:\n"
+      "      group: release-verdicts-${{ github.repository }}-${{ github.event.pull_request.number || github.event.issue.number }}\n"
+      "      cancel-in-progress: false\n" in release,
+      "job-level serialized concurrency group is scoped by repository and PR, no cancellation")
+check("cancel-in-progress: true" not in release, "release verdict gate does not cancel in-progress runs")
+perm = release.split("permissions:", 1)[1].split("jobs:", 1)[0]
+scopes = re.findall(r"(?m)^  ([a-z-]+):\s*(\w+)\s*$", perm)
+check(sorted(scopes) == [("contents", "read"), ("pull-requests", "read"), ("statuses", "write")],
+      "release workflow requests only read scopes plus statuses: write")
 
+g.time.sleep = ORIG_SLEEP
 if BAD:
     for msg in BAD:
         print("FAIL: " + msg, file=sys.stderr)
     sys.exit(1)
-g.time.sleep = ORIG_SLEEP
 print("PASS: %d release verdict gate checks" % CHECKS)
