@@ -41,6 +41,11 @@ This reconciliation is narrow. It changes only the `ADR-0004` suspension and def
 - Board issue and PR: [gnovoab/ai-task-board#192](https://github.com/gnovoab/ai-task-board/issues/192), [PR #65](https://github.com/gnovoab/ai-engineering-playbook/pull/65).
 - Related ADRs or specs: `ADR-0002`, `ADR-0003`, `ADR-0004`, `ADR-0007`; [Task Management Architecture Reassessment](../task-management-architecture-reassessment.md).
 
+## Addendum — 2026-12-23: Owner-started BOARD terminal refresh
+
+- **Decision:** the owner-started, foreground `BOARD` iTerm2 tab (`scripts/board-tab.sh`, clearing the screen and reprinting the existing read-only `scripts/board.py` GitHub-derived view every 5 minutes until interrupted or closed) is an interactive display refresh, not a polling watcher, scheduler, daemon, snapshot, hosted page or read model. It starts no persistent background process, stores no local state or cache, adds no board schema/field/label/view or new GitHub read shape, and makes no AI/model call.
+- **Boundaries preserved:** existing security, permission, approval and merge boundaries remain unchanged; `#192` Control Centre suspension/gating and all `ADR-0004`/`ADR-0009` protections remain in force.
+
 ## Supersession
 
 - Supersedes: `ADR-0004` (narrow partial supersession: only the suspension of `task-board-web` evolution and deferred aggregation are superseded for the bounded R0/M1 scope; historical decision body preserved and other decisions remain in force).

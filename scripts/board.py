@@ -393,6 +393,12 @@ def build(data, sources, now):
 
     pr_complete = all(sources.get(s + " PRs", {}).get("ok") for s in REPOS)
     board_complete = bool(data.get("board_complete"))
+    active = []
+    if board_complete:
+        for it in sorted(by_num.values(), key=lambda i: (i["status"] != "Blocked", i["repo"], i["num"])):
+            if it["status"] in ("In Progress", "Blocked"):
+                active.append({"stream": it["stream"], "ref": "%s#%s" % (clean(it["repo"], 40), it["num"]),
+                               "status": it["status"], "title": it["title"], "owner": clean(it["owner"], 40)})
     streams = {}
     for s in STREAMS:
         counts = None
@@ -403,7 +409,8 @@ def build(data, sources, now):
                     key = {"Todo": "todo", "In Progress": "in_progress", "Blocked": "blocked"}.get(it["status"])
                     if key:
                         counts[key] += 1
-        streams[s] = {"board": counts, "prs": [p for p in prs if p["stream"] == s]}
+        streams[s] = {"board": counts, "prs": [p for p in prs if p["stream"] == s],
+                      "active": [a for a in active if a["stream"] == s] if board_complete else None}
 
     ci = {}
     for short in REPOS:
@@ -440,8 +447,8 @@ def fit(line):
 
 
 def render(model, stream=None, color=False):
-    caps = ({"top": 25, "wait": 25, "prs": 40, "parked": 25} if stream
-            else {"top": 5, "wait": 6, "prs": 3, "parked": 2})
+    caps = ({"top": 25, "wait": 25, "prs": 40, "parked": 25, "active": 40} if stream
+            else {"top": 5, "wait": 6, "prs": 3, "parked": 2, "active": 2})
     want = (lambda s: s == stream) if stream else (lambda s: True)
     out = []
     flags = [w for w, on in (("PARTIAL", model["partial"]), ("STALE", model["stale"])) if on]
@@ -503,6 +510,11 @@ def render(model, stream=None, color=False):
         bw = "todo %d, doing %d, blocked %d" % (b["todo"], b["in_progress"], b["blocked"]) if b else "board ?"
         pw = count_word(len(st["prs"]), model["merge_now_complete"])
         out.append("  %-17s %s | open PRs %s" % (s, bw, pw))
+        acts = st.get("active") or []
+        for a in acts[: caps["active"]]:
+            out.append("    %s %s %s | owner: %s" % (a["status"], a["ref"], a["title"], a["owner"]))
+        if len(acts) > caps["active"]:
+            out.append("    +%d more active (use --stream)" % (len(acts) - caps["active"]))
         rows = ["%s #%s %s | %s | %s" % (p["repo"], p["number"], p["state"], p["review_word"], p["title"])
                 for p in st["prs"]]
         for r in rows[: caps["prs"]]:

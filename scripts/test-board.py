@@ -203,7 +203,11 @@ check(counts["Medium"]["todo"] == 1 and counts["Framework"] == {"todo": 1, "in_p
 check(counts["Unassigned stream"]["todo"] == 2 and counts["CV"] == {"todo": 0, "in_progress": 0, "blocked": 0}, "unassigned row kept: %r" % counts)
 marks = sorted((w["marker"], w["ref"]) for w in m["waiting"])
 check(marks == [("[DECIDE]", "#20"), ("[OWN]", "#22"), ("[REVIEW]", "playbook #11")], "waiting markers %r" % marks)
+check(m["streams"]["UAT"]["active"] == [{"stream": "UAT", "ref": "gnovoab/boardrepo#2", "status": "In Progress",
+                                         "title": "[UAT] deploy", "owner": "architect"}], "active board item model: %r" % m["streams"]["UAT"]["active"])
 lines = out.splitlines()
+check("    In Progress gnovoab/boardrepo#2 [UAT] deploy | owner: architect" in lines, "active board item listed under its stream")
+check("    Blocked gnovoab/boardrepo#4 league | owner: architect" in lines, "blocked board item listed under its stream")
 check(lines[0] == "MERGE NOW: 2 | WAITING ON YOU: 3 | CI main: playbook green, casino green", "top line: %r" % lines[0])
 check(lines[1].startswith("SOURCES: 6/6 ok"), "sources line: %r" % lines[1])
 heads = [ln for ln in lines if ln and not ln.startswith(" ")]
