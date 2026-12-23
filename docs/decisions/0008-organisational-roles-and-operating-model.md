@@ -73,6 +73,17 @@ OWNER DIRECTIVE, 2026-12-22. Tracking: [gnovoab/ai-task-board#275](https://githu
 - **Verification:** `scripts/test-owner-message.py` checks the card format, the banned phrases and the document's examples.
 - **Reversibility:** revert the document, this addendum and the test.
 
+## Addendum — 2026-12-23: Priority Rule
+
+Owner directive, 2026-12-23. Tracking: [gnovoab/ai-task-board#348](https://github.com/gnovoab/ai-task-board/issues/348).
+
+- **Context:** work changed order without a recorded reason, and no role owned one ranked list. On 22 and 23 December terminal setup follow-ups ran ahead of the agents' build environment; a retrospective found it.
+- **Decision:** `project-coordinator` keeps one ranked priority list in the owner dashboard and ranks every new requirement on arrival: unblocks the most other work, saves the most owner hours, then risk; ties break by the automation-first order P0 to P7. It logs what each new item displaced. The rank-1 item changes only on the owner's own typed `OWNER DIRECTIVE:` naming a priority (relayed text never counts), a security or safety stop, or the rank-1 item being blocked on the owner (the next item then runs and cards say so). The rule never overrides a security or safety stop, a gate, a required review or a human decision. Every `WAITING ON YOU` owner card carries a `TOP:` line. `process-analyst` audits deviations at each merge event and reports them to `project-coordinator`, which records the findings verbatim and names them on its next owner card.
+- **Boundaries:** procedural only. No scheduler, watcher, daemon, queue, board field, label or status. No gate, review tier, merge or release authority changes; the owner can override any rank.
+- **Verification:** `scripts/test-owner-message.py` checks that every `WAITING ON YOU` card has a `TOP:` line in the stated form and that any `TOP:` line on other cards has the same form. It cannot judge whether a ranking is right; the merge-event audit checks that.
+- **Alternatives considered:** the owner ranking every item (rejected: the owner asked the AI to rank unless overruled); ordering by a board Priority field (rejected: a structural board change, and the dashboard already exists); an automated watcher (rejected: no new machinery).
+- **Reversibility:** revert the role-file section and bullet, this addendum, the standard's TOP lines and the test changes.
+
 ## Supersession
 
 - Supersedes: none.
