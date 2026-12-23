@@ -1,30 +1,26 @@
 # Exact-head release verdict gate for this framework repository.
 #
-# Required status check context: release-verdicts (a GitHub Actions check run posted to the PR
-# head SHA by scripts/check_release_verdicts.py). Every PR needs an unedited owner-account comment
-# line `Code Reviewer: APPROVED @ <40 lowercase hex head SHA>`. Protected-path PRs (AGENTS.md,
-# agents/**, .claude/**, .opencode/**, root scripts/*.sh launchers, or
-# scripts/context-lifecycle/launcher/**) also need `Security Reviewer: APPROVED @ <head SHA>`.
-#
-# Event triggers re-evaluate the live head when commits change or a PR comment is created, edited,
-# or deleted. pull_request_target and issue_comment run from the trusted base/default branch and
-# never check out or execute PR-head code; the only write scope is checks: write for the PR head
-# check run. This is a procedural visible brake, not a technical boundary: owner-account comment
-# impersonation, admin/branch-protection override, and owner bypass remain outside its control.
+# Publishes commit status context `release-verdicts` on the live PR head SHA (pending, then
+# success/failure) via scripts/check_release_verdicts.py. Requires unedited owner-account
+# `Code Reviewer: APPROVED @ <head SHA>`, plus `Security Reviewer: APPROVED @ <head SHA>` on
+# protected paths (AGENTS.md, agents/**, .claude/**, .opencode/**, .github/workflows/**,
+# root scripts/*.sh, scripts/context-lifecycle/launcher/**, scripts/check_release_verdicts.py and
+# its test). Runs trusted base/default-branch code only with statuses: write; procedural brake,
+# not a technical security boundary (owner-account impersonation/admin override remain outside).
 name: release-verdicts
 
 on:
   pull_request_target:
     branches: [main]
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
   issue_comment:
     types: [created, edited, deleted]
 
-# Least privilege: read the base branch, read PR files/comments, publish one check run.
+# Least privilege: read base branch, read PR files/comments, publish one commit status.
 permissions:
   contents: read
   pull-requests: read
-  checks: write
+  statuses: write
 
 # One live evaluation per PR; a newer commit or comment event supersedes an older run.
 concurrency:
@@ -36,14 +32,17 @@ jobs:
     name: release-verdicts-gate
     runs-on: ubuntu-latest
     timeout-minutes: 4
-    if: github.event_name == 'pull_request_target' || github.event.issue.pull_request != null
+    # Non-owner created/edited comments cannot carry a verdict; always evaluate deletions.
+    if: >
+      github.event_name == 'pull_request_target' ||
+      (github.event.issue.pull_request != null &&
+       (github.event.action == 'deleted' ||
+        github.event.comment.user.login == github.repository_owner))
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}
           persist-credentials: false
-      - name: Release verdict gate tests
-        run: python3 -B -I scripts/test_check_release_verdicts.py
       - name: Evaluate exact-head verdicts
         env:
           GH_TOKEN: ${{ github.token }}

@@ -4,8 +4,8 @@
 # helpers (scripts/) and adapter rules. It is not a Gradle or npm project, so nothing compiles and
 # the service gates (`backend`, `frontend`, `security`) do not apply here. The two jobs below are
 # required checks; the job ids `lint` and `secrets` are their status check contexts, so do not
-# rename them. The separate `release-verdicts` workflow publishes the `release-verdicts` check on
-# PR heads.
+# name them. The separate `release-verdicts` workflow publishes the `release-verdicts` commit
+# status on PR heads.
 name: root
 
 on:
@@ -51,7 +51,7 @@ jobs:
       # Read-only board command: allowlist refusal, parsing and layout tests (no network, no gh).
       - name: Board command tests
         run: python3 -B -I scripts/test-board.py
-      # Exact-head release verdict gate: parsing, protected paths, fail-closed and check publishing.
+      # Exact-head release verdict gate: parsing, protected paths, fail-closed, status publishing.
       - name: Release verdict gate tests
         run: python3 -B -I scripts/test_check_release_verdicts.py
       # Context-lifecycle suite expands as code slices #70-#74 merge; each slice stays <400 lines.
