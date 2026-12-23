@@ -81,6 +81,9 @@ READ_GH = {
     ("repo", "view"): {"--json": "tok", "-R": "repo", "--repo": "repo"},
 }
 PR_COMMENT = {("pr", "comment"): {"--body": "free", "--body-file": "path", "-R": "repo", "--repo": "repo"}}
+# Exact-form allow for marking a PR ready for review (visibility only; not approval, not merge).
+# Literal 6-token form, fixed flag spelling, one repo; `--undo` and every other flag fall outside it.
+READY_REPOS_PLAYBOOK = (OWNER + "/ai-engineering-playbook",)
 BOARD_WRITE = {
     ("issue", "create"): {"--title": "free", "--body": "free", "--body-file": "path", "--label": "free", "--assignee": "tok", "-R": "board_repo", "--repo": "board_repo"},
     ("issue", "edit"): {"--title": "free", "--body": "free", "--body-file": "path", "--add-label": "free", "--remove-label": "free",
@@ -105,7 +108,7 @@ CLAUDE_EXACT = [["claude", "--version"], ["gh", "--version"], ["gh", "auth", "st
                 ["git", "worktree", "list"], ["git", "remote", "-v"]]
 
 POLICY = {
-    "project-coordinator": {"gh": {**READ_GH, **PR_COMMENT}, "git": True, "exact": []},
+    "project-coordinator": {"gh": {**READ_GH, **PR_COMMENT}, "git": True, "exact": [], "ready_repos": READY_REPOS_PLAYBOOK},
     "task-coordinator": {"gh": {**BOARD_READ_ONLY_REPO, **BOARD_WRITE}, "git": False, "exact": [], "board_only": True},
     "platform-operator": {"gh": {**READ_GH}, "git": True, "exact": CLAUDE_EXACT},
 }
@@ -541,6 +544,11 @@ def decide(data):
     if argv[0] == "gh":
         if len(argv) < 3:
             return ("deny", "gh form not allowlisted")
+        if argv[1:3] == ["pr", "ready"]:
+            repos = pol.get("ready_repos", ())
+            if (len(argv) == 6 and NUM.fullmatch(argv[3]) and argv[4] == "--repo" and argv[5] in repos):
+                return ("allow", shlex.join(argv))
+            return ("deny", "gh pr ready: only 'gh pr ready <number> --repo <allowed repo>' for this role")
         return _parse_gh(argv, pol["gh"], bool(pol.get("board_only")))
     if argv[0] == "git" and pol["git"]:
         return _parse_git(argv)
