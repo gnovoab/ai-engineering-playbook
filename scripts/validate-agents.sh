@@ -638,6 +638,8 @@ esac
 [[ -x .claude/hooks/bash-guard.py && -x scripts/test-bash-guard.py ]] || fail ".claude/hooks/bash-guard.py and scripts/test-bash-guard.py must be executable"
 for need in scripts/claude-settings.sh scripts/claude-provider.sh scripts/test-claude-provider.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
 ./scripts/test-claude-provider.sh >/dev/null 2>&1 || fail "scripts/test-claude-provider.sh failed (provider launcher, canonical settings/permissions, Bash-guard hook preservation, credential scrub or fail-closed tests)"
+[[ -x scripts/test-terminal-setup.sh ]] || fail "scripts/test-terminal-setup.sh must be executable"
+./scripts/test-terminal-setup.sh >/dev/null 2>&1 || fail "scripts/test-terminal-setup.sh failed (terminal setup backup, apply, revert fixtures)"
 
 # claude-settings.sh must refuse roots that could corrupt the generated JSON.
 if [[ -x scripts/claude-settings.sh ]]; then
@@ -648,7 +650,7 @@ if [[ -x scripts/claude-settings.sh ]]; then
 fi
 
 # Operator launcher overlay must deep-merge hooks: operator-merged settings must keep the wired
-# PreToolUse Bash guard AND the Notification hook (plus the status line), dropping neither event.
+# PreToolUse Bash guard, UserPromptSubmit/Stop state hooks and the Notification hook plus the status line.
 if ! command -v jq >/dev/null 2>&1; then
   fail "jq is required to validate the operator-merged Claude settings"
 else
@@ -664,7 +666,7 @@ summary = json.loads(os.environ["OP_SUMMARY"]); root = os.environ["ROOT_DIR"]
 def check(s):
     errs = []
     hooks = s.get("hooks", [])
-    for ev in ("PreToolUse", "Notification"):
+    for ev in ("PreToolUse", "Notification", "UserPromptSubmit", "Stop"):
         if ev not in hooks: errs.append("operator-merged settings dropped hook event " + ev)
     pre = s.get("pre_tool_use") or {}; nt = s.get("notification") or {}
     if pre.get("matcher") != "Bash": errs.append("operator-merged PreToolUse must match Bash")
@@ -672,13 +674,24 @@ def check(s):
     if ph.get("onFailure") != "block": errs.append("operator-merged PreToolUse lost onFailure block")
     if (root + "/.claude/hooks/bash-guard.py") not in ph.get("command", ""): errs.append("operator-merged PreToolUse lost the absolute bash-guard.py hook path")
     if not (nt.get("hooks") or [{}])[0].get("command", "").endswith("/scripts/claude-notify.sh"): errs.append("operator-merged Notification lost claude-notify.sh")
-    if not str((s.get("statusLine") or {}).get("command", "")).endswith("/scripts/claude-statusline.sh"): errs.append("operator-merged settings lost the status line command")
+    ncmds = s.get("notification_commands") or []
+    if not any("terminal-state.py" in c and " waiting " in c and c.rstrip().endswith("exit 0") for c in ncmds): errs.append("operator-merged Notification lost the waiting state writer")
+    sl = s.get("statusLine") or {}
+    if sl.get("type") != "command" or sl.get("refreshInterval") != 60 or ".claude/hooks/claude-statusline.sh" not in sl.get("command", ""): errs.append("operator-merged settings lost the protected status line command")
+    if s.get("pre_tool_use_len") != 2: errs.append("operator-merged PreToolUse must keep exactly two entries")
+    if not s.get("user_prompt_submit") or not s.get("stop"): errs.append("operator-merged settings dropped state hooks")
     return errs
 errs = check(summary)
-# Negative self-test: the check must reject a dropped PreToolUse or Notification event (the old shallow merge).
-for ev in ("PreToolUse", "Notification"):
+# Negative self-test: the check must reject a dropped PreToolUse, Notification or state event,
+# and a Notification hook list without the waiting state writer.
+mut = json.loads(json.dumps(summary)); mut["notification_commands"] = [c for c in mut.get("notification_commands", []) if "terminal-state.py" not in c]
+if not check(mut): errs.append("operator-merge check did not reject a Notification without the waiting writer")
+for ev in ("PreToolUse", "Notification", "UserPromptSubmit", "Stop"):
     mut = json.loads(json.dumps(summary)); mut["hooks"] = [h for h in mut.get("hooks", []) if h != ev]
     if ev == "PreToolUse": mut["pre_tool_use"] = None
+    if ev == "Notification": mut["notification"] = None; mut["notification_commands"] = []
+    if ev == "UserPromptSubmit": mut["user_prompt_submit"] = False
+    if ev == "Stop": mut["stop"] = False
     if not check(mut): errs.append("operator-merge check did not reject a dropped " + ev + " event")
 for e in errs: print("  - " + e, file=sys.stderr)
 sys.exit(1 if errs else 0)
@@ -716,6 +729,17 @@ mutations = {
   "sandbox off": lambda s: s["sandbox"].__setitem__("enabled", False), "empty denyRead": lambda s: s["sandbox"]["filesystem"].__setitem__("denyRead", []),
   "drop workspace secret denyRead": lambda s: s["sandbox"]["filesystem"]["denyRead"].remove("**/*.pem"),
   "drop denyWrite": lambda s: s["sandbox"]["filesystem"]["denyWrite"].remove("AGENTS.md"),
+  "guard moved off index 0": lambda s: s["hooks"]["PreToolUse"].reverse(),
+  "state hook fails open": lambda s: s["hooks"]["PreToolUse"][1]["hooks"][0].__setitem__("onFailure", "block"),
+  "state hook different command": lambda s: s["hooks"]["UserPromptSubmit"][0]["hooks"][0].__setitem__("command", "true"),
+  "extra hook event": lambda s: s["hooks"].__setitem__("PostToolUse", []),
+  "Notification added to base": lambda s: s["hooks"].__setitem__("Notification", []),
+  "PreToolUse length 3": lambda s: s["hooks"]["PreToolUse"].append(json.loads(json.dumps(s["hooks"]["PreToolUse"][1]))),
+  "PreToolUse[1] matcher changed": lambda s: s["hooks"]["PreToolUse"][1].__setitem__("matcher", "Write"),
+  "second element in state hooks array": lambda s: s["hooks"]["Stop"][0]["hooks"].append(json.loads(json.dumps(s["hooks"]["Stop"][0]["hooks"][0]))),
+  "statusLine command changed": lambda s: s["statusLine"].__setitem__("command", "true"),
+  "statusLine type changed": lambda s: s["statusLine"].__setitem__("type", "text"),
+  "statusLine refreshInterval changed": lambda s: s["statusLine"].__setitem__("refreshInterval", 30),
 }
 bad = []
 for name, mutate in mutations.items():

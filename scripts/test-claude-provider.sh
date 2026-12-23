@@ -116,8 +116,11 @@ expect_fail() {
   if run_provider "$@"; then bad "should have failed: $*"; fi
   [[ ! -f "$T/out" ]] || bad "claude started despite failure: $*"
 }
+R_REAL="$(cd "$T" 2>/dev/null && pwd || printf '%s' "$T")/repo"
+EXPECTED_SL="r='$R_REAL'; case \"\$r\" in /*) exec /bin/bash --norc --noprofile '$R_REAL/.claude/hooks/claude-statusline.sh';; *) exec /bin/bash --norc --noprofile \"\${CLAUDE_PROJECT_DIR:?}/.claude/hooks/claude-statusline.sh\";; esac"
+EXPECTED_WT="r='$R_REAL'; case \"\$r\" in /*) python3 -B -I '$R_REAL/.claude/hooks/terminal-state.py' waiting >/dev/null 2>&1;; *) python3 -B -I \"\${CLAUDE_PROJECT_DIR:-/nonexistent}/.claude/hooks/terminal-state.py\" waiting >/dev/null 2>&1;; esac; exit 0"
 check_common_settings() {
-  "$JQ" -e '
+  "$JQ" -e --arg sl "$EXPECTED_SL" --arg wt "$EXPECTED_WT" '
     .model == "sonnet"
     and .env == {"CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH":"1"}
     and .permissions.defaultMode == "acceptEdits"
@@ -136,11 +139,16 @@ check_common_settings() {
     and (.permissions.allow | length == 8)
     and ([.permissions.allow[] | test("^Bash\\(gh (pr view|pr list|pr diff|pr checks|issue view|issue list|run view|repo view):\\*\\)$")] | all)
     and .hooks.Notification != null
-    and .hooks.PreToolUse != null
+    and ([.hooks.Notification[].hooks[] | select(.command == $wt)] | length == 1)
+    and (.hooks.PreToolUse | length == 2)
     and .hooks.PreToolUse[0].matcher == "Bash"
     and .hooks.PreToolUse[0].hooks[0].onFailure == "block"
+    and .hooks.PreToolUse[1].matcher == ".*"
+    and .hooks.UserPromptSubmit != null
+    and .hooks.Stop != null
     and .statusLine.type == "command"
-    and .statusLine.command == "'"$R"'/scripts/claude-statusline.sh"
+    and .statusLine.refreshInterval == 60
+    and .statusLine.command == $sl
   ' "$T/settings.json" >/dev/null || bad "merged settings security invariants failed"
 }
 check_no_secret_leak() {
@@ -226,10 +234,10 @@ expect_fail --profile openrouter-free TOOLING
 # 5. Operator settings validation preserves the wired Bash-guard hook and rejects weakened settings.
 reset_ok go-ok
 if run_provider --profile opencode-go-via-claude-code TOOLING; then
-  "$JQ" -e '.hooks.PreToolUse != null and .hooks.PreToolUse[0].hooks[0].onFailure == "block" and .hooks.Notification != null' "$T/settings.json" >/dev/null || bad "operator merge dropped or weakened the Bash-guard hook/Notification"
+  "$JQ" -e --arg sl "$EXPECTED_SL" --arg wt "$EXPECTED_WT" '([.hooks.Notification[].hooks[] | select(.command == $wt)] | length == 1) and (.hooks.PreToolUse | length == 2) and .hooks.PreToolUse[0].hooks[0].onFailure == "block" and .hooks.UserPromptSubmit != null and .hooks.Stop != null and .hooks.Notification != null and .statusLine.command == $sl' "$T/settings.json" >/dev/null || bad "operator merge dropped or weakened the Bash-guard hook/Notification/state hooks or status line"
 else bad "hook preservation run failed"; fi
 # Weakened canonical settings must fail closed before Claude starts.
-for mutation in "s['permissions']['deny'].pop(0)" "s['permissions']['deny'].remove('Read(~/.ssh/**)')" "s['permissions']['deny'].remove('Bash(gh api --method PUT:*)')" "s['permissions']['deny'].append('Read(~/.config/gh/**)')" "s['permissions']['allow'].append('Bash(*)')" "s['permissions']['defaultMode']='default'" "s['permissions']['deny'].append(7)" "s['sandbox']['autoAllowBashIfSandboxed']=False" "s['sandbox']['filesystem']['denyWrite'].remove('.claude')" "s['sandbox']['filesystem']['denyRead'].remove('~/.ssh')" "s['sandbox']['filesystem']['allow']=['/']" "s['sandbox']['allowUnsandboxedCommands']=True" "s['hooks'].pop('PreToolUse')" "s['hooks']['PreToolUse'][0].__setitem__('extra','x')" "s['hooks']['PreToolUse'][0]['hooks'][0].__setitem__('timeout',3600)" "s['hooks']['PreToolUse'][0]['hooks'][0].__setitem__('command','true')" "s.__setitem__('apiKeyHelper','/bin/true')" "s['permissions'].__setitem__('ask',['Bash(*)'])"; do
+for mutation in "s['permissions']['deny'].pop(0)" "s['permissions']['deny'].remove('Read(~/.ssh/**)')" "s['permissions']['deny'].remove('Bash(gh api --method PUT:*)')" "s['permissions']['deny'].append('Read(~/.config/gh/**)')" "s['permissions']['allow'].append('Bash(*)')" "s['permissions']['defaultMode']='default'" "s['permissions']['deny'].append(7)" "s['sandbox']['autoAllowBashIfSandboxed']=False" "s['sandbox']['filesystem']['denyWrite'].remove('.claude')" "s['sandbox']['filesystem']['denyRead'].remove('~/.ssh')" "s['sandbox']['filesystem']['allow']=['/']" "s['sandbox']['allowUnsandboxedCommands']=True" "s['hooks'].pop('PreToolUse')" "s['hooks']['PreToolUse'][0].__setitem__('extra','x')" "s['hooks']['PreToolUse'][0]['hooks'][0].__setitem__('timeout',3600)" "s['hooks']['PreToolUse'][0]['hooks'][0].__setitem__('command','true')" "s['hooks']['PreToolUse'].reverse()" "s['hooks']['UserPromptSubmit'][0]['hooks'][0]['onFailure']='block'" "s['hooks']['Stop'][0]['hooks'][0].__setitem__('command','true')" "s['hooks'].__setitem__('PostToolUse',[])" "s['hooks']['Notification']=[]" "s['hooks']['PreToolUse'].append(s['hooks']['PreToolUse'][1])" "s['hooks']['PreToolUse'][1].__setitem__('matcher','Write')" "s['hooks']['Stop'][0]['hooks'].append(s['hooks']['Stop'][0]['hooks'][0])" "s['statusLine']['command']='true'" "s['statusLine']['type']='text'" "s['statusLine']['refreshInterval']=30" "s.__setitem__('apiKeyHelper','/bin/true')" "s['permissions'].__setitem__('ask',['Bash(*)'])"; do
   reset_ok go-ok
   MUT="$mutation" python3 - "$R/.claude/settings.json" <<'PY'
 import json, os, sys
