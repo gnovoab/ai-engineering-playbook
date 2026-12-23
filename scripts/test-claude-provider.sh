@@ -133,7 +133,7 @@ check_common_settings() {
     and .sandbox.allowUnsandboxedCommands == false
     and .sandbox.enableWeakerNetworkIsolation == true
     and .sandbox.autoAllowBashIfSandboxed == true
-    and .sandbox.network == {"allowedDomains":["github.com","api.github.com"]}
+    and .sandbox.network == {"allowedDomains":["github.com","api.github.com","registry.npmjs.org","services.gradle.org"],"allowLocalBinding":true}
     and (.sandbox.filesystem.denyWrite | length >= 3)
     and (.sandbox.filesystem.denyRead | length >= 10)
     and (.permissions.allow | length == 8)
