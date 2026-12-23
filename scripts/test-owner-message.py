@@ -12,10 +12,18 @@ it cannot judge whether the chosen state, action, tag, risk class or ranking is
 right, whether GitHub state was checked first, or whether a card repeats an
 earlier one. Approval-claim checks are a heuristic on wording; they still cannot
 tell whether the SHA is the current head: they check only that an approval claim
-carries a full 40-character SHA and that a stale-approval line is well formed.
-Known limit (accepted residual risk): a bare "#<digits> approved" claim without
-"PR", "head" or "Reviewer" is not caught; the card convention is to write
-"PR #<digits>" for pull requests and "issue #<digits>" for board items.
+carries a full 40-character SHA and that a stale-approval line is well formed
+(alone on its line, so a bare claim cannot ride along on it).
+Known limit (accepted residual risk): the heuristic fires only on the words
+"approved" or "approves" on a line outside a fenced block that also holds
+"PR #<digits>", "head" or "reviewer". It does not catch other wordings (for
+example "approval given", "approving", "LGTM", "signed off", "ready to merge"),
+a bare "#<digits> approved" without "PR", "head" or "Reviewer", or any line
+inside a fenced paste block. It is a net for honest slips, not a control; the
+card convention is to write "PR #<digits>" for pull requests and "issue
+#<digits>" for board items, and the owner and reviewers still check the
+claim. The TOP line check accepts any free text as the item; it checks form,
+not that the item is the rank-1 priority.
 """
 from __future__ import annotations
 
@@ -46,13 +54,14 @@ TOP_RE = re.compile(
     r"^TOP: \S.*?\. This card (serves it|runs in parallel without delaying it|"
     r"displaces it \((owner directive|security or safety stop|blocked on owner): \S[^)]*\))\.$"
 )
+# Whole-line form (an action card carries it as the WHY: line); any other text on the line fails.
 STALE_RE = re.compile(
-    r"approval stale for new head: PR #[1-9]\d* approved @ ([0-9a-f]{40}), "
+    r"^(?:WHY: )?approval stale for new head: PR #[1-9]\d* approved @ ([0-9a-f]{40}), "
     r"head now @ ([0-9a-f]{40})\.$"
 )
 STALE_LINE_ERROR = (
     "stale-approval line must be 'approval stale for new head: PR #<n> approved @ "
-    "<40-hex SHA>, head now @ <different 40-hex SHA>.'"
+    "<40-hex SHA>, head now @ <different 40-hex SHA>.' alone on its line (an action card: the WHY: line)"
 )
 APPROVAL_CLAIM_RE = re.compile(r"(?i:approved) @ [0-9a-f]{40}\b")
 PASTE_RE = re.compile(r"^PASTE INTO \S.*$")
@@ -173,10 +182,10 @@ def check_card(card: str) -> list[str]:
 
     for _, line in body:
         if re.search(r"approval stale", line, re.I):
-            sm = STALE_RE.search(line)
+            sm = STALE_RE.match(line)
             if not sm or sm.group(1) == sm.group(2):
                 errors.append(STALE_LINE_ERROR)
-        elif re.search(r"\bapproved\b", line, re.I) and (
+        elif re.search(r"\bapprove[sd]\b", line, re.I) and (
             re.search(r"PR #\d+", line, re.I)
             or re.search(r"\bhead\b", line, re.I)
             or re.search(r"\breviewer\b", line, re.I)
@@ -349,8 +358,10 @@ def _check_quiet_card(state: str, second: str, body: list[tuple[int, str]], fenc
             continue
         if details == 0 and line and line != "```":
             summary += 1
-            if re.match(r"(?i)top:", line):
+            if re.match(r"(?i)\s*top\s*:", line):
                 top_count += 1
+                if top_count == 1 and summary != 1:
+                    errors.append(f"{state}: a TOP line must be the first summary line")
                 if not TOP_RE.match(line):
                     errors.append(
                         "TOP line must be 'TOP: <item>. This card serves it.|runs in parallel without delaying it.|"
@@ -561,6 +572,41 @@ INVALID = {
         "WHY: Checks are green.",
         "WHY: approval stale for new head: PR #900 approved @ 0123456789abcdef0123456789abcdef01234567, "
         "head now @ 0123456789abcdef0123456789abcdef01234567.",
+    ),
+    "approval-bare-before-stale": (HEAD + TAIL).replace(
+        "WHY: Checks are green.",
+        "WHY: Code Reviewer approved PR #900. approval stale for new head: PR #900 approved @ "
+        "0123456789abcdef0123456789abcdef01234567, head now @ fedcba9876543210fedcba9876543210fedcba98.",
+    ),
+    "approval-stale-with-prefix-text": (HEAD + TAIL).replace(
+        "WHY: Checks are green.",
+        "WHY: Checks are green; approval stale for new head: PR #900 approved @ "
+        "0123456789abcdef0123456789abcdef01234567, head now @ fedcba9876543210fedcba9876543210fedcba98.",
+    ),
+    "approval-stale-trailing-text": (HEAD + TAIL).replace(
+        "WHY: Checks are green.",
+        "WHY: approval stale for new head: PR #900 approved @ 0123456789abcdef0123456789abcdef01234567, "
+        "head now @ fedcba9876543210fedcba9876543210fedcba98. Code Reviewer approved PR #900.",
+    ),
+    "running-bare-approval-before-stale": (
+        "RUNNING | CARD 12 | 2026-12-22 16:00 UTC\nNothing needed from you.\n"
+        "Code Reviewer approved PR #900. approval stale for new head: PR #900 approved @ "
+        "0123456789abcdef0123456789abcdef01234567, head now @ fedcba9876543210fedcba9876543210fedcba98."
+    ),
+    "approval-approves-no-sha": (HEAD + TAIL).replace(
+        "WHY: Checks are green.", "WHY: Code Reviewer approves PR #900."
+    ),
+    "running-top-indented-bad-form": (
+        "RUNNING | CARD 13 | 2026-12-22 16:10 UTC\nNothing needed from you.\n"
+        "  TOP: Build environment.\nTests are running."
+    ),
+    "running-top-space-before-colon": (
+        "RUNNING | CARD 14 | 2026-12-22 16:20 UTC\nNothing needed from you.\n"
+        "TOP : Build environment. This card serves it.\nTests are running."
+    ),
+    "running-top-not-first-summary": (
+        "RUNNING | CARD 15 | 2026-12-22 16:30 UTC\nNothing needed from you.\n"
+        "Tests are running.\nTOP: Build environment. This card serves it."
     ),
     "approval-stale-malformed": (HEAD + TAIL).replace(
         "WHY: Checks are green.", "WHY: approval stale for new head: PR #900."
