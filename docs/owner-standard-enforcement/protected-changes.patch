@@ -80,7 +80,7 @@ index 9e652a9..fa1a9d9 100644
      ]
    },
 diff --git a/AGENTS.md b/AGENTS.md
-index 63d2659..8922b65 100644
+index 63d2659..517211d 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
 @@ -13,6 +13,14 @@ Agent configuration for **gnovoa-ai-space**, a multi-project workspace with back
@@ -93,7 +93,7 @@ index 63d2659..8922b65 100644
 +- **Line 1 is the state line:** `<STATE> | CARD <n> | <YYYY-MM-DD HH:MM> <UTC or +HH:MM>`, optionally ` | <short text>`. `<STATE>` is `WAITING ON YOU`, `RUNNING`, `DONE` or `BLOCKED`. Read the time from the system clock. A reply with nothing new is exactly `No change.`
 +- **`WAITING ON YOU`** means one owner action is pending. Line 2 is `Actions: 1`, followed by `ACTION:`, `LINK:`, `WHY:`, `NEXT:`, `TOP:`, `DETAILS:`, `PARKED:` and a final `Ask:` paragraph. If anything is waiting on the owner, the state is `WAITING ON YOU`, never `DONE`.
 +- **Other states** have line 2 `Nothing needed from you.` and at most five summary lines, then an optional `Details` section.
-+- **Runtime job markers** (for example `result:` or `needs input:` in a Claude background session) never replace the state line. On a card that waits on the owner they go above the `DETAILS:` line, so `Ask:` stays last.
++- **Runtime job markers** (for example `result:` or `needs input:` in a Claude background session) never replace the state line. Where the runtime requires one, it goes after the card, outside it. `scripts/test-owner-message.py` checks the card without the marker.
 +
  ## Specialist Agents (`agents/`)
  Organized by lifecycle stage (**when you use them**). Delegate or adopt the appropriate specialist role depending on the task:
