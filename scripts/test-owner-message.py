@@ -5,9 +5,12 @@ Usage:
   python3 scripts/test-owner-message.py            # self-test: built-in samples + the doc's examples
   python3 scripts/test-owner-message.py FILE|-     # check one reply (one or more cards) from a file or stdin
 
-Stdlib only. Exit 0 when every check passes, 1 otherwise. This checks the shape of
-a reply; it cannot judge whether the chosen state, action, tag or risk class is right,
-whether GitHub state was checked first, or whether a card repeats an earlier one.
+Stdlib only. Exit 0 when every check passes, 1 otherwise. Every WAITING ON YOU
+card must carry a TOP: line in the stated form; a RUNNING, DONE or BLOCKED card
+may carry one and only its form is checked. This checks the shape of a reply;
+it cannot judge whether the chosen state, action, tag, risk class or ranking is
+right, whether GitHub state was checked first, or whether a card repeats an
+earlier one.
 """
 from __future__ import annotations
 
@@ -29,11 +32,15 @@ NOTHING_LINE = "Nothing needed from you."
 ACTIONS_LINE = "Actions: 1"
 NO_CHANGE = ("No change.", "No change")
 CARD_SEPARATOR = "---"
-# Action-card fields in order: lines 3-6 of a WAITING ON YOU card.
-HEAD_FIELDS = ("ACTION", "LINK", "WHY", "NEXT")
+# Action-card fields in order: lines 3-7 of a WAITING ON YOU card.
+HEAD_FIELDS = ("ACTION", "LINK", "WHY", "NEXT", "TOP")
 ALL_FIELDS = HEAD_FIELDS + ("DETAILS", "PARKED")
 URL_RE = re.compile(r"^https?://\S+$")
 PARKED_RE = re.compile(r"^PARKED: (0|[1-9]\d* \(oldest \d+d\))$")
+TOP_RE = re.compile(
+    r"^TOP: \S.*?\. This card (serves it|runs in parallel without delaying it|"
+    r"displaces it \((owner directive|security or safety stop|blocked on owner): \S[^)]*\))\.$"
+)
 PASTE_RE = re.compile(r"^PASTE INTO \S.*$")
 FENCE_OPEN_OK = ("```", "```text")
 # Obvious commentary inside a paste block (heuristic; the block must be pasted as it stands).
@@ -191,7 +198,13 @@ def _check_action_card(lines: list[str], body: list[tuple[int, str]], fences: li
     for offset, f in enumerate(HEAD_FIELDS, 2):
         line = lines[offset].rstrip() if offset < len(lines) else ""
         if not re.match(rf"^{f}: \S", line):
-            errors.append(f"WAITING ON YOU: line {offset + 1} must be '{f}: ...' (order ACTION, LINK, WHY, NEXT)")
+            errors.append(f"WAITING ON YOU: line {offset + 1} must be '{f}: ...' (order ACTION, LINK, WHY, NEXT, TOP)")
+    top_line = lines[6].rstrip() if len(lines) > 6 else ""
+    if not TOP_RE.match(top_line):
+        errors.append(
+            "TOP line must be 'TOP: <item>. This card serves it.|runs in parallel without delaying it.|"
+            "displaces it (<owner directive|security or safety stop|blocked on owner>: <reason>).'"
+        )
     if errors:
         return errors
 
@@ -213,13 +226,13 @@ def _check_action_card(lines: list[str], body: list[tuple[int, str]], fences: li
     if not PARKED_RE.match(lines[parked_i].rstrip()):
         errors.append(f"PARKED line must be 'PARKED: 0' or 'PARKED: <N> (oldest <N>d)', got {lines[parked_i]!r}")
 
-    # Between NEXT (line 6) and DETAILS: only a paste block or a Decisions block.
+    # Between TOP (line 7) and DETAILS: only a paste block or a Decisions block.
     decisions_seen = False
     decision_numbers: list[int] = []
     decision_lines = 0
     in_decisions = False
     in_fence = False
-    for i in range(6, details_i):
+    for i in range(7, details_i):
         line = lines[i].rstrip()
         if line.startswith("```"):
             in_fence = not in_fence
@@ -238,7 +251,7 @@ def _check_action_card(lines: list[str], body: list[tuple[int, str]], fences: li
             decision_lines += 1
             errors.extend(_check_decision(line, decision_numbers))
             continue
-        errors.append(f"unexpected line between NEXT and DETAILS: {line!r}")
+        errors.append(f"unexpected line between TOP and DETAILS: {line!r}")
     if decisions_seen:
         if not decision_lines:
             errors.append("Decisions section is empty")
@@ -246,8 +259,8 @@ def _check_action_card(lines: list[str], body: list[tuple[int, str]], fences: li
             errors.append(f"decisions must be numbered 1..n, got {decision_numbers}")
         if fences:
             errors.append("a card holds a paste block or a Decisions block, never both (one action per card)")
-    if any(i < 6 or i > details_i for i in (f["open"] for f in fences)):
-        errors.append("the paste block goes between NEXT and DETAILS")
+    if any(i < 7 or i > details_i for i in (f["open"] for f in fences)):
+        errors.append("the paste block goes between TOP and DETAILS")
 
     # After PARKED: a blank line, then one final paragraph starting with 'Ask:'.
     rest = [ln.rstrip() for ln in lines[parked_i + 1:]]
@@ -292,7 +305,7 @@ def _check_quiet_card(state: str, second: str, body: list[tuple[int, str]], fenc
         errors.append(f"{state}: line 2 must be {NOTHING_LINE!r}")
     if fences:
         errors.append(f"{state}: no code block; a paste block is an owner action and needs WAITING ON YOU")
-    action_like = ("Actions:",) + tuple(f + ":" for f in ALL_FIELDS) + ("PASTE INTO", "Ask:")
+    action_like = ("Actions:",) + tuple(f + ":" for f in ALL_FIELDS if f != "TOP") + ("PASTE INTO", "Ask:")
     for _, line in body:
         if line.startswith(action_like):
             errors.append(f"{state}: no action-card line allowed, got {line!r}")
@@ -300,6 +313,7 @@ def _check_quiet_card(state: str, second: str, body: list[tuple[int, str]], fenc
             errors.append(f"{state}: Decisions only allowed with WAITING ON YOU")
     summary = 0
     details = 0
+    top_count = 0
     for i, line in body:
         if i < 2:
             continue
@@ -308,6 +322,15 @@ def _check_quiet_card(state: str, second: str, body: list[tuple[int, str]], fenc
             continue
         if details == 0 and line and line != "```":
             summary += 1
+            if re.match(r"(?i)top:", line):
+                top_count += 1
+                if not TOP_RE.match(line):
+                    errors.append(
+                        "TOP line must be 'TOP: <item>. This card serves it.|runs in parallel without delaying it.|"
+                        "displaces it (<owner directive|security or safety stop|blocked on owner>: <reason>).'"
+                    )
+    if top_count > 1:
+        errors.append(f"{state}: at most one TOP line allowed")
     if summary > MAX_SUMMARY_LINES:
         errors.append(f"summary has {summary} lines; at most {MAX_SUMMARY_LINES}")
     if details > 1:
@@ -322,6 +345,7 @@ HEAD = (
     "LINK: https://github.com/o/r/pull/900\n"
     "WHY: Checks are green.\n"
     "NEXT: Slice 2 starts.\n"
+    "TOP: Build environment. This card serves it.\n"
 )
 TAIL = "\nDETAILS: https://github.com/o/r/pull/900\nPARKED: 2 (oldest 5d)\n\nAsk: merge PR #900."
 
@@ -353,6 +377,19 @@ VALID = {
     "two-cards": (
         HEAD + TAIL + "\n\n---\n\n" + "RUNNING | CARD 4 | 2026-12-22 14:06 UTC\nNothing needed from you.\nReviews run."
     ),
+    "waiting-top-parallel": (HEAD + TAIL).replace(
+        "TOP: Build environment. This card serves it.",
+        "TOP: Build environment. This card runs in parallel without delaying it.",
+    ),
+    "waiting-top-displaces": (HEAD + TAIL).replace(
+        "TOP: Build environment. This card serves it.",
+        "TOP: Build environment. This card displaces it (security or safety stop: secret found in a CI log).",
+    ),
+    "running-with-top": (
+        "RUNNING | CARD 6 | 2026-12-22 15:10 UTC\nNothing needed from you.\n"
+        "TOP: Build environment. This card runs in parallel without delaying it.\nTests are running."
+    ),
+    "done-without-top": "DONE | CARD 7 | 2026-12-22 15:20 UTC\nNothing needed from you.\nCompleted work.",
 }
 
 INVALID = {
@@ -446,6 +483,34 @@ INVALID = {
     "decisions-empty": HEAD + "\nDecisions\n" + TAIL,
     "no-change-among-cards": HEAD + TAIL + "\n\n---\n\nNo change.",
     "second-card-bad": HEAD + TAIL + "\n\n---\n\nRUNNING\nNothing needed from you.",
+    "waiting-no-top": (HEAD + TAIL).replace("TOP: Build environment. This card serves it.\n", ""),
+    "waiting-top-before-next": (HEAD + TAIL).replace(
+        "NEXT: Slice 2 starts.\nTOP: Build environment. This card serves it.",
+        "TOP: Build environment. This card serves it.\nNEXT: Slice 2 starts.",
+    ),
+    "waiting-top-no-relation": (HEAD + TAIL).replace(
+        "TOP: Build environment. This card serves it.", "TOP: Build environment."
+    ),
+    "waiting-top-displaces-no-reason": (HEAD + TAIL).replace(
+        "TOP: Build environment. This card serves it.", "TOP: Build environment. This card displaces it."
+    ),
+    "waiting-two-top-lines": (HEAD + TAIL).replace(
+        "TOP: Build environment. This card serves it.",
+        "TOP: Build environment. This card serves it.\nTOP: Build environment. This card serves it.",
+    ),
+    "running-top-bad-form": (
+        "RUNNING | CARD 8 | 2026-12-22 15:30 UTC\nNothing needed from you.\n"
+        "TOP: Build environment. This card displaces it (needed it).\nTests are running."
+    ),
+    "running-two-top-lines": (
+        "RUNNING | CARD 9 | 2026-12-22 15:40 UTC\nNothing needed from you.\n"
+        "TOP: Build environment. This card serves it.\n"
+        "TOP: Build environment. This card runs in parallel without delaying it.\nTests are running."
+    ),
+    "running-top-titlecase": (
+        "RUNNING | CARD 10 | 2026-12-22 15:50 UTC\nNothing needed from you.\n"
+        "Top: Build environment. This card serves it.\nTests are running."
+    ),
 }
 
 

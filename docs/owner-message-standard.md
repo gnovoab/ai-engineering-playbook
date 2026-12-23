@@ -2,7 +2,7 @@
 
 This is the one standard for messages that agents send to the human owner. It applies the same way to every runtime: Claude Code, OpenCode, and any later runtime. Role files and launcher prompts carry a one-line pointer to this document and do not copy its rules.
 
-Tracking: [gnovoab/ai-task-board#275](https://github.com/gnovoab/ai-task-board/issues/275). Decision record: [ADR-0008 addendum 2026-12-21](decisions/0008-organisational-roles-and-operating-model.md#addendum--2026-12-21-owner-message-standard), changed by the [addendum of 2026-12-22](decisions/0008-organisational-roles-and-operating-model.md#addendum--2026-12-22-owner-message-standard-cards). Check: `python3 scripts/test-owner-message.py`.
+Tracking: [gnovoab/ai-task-board#275](https://github.com/gnovoab/ai-task-board/issues/275). Decision record: [ADR-0008 addendum 2026-12-21](decisions/0008-organisational-roles-and-operating-model.md#addendum--2026-12-21-owner-message-standard), changed by the [addendum of 2026-12-22](decisions/0008-organisational-roles-and-operating-model.md#addendum--2026-12-22-owner-message-standard-cards), and by the [addendum of 2026-12-23](decisions/0008-organisational-roles-and-operating-model.md#addendum--2026-12-23-priority-rule). Check: `python3 scripts/test-owner-message.py`.
 
 ## Why
 
@@ -32,6 +32,7 @@ Coordinator messages put the owner's action at the end or left it implicit, did 
    - `LINK:` on the next line, short (100 characters at most): the one place to do it, as a URL. On a paste card it is the name of the tab to paste into.
    - `WHY:` one line.
    - `NEXT:` one line: what happens after the owner acts.
+   - `TOP:` one line, required on every `WAITING ON YOU` card: the rank-1 item of the priority order and how this card relates to it, in one of three forms: `TOP: <item>. This card serves it.`, `TOP: <item>. This card runs in parallel without delaying it.` or `TOP: <item>. This card displaces it (<trigger>: <reason>).`, where `<trigger>` is `owner directive`, `security or safety stop` or `blocked on owner`. The order and when its top may change are set by the Priority Rule in [`agents/meta/project-coordinator.md`](../agents/meta/project-coordinator.md).
    - Then, only when the action needs it, either the paste block (rule 4) or the `Decisions` block (rule 5), never both.
    - `DETAILS:` a link (URL) to where the evidence, SHAs, history and board numbers are kept, for example the PR or the board item. Details are not written out in the card.
    - `PARKED: <N> (oldest <N>d)` on the line after `DETAILS:`: the number of parked owner items on the board and the age in days of the oldest, from the board creation date. With none parked it is `PARKED: 0`.
@@ -41,7 +42,7 @@ Coordinator messages put the owner's action at the end or left it implicit, did 
    - `Default:` is the recommended answer. `Risk:` gives the class (`R1`, `R2` or `R3`, see [risk classes](#risk-classes)) and what it costs if the default turns out wrong.
    - `<tag>` is `BLOCKS UAT (step <N>)` or `PARKED (<YYYY-MM-DD>)`, the board creation date of the item. `task-coordinator` sets the tags from the board. A decision without a tag counts as `BLOCKS UAT`.
    - Decisions appear only on `WAITING ON YOU` cards; answering them is the card's one action.
-6. **Cards that wait on nobody.** A `RUNNING`, `DONE` or `BLOCKED` card has line 2 `Nothing needed from you.`, then at most five short summary lines, then optionally a `Details` section. It has no `Actions:`, `ACTION:` family lines, `Decisions`, paste block or `Ask:` paragraph. History, evidence labels (Verified, Proxy, Unavailable per [`docs/metrics.md`](metrics.md)), SHAs, links and board numbers go under `Details`, which comes last. Do not repeat details given in an earlier card: link them or write "unchanged since my last message".
+6. **Cards that wait on nobody.** A `RUNNING`, `DONE` or `BLOCKED` card has line 2 `Nothing needed from you.`, then at most five short summary lines, then optionally a `Details` section. Such a card may carry a `TOP:` line as its first summary line, in the same form as on an action card; the check requires it only on `WAITING ON YOU` cards. It has no `Actions:`, `ACTION:` family lines, `Decisions`, paste block or `Ask:` paragraph. History, evidence labels (Verified, Proxy, Unavailable per [`docs/metrics.md`](metrics.md)), SHAs, links and board numbers go under `Details`, which comes last. Do not repeat details given in an earlier card: link them or write "unchanged since my last message".
 7. **Restate the ask.** A `WAITING ON YOU` card ends with a paragraph that begins `Ask:` and repeats the one action in plain words. It is the last paragraph, after the `PARKED:` line, so the question is the final paragraph of the message. No other state has an `Ask:` paragraph.
 8. **Check before sending; no repeats.** Before sending, the coordinator checks the GitHub state (PRs, checks, board items) and drops anything already done. It never reprints an unchanged card: when a card would be identical to the last one sent for the same action, apart from its number and time, it is not sent, and the whole reply is `No change.`
 9. **Blocked on an agent.** An item blocked on an agent or on another lane goes to `project-coordinator` as `BLOCKED`, not to the owner. It reaches the owner only when the owner must decide, and then as a `WAITING ON YOU` card with a `Decisions` block.
@@ -88,6 +89,7 @@ ACTION: Merge PR #900 on GitHub.
 LINK: https://github.com/gnovoab/ai-engineering-playbook/pull/900
 WHY: Code Reviewer approved the exact head and every check is green.
 NEXT: backend-developer starts slice 2 as soon as it merges.
+TOP: Agents' build environment. This card runs in parallel without delaying it.
 
 Decisions
 1. Merge PR #900 now or hold until Monday? Default: merge now. Risk: R3, slice 2 waits two days. BLOCKS UAT (step 4).
@@ -105,6 +107,7 @@ ACTION: Paste the brief below into the OpenCode framework tab, then tell me it w
 LINK: OpenCode framework tab
 WHY: The Claude sandbox cannot run the container setup; OpenCode can.
 NEXT: devops-cicd runs the setup and reports back here.
+TOP: Agents' build environment. This card serves it.
 
 PASTE INTO OpenCode framework tab
 ```text
@@ -120,6 +123,7 @@ Ask: paste the brief into the OpenCode framework tab and tell me when it is sent
 ````text
 RUNNING | CARD 16 | 2026-12-22 14:10 UTC | architect drafting the standard change
 Nothing needed from you.
+TOP: Agents' build environment. This card runs in parallel without delaying it.
 Draft PR expected within this session.
 The validator and markdownlint run before the PR opens.
 
@@ -130,6 +134,7 @@ Board #275. Branch chore/owner-message-standard-v2.
 ````text
 DONE | CARD 17 | 2026-12-22 15:00 UTC | PR #900 opened as draft
 Nothing needed from you.
+TOP: Agents' build environment. This card runs in parallel without delaying it.
 Reviews start on the exact head next.
 
 Details
@@ -139,6 +144,7 @@ Head 0123456789abcdef0123456789abcdef01234567. Validation: Verified pass.
 ````text
 BLOCKED | CARD 18 | 2026-12-22 15:20 UTC | GitHub Actions outage
 Nothing needed from you.
+TOP: Agents' build environment. This card serves it.
 Checks cannot run until GitHub Actions recovers.
 Default: I rerun the checks when the status page shows recovery.
 
@@ -158,7 +164,7 @@ The standard is one document; everything else points to it.
 
 - **Launcher bootstrap prompts** for Claude and OpenCode get this one line, word for word the same in both runtimes, after board item #268 is released:
 
-  `Format every message to the owner per docs/owner-message-standard.md: line 1 STATE | CARD n | time; WAITING ON YOU only with Actions: 1 and one card per action; ACTION, LINK, WHY, NEXT, DETAILS link, PARKED line; code blocks only for PASTE INTO text; check GitHub first and reply "No change." instead of repeating a card; restate the ask.`
+  `Format every message to the owner per docs/owner-message-standard.md: line 1 STATE | CARD n | time; WAITING ON YOU only with Actions: 1 and one card per action; ACTION, LINK, WHY, NEXT, TOP, DETAILS link, PARKED line; code blocks only for PASTE INTO text; check GitHub first and reply "No change." instead of repeating a card; restate the ask.`
 
 - These lines go into agent-rule and runtime files (`AGENTS.md`, `agents/**`, `.claude/**`, `.opencode/**`). They are applied on their own reviewed branch, not by the pull request that changes this document.
 
