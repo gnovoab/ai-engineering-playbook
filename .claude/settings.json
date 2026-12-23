@@ -113,8 +113,11 @@
     "network": {
       "allowedDomains": [
         "github.com",
-        "api.github.com"
-      ]
+        "api.github.com",
+        "registry.npmjs.org",
+        "services.gradle.org"
+      ],
+      "allowLocalBinding": true
     },
     "filesystem": {
       "denyWrite": [

@@ -13,6 +13,7 @@ Claude Code and OpenCode are independent, competing runtimes sharing the same ca
 | PR sidebar | `opencode-pr-sidebar` plugin | PR number and state in the status line (read-only `gh`, 2-minute cache) | Configured; no sidebar equivalent |
 | Quota and capacity | `opencode-quota` plugin | Native `/usage`, status-line rate limits, `usage-snapshot` at milestones | Verified |
 | Secret guard | `envsitter-guard` | Settings deny rules on credential paths, sandbox | Verified by validators |
+| Network egress and local binding | OpenCode provider/plugin limits | `.claude/settings.json` `sandbox.network`: `allowedDomains` github.com, api.github.com, registry.npmjs.org, services.gradle.org; `allowLocalBinding: true`; `sandbox.filesystem` keys only `denyWrite` and `denyRead` (no `allowWrite`); local binding permits loopback listeners and adds no hosts | Configured; post-merge S-series proves effective bounds |
 | Docs lookup | Context7 MCP | Not installed; web fetch is available; no MCP added (security and redundancy) | Unavailable by decision |
 | Funding Levels 0-4 | `.opencode/modes/level-*.json`, `/mode` | `adapters/claude/operating-profiles.json`, `scripts/claude-profile.sh`; only the Pro evaluation profile is ACTIVE | Verified; other levels UNVERIFIED, not invented |
 | Model routing | Per-agent models per level | Sonnet default; Opus and Haiku per shim; Pro access to Opus unverified | Configured |

@@ -154,8 +154,11 @@ if sb.get("enableWeakerNetworkIsolation") is not True:
     bad.append("macOS TLS needs enableWeakerNetworkIsolation or gh fails inside the sandbox (observed)")
 if sb.get("autoAllowBashIfSandboxed") is not True:
     bad.append("sandbox.autoAllowBashIfSandboxed must be true for routine sandboxed approval without Auto mode")
-if sb.get("network") != {"allowedDomains": ["github.com", "api.github.com"]}:
-    bad.append("sandbox network must allow only GitHub hosts")
+net = sb.get("network")
+if (not isinstance(net, dict)
+        or net != {"allowedDomains": ["github.com", "api.github.com", "registry.npmjs.org", "services.gradle.org"], "allowLocalBinding": True}
+        or type(net.get("allowLocalBinding")) is not bool):
+    bad.append("sandbox network must be exactly the four proven hosts plus allowLocalBinding: true")
 if set(fs) != {"denyWrite", "denyRead"}:
     bad.append("sandbox.filesystem may only hold denyWrite and denyRead")
 if not isinstance(fs.get("denyWrite"), list) or any(not isinstance(x, str) for x in fs.get("denyWrite", [])):

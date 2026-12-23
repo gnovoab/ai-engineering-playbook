@@ -740,12 +740,34 @@ mutations = {
   "statusLine command changed": lambda s: s["statusLine"].__setitem__("command", "true"),
   "statusLine type changed": lambda s: s["statusLine"].__setitem__("type", "text"),
   "statusLine refreshInterval changed": lambda s: s["statusLine"].__setitem__("refreshInterval", 30),
+  "network extra host example.org": lambda s: s["sandbox"]["network"]["allowedDomains"].append("example.org"),
+  "network wildcard host": lambda s: s["sandbox"]["network"]["allowedDomains"].append("*.gradle.org"),
+  "network deferred host downloads.gradle.org": lambda s: s["sandbox"]["network"]["allowedDomains"].append("downloads.gradle.org"),
+  "network deferred host plugins.gradle.org": lambda s: s["sandbox"]["network"]["allowedDomains"].append("plugins.gradle.org"),
+  "network host order changed": lambda s: s["sandbox"]["network"].__setitem__("allowedDomains", ["github.com", "api.github.com", "services.gradle.org", "registry.npmjs.org"]),
+  "network services.gradle.org dropped": lambda s: s["sandbox"]["network"]["allowedDomains"].remove("services.gradle.org"),
+  "network allowLocalBinding false": lambda s: s["sandbox"]["network"].__setitem__("allowLocalBinding", False),
+  "network allowLocalBinding missing": lambda s: s["sandbox"]["network"].pop("allowLocalBinding"),
+  "network allowLocalBinding string true": lambda s: s["sandbox"]["network"].__setitem__("allowLocalBinding", "true"),
+  "network allowLocalBinding number 1": lambda s: s["sandbox"]["network"].__setitem__("allowLocalBinding", 1),
+  "network gains allowUnixSockets": lambda s: s["sandbox"]["network"].__setitem__("allowUnixSockets", "/tmp/x"),
+  "network gains allowAllUnixSockets": lambda s: s["sandbox"]["network"].__setitem__("allowAllUnixSockets", True),
+  "network gains another key": lambda s: s["sandbox"]["network"].__setitem__("httpProxyPort", 8080),
+  "filesystem gains allowWrite ~": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["~"]),
+  "filesystem gains allowWrite /": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["/"]),
+  "filesystem gains allowWrite ~/.ssh": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["~/.ssh"]),
+  "filesystem gains allowWrite ~/.gradle": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["~/.gradle"]),
+  "filesystem gains allowWrite .claude": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", [".claude"]),
+  "filesystem gains allowWrite __FRAMEWORK_ROOT__": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["__FRAMEWORK_ROOT__"]),
+  "filesystem gains allowWrite ~/.gradle-agent": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["~/.gradle-agent"]),
+  "filesystem gains allowRead": lambda s: s["sandbox"]["filesystem"].__setitem__("allowRead", ["/tmp"]),
+  "network not an object": lambda s: s["sandbox"].__setitem__("network", []),
 }
 bad = []
 for name, mutate in mutations.items():
     s = json.loads(json.dumps(base)); mutate(s); path = tmp + "/mut.json"; json.dump(s, open(path, "w"))
     r = subprocess.run([sys.executable, "-B", "-I", "scripts/validate-claude-settings.py", path, path, root], capture_output=True)
-    if r.returncode == 0: bad.append("mutation accepted: " + name)
+    if r.returncode == 0 or b'Traceback' in r.stderr: bad.append('mutation accepted or crashed: ' + name)
 for b in bad: print("  - " + b, file=sys.stderr)
 sys.exit(1 if bad else 0)
 PY
