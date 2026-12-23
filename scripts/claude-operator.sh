@@ -42,7 +42,7 @@ case "$NAME" in
     [[ "$(cat "$ROOT/.claude/activation" 2>/dev/null)" == "coordinator=enabled" ]] || { echo "Error: coordinator activation is disabled (.claude/activation); not launching FRAMEWORK." >&2; exit 1; } ;;
 esac
 
-SL_CMD="$(printf '%q' "$ROOT/scripts/claude-statusline.sh")"
+SL_CMD="r='$ROOT'; case \"\$r\" in /*) exec /bin/bash --norc --noprofile '$ROOT/.claude/hooks/claude-statusline.sh';; *) exec /bin/bash --norc --noprofile \"\${CLAUDE_PROJECT_DIR:?}/.claude/hooks/claude-statusline.sh\";; esac"
 NT_CMD="$(printf '%q' "$ROOT/scripts/claude-notify.sh")"
 OVERLAY="$("$JQ" -n --arg sl "$SL_CMD" --arg nt "$NT_CMD" \
   '{statusLine:{type:"command",command:$sl,refreshInterval:60},
@@ -79,6 +79,8 @@ if ! "$JQ" -e --argjson b "$BASE_JSON" --argjson o "$OVERLAY" '
     and .permissions == $b.permissions
     and .sandbox == $b.sandbox
     and .hooks.PreToolUse == $b.hooks.PreToolUse
+    and .hooks.UserPromptSubmit == $b.hooks.UserPromptSubmit
+    and .hooks.Stop == $b.hooks.Stop
     and .hooks.Notification == $o.hooks.Notification
     and .statusLine == $o.statusLine
     and ((.hooks | keys | sort) == ((($b.hooks // {} | keys) + ["Notification"]) | unique | sort))
@@ -89,7 +91,7 @@ if ! "$JQ" -e --argjson b "$BASE_JSON" --argjson o "$OVERLAY" '
 fi
 
 if [[ $DRY -eq 1 ]]; then
-  "$JQ" -c '{model,statusLine,hooks:(.hooks|keys),pre_tool_use:(.hooks.PreToolUse[0] // null),notification:(.hooks.Notification[0] // null),deny_count:(.permissions.deny|length),default_mode:.permissions.defaultMode,allow_count:(.permissions.allow|length),auto_allow:.sandbox.autoAllowBashIfSandboxed}' "$TMP"
+  "$JQ" -c '{model,statusLine,hooks:(.hooks|keys),pre_tool_use:(.hooks.PreToolUse[0] // null),pre_tool_use_len:(.hooks.PreToolUse|length),user_prompt_submit:(.hooks.UserPromptSubmit != null),stop:(.hooks.Stop != null),notification:(.hooks.Notification[0] // null),deny_count:(.permissions.deny|length),default_mode:.permissions.defaultMode,allow_count:(.permissions.allow|length),auto_allow:.sandbox.autoAllowBashIfSandboxed}' "$TMP"
   echo "would run: claude --agent $AGENT --name $NAME --settings <tmp> --add-dir $ROOT"
   exit 0
 fi
