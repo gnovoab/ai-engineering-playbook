@@ -42,7 +42,7 @@ STUB
 }
 ts() {
   env -i PATH="/usr/bin:/bin" HOME="$F/home" XDG_STATE_HOME="$F/state" TMPDIR="$F" \
-    GNOVOA_DEFAULTS_BIN="$F/bin/defaults" GNOVOA_IT2_BIN="" FIXTURE_DEFAULTS_DB="$F/db" \
+    GNOVOA_TERMINAL_SETUP_TEST=1 GNOVOA_DEFAULTS_BIN="$F/bin/defaults" GNOVOA_IT2_BIN="" FIXTURE_DEFAULTS_DB="$F/db" \
     "$F/repo/scripts/terminal-setup.sh" "$@"
 }
 LIVE="$F/home/Library/Application Support/iTerm2/DynamicProfiles/0-gnovoa-workstations.json"
@@ -117,6 +117,127 @@ mkdir -p "$(dirname "$LIVE")"; ln -s "$F/elsewhere" "$LIVE"
 if ts backup >"$F/out" 2>&1; then bad "backup accepted a symlink live profile"; fi
 [[ -z "$(find "$BK" -mindepth 1 -maxdepth 1 -type d 2>/dev/null)" ]] || bad "failed backup left a stray directory"
 ok "symlink and failure hygiene"
+
+# 5. Backup written by merged #136: statusline-previous.txt holds the command string only (jq -r,
+# one trailing newline), the manifest lists the profile as copy-back, and the same ORIGINAL marker
+# is used. Hand-written here exactly as #136 wrote it; revert must rebuild {"type":"command",...}.
+sha() { shasum -a 256 "$1" | awk '{print $1}'; }
+write_legacy_backup() { # <ts> <command-string> [ORIGINAL]
+  local d="$BK/$1" ps ts_ ss
+  mkdir -p "$d/DynamicProfiles"
+  printf '{"Profiles":[{"Name":"legacy","Guid":"y"}]}\n' > "$d/DynamicProfiles/0-gnovoa-workstations.json"
+  printf '(\n    "Profiles",\n    "Jobs"\n)\n' > "$d/ToolbeltTools.txt"
+  printf '%s\n' "$2" > "$d/statusline-previous.txt"
+  ps="$(sha "$d/DynamicProfiles/0-gnovoa-workstations.json")"
+  ts_="$(sha "$d/ToolbeltTools.txt")"
+  ss="$(sha "$d/statusline-previous.txt")"
+  {
+    printf 'MANIFEST v1 %s%s\n' "$1" "$([[ "${3:-}" == ORIGINAL ]] && printf ' [ORIGINAL]')"
+    printf 'file\tDynamicProfiles/0-gnovoa-workstations.json\t%s\tcopy-back\n' "$ps"
+    printf 'defaults\tToolbeltTools\t%s\trestore-toolbelt\n' "$ts_"
+    printf 'statusline\tstatusLine\t%s\trestore-statusline\n' "$ss"
+    printf 'END 3\n'
+  } > "$d/manifest.txt"
+  [[ "${3:-}" == ORIGINAL ]] && : > "$d/ORIGINAL"
+  return 0
+}
+LEGACY_CMD='bash "$HOME/sl.sh" --x # q'
+check_legacy_restored() {
+  "$JQ" -e --arg c "$LEGACY_CMD" '.statusLine == {type:"command", command:$c} and (.statusLine | has("refreshInterval") | not) and .model == "opus"' "$SL" >/dev/null \
+    || bad "legacy statusLine not rebuilt exactly (or refreshInterval present, or other key lost): $1"
+  grep -q 'legacy' "$LIVE" || bad "legacy profile not restored: $1"
+  [[ "$(tr -d '[:space:]"' < "$F/db")" == "(ProfilesJobs)" || "$(tr -d '[:space:]"' < "$F/db")" == "ProfilesJobs" ]] || bad "legacy toolbelt not restored: $1"
+  [[ -z "$(find "$(dirname "$SL")" -maxdepth 1 -name '.settings.local.*')" ]] || bad "temp file leaked: $1"
+}
+
+mkfixture
+mkdir -p "$(dirname "$LIVE")"
+printf '{"Profiles":[{"Name":"current"}]}\n' > "$LIVE"
+printf '{"model":"opus"}\n' > "$SL"
+write_legacy_backup 20200101T000000Z "$LEGACY_CMD" ORIGINAL
+ts revert latest >"$F/out" 2>&1 || bad "revert of a #136-format backup failed: $(cat "$F/out")"
+check_legacy_restored "latest"
+ok "#136-format backup reverts via latest"
+printf '{"Profiles":[{"Name":"current"}]}\n' > "$LIVE"; printf '{"model":"opus"}\n' > "$SL"; rm -f "$F/db"
+ts revert ORIGINAL >"$F/out" 2>&1 || bad "ORIGINAL revert of a #136-format backup failed: $(cat "$F/out")"
+check_legacy_restored "ORIGINAL"
+ok "#136-format backup reverts via ORIGINAL"
+
+# 6. Pre-validation: a tampered input makes revert change nothing (no files, no new backup).
+mkfixture
+mkdir -p "$(dirname "$LIVE")"
+printf '{"Profiles":[{"Name":"current"}]}\n' > "$LIVE"; printf '{"model":"opus"}\n' > "$SL"; printf '%s\n' keep > "$F/db"
+cp "$LIVE" "$F/live.cur"; cp "$SL" "$F/sl.cur"
+write_legacy_backup 20200101T000000Z "$LEGACY_CMD" ORIGINAL
+echo tamper >> "$BK/20200101T000000Z/statusline-previous.txt"
+if ts revert latest >"$F/out" 2>&1; then bad "revert accepted a tampered statusLine file"; fi
+cmp -s "$LIVE" "$F/live.cur" || bad "tampered revert changed the profile"
+cmp -s "$SL" "$F/sl.cur" || bad "tampered revert changed settings.local.json"
+[[ "$(cat "$F/db")" == "keep" ]] || bad "tampered revert changed the toolbelt"
+[[ "$(find "$BK" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')" == "1" ]] || bad "tampered revert created a backup"
+write_legacy_backup 20200101T000000Z "$LEGACY_CMD" ORIGINAL
+echo tamper >> "$BK/20200101T000000Z/ToolbeltTools.txt"
+if ts revert latest >"$F/out" 2>&1; then bad "revert accepted a tampered toolbelt file"; fi
+cmp -s "$LIVE" "$F/live.cur" || bad "tampered toolbelt revert changed the profile"
+write_legacy_backup 20200101T000000Z "" ORIGINAL
+if ts revert latest >"$F/out" 2>&1; then bad "revert accepted an empty legacy command"; fi
+cmp -s "$SL" "$F/sl.cur" || bad "empty-command revert changed settings.local.json"
+ok "revert pre-validates all inputs and changes nothing on failure"
+
+# 7. Test seams are honoured only in test mode with HOME under TMPDIR and seams outside the repo.
+mkfixture
+seam() { env -i PATH="/usr/bin:/bin" HOME="$F/home" XDG_STATE_HOME="$F/state" TMPDIR="$F" "$@" "$F/repo/scripts/terminal-setup.sh" backup; }
+if seam GNOVOA_DEFAULTS_BIN="$F/bin/defaults" >"$F/out" 2>&1; then bad "seam honoured without test marker"; fi
+grep -q 'test seam set outside test mode' "$F/out" || bad "no seam message without marker"
+if seam GNOVOA_IT2_BIN="" >"$F/out" 2>&1; then bad "empty it2 seam honoured without test marker"; fi
+grep -q 'test seam set outside test mode' "$F/out" || bad "no message for empty it2 seam"
+if seam GNOVOA_TERMINAL_SETUP_TEST=1 GNOVOA_DEFAULTS_BIN="$F/bin/defaults" TMPDIR="$F/home/x" >"$F/out" 2>&1; then bad "seam honoured with HOME outside TMPDIR"; fi
+grep -q 'test seam set outside test mode' "$F/out" || bad "no message: seam honoured with HOME outside TMPDIR"
+cp "$F/bin/defaults" "$F/repo/defaults"
+if seam GNOVOA_TERMINAL_SETUP_TEST=1 GNOVOA_DEFAULTS_BIN="$F/repo/defaults" >"$F/out" 2>&1; then bad "seam inside REPO_ROOT honoured"; fi
+grep -q 'test seam set outside test mode' "$F/out" || bad "no message: seam inside REPO_ROOT honoured"
+if seam GNOVOA_TERMINAL_SETUP_TEST=1 GNOVOA_DEFAULTS_BIN="bin/defaults" >"$F/out" 2>&1; then bad "relative seam honoured"; fi
+grep -q 'test seam set outside test mode' "$F/out" || bad "no message: relative seam honoured"
+if seam GNOVOA_TERMINAL_SETUP_TEST=1 GNOVOA_DEFAULTS_BIN="$F/bin/../repo/defaults" >"$F/out" 2>&1; then bad "dot-dot seam into REPO_ROOT honoured"; fi
+grep -q 'test seam set outside test mode' "$F/out" || bad "no message: dot-dot seam into REPO_ROOT honoured"
+[[ -z "$(find "$BK" -mindepth 1 -maxdepth 1 -type d 2>/dev/null)" ]] || bad "rejected seam still ran a backup"
+ok "test seams refused outside test mode"
+
+# 8. Reviewed-checkout guard: blob hashes, GIT_* environment, symlinked inputs.
+mkfixture
+ts_git() {
+  env GIT_DIR="$F/repo/.git" GIT_WORK_TREE="$F/repo" PATH="/usr/bin:/bin" HOME="$F/home" XDG_STATE_HOME="$F/state" TMPDIR="$F" \
+    GNOVOA_TERMINAL_SETUP_TEST=1 GNOVOA_DEFAULTS_BIN="$F/bin/defaults" GNOVOA_IT2_BIN="" FIXTURE_DEFAULTS_DB="$F/db" \
+    "$F/repo/scripts/terminal-setup.sh" apply
+}
+if ts_git >"$F/out" 2>&1; then bad "apply accepted GIT_DIR/GIT_WORK_TREE"; fi
+grep -q 'GIT_DIR, GIT_WORK_TREE or GIT_COMMON_DIR is set' "$F/out" || bad "no GIT_* message: $(cat "$F/out")"
+[[ ! -e "$LIVE" ]] || bad "GIT_DIR apply still wrote the profile"
+mkfixture
+printf '\n' >> "$F/repo/adapters/claude/iterm2/gnovoa-profiles.template.json"
+git -C "$F/repo" add -A; git -C "$F/repo" -c user.name=t -c user.email=t@example.invalid commit -q -m edit
+git -C "$F/repo" update-ref refs/remotes/origin/main HEAD
+git -C "$F/repo" reset -q --hard HEAD
+printf '\n' >> "$F/repo/adapters/claude/iterm2/gnovoa-profiles.template.json"
+if ts apply >"$F/out" 2>&1; then bad "apply accepted a template differing from the HEAD blob"; fi
+grep -q 'differs from the committed blob' "$F/out" || bad "no blob-hash message: $(cat "$F/out")"
+ok "reviewed-checkout guard uses blob hashes and refuses GIT_* overrides"
+
+# 9. Apply warns (names only) when another DynamicProfiles file reuses a template GUID.
+mkfixture
+mkdir -p "$(dirname "$LIVE")"
+printf '{"Profiles":[{"Name":"secret-name-xyz","Guid":"7c1f0a10-claude-tooling-0001"}]}\n' > "$(dirname "$LIVE")/9-other.json"
+ts apply >"$F/out" 2>&1 || bad "apply with a GUID conflict failed: $(cat "$F/out")"
+grep -q "warning: DynamicProfiles file '9-other.json'" "$F/out" || bad "no GUID conflict warning"
+if grep -q 'secret-name-xyz\|7c1f0a10' "$F/out"; then bad "warning printed file content"; fi
+ok "GUID conflict warning"
+
+# 10. ABSENT revert deletes the file and checks the result.
+mkfixture
+ts backup >/dev/null 2>&1; ts apply >/dev/null 2>&1
+ts revert ORIGINAL >"$F/out" 2>&1 || bad "ABSENT revert failed: $(cat "$F/out")"
+[[ ! -e "$LIVE" ]] || bad "ABSENT revert left the profile"
+ok "ABSENT revert verified"
 
 if [[ $FAILS -ne 0 ]]; then echo "test-terminal-setup: $FAILS failure(s)" >&2; exit 1; fi
 echo "test-terminal-setup: all tests passed"

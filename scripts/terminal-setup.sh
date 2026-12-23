@@ -13,6 +13,11 @@ if [[ -z "$FRAMEWORK_ROOT" || ! "$FRAMEWORK_ROOT" =~ $SAFE_ROOT || "$FRAMEWORK_R
   exit 2
 fi
 
+if [[ -z "${HOME:-}" || "$HOME" != /* || "$HOME" == "/" || ! "$HOME" =~ $SAFE_ROOT ]]; then
+  echo "Error: HOME must be an absolute, non-root, plain path" >&2
+  exit 2
+fi
+
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/gnovoa"
 case "$STATE" in
   */gnovoa) ;;
@@ -33,6 +38,42 @@ done
 
 # Test seams (used only by scripts/test-terminal-setup.sh): GNOVOA_DEFAULTS_BIN replaces
 # /usr/bin/defaults and GNOVOA_IT2_BIN replaces the it2 lookup (empty disables config-reload).
+# They are honoured only in test mode: GNOVOA_TERMINAL_SETUP_TEST=1, HOME resolved under resolved
+# TMPDIR, and every seam value an absolute path outside REPO_ROOT and FRAMEWORK_ROOT. If either
+# variable is set otherwise the script stops, so an inherited variable cannot swap the binaries.
+resolve_dir() { (cd "$1" 2>/dev/null && pwd -P); }
+
+seam_path_ok() {
+  local value="$1" dir base real r f
+  [[ "$value" == /* && "$value" != */ && -x "$value" && ! -d "$value" ]] || return 1
+  dir="$(resolve_dir "$(dirname "$value")")" || return 1
+  base="$(basename "$value")"
+  real="$dir/$base"
+  for r in "$REPO_ROOT" "$FRAMEWORK_ROOT"; do
+    f="$(resolve_dir "$r")" || return 1
+    [[ "$real" != "$f" && "$real" != "$f"/* ]] || return 1
+  done
+  return 0
+}
+
+enforce_test_seams() {
+  local home_real tmp_real
+  [[ -n "${GNOVOA_DEFAULTS_BIN+x}" || -n "${GNOVOA_IT2_BIN+x}" ]] || return 0
+  [[ "${GNOVOA_TERMINAL_SETUP_TEST:-}" == "1" ]] || return 1
+  [[ -n "${TMPDIR:-}" ]] || return 1
+  home_real="$(resolve_dir "$HOME")" || return 1
+  tmp_real="$(resolve_dir "$TMPDIR")" || return 1
+  [[ "$home_real" == "$tmp_real"/* ]] || return 1
+  if [[ -n "${GNOVOA_DEFAULTS_BIN+x}" ]]; then seam_path_ok "$GNOVOA_DEFAULTS_BIN" || return 1; fi
+  if [[ -n "${GNOVOA_IT2_BIN:-}" ]]; then seam_path_ok "$GNOVOA_IT2_BIN" || return 1; fi
+  return 0
+}
+
+if ! enforce_test_seams; then
+  echo "Error: test seam set outside test mode" >&2
+  exit 2
+fi
+
 DEFAULTS_BIN="${GNOVOA_DEFAULTS_BIN:-/usr/bin/defaults}"
 IT2=""
 if [[ -n "${GNOVOA_IT2_BIN+x}" ]]; then
@@ -61,17 +102,31 @@ ensure_state_dirs() {
 }
 
 # apply writes live profiles from the working tree, so refuse unless the checkout is reviewed
-# code: HEAD must be contained in local origin/main and the two inputs must be clean.
+# code: HEAD must be contained in local origin/main and the template and the script must be
+# byte-identical to the blobs committed at HEAD (git hash-object --no-filters against
+# git rev-parse HEAD:<path>). This guards against accidental drift (a local edit, a stale or
+# unmerged branch), not against a hostile local actor who can rewrite local refs, the object
+# store or this script. It makes no network call, so origin/main is the last fetched ref.
 require_reviewed_checkout() {
   local rel_t="adapters/claude/iterm2/gnovoa-profiles.template.json" rel_s="scripts/terminal-setup.sh"
+  local rel disk head
+  if [[ -n "${GIT_DIR+x}" || -n "${GIT_WORK_TREE+x}" || -n "${GIT_COMMON_DIR+x}" ]]; then
+    die "apply refused: GIT_DIR, GIT_WORK_TREE or GIT_COMMON_DIR is set"
+  fi
   git -C "$REPO_ROOT" rev-parse --verify -q refs/remotes/origin/main >/dev/null \
     || die "apply refused: no local origin/main ref (run git fetch)"
   git -C "$REPO_ROOT" merge-base --is-ancestor HEAD refs/remotes/origin/main \
     || die "apply refused: HEAD is not an ancestor of origin/main (check out merged main)"
-  git -C "$REPO_ROOT" diff --quiet HEAD -- "$rel_t" "$rel_s" \
-    || die "apply refused: template or script has uncommitted changes"
-  [[ -z "$(git -C "$REPO_ROOT" ls-files --others -- "$rel_t" "$rel_s")" ]] \
-    || die "apply refused: untracked files at template or script path"
+  for rel in "$rel_t" "$rel_s"; do
+    [[ -f "$REPO_ROOT/$rel" && ! -L "$REPO_ROOT/$rel" ]] \
+      || die "apply refused: $rel is missing or a symlink"
+    disk="$(git -C "$REPO_ROOT" hash-object --no-filters -- "$REPO_ROOT/$rel" 2>/dev/null)" \
+      || die "apply refused: cannot hash $rel"
+    head="$(git -C "$REPO_ROOT" rev-parse -q --verify "HEAD:$rel" 2>/dev/null)" \
+      || die "apply refused: $rel is not committed at HEAD"
+    [[ -n "$disk" && "$disk" == "$head" ]] \
+      || die "apply refused: $rel differs from the committed blob at HEAD"
+  done
 }
 
 utc_ts() { date -u +%Y%m%dT%H%M%SZ; }
@@ -90,14 +145,14 @@ scan_token_like() {
 }
 
 render_profile_stdout() {
-  python3 -B -I - "$TEMPLATE" "$FRAMEWORK_ROOT" "$HOME" <<'PY'
+  python3 -B -I - "$TEMPLATE" "$FRAMEWORK_ROOT" <<'PY'
 import json, sys
-template, root, home = sys.argv[1:4]
+template, root = sys.argv[1:3]
 with open(template, encoding="utf-8") as fh:
     data = json.load(fh)
 def repl(value):
     if isinstance(value, str):
-        return value.replace("__REPO_ROOT__", root).replace("__HOME__", home)
+        return value.replace("__REPO_ROOT__", root)
     if isinstance(value, list):
         return [repl(v) for v in value]
     if isinstance(value, dict):
@@ -108,14 +163,14 @@ PY
 }
 
 profile_matches_target() {
-  python3 -B -I - "$LIVE_PROFILE" "$TEMPLATE" "$FRAMEWORK_ROOT" "$HOME" <<'PY'
+  python3 -B -I - "$LIVE_PROFILE" "$TEMPLATE" "$FRAMEWORK_ROOT" <<'PY'
 import json, os, sys
-live, template, root, home = sys.argv[1:5]
+live, template, root = sys.argv[1:4]
 if not os.path.isfile(live):
     sys.exit(1)
 def repl(value):
     if isinstance(value, str):
-        return value.replace("__REPO_ROOT__", root).replace("__HOME__", home)
+        return value.replace("__REPO_ROOT__", root)
     if isinstance(value, list):
         return [repl(v) for v in value]
     if isinstance(value, dict):
@@ -264,12 +319,33 @@ remove_statusline_key() {
   return 0
 }
 
+# Warns (file names only, never content) when another DynamicProfiles file reuses a profile GUID
+# from the template: iTerm2 would then see duplicate GUIDs and one definition would win.
+warn_guid_conflicts() {
+  local guid f name args=() found=0
+  while IFS= read -r guid; do
+    [[ -n "$guid" ]] && args+=(-e "$guid")
+  done < <("$JQ" -r '.Profiles[]?.Guid // empty' "$TEMPLATE" 2>/dev/null)
+  [[ "${#args[@]}" -gt 0 ]] || return 0
+  [[ -d "$LIVE_DIR" && ! -L "$LIVE_DIR" ]] || return 0
+  for f in "$LIVE_DIR"/*; do
+    [[ -f "$f" && ! -L "$f" && "$f" != "$LIVE_PROFILE" ]] || continue
+    if LC_ALL=C grep -aqF "${args[@]}" -- "$f" 2>/dev/null; then
+      name="$(basename "$f")"
+      echo "warning: DynamicProfiles file '$name' uses a profile GUID from the template; remove the duplicate profile there" >&2
+      found=1
+    fi
+  done
+  return 0
+}
+
 apply_set() {
   local dry="${1:-0}"
   local dir tmp profile_changed=1 tb_changed=0 sl_changed=0
   if profile_matches_target; then profile_changed=0; fi
   if ! toolbelt_is_target; then tb_changed=1; fi
   if statusline_present; then sl_changed=1; fi
+  warn_guid_conflicts
   if [[ "$dry" == "1" ]]; then
     if [[ "$profile_changed" -eq 1 ]]; then
       printf -- '--- %s\n+++ rendered target\n' "$LIVE_PROFILE"
@@ -314,21 +390,15 @@ apply_set() {
   return 0
 }
 
-restore_toolbelt() {
-  local dir="$1" manifest="$1/manifest.txt" key sha file raw
-  raw="$(awk -F '\t' '$1=="defaults"{print $2"\t"$3}' "$manifest" | head -n1)"
-  key="${raw%%$'\t'*}"
-  sha="${raw#*$'\t'}"
-  [[ -n "$key" ]] || return 1
-  if [[ "$sha" == "ABSENT" ]]; then
-    "$DEFAULTS_BIN" delete "$DEFAULTS_DOMAIN" "$key" >/dev/null 2>&1 || true
-    return 0
-  fi
-  file="$dir/$key.txt"
-  [[ -f "$file" && "$(sha_file "$file")" == "$sha" ]] || return 1
-  python3 -B -I - "$file" "$DEFAULTS_DOMAIN" "$key" "$DEFAULTS_BIN" <<'PY'
+manifest_field() { # <manifest> <kind> <column>
+  awk -F '\t' -v k="$2" -v c="$3" '$1==k{print $c}' "$1" | head -n1
+}
+
+# Parses a saved `defaults read` array and either only checks it ("check") or writes it ("write").
+toolbelt_python() { # <file> <key> <mode>
+  python3 -B -I - "$1" "$DEFAULTS_DOMAIN" "$2" "$DEFAULTS_BIN" "$3" <<'PY'
 import subprocess, sys
-path, domain, key, defaults_bin = sys.argv[1:5]
+path, domain, key, defaults_bin, mode = sys.argv[1:6]
 raw = open(path, encoding="utf-8").read().strip()
 body = raw
 if body.startswith("(") and body.endswith(")"):
@@ -355,54 +425,130 @@ for ch in body:
         buf.append(ch)
 s = "".join(buf).strip()
 if s: items.append(s)
-subprocess.run([defaults_bin, "write", domain, key, "-array"] + items, check=True)
+if quote or esc:
+    sys.exit(1)
+if mode == "write":
+    subprocess.run([defaults_bin, "write", domain, key, "-array"] + items, check=True)
 PY
 }
 
-restore_statusline() {
-  local dir="$1" manifest="$1/manifest.txt" sha file tmp expect
-  sha="$(awk -F '\t' '$1=="statusline"{print $3}' "$manifest" | head -n1)"
+restore_toolbelt() {
+  local dir="$1" manifest="$1/manifest.txt" key sha
+  key="$(manifest_field "$manifest" defaults 2)"
+  sha="$(manifest_field "$manifest" defaults 3)"
+  [[ -n "$key" ]] || return 1
   if [[ "$sha" == "ABSENT" ]]; then
-    remove_statusline_key >/dev/null 2>&1 || true
+    "$DEFAULTS_BIN" delete "$DEFAULTS_DOMAIN" "$key" >/dev/null 2>&1 || true
     return 0
   fi
-  file="$dir/statusline-previous.json"
-  [[ -f "$file" && "$(sha_file "$file")" == "$sha" ]] || return 1
-  "$JQ" -e 'type == "object"' "$file" >/dev/null 2>&1 || return 1
+  toolbelt_python "$dir/$key.txt" "$key" write
+}
+
+# Prints the statusLine JSON object to restore, from either backup format:
+#  - current: statusline-previous.json holds the whole statusLine object (jq -c .statusLine).
+#  - merged #136: statusline-previous.txt holds the command string only (jq -r .statusLine.command,
+#    one trailing newline). It is rebuilt as {"type":"command","command":<string>} with
+#    jq --rawfile (the file is read directly, no temp file); refreshInterval and padding were
+#    never saved by #136, so they stay absent.
+# The file must match the manifest sha. Fails (prints nothing) on any mismatch.
+statusline_object() { # <backup dir> <sha>
+  local dir="$1" sha="$2" json="$1/statusline-previous.json" legacy="$1/statusline-previous.txt"
+  if [[ -f "$json" && ! -L "$json" ]]; then
+    [[ "$(sha_file "$json")" == "$sha" ]] || return 1
+    "$JQ" -e 'type == "object"' "$json" >/dev/null 2>&1 || return 1
+    "$JQ" -c . "$json"
+  elif [[ -f "$legacy" && ! -L "$legacy" ]]; then
+    [[ "$(sha_file "$legacy")" == "$sha" ]] || return 1
+    "$JQ" -c -n --rawfile c "$legacy" '($c | sub("\n+$"; "")) as $cmd
+      | if ($cmd | length) > 0 then {type: "command", command: $cmd} else error("empty command") end' 2>/dev/null
+  else
+    return 1
+  fi
+}
+
+restore_statusline() {
+  local dir="$1" manifest="$1/manifest.txt" sha obj tmp rc=1
+  sha="$(manifest_field "$manifest" statusline 3)"
+  if [[ "$sha" == "ABSENT" ]]; then
+    remove_statusline_key >/dev/null 2>&1 || return 1
+    return 0
+  fi
+  obj="$(statusline_object "$dir" "$sha")" || return 1
+  [[ -n "$obj" ]] || return 1
   mkdir -p "$(dirname "$SETTINGS_LOCAL")" || return 1
   tmp="$(mktemp "$(dirname "$SETTINGS_LOCAL")/.settings.local.XXXXXX")" || return 1
-  chmod 600 "$tmp"
+  chmod 600 "$tmp" || { rm -f "$tmp"; return 1; }
   if [[ -f "$SETTINGS_LOCAL" ]]; then
-    "$JQ" --argjson sl "$(cat "$file")" '.statusLine = $sl' "$SETTINGS_LOCAL" > "$tmp" 2>/dev/null || { rm -f "$tmp"; return 1; }
+    "$JQ" --argjson sl "$obj" '.statusLine = $sl' "$SETTINGS_LOCAL" > "$tmp" 2>/dev/null
   else
-    "$JQ" -n --argjson sl "$(cat "$file")" '{statusLine:$sl}' > "$tmp" 2>/dev/null || { rm -f "$tmp"; return 1; }
+    "$JQ" -n --argjson sl "$obj" '{statusLine:$sl}' > "$tmp" 2>/dev/null
   fi
   # Independent expectation: the saved object equals what landed, and every other key is unchanged.
-  expect="$("$JQ" -S . "$file" 2>/dev/null)"
-  if [[ "$("$JQ" -S '.statusLine' "$tmp" 2>/dev/null)" != "$expect" ]]; then rm -f "$tmp"; return 1; fi
-  if [[ -f "$SETTINGS_LOCAL" ]]; then
-    [[ "$("$JQ" -S 'del(.statusLine)' "$tmp" 2>/dev/null)" == "$("$JQ" -S 'del(.statusLine)' "$SETTINGS_LOCAL" 2>/dev/null)" ]] || { rm -f "$tmp"; return 1; }
+  if [[ "$("$JQ" -S '.statusLine' "$tmp" 2>/dev/null)" == "$(printf '%s' "$obj" | "$JQ" -S . 2>/dev/null)" ]] \
+    && { [[ ! -f "$SETTINGS_LOCAL" ]] \
+         || [[ "$("$JQ" -S 'del(.statusLine)' "$tmp" 2>/dev/null)" == "$("$JQ" -S 'del(.statusLine)' "$SETTINGS_LOCAL" 2>/dev/null)" ]]; }; then
+    if mv "$tmp" "$SETTINGS_LOCAL"; then
+      chmod 600 "$SETTINGS_LOCAL"
+      rc=0
+    fi
   fi
-  mv "$tmp" "$SETTINGS_LOCAL" || { rm -f "$tmp"; return 1; }
-  chmod 600 "$SETTINGS_LOCAL"
-  return 0
+  rm -f "$tmp"
+  return "$rc"
 }
 
 restore_profile() {
-  local dir="$1" manifest="$1/manifest.txt" sha src tmp
-  sha="$(awk -F '\t' '$1=="file"{print $3}' "$manifest" | head -n1)"
+  local dir="$1" manifest="$1/manifest.txt" sha src tmp rc=1
+  sha="$(manifest_field "$manifest" file 3)"
   src="$dir/DynamicProfiles/0-gnovoa-workstations.json"
   if [[ "$sha" == "ABSENT" ]]; then
     [[ -L "$LIVE_PROFILE" ]] && return 1
-    rm -f -- "$LIVE_PROFILE"
+    rm -f -- "$LIVE_PROFILE" || return 1
+    [[ ! -e "$LIVE_PROFILE" ]] || return 1
     return 0
   fi
-  [[ -f "$src" && "$(sha_file "$src")" == "$sha" ]] || return 1
+  [[ -f "$src" && ! -L "$src" && "$(sha_file "$src")" == "$sha" ]] || return 1
   mkdir -p "$LIVE_DIR" || return 1
   tmp="$(mktemp "$LIVE_DIR/.0-gnovoa.XXXXXX")" || return 1
-  cp "$src" "$tmp" || { rm -f "$tmp"; return 1; }
-  chmod 644 "$tmp"
-  mv "$tmp" "$LIVE_PROFILE" || return 1
+  if cp "$src" "$tmp" && chmod 644 "$tmp" && mv "$tmp" "$LIVE_PROFILE"; then rc=0; fi
+  rm -f "$tmp"
+  return "$rc"
+}
+
+# Checks every restore input (profile source sha, toolbelt file sha and parse, statusLine file
+# sha and type, settings.local.json shape, symlinks) before anything is changed, so a revert
+# either runs to the end or changes nothing.
+validate_restore_inputs() {
+  local dir="$1" manifest="$1/manifest.txt" sha key
+  sha="$(manifest_field "$manifest" file 3)"
+  if [[ "$sha" == "ABSENT" ]]; then
+    [[ ! -L "$LIVE_PROFILE" ]] || { echo "Error: live profile is a symlink" >&2; return 1; }
+  else
+    [[ -f "$dir/DynamicProfiles/0-gnovoa-workstations.json" && ! -L "$dir/DynamicProfiles/0-gnovoa-workstations.json" \
+       && "$(sha_file "$dir/DynamicProfiles/0-gnovoa-workstations.json")" == "$sha" ]] \
+      || { echo "Error: saved profile missing or sha mismatch" >&2; return 1; }
+  fi
+  [[ ! -L "$LIVE_DIR" ]] || { echo "Error: live profile directory is a symlink" >&2; return 1; }
+  key="$(manifest_field "$manifest" defaults 2)"
+  sha="$(manifest_field "$manifest" defaults 3)"
+  [[ -n "$key" && -n "$sha" ]] || { echo "Error: manifest has no toolbelt entry" >&2; return 1; }
+  if [[ "$sha" != "ABSENT" ]]; then
+    [[ -f "$dir/$key.txt" && ! -L "$dir/$key.txt" && "$(sha_file "$dir/$key.txt")" == "$sha" ]] \
+      || { echo "Error: saved toolbelt missing or sha mismatch" >&2; return 1; }
+    toolbelt_python "$dir/$key.txt" "$key" check || { echo "Error: saved toolbelt does not parse" >&2; return 1; }
+  fi
+  sha="$(manifest_field "$manifest" statusline 3)"
+  [[ -n "$sha" ]] || { echo "Error: manifest has no statusLine entry" >&2; return 1; }
+  if [[ "$sha" != "ABSENT" ]]; then
+    statusline_object "$dir" "$sha" >/dev/null \
+      || { echo "Error: saved statusLine missing, sha mismatch or not a usable object" >&2; return 1; }
+  fi
+  if [[ -e "$SETTINGS_LOCAL" || -L "$SETTINGS_LOCAL" ]]; then
+    [[ -f "$SETTINGS_LOCAL" && ! -L "$SETTINGS_LOCAL" ]] \
+      || { echo "Error: settings.local.json is not a regular file" >&2; return 1; }
+    "$JQ" -e 'type == "object"' "$SETTINGS_LOCAL" >/dev/null 2>&1 \
+      || { echo "Error: settings.local.json is not a JSON object" >&2; return 1; }
+  fi
+  return 0
 }
 
 select_backup() {
@@ -434,6 +580,7 @@ revert_set() {
   local want="${1:-latest}" target dir
   target="$(select_backup "$want")" || die "no backup found for: $want"
   check_manifest "$target" || die "selected backup manifest incomplete: $target"
+  validate_restore_inputs "$target" || die "restore inputs invalid; nothing was changed"
   dir="$(create_backup revert)" || die "backup before revert failed"
   check_manifest "$dir" || die "backup before revert incomplete"
   printf 'backup: %s\n' "$dir"
