@@ -1,7 +1,9 @@
 {
-  "schema": "qa-keychain-verification/v1",
-  "checkedAt": "2026-12-24T17:36:10.410Z",
+  "schema": "qa-keychain-verification/v2",
+  "checkedAt": "2026-12-24T18:12:33.518Z",
   "chromeLaunched": false,
+  "realPersonalKeychainRead": false,
+  "syntheticFixtureOnly": true,
   "staticChecks": {
     "usesMockKeychainFlag": true,
     "usesBasicPasswordStore": true,
@@ -9,20 +11,27 @@
     "noGlobalIgnoreCertificateErrorsFlag": true,
     "isolatedHomeEnv": true,
     "isolatedTempEnv": true,
-    "homeReadDeniedInProfile": true,
+    "profileDenyDefault": true,
+    "noAllowDefault": true,
+    "productionHomeReadDenied": true,
+    "probeProfileDeniesSyntheticHome": true,
     "networkDeniedByDefault": true,
     "networkOnlyLocalOrigin": true,
     "noNetworkBindAllow": true,
-    "keychainPathNeverInChromeArgs": true
+    "noNetworkInboundAllow": true,
+    "noSystemTempWriteAllowance": true,
+    "keychainPathNeverInChromeArgs": true,
+    "noShellProbe": true
   },
   "probe": {
-    "keychainFilePresent": true,
+    "syntheticKeychainFixturePresent": true,
     "denied": true,
     "exitStatus": 1,
     "stdoutBytes": 0,
     "denialEvidence": "seatbelt-denied",
-    "keychainMetadataUnchanged": true,
+    "syntheticFixtureUnchanged": true,
     "allowedRunTmpReadWorks": true,
-    "allowedRunTmpWriteWorks": true
+    "allowedRunTmpWriteWorks": true,
+    "homeWriteDenied": true
   }
 }

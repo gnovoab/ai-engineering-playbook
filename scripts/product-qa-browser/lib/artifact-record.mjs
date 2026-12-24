@@ -17,6 +17,33 @@ function defaultExec(cmd, args, opts = {}) {
   }).trim();
 }
 
+function sanitizedGitEnv() {
+  const env = {
+    PATH: process.env.PATH ?? '/usr/bin:/bin',
+    HOME: process.env.HOME ?? '',
+    LANG: 'C',
+    LC_ALL: 'C',
+    GIT_OPTIONAL_LOCKS: '0',
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_PAGER: 'cat',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',
+  };
+  return env;
+}
+
+function sanitizedDockerEnv(dockerHost) {
+  const env = {
+    PATH: process.env.PATH ?? '/usr/bin:/bin',
+    LANG: 'C',
+    LC_ALL: 'C',
+  };
+  if (process.env.HOME) env.HOME = process.env.HOME;
+  if (process.env.TMPDIR) env.TMPDIR = process.env.TMPDIR;
+  if (dockerHost) env.DOCKER_HOST = dockerHost;
+  return env;
+}
+
 function resolveRepo(repo) {
   if (typeof repo !== 'string' || repo.length === 0 || repo.length > 4096 || /[\0\r\n]/.test(repo)) {
     throw new Error('repo must be a non-empty single-line path');
@@ -39,22 +66,22 @@ export function collectArtifactRecord({
   }
   const uniqueContainers = [...new Set(containers)];
 
+  const gitEnv = sanitizedGitEnv();
   let head;
   try {
-    head = exec('git', ['-C', repoReal, 'rev-parse', 'HEAD'], { timeout: 10_000 });
+    head = exec('git', ['--no-optional-locks', '-C', repoReal, 'rev-parse', 'HEAD'], { timeout: 10_000, env: gitEnv });
   } catch {
     throw new Error('git HEAD unavailable for repository');
   }
   if (!/^[0-9a-f]{40,64}$/.test(head)) throw new Error('git HEAD returned an unexpected value');
   let dirty = null;
   try {
-    dirty = exec('git', ['-C', repoReal, 'status', '--porcelain'], { timeout: 10_000 }).length > 0;
+    dirty = exec('git', ['--no-optional-locks', '-C', repoReal, 'status', '--porcelain'], { timeout: 10_000, env: gitEnv }).length > 0;
   } catch {
     dirty = null;
   }
 
-  const dockerEnv = { ...process.env };
-  if (dockerHost) dockerEnv.DOCKER_HOST = dockerHost;
+  const dockerEnv = sanitizedDockerEnv(dockerHost);
   const containerRecords = [];
   for (const name of uniqueContainers) {
     const rec = { name, status: null, imageRef: null, imageId: null, repoDigests: [] };

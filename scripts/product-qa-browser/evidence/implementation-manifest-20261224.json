@@ -1,13 +1,13 @@
 {
   "schema": "product-qa-browser-implementation-manifest/v1",
-  "generatedAt": "2026-12-24T17:46:23.873Z",
+  "generatedAt": "2026-12-24T18:12:33.937Z",
   "status": "unreviewed/inactive; no activation, registration, config or permission change",
   "originalPocSha256": "28a3b3fea0ff3f570a25267ec786506aba97c740e2365e7363d39849ff19b7d0",
   "files": [
     {
       "path": "qa-browser-core.mjs",
-      "bytes": 36748,
-      "sha256": "31a3f9349b4ec90913c7bda19c4987e9c49a4e6d2d02e6dd8140bc032f5c0b97"
+      "bytes": 47685,
+      "sha256": "86098008693e40bafbb8ac8410ad397ea8b807aae780a9f58213b5d7816fbf36"
     },
     {
       "path": "qa-browser-cli.mjs",
@@ -16,53 +16,68 @@
     },
     {
       "path": "qa-browser-mcp.mjs",
-      "bytes": 5342,
-      "sha256": "29ba07c96fd28453f01239ede1b34bef0586a21231f62f1f1db07282303a5c34"
+      "bytes": 2842,
+      "sha256": "a749458c2a198d4745581bb47b3b7a0367f8db6241c95c90f18af8275eb94129"
     },
     {
       "path": "lib/run-scenario.mjs",
-      "bytes": 1267,
-      "sha256": "9331952a774df0c76abfba68b4cbcb1ed4f659be5d3e72e964f07aeb9a12cef3"
+      "bytes": 1632,
+      "sha256": "ff2e526f2168550a93348b4204ed88854b1c5e60bbc2f14531dca62a871882b4"
     },
     {
       "path": "lib/artifact-record.mjs",
-      "bytes": 3737,
-      "sha256": "c979cd216e8d09be18b2726847a66578f5906c8a92f1942098c81696939ff4c2"
+      "bytes": 4488,
+      "sha256": "8cd6b8a43503be48f81f71100ecd63e3f8af4c6a515a7ca687430e01db6fad01"
     },
     {
       "path": "lib/keychain-verification.mjs",
-      "bytes": 4504,
-      "sha256": "c5d7db8b5b6f67fd90ccd00603469febabe8e402bff0cc3540a43d98f048ffc5"
+      "bytes": 6359,
+      "sha256": "a9705b9f63ec8ff299b3477fa30e719bca95984554c6c1bab95715ea35551ea8"
+    },
+    {
+      "path": "lib/mcp-handler.mjs",
+      "bytes": 3273,
+      "sha256": "793664605271c3bc5398c36fec240c7a82f9e31310cb908012495c5a151a21b8"
     },
     {
       "path": "tests/core.test.mjs",
-      "bytes": 6708,
-      "sha256": "94f129a5f481e9c9c1533fb0f253af378803df71413031e44cd0cddfda0cba3b"
+      "bytes": 13129,
+      "sha256": "1399038a9b7e83b1ed62142211b98150d619df2f01de92dcb739033a8adf2228"
     },
     {
       "path": "tests/executor.test.mjs",
-      "bytes": 6482,
-      "sha256": "3288fdee3fad3a2a670c46b95bd58419abace8ecfce609e0f914561aa9b78143"
+      "bytes": 7191,
+      "sha256": "2e536a3b64e0f05fdbb8064dd4d23043412512c0e42d2dad0c302dfb9c825d83"
     },
     {
       "path": "tests/keychain.test.mjs",
-      "bytes": 1565,
-      "sha256": "3177c6f1f08707b415b7963a4e4ab9281604fe86ab91328e88cc877d503356f0"
+      "bytes": 2102,
+      "sha256": "77850b3dbdd1033a0563c04d10f32a02bd4f70c6db08ba9a1ad557daae4ae80e"
     },
     {
       "path": "tests/mcp.test.mjs",
-      "bytes": 3032,
-      "sha256": "42d4efeba01872755ce58e4f4c1b3b9e2cfd5ab21169d06111c3a1de262a4a03"
+      "bytes": 3891,
+      "sha256": "d1a0eb5851f64d2be7cf71534ba7721643315f321b49ac41a1bf95bae54db73c"
+    },
+    {
+      "path": "tests/crash.test.mjs",
+      "bytes": 4888,
+      "sha256": "466c573a4c0deb7c3fcb025cd78e9f66beabde79015d9b1e6588a0974621423b"
+    },
+    {
+      "path": "tests/isolation.test.mjs",
+      "bytes": 2034,
+      "sha256": "2146f97adf9d357c585d9c990267f0e282c9ae1175d69813c5e6e2015d21e6f5"
     },
     {
       "path": "README.md",
-      "bytes": 5319,
-      "sha256": "21ed48538ef0c776ccaf8f0766a455f3135d816e73181da287b469fea3e4f6a9"
+      "bytes": 6501,
+      "sha256": "794d55211cfb1830307508c2f4e6f210047633add1146bf4eb0aa97796ac9b93"
     },
     {
       "path": "SECURITY-REVIEW.md",
-      "bytes": 13371,
-      "sha256": "56a381c6fb118e5e38bec18f142cd868bfb860c57900713ba9b0ec3d3d1691f8"
+      "bytes": 17459,
+      "sha256": "90ff428173e7e4cc9b634bc1355bb969728b53f43ec625e0d05c1c3c686d5a57"
     },
     {
       "path": "package.json",
@@ -70,19 +85,19 @@
       "sha256": "3ad87b79315dcba77a2fc9586601ddda8411a97d015d70e81b6701730104ee3a"
     },
     {
-      "path": "poc/qa-browser-core.poc-20261224T1643Z.mjs",
+      "path": "poc/qa-browser-core.poc-20261224T1643Z.txt",
       "bytes": 29453,
       "sha256": "28a3b3fea0ff3f570a25267ec786506aba97c740e2365e7363d39849ff19b7d0"
     },
     {
       "path": "evidence/keychain-verification-20261224.json",
-      "bytes": 810,
-      "sha256": "96bbdb78d216e0693affb4f5e0b86b93f78cab97bad0bc7e8f00eb3bd264074c"
+      "bytes": 1127,
+      "sha256": "447b3e1c64c9e343fa3c3f2463943a7fa8a36f459aa69c54600629aea9e1dd97"
     },
     {
       "path": "evidence/test-results-20261224.txt",
-      "bytes": 1650,
-      "sha256": "83fc2bc558d81f9f2a79a16f604b6ed49a0a102aef045c6f6227758e586b850f"
+      "bytes": 2587,
+      "sha256": "faa2d36306b472cbd81487747c61c1e48618726740196ee4e66284498a0bb51d"
     },
     {
       "path": "evidence/artifact-20261224173711499.json",

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { handleCall } from '../lib/mcp-handler.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -54,4 +55,24 @@ test('stdio MCP initializes, lists tools, fails closed on invalid tool input and
   assert.equal(byId.get(6).error.code, -32601);
   const parseErrors = res.lines.filter((m) => m.error?.code === -32700);
   assert.equal(parseErrors.length, 1);
+});
+
+test('MCP tool call reports isError true when BrowserSession returns ok:false and redacts error', async () => {
+  const failed = await handleCall(
+    { name: 'qa_run_scenario', arguments: { scenario: [{ op: 'wait', ms: 0 }] } },
+    {
+      runScenarioRequest: async () => ({ ok: false, error: 'scenario failed password=secret' }),
+    },
+  );
+  assert.equal(failed.isError, true);
+  assert.match(failed.content[0].text, /scenario failed/);
+  assert.doesNotMatch(failed.content[0].text, /secret/);
+  assert.match(failed.content[0].text, /<redacted>/);
+  const succeeded = await handleCall(
+    { name: 'qa_run_scenario', arguments: { scenario: [{ op: 'wait', ms: 0 }] } },
+    {
+      runScenarioRequest: async () => ({ ok: true, error: null }),
+    },
+  );
+  assert.equal(succeeded.isError, false);
 });

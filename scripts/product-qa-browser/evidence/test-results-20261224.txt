@@ -1,28 +1,37 @@
-Product QA browser POC verification
-timestamp_utc: 2026-12-24T17:46:23Z
+Product QA browser POC verification (remediation candidate)
+timestamp_utc: 2026-12-24T18:12:33Z
 node: v24.19.0
 command: node --test tests/*.test.mjs
 ---
-✔ sandbox profile denies home read, denies network, allows only local origin and ephemeral writes (0.715042ms)
-✔ Chrome args use mock keychain, isolated profile, no global cert ignore; SPKI pin optional/validated (2.753208ms)
-✔ default mock keychain / cert pin and mutation default-deny limits stay explicit (0.155084ms)
-✔ origin/path/selector validation fail closed (0.354042ms)
-✔ scenario validation accepts read-only steps and rejects invalid/oversized/mutating-by-default steps (0.577625ms)
-✔ redaction removes sensitive keys/tokens before evidence persistence (0.566ms)
-✔ runScenarioRequest validates before constructing/starting a browser session (1.370625ms)
-✔ allowMutations true passes explicit authorisation to the session (no real browser) (0.368125ms)
-✔ CLI invalid scenario fails closed without launching browser or writing evidence (50.680333ms)
-✔ CLI rejects unknown args and missing scenario (101.868584ms)
-✔ artifact record uses fixed read-only git/docker args and parses digests (1.799541ms)
-✔ artifact record rejects invalid container names and deduplicates (0.395958ms)
-✔ redactText output is safe for CLI errors (0.360667ms)
-✔ Keychain non-interaction controls are present and seatbelt denies Keychain read without launching Chrome (67.580667ms)
-✔ stdio MCP initializes, lists tools, fails closed on invalid tool input and unknown methods (55.062625ms)
-ℹ tests 15
+✔ sandbox profile is deny-default with explicit system/Chrome/runTmp allowances and no broad temp write (1.097ms)
+✔ Chrome args use mock keychain, isolated profile, no global cert ignore; SPKI pin optional/validated (1.5945ms)
+✔ origin/path/selector validation fail closed (0.324833ms)
+✔ sanitizeUrl and redaction cover data URLs, path secrets, auth remainder, Basic/objects (0.969541ms)
+✔ scenario validation accepts read-only steps and rejects invalid/oversized/mutating-by-default steps (0.677083ms)
+✔ cookie metadata mapping filters host and redacts values; screenshot CSS covers inputs/editables (0.226666ms)
+✔ mutation authorization is structured and Fetch interception default-denies UI/JS writes (0.941125ms)
+✔ evidence directory preparation enforces absolute real 0700 directory (1.180875ms)
+✔ withTimeout rejects with label and resolves normally (11.357667ms)
+✔ spawn error rejects send, skips dead CDP calls, writes evidence+manifest and cleans up (9.095292ms)
+✔ early child exit rejects pending CDP and still writes failure evidence (3.8455ms)
+✔ CDP pipe error does not crash and fails closed with evidence (3.956167ms)
+✔ evidence/manifest write failure fails closed and still cleans up (3.25025ms)
+✔ runScenarioRequest validates before constructing/starting a browser session (1.114333ms)
+✔ allowMutations true passes explicit authorisation to the session (no real browser) (1.033875ms)
+✔ CLI invalid scenario fails closed without launching browser or writing evidence (47.421541ms)
+✔ CLI rejects unknown args and missing scenario (88.347375ms)
+✔ artifact record uses fixed read-only git/docker args and sanitized env, parses digests (1.216167ms)
+✔ artifact record rejects invalid container names and deduplicates (0.297459ms)
+✔ redactText output is safe for CLI errors (0.43225ms)
+✔ effective-isolation profile is deny-default with explicit system/Chrome/IPC/run-temp allowances and restricted writes (0.796083ms)
+✔ Keychain non-interaction uses synthetic fixture and deny-default seatbelt without personal Keychain access or shell (57.741667ms)
+✔ stdio MCP initializes, lists tools, fails closed on invalid tool input and unknown methods (52.663958ms)
+✔ MCP tool call reports isError true when BrowserSession returns ok:false and redacts error (0.7145ms)
+ℹ tests 24
 ℹ suites 0
-ℹ pass 15
+ℹ pass 24
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 240.476125
+ℹ duration_ms 245.93325

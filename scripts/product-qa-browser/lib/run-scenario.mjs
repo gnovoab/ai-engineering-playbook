@@ -1,5 +1,7 @@
 // Shared validated scenario runner for CLI and stdio MCP executor.
-import { BrowserSession, LIMITS, validateScenarioSteps, withTimeout } from '../qa-browser-core.mjs';
+import {
+  BrowserSession, LIMITS, createMutationAuthorization, validateScenarioSteps, withTimeout,
+} from '../qa-browser-core.mjs';
 
 export async function runScenarioRequest(args, deps = {}) {
   if (!args || typeof args !== 'object' || Array.isArray(args)) throw new Error('arguments must be an object');
@@ -15,7 +17,15 @@ export async function runScenarioRequest(args, deps = {}) {
   const spkiSha256 = args.spkiSha256;
   validateScenarioSteps(steps, { allowMutations });
   const Session = deps.BrowserSession ?? BrowserSession;
-  const session = new Session(spkiSha256 === undefined ? {} : { spkiSha256 });
+  const sessionOptions = {};
+  if (spkiSha256 !== undefined) sessionOptions.spkiSha256 = spkiSha256;
+  if (allowMutations) {
+    sessionOptions.mutationAuthorization = createMutationAuthorization({
+      authorizedBy: deps.authorizedBy ?? 'cli-or-mcp-explicit-allowMutations',
+      reason: 'explicit authorised synthetic-environment mutation session',
+    });
+  }
+  const session = new Session(sessionOptions);
   try {
     return await withTimeout(
       session.runScenario(steps, { allowMutations }),
