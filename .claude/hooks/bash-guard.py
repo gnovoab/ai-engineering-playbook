@@ -23,14 +23,18 @@ flags; `git cat-file` allows only `-t`/`-s` object metadata probes. `--body-file
 existing regular non-symlink file inside the allowed temporary root.
 
 Narrow `gh event listen` allow (owner approval 2026-12-24; subject to independent review and owner
-merge): `project-coordinator` only may run exact `gh event listen` with required `--resource`
-(pull-request URL on `gnovoab/ai-engineering-playbook` or `gnovoab/online-casino` only), required
-`--event` (comma-separated values from the six allowlisted pull-request CloudEvent types), required
+merge): `project-coordinator` only may run exact `gh event listen` as supervised bounded background
+listening. The call's `tool_input.run_in_background` must be literal boolean true (missing, false,
+strings or numbers are denied), and an allowed call emits only the validated command plus
+`run_in_background: true` in `updatedInput` (never the whole input or extra fields); no other
+command gains `run_in_background` forwarding. It requires `--resource` (pull-request URL on
+`gnovoab/ai-engineering-playbook` or `gnovoab/online-casino` only), required `--event`
+(comma-separated values from the six allowlisted pull-request CloudEvent types), required
 `--timeout` (positive duration up to 2h) and optional `--count 1`; `--follow`, `--subscription`,
 `--jq`, `--template`, other/unknown flags, positional arguments, shell compounds, prefixes and
 every other role remain denied. `gh event subscription` is not allowed, so subscription
-management/cleanup is outside the approved scope; this is supervised foreground listening only, with
-no permanent unattended scheduling.
+management/cleanup is outside the approved scope; this is supervised bounded background listening
+only, with no permanent unattended scheduling.
 
 Limits (stated, not hidden): this is command-level containment inside one macOS user. It does not
 isolate the credential from other tools of the same user, does not cover roles that are not listed,
@@ -95,9 +99,12 @@ PR_COMMENT = {("pr", "comment"): {"--body": "free", "--body-file": "path", "-R":
 # Literal 6-token form, fixed flag spelling, one repo; `--undo` and every other flag fall outside it.
 READY_REPOS_PLAYBOOK = (OWNER + "/ai-engineering-playbook",)
 # Owner approval 2026-12-24 (narrowly scoped; subject to independent review and owner merge):
-# project-coordinator may run exact foreground `gh event listen` with a PR URL on these two
-# owner repositories, allowlisted pull-request events, and a bounded timeout. No --follow,
-# no --subscription, no gh event subscription management/cleanup and no unattended scheduling.
+# project-coordinator may run exact supervised bounded background `gh event listen` with a PR URL
+# on these two owner repositories, allowlisted pull-request events, and a bounded timeout. The
+# call must set tool_input.run_in_background to literal true, and only the validated command plus
+# run_in_background true is emitted; no other command gains run_in_background forwarding. No
+# --follow, no --subscription, no gh event subscription management/cleanup and no unattended
+# scheduling.
 EVENT_LISTEN_REPOS = (OWNER + "/ai-engineering-playbook", OWNER + "/online-casino")
 EVENT_LISTEN_EVENTS = frozenset({
     "com.github.pull_request.review.submitted.v1",
@@ -595,7 +602,7 @@ def _parse_git(argv):
 
 
 def decide(data):
-    """None (not guarded) or ('deny', reason) or ('allow', rewritten_command)."""
+    """None (not guarded), ('deny', reason), or ('allow', rewritten_command[, background_true])."""
     role = data.get("agent_type")
     if data.get("tool_name") != "Bash" or role not in POLICY:
         return None
@@ -629,7 +636,12 @@ def decide(data):
         if argv[1:3] == ["event", "listen"]:
             if not pol.get("event_listen"):
                 return ("deny", "gh event listen is not allowlisted for this role")
-            return _parse_gh_event_listen(argv)
+            verdict = _parse_gh_event_listen(argv)
+            if verdict[0] != "allow":
+                return verdict
+            if ti.get("run_in_background") is not True:
+                return ("deny", "gh event listen requires tool_input.run_in_background literal true (supervised bounded background listening)")
+            return ("allow", verdict[1], True)
         return _parse_gh(argv, pol["gh"], bool(pol.get("board_only")))
     if argv[0] == "git" and pol["git"]:
         return _parse_git(argv)
@@ -654,7 +666,10 @@ def main():
     if verdict[0] == "deny":
         out["permissionDecisionReason"] = verdict[1]
     else:
-        out["updatedInput"] = {"command": verdict[1]}
+        updated = {"command": verdict[1]}
+        if len(verdict) > 2 and verdict[2] is True:
+            updated["run_in_background"] = True
+        out["updatedInput"] = updated
     print(json.dumps({"hookSpecificOutput": out}))
 
 

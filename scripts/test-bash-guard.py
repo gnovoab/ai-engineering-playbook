@@ -37,11 +37,23 @@ def inert(rewritten):
             return False
     return True
 
-for line in open(cases):
+for line in open(cases, encoding="utf-8"):
     if line.startswith("#") or not line.strip(): continue
-    want, agent, cmd = line.rstrip("\n").split("|", 2)
+    want, agent, rest = line.rstrip("\n").split("|", 2)
+    extra = {}
+    if rest.startswith("@"):
+        opt, sep, rest = rest.partition("|")
+        if not sep: bad.append("fixture option prefix has no command: %r" % line.rstrip()); continue
+        try:
+            extra = json.loads(opt[1:])
+        except ValueError as exc:
+            bad.append("invalid fixture options %r: %s" % (opt, exc)); continue
+        if not isinstance(extra, dict) or "command" in extra:
+            bad.append("fixture options must be a JSON object without command: %r" % opt); continue
+    cmd = rest
     cmd = cmd.replace("\\n", "\n").replace("\\r", "\r").replace("\\0", "\0"); seen[want] += 1
-    payload = {"tool_name": "Bash", "tool_input": {"command": cmd}}
+    tool_input = dict(extra); tool_input["command"] = cmd
+    payload = {"tool_name": "Bash", "tool_input": tool_input}
     if agent: payload["agent_type"] = agent
     v = g.decide(payload); got = "passthru" if v is None else v[0]
     if got != want: bad.append("%r %r: want %s got %s %s" % (agent, cmd, want, got, v)); continue
@@ -54,12 +66,18 @@ for line in open(cases):
         if res is None or res.get("permissionDecision") != "allow" or res.get("hookEventName") != "PreToolUse": bad.append("main() did not allow with the expected hook contract for %r" % cmd); continue
         if cmd.strip(" ") != g.shlex.join(g.shlex.split(cmd)): bad.append("allowed raw command is not canonical: %r" % cmd)
         if not inert(cmd): bad.append("raw allowed command is not shell-inert: %r" % cmd)
-        new = res.get("updatedInput", {}).get("command", "")
+        upd = res.get("updatedInput", {})
+        new = upd.get("command", "")
         if not new or any(ord(c) < 32 for c in new): bad.append("bad rewrite for %r: %r" % (cmd, new)); continue
         if not inert(new): bad.append("rewritten command is not shell-inert: " + new)
         if new.startswith("git ") and not new.startswith("git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat "): bad.append("git not hardened: " + new)
         if new.startswith("git ") and g.shlex.split(new)[7] in ("diff", "show", "log") and ("--no-textconv" not in new or "--no-ext-diff" not in new): bad.append("textconv/ext-diff not disabled: " + new)
         if g.shlex.split(new)[0] not in ("gh", "git", "claude"): bad.append("rewrite starts with another program: " + new)
+        is_event_listen = g.shlex.split(new)[:3] == ["gh", "event", "listen"]
+        want_keys = {"command", "run_in_background"} if is_event_listen else {"command"}
+        if set(upd) != want_keys: bad.append("updatedInput keys for %r must be exactly %r, got %r" % (cmd, sorted(want_keys), sorted(upd)))
+        if is_event_listen and upd.get("run_in_background") is not True: bad.append("event listen updatedInput must carry run_in_background true: %r" % upd)
+        if not is_event_listen and "run_in_background" in upd: bad.append("run_in_background must not be forwarded for non-event-listen command: %r" % cmd)
 # hostile free text is allowed only in canonical shlex.join form, and both raw and rewrite are inert
 hostile_text = 'x; touch PWNED $(touch PWNED2) `touch PWNED3` > PWNED4'
 canonical = g.shlex.join(["gh", "issue", "comment", "1", "-R", "gnovoab/ai-task-board", "--body", hostile_text])
@@ -260,12 +278,28 @@ if g.EVENT_LISTEN_REPOS != listen_repos: bad.append("EVENT_LISTEN_REPOS drifted 
 if g.POLICY["project-coordinator"].get("event_listen") is not True: bad.append("project-coordinator must carry the event_listen policy")
 for other in ("task-coordinator", "platform-operator"):
     if g.POLICY[other].get("event_listen"): bad.append("event_listen policy must not extend to " + other)
+_MISSING = object()
 def listen_cmd(repo="gnovoab/ai-engineering-playbook", pr="123", event=event_types[0], timeout="30m", extra=()):
     return g.shlex.join(["gh", "event", "listen", "--resource", "https://github.com/" + repo + "/pull/" + pr,
                          "--event", event, "--timeout", timeout] + list(extra))
-def listen_verdict(cmd, role="project-coordinator"):
-    v = g.decide({"tool_name": "Bash", "agent_type": role, "tool_input": {"command": cmd}})
-    return v
+def listen_payload(cmd, role="project-coordinator", run_in_background=True, **extra):
+    tool_input = {"command": cmd}
+    if run_in_background is not _MISSING:
+        tool_input["run_in_background"] = run_in_background
+    tool_input.update(extra)
+    return {"tool_name": "Bash", "agent_type": role, "tool_input": tool_input}
+def listen_verdict(cmd, role="project-coordinator", **kw):
+    return g.decide(listen_payload(cmd, role, **kw))
+def listen_main(cmd, role="project-coordinator", **kw):
+    rc, out = run_main(json.dumps(listen_payload(cmd, role, **kw)))
+    if rc != 0: bad.append("main() exited %d for event listen %r" % (rc, cmd)); return None
+    if not out.strip(): bad.append("main() printed nothing for event listen %r (rc=%d, kw=%r)" % (cmd, rc, kw)); return None
+    try:
+        res = json.loads(out).get("hookSpecificOutput")
+    except ValueError:
+        bad.append("main() printed invalid JSON for event listen %r: %r" % (cmd, out)); return None
+    if not isinstance(res, dict): bad.append("main() omitted hookSpecificOutput for event listen %r" % cmd); return None
+    return res
 for repo in listen_repos:
     for event in event_types:
         cmd = listen_cmd(repo=repo, event=event)
@@ -289,6 +323,50 @@ for repo, pr in (("gnovoab/ai-task-board", "1"), ("evil/ai-engineering-playbook"
                  ("gnovoab/ai-engineering-playbook", "0"), ("gnovoab/ai-engineering-playbook", "abc")):
     v = listen_verdict(listen_cmd(repo=repo, pr=pr))
     if not v or v[0] != "deny": bad.append("event listen resource %s#%s should be denied: %r" % (repo, pr, v))
+
+# run_in_background must be literal boolean true and only command + run_in_background is emitted.
+valid_cmd = listen_cmd()
+for value in (_MISSING, False, "true", "1", 1, 0, None, "", [], {}, 1.0):
+    payload = listen_payload(valid_cmd, run_in_background=value)
+    v = g.decide(payload)
+    if not v or v[0] != "deny": bad.append("event listen run_in_background=%r must be denied by decide: %r" % (value, v))
+    res = listen_main(valid_cmd, run_in_background=value)
+    if res is None or res.get("permissionDecision") != "deny" or "updatedInput" in res:
+        bad.append("event listen run_in_background=%r must be denied by main without updatedInput: %r" % (value, res))
+res = listen_main(valid_cmd, run_in_background=True)
+if res is None or res.get("permissionDecision") != "allow" or res.get("hookEventName") != "PreToolUse":
+    bad.append("event listen run_in_background true must be allowed by main: %r" % (res,))
+else:
+    upd = res.get("updatedInput")
+    if not isinstance(upd, dict) or set(upd) != {"command", "run_in_background"}: bad.append("event listen updatedInput must have only command and run_in_background: %r" % (upd,))
+    if upd.get("command") != valid_cmd or upd.get("run_in_background") is not True: bad.append("event listen updatedInput values wrong: %r" % (upd,))
+    if not inert(valid_cmd) or not inert(upd["command"]): bad.append("event listen command/rewrite must be shell-inert: %r" % (upd,))
+res = listen_main(valid_cmd, run_in_background=True, description="do not echo", timeout=999, extra_field={"x": 1})
+if res is None or res.get("permissionDecision") != "allow": bad.append("event listen true with extra tool_input fields must be allowed: %r" % (res,))
+elif res.get("updatedInput") != {"command": valid_cmd, "run_in_background": True}:
+    bad.append("event listen must not echo extra tool_input fields: %r" % (res.get("updatedInput"),))
+for role in ("task-coordinator", "platform-operator"):
+    res = listen_main(valid_cmd, role=role, run_in_background=True)
+    if res is None or res.get("permissionDecision") != "deny" or "updatedInput" in res:
+        bad.append("event listen with run_in_background true must stay denied for %s: %r" % (role, res))
+for bad_cmd in (valid_cmd + "; id", valid_cmd + " && id", valid_cmd + " | cat", valid_cmd + " > /tmp/x",
+                valid_cmd.replace("--timeout 30m", "--timeout '30m'"), listen_cmd(extra=("--follow",)),
+                listen_cmd(event="com.github.issue.comment.created.v1")):
+    res = listen_main(bad_cmd, run_in_background=True)
+    if res is None or res.get("permissionDecision") != "deny" or "updatedInput" in res:
+        bad.append("run_in_background true must not bypass event listen parsing/shell-inert rejection for %r: %r" % (bad_cmd, res))
+# Other commands/roles keep prior behavior and never gain run_in_background forwarding.
+other_cmd = "gh pr view 88 -R gnovoab/ai-engineering-playbook"
+res = listen_main(other_cmd, run_in_background=True)
+if res is None or res.get("permissionDecision") != "allow" or res.get("updatedInput") != {"command": other_cmd}:
+    bad.append("non-event command must keep command-only updatedInput even with run_in_background true: %r" % (res,))
+git_cmd = "git status -s"
+res = listen_main(git_cmd, run_in_background=True)
+if res is None or res.get("permissionDecision") != "allow" or set(res.get("updatedInput", {})) != {"command"}:
+    bad.append("git command must keep command-only updatedInput even with run_in_background true: %r" % (res,))
+res = listen_main("gh issue view 216 -R gnovoab/ai-task-board", role="task-coordinator", run_in_background=True)
+if res is None or res.get("permissionDecision") != "allow" or set(res.get("updatedInput", {})) != {"command"}:
+    bad.append("task-coordinator command behavior changed with run_in_background: %r" % (res,))
 
 if not g.GIT_BRANCH_RO_FLAGS <= g.GIT_FLAGS: bad.append("GIT_BRANCH_RO_FLAGS must be a subset of GIT_FLAGS (no dead flags)")
 if min(seen.values()) == 0 or sum(seen.values()) < 100: bad.append("fixture too small or lacks a category: %r" % seen)
