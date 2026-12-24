@@ -42,11 +42,13 @@ case "$NAME" in
     [[ "$(cat "$ROOT/.claude/activation" 2>/dev/null)" == "coordinator=enabled" ]] || { echo "Error: coordinator activation is disabled (.claude/activation); not launching FRAMEWORK." >&2; exit 1; } ;;
 esac
 
-SL_CMD="$(printf '%q' "$ROOT/scripts/claude-statusline.sh")"
+SL_CMD="r='$ROOT'; case \"\$r\" in /*) exec /bin/bash --norc --noprofile '$ROOT/.claude/hooks/claude-statusline.sh';; *) exec /bin/bash --norc --noprofile \"\${CLAUDE_PROJECT_DIR:?}/.claude/hooks/claude-statusline.sh\";; esac"
 NT_CMD="$(printf '%q' "$ROOT/scripts/claude-notify.sh")"
-OVERLAY="$("$JQ" -n --arg sl "$SL_CMD" --arg nt "$NT_CMD" \
+# Waiting-state writer: same silent wrapper form as the settings state hooks, state "waiting".
+WT_CMD="r='$ROOT'; case \"\$r\" in /*) python3 -B -I '$ROOT/.claude/hooks/terminal-state.py' waiting >/dev/null 2>&1;; *) python3 -B -I \"\${CLAUDE_PROJECT_DIR:-/nonexistent}/.claude/hooks/terminal-state.py\" waiting >/dev/null 2>&1;; esac; exit 0"
+OVERLAY="$("$JQ" -n --arg sl "$SL_CMD" --arg nt "$NT_CMD" --arg wt "$WT_CMD" \
   '{statusLine:{type:"command",command:$sl,refreshInterval:60},
-    hooks:{Notification:[{matcher:"permission_prompt|elicitation_dialog|idle_prompt",hooks:[{type:"command",command:$nt,timeout:10}]}]}}')"
+    hooks:{Notification:[{matcher:"permission_prompt|elicitation_dialog|idle_prompt",hooks:[{type:"command",command:$nt,timeout:10},{type:"command",command:$wt,timeout:1}]}]}}')"
 BASE_JSON="$("$ROOT/scripts/claude-settings.sh" "$ROOT")"
 TMP=""; TMP_BASE=""
 cleanup_settings() { rm -f "${TMP:-}" "${TMP_BASE:-}"; }
@@ -71,7 +73,7 @@ printf '%s' "$BASE_JSON" | "$JQ" --argjson o "$OVERLAY" '
 ' > "$TMP"
 # Merged settings must equal validated base for every security-relevant field; overlay may add
 # only statusLine + Notification, with no plugins or extra top-level/hook events.
-if ! "$JQ" -e --argjson b "$BASE_JSON" --argjson o "$OVERLAY" '
+if ! "$JQ" -e --argjson b "$BASE_JSON" --argjson o "$OVERLAY" --arg sl "$SL_CMD" --arg wt "$WT_CMD" '
   . as $m
   | ((keys | sort) == ((($b | keys) + ["statusLine"]) | unique | sort))
     and .model == $b.model
@@ -79,8 +81,11 @@ if ! "$JQ" -e --argjson b "$BASE_JSON" --argjson o "$OVERLAY" '
     and .permissions == $b.permissions
     and .sandbox == $b.sandbox
     and .hooks.PreToolUse == $b.hooks.PreToolUse
+    and .hooks.UserPromptSubmit == $b.hooks.UserPromptSubmit
+    and .hooks.Stop == $b.hooks.Stop
     and .hooks.Notification == $o.hooks.Notification
-    and .statusLine == $o.statusLine
+    and .statusLine == {type:"command",command:$sl,refreshInterval:60}
+    and ([.hooks.Notification[].hooks[] | select(.command == $wt and .timeout == 1)] | length) == 1
     and ((.hooks | keys | sort) == ((($b.hooks // {} | keys) + ["Notification"]) | unique | sort))
     and ((.enabledPlugins // null) == null)
 ' "$TMP" >/dev/null; then
@@ -89,7 +94,7 @@ if ! "$JQ" -e --argjson b "$BASE_JSON" --argjson o "$OVERLAY" '
 fi
 
 if [[ $DRY -eq 1 ]]; then
-  "$JQ" -c '{model,statusLine,hooks:(.hooks|keys),pre_tool_use:(.hooks.PreToolUse[0] // null),notification:(.hooks.Notification[0] // null),deny_count:(.permissions.deny|length),default_mode:.permissions.defaultMode,allow_count:(.permissions.allow|length),auto_allow:.sandbox.autoAllowBashIfSandboxed}' "$TMP"
+  "$JQ" -c '{model,statusLine,hooks:(.hooks|keys),pre_tool_use:(.hooks.PreToolUse[0] // null),pre_tool_use_len:(.hooks.PreToolUse|length),user_prompt_submit:(.hooks.UserPromptSubmit != null),stop:(.hooks.Stop != null),notification:(.hooks.Notification[0] // null),notification_commands:[.hooks.Notification[0].hooks[]?.command],deny_count:(.permissions.deny|length),default_mode:.permissions.defaultMode,allow_count:(.permissions.allow|length),auto_allow:.sandbox.autoAllowBashIfSandboxed}' "$TMP"
   echo "would run: claude --agent $AGENT --name $NAME --settings <tmp> --add-dir $ROOT"
   exit 0
 fi

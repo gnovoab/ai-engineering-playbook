@@ -638,6 +638,8 @@ esac
 [[ -x .claude/hooks/bash-guard.py && -x scripts/test-bash-guard.py ]] || fail ".claude/hooks/bash-guard.py and scripts/test-bash-guard.py must be executable"
 for need in scripts/claude-settings.sh scripts/claude-provider.sh scripts/test-claude-provider.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
 ./scripts/test-claude-provider.sh >/dev/null 2>&1 || fail "scripts/test-claude-provider.sh failed (provider launcher, canonical settings/permissions, Bash-guard hook preservation, credential scrub or fail-closed tests)"
+[[ -x scripts/test-terminal-setup.sh ]] || fail "scripts/test-terminal-setup.sh must be executable"
+./scripts/test-terminal-setup.sh >/dev/null 2>&1 || fail "scripts/test-terminal-setup.sh failed (terminal setup backup, apply, revert fixtures)"
 
 # claude-settings.sh must refuse roots that could corrupt the generated JSON.
 if [[ -x scripts/claude-settings.sh ]]; then
@@ -648,7 +650,7 @@ if [[ -x scripts/claude-settings.sh ]]; then
 fi
 
 # Operator launcher overlay must deep-merge hooks: operator-merged settings must keep the wired
-# PreToolUse Bash guard AND the Notification hook (plus the status line), dropping neither event.
+# PreToolUse Bash guard, UserPromptSubmit/Stop state hooks and the Notification hook plus the status line.
 if ! command -v jq >/dev/null 2>&1; then
   fail "jq is required to validate the operator-merged Claude settings"
 else
@@ -664,7 +666,7 @@ summary = json.loads(os.environ["OP_SUMMARY"]); root = os.environ["ROOT_DIR"]
 def check(s):
     errs = []
     hooks = s.get("hooks", [])
-    for ev in ("PreToolUse", "Notification"):
+    for ev in ("PreToolUse", "Notification", "UserPromptSubmit", "Stop"):
         if ev not in hooks: errs.append("operator-merged settings dropped hook event " + ev)
     pre = s.get("pre_tool_use") or {}; nt = s.get("notification") or {}
     if pre.get("matcher") != "Bash": errs.append("operator-merged PreToolUse must match Bash")
@@ -672,13 +674,24 @@ def check(s):
     if ph.get("onFailure") != "block": errs.append("operator-merged PreToolUse lost onFailure block")
     if (root + "/.claude/hooks/bash-guard.py") not in ph.get("command", ""): errs.append("operator-merged PreToolUse lost the absolute bash-guard.py hook path")
     if not (nt.get("hooks") or [{}])[0].get("command", "").endswith("/scripts/claude-notify.sh"): errs.append("operator-merged Notification lost claude-notify.sh")
-    if not str((s.get("statusLine") or {}).get("command", "")).endswith("/scripts/claude-statusline.sh"): errs.append("operator-merged settings lost the status line command")
+    ncmds = s.get("notification_commands") or []
+    if not any("terminal-state.py" in c and " waiting " in c and c.rstrip().endswith("exit 0") for c in ncmds): errs.append("operator-merged Notification lost the waiting state writer")
+    sl = s.get("statusLine") or {}
+    if sl.get("type") != "command" or sl.get("refreshInterval") != 60 or ".claude/hooks/claude-statusline.sh" not in sl.get("command", ""): errs.append("operator-merged settings lost the protected status line command")
+    if s.get("pre_tool_use_len") != 2: errs.append("operator-merged PreToolUse must keep exactly two entries")
+    if not s.get("user_prompt_submit") or not s.get("stop"): errs.append("operator-merged settings dropped state hooks")
     return errs
 errs = check(summary)
-# Negative self-test: the check must reject a dropped PreToolUse or Notification event (the old shallow merge).
-for ev in ("PreToolUse", "Notification"):
+# Negative self-test: the check must reject a dropped PreToolUse, Notification or state event,
+# and a Notification hook list without the waiting state writer.
+mut = json.loads(json.dumps(summary)); mut["notification_commands"] = [c for c in mut.get("notification_commands", []) if "terminal-state.py" not in c]
+if not check(mut): errs.append("operator-merge check did not reject a Notification without the waiting writer")
+for ev in ("PreToolUse", "Notification", "UserPromptSubmit", "Stop"):
     mut = json.loads(json.dumps(summary)); mut["hooks"] = [h for h in mut.get("hooks", []) if h != ev]
     if ev == "PreToolUse": mut["pre_tool_use"] = None
+    if ev == "Notification": mut["notification"] = None; mut["notification_commands"] = []
+    if ev == "UserPromptSubmit": mut["user_prompt_submit"] = False
+    if ev == "Stop": mut["stop"] = False
     if not check(mut): errs.append("operator-merge check did not reject a dropped " + ev + " event")
 for e in errs: print("  - " + e, file=sys.stderr)
 sys.exit(1 if errs else 0)
@@ -702,6 +715,19 @@ import json, subprocess, sys
 tmp, root = sys.argv[1], sys.argv[2]
 base = json.load(open(".claude/settings.json"))
 def drop(d): return lambda s: s["permissions"].__setitem__("deny", [x for x in s["permissions"]["deny"] if x != d])
+def sub(path, old, new):
+    def f(s):
+        a = s
+        for k in path: a = a[k]
+        a[a.index(old)] = new
+    return f
+def drop_from(path, old):
+    def f(s):
+        a = s
+        for k in path: a = a[k]
+        a.remove(old)
+    return f
+P = ("permissions", "deny"); DW = ("sandbox", "filesystem", "denyWrite"); DR = ("sandbox", "filesystem", "denyRead")
 mutations = {
   "drop agents/** deny": drop("Edit(/agents/**)"), "drop absolute .claude anchor": drop("Edit(/__FRAMEWORK_ROOT__/.claude/**)"),
   "drop gh pr merge deny": drop("Bash(gh pr merge:*)"), "add Write rule": lambda s: s["permissions"]["deny"].append("Write(/.claude/**)"),
@@ -716,12 +742,103 @@ mutations = {
   "sandbox off": lambda s: s["sandbox"].__setitem__("enabled", False), "empty denyRead": lambda s: s["sandbox"]["filesystem"].__setitem__("denyRead", []),
   "drop workspace secret denyRead": lambda s: s["sandbox"]["filesystem"]["denyRead"].remove("**/*.pem"),
   "drop denyWrite": lambda s: s["sandbox"]["filesystem"]["denyWrite"].remove("AGENTS.md"),
+  "guard moved off index 0": lambda s: s["hooks"]["PreToolUse"].reverse(),
+  "state hook fails open": lambda s: s["hooks"]["PreToolUse"][1]["hooks"][0].__setitem__("onFailure", "block"),
+  "state hook different command": lambda s: s["hooks"]["UserPromptSubmit"][0]["hooks"][0].__setitem__("command", "true"),
+  "extra hook event": lambda s: s["hooks"].__setitem__("PostToolUse", []),
+  "Notification added to base": lambda s: s["hooks"].__setitem__("Notification", []),
+  "PreToolUse length 3": lambda s: s["hooks"]["PreToolUse"].append(json.loads(json.dumps(s["hooks"]["PreToolUse"][1]))),
+  "PreToolUse[1] matcher changed": lambda s: s["hooks"]["PreToolUse"][1].__setitem__("matcher", "Write"),
+  "second element in state hooks array": lambda s: s["hooks"]["Stop"][0]["hooks"].append(json.loads(json.dumps(s["hooks"]["Stop"][0]["hooks"][0]))),
+  "statusLine command changed": lambda s: s["statusLine"].__setitem__("command", "true"),
+  "statusLine type changed": lambda s: s["statusLine"].__setitem__("type", "text"),
+  "statusLine refreshInterval changed": lambda s: s["statusLine"].__setitem__("refreshInterval", 30),
+  "network extra host example.org": lambda s: s["sandbox"]["network"]["allowedDomains"].append("example.org"),
+  "network wildcard host": lambda s: s["sandbox"]["network"]["allowedDomains"].append("*.gradle.org"),
+  "network deferred host downloads.gradle.org": lambda s: s["sandbox"]["network"]["allowedDomains"].append("downloads.gradle.org"),
+  "network deferred host plugins.gradle.org": lambda s: s["sandbox"]["network"]["allowedDomains"].append("plugins.gradle.org"),
+  "network host order changed": lambda s: s["sandbox"]["network"].__setitem__("allowedDomains", ["github.com", "api.github.com", "services.gradle.org", "registry.npmjs.org"]),
+  "network services.gradle.org dropped": lambda s: s["sandbox"]["network"]["allowedDomains"].remove("services.gradle.org"),
+  "network allowLocalBinding false": lambda s: s["sandbox"]["network"].__setitem__("allowLocalBinding", False),
+  "network allowLocalBinding missing": lambda s: s["sandbox"]["network"].pop("allowLocalBinding"),
+  "network allowLocalBinding string true": lambda s: s["sandbox"]["network"].__setitem__("allowLocalBinding", "true"),
+  "network allowLocalBinding number 1": lambda s: s["sandbox"]["network"].__setitem__("allowLocalBinding", 1),
+  "network gains allowUnixSockets": lambda s: s["sandbox"]["network"].__setitem__("allowUnixSockets", "/tmp/x"),
+  "network gains allowAllUnixSockets": lambda s: s["sandbox"]["network"].__setitem__("allowAllUnixSockets", True),
+  "network gains another key": lambda s: s["sandbox"]["network"].__setitem__("httpProxyPort", 8080),
+  "filesystem gains allowWrite ~": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["~"]),
+  "filesystem gains allowWrite /": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["/"]),
+  "filesystem gains allowWrite ~/.ssh": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["~/.ssh"]),
+  "filesystem gains allowWrite ~/.gradle": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["~/.gradle"]),
+  "filesystem gains allowWrite .claude": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", [".claude"]),
+  "filesystem gains allowWrite __FRAMEWORK_ROOT__": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["__FRAMEWORK_ROOT__"]),
+  "filesystem gains allowWrite ~/.gradle-agent": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["~/.gradle-agent"]),
+  "filesystem gains allowRead": lambda s: s["sandbox"]["filesystem"].__setitem__("allowRead", ["/tmp"]),
+  "network not an object": lambda s: s["sandbox"].__setitem__("network", []),
+  "network host GitHub.com": lambda s: s["sandbox"]["network"]["allowedDomains"].__setitem__(0, "GitHub.com"),
+  "network host trailing dot github.com.": lambda s: s["sandbox"]["network"]["allowedDomains"].__setitem__(0, "github.com."),
+  "drop deny Edit(~/.colima/**)": drop_from(P, "Edit(~/.colima/**)"),
+  "drop deny Edit(~/.docker-agent/**)": drop_from(P, "Edit(~/.docker-agent/**)"),
+  "drop deny Read(~/.colima/_lima/_config/**)": drop_from(P, "Read(~/.colima/_lima/_config/**)"),
+  "drop deny Edit(~/.colima-agents-setup/**)": drop_from(P, "Edit(~/.colima-agents-setup/**)"),
+  "drop deny Edit(~/.colima-agents-empty/**)": drop_from(P, "Edit(~/.colima-agents-empty/**)"),
+  "drop deny Edit(~/agents-setup/**)": drop_from(P, "Edit(~/agents-setup/**)"),
+  "drop denyWrite ~/.colima": drop_from(DW, "~/.colima"),
+  "drop denyWrite ~/.docker-agent": drop_from(DW, "~/.docker-agent"),
+  "drop denyWrite ~/.colima-agents-setup": drop_from(DW, "~/.colima-agents-setup"),
+  "drop denyWrite ~/.colima-agents-empty": drop_from(DW, "~/.colima-agents-empty"),
+  "drop denyWrite ~/agents-setup": drop_from(DW, "~/agents-setup"),
+  "drop denyRead ~/.colima/_lima/_config": drop_from(DR, "~/.colima/_lima/_config"),
+  "alter deny Edit(~/.colima/*)": sub(P, "Edit(~/.colima/**)", "Edit(~/.colima/*)"),
+  "alter deny Edit(~/.docker-agent/*)": sub(P, "Edit(~/.docker-agent/**)", "Edit(~/.docker-agent/*)"),
+  "alter deny Read(~/.colima/_lima/*)": sub(P, "Read(~/.colima/_lima/_config/**)", "Read(~/.colima/_lima/*)"),
+  "alter denyWrite ~/.colima/agents": sub(DW, "~/.colima", "~/.colima/agents"),
+  "alter denyWrite ~/.docker-agent/x": sub(DW, "~/.docker-agent", "~/.docker-agent/x"),
+  "alter denyRead ~/.colima/_lima": sub(DR, "~/.colima/_lima/_config", "~/.colima/_lima"),
+  "swap deny action Edit(~/.colima/_lima/_config/**)": sub(P, "Read(~/.colima/_lima/_config/**)", "Edit(~/.colima/_lima/_config/**)"),
+  "extra deny Edit(~/.colima-extra/**)": lambda s: s["permissions"]["deny"].append("Edit(~/.colima-extra/**)"),
+  "duplicate deny Edit(~/.colima/**)": lambda s: s["permissions"]["deny"].append("Edit(~/.colima/**)"),
+  "case variant deny Edit(~/.Colima/**)": sub(P, "Edit(~/.colima/**)", "Edit(~/.Colima/**)"),
+  "extra deny Read(~/.docker-agent/**)": lambda s: s["permissions"]["deny"].append("Read(~/.docker-agent/**)"),
 }
 bad = []
 for name, mutate in mutations.items():
     s = json.loads(json.dumps(base)); mutate(s); path = tmp + "/mut.json"; json.dump(s, open(path, "w"))
     r = subprocess.run([sys.executable, "-B", "-I", "scripts/validate-claude-settings.py", path, path, root], capture_output=True)
-    if r.returncode == 0: bad.append("mutation accepted: " + name)
+    if r.returncode == 0 or b'Traceback' in r.stderr: bad.append('mutation accepted or crashed: ' + name)
+def run_settings(a1, a2):
+    return subprocess.run([sys.executable, "-B", "-I", "scripts/validate-claude-settings.py", a1, a2, root], capture_output=True)
+text = open(".claude/settings.json", encoding="utf-8").read()
+dup_cases = {
+  "model": ('"model": "sonnet",', '"model": "sonnet",\n  "model": "sonnet",'),
+  "network": ('"network": {', '"network": {},\n    "network": {'),
+  "allowLocalBinding": ('"allowLocalBinding": true', '"allowLocalBinding": true,\n      "allowLocalBinding": true'),
+  "deny": ('"deny": [', '"deny": [],\n    "deny": ['),
+}
+for label, (old, new) in dup_cases.items():
+    mutated = text.replace(old, new, 1)
+    if mutated == text: bad.append("duplicate-key text edit did not change text: " + label); continue
+    try: json.loads(mutated)
+    except ValueError as exc: bad.append("duplicate-key plain json.loads failed: %s: %s" % (label, exc)); continue
+    path = tmp + "/dup-" + label + ".json"
+    open(path, "w", encoding="utf-8").write(mutated)
+    r = run_settings(path, path)
+    if r.returncode == 0 or b"Traceback" in r.stderr or b"duplicate JSON key" not in r.stderr:
+        bad.append("duplicate-key case not rejected cleanly: " + label)
+old, new = dup_cases["model"]
+mutated = text.replace(old, new, 1)
+if mutated == text: bad.append("duplicate-key template/generated split edit did not change text")
+else:
+    try: json.loads(mutated)
+    except ValueError as exc: bad.append("duplicate-key split plain json.loads failed: %s" % exc)
+    else:
+        path = tmp + "/dup-generated.json"
+        open(path, "w", encoding="utf-8").write(mutated)
+        r = run_settings(".claude/settings.json", path)
+        if r.returncode == 0 or b"Traceback" in r.stderr or b"duplicate JSON key" not in r.stderr:
+            bad.append("duplicate-key template/generated split not rejected cleanly")
+if run_settings(".claude/settings.json", ".claude/settings.json").returncode != 0:
+    bad.append("unmodified .claude/settings.json rejected")
 for b in bad: print("  - " + b, file=sys.stderr)
 sys.exit(1 if bad else 0)
 PY
