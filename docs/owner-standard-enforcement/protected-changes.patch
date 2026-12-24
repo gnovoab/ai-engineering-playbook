@@ -1,6 +1,6 @@
 diff --git a/.claude/hooks/owner-state.py b/.claude/hooks/owner-state.py
 new file mode 100755
-index 0000000..780ce8f
+index 0000000..fa0341d
 --- /dev/null
 +++ b/.claude/hooks/owner-state.py
 @@ -0,0 +1,55 @@
@@ -29,7 +29,7 @@ index 0000000..780ce8f
 +
 +def valid(message):
 +    text = message.strip()
-+    if text == "No change.":
++    if text in ("No change.", "No change"):
 +        return True
 +    match = STATE_RE.match(text.split("\n", 1)[0].rstrip())
 +    if not match:
@@ -60,7 +60,7 @@ index 0000000..780ce8f
 +if __name__ == "__main__":
 +    main()
 diff --git a/.claude/settings.json b/.claude/settings.json
-index 9e652a9..fa1a9d9 100644
+index 9e652a9..0f32e2e 100644
 --- a/.claude/settings.json
 +++ b/.claude/settings.json
 @@ -52,6 +52,15 @@
@@ -72,7 +72,7 @@ index 9e652a9..fa1a9d9 100644
 +        "hooks": [
 +          {
 +            "type": "command",
-+            "command": "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) exec python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/owner-state.py';; *) exec python3 -B -I \"${CLAUDE_PROJECT_DIR:?}/.claude/hooks/owner-state.py\";; esac",
++            "command": "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) h='__FRAMEWORK_ROOT__/.claude/hooks/owner-state.py';; *) h=\"${CLAUDE_PROJECT_DIR:-/nonexistent}/.claude/hooks/owner-state.py\";; esac; if [ -f \"$h\" ]; then python3 -B -I \"$h\" || exit 0; else echo '{\"systemMessage\":\"Owner Message Standard hook is missing; this reply was not checked.\"}'; fi",
 +            "timeout": 10
 +          }
 +        ]
@@ -100,10 +100,10 @@ index 63d2659..517211d 100644
  
 diff --git a/scripts/test-owner-state-hook.py b/scripts/test-owner-state-hook.py
 new file mode 100755
-index 0000000..7be45a7
+index 0000000..535f497
 --- /dev/null
 +++ b/scripts/test-owner-state-hook.py
-@@ -0,0 +1,40 @@
+@@ -0,0 +1,48 @@
 +#!/usr/bin/env python3
 +"""Behaviour tests for .claude/hooks/owner-state.py (Owner Message Standard state line)."""
 +import json
@@ -128,6 +128,7 @@ index 0000000..7be45a7
 +CASES = [(state + LINE + "\nNothing needed from you.", False, "pass") for state in ("WAITING ON YOU", "RUNNING", "DONE", "BLOCKED")] + [
 +    ("DONE" + LINE + " | PR opened", False, "pass"),
 +    ("No change.", False, "pass"),
++    ("No change", False, "pass"),
 +    ("I opened the PR.", False, "block"),
 +    ("\n\nHere is the summary\nDONE" + LINE, False, "block"),
 +    ("Done" + LINE, False, "block"),
@@ -140,23 +141,32 @@ index 0000000..7be45a7
 +failed = [(m, a, e, outcome(m, a)) for m, a, e in CASES if outcome(m, a) != e]
 +if "systemMessage" not in run("not json"):
 +    failed.append(("not json", False, "warn", "other"))
++# The wired command must warn, not block, when the hook file is absent.
++settings = json.loads((HOOK.parent.parent / "settings.json").read_text())
++command = settings["hooks"]["Stop"][1]["hooks"][0]["command"]
++missing = subprocess.run(["/bin/sh", "-c", command], input="{}", capture_output=True, text=True,
++                         env={"CLAUDE_PROJECT_DIR": "/nonexistent", "PATH": "/usr/bin:/bin"})
++if missing.returncode != 0 or "systemMessage" not in json.loads(missing.stdout or "{}"):
++    failed.append(("missing hook file", False, "warn", missing.returncode))
 +for item in failed:
 +    print("FAIL", repr(item), file=sys.stderr)
-+print(f"owner-state hook: {len(CASES) + 1 - len(failed)}/{len(CASES) + 1} passed")
++print(f"owner-state hook: {len(CASES) + 2 - len(failed)}/{len(CASES) + 2} passed")
 +sys.exit(1 if failed else 0)
 diff --git a/scripts/validate-agents.sh b/scripts/validate-agents.sh
-index 8a8a64a..cd971f9 100755
+index 8a8a64a..59fc854 100755
 --- a/scripts/validate-agents.sh
 +++ b/scripts/validate-agents.sh
-@@ -750,6 +750,7 @@ mutations = {
+@@ -750,6 +750,9 @@ mutations = {
    "PreToolUse length 3": lambda s: s["hooks"]["PreToolUse"].append(json.loads(json.dumps(s["hooks"]["PreToolUse"][1]))),
    "PreToolUse[1] matcher changed": lambda s: s["hooks"]["PreToolUse"][1].__setitem__("matcher", "Write"),
    "second element in state hooks array": lambda s: s["hooks"]["Stop"][0]["hooks"].append(json.loads(json.dumps(s["hooks"]["Stop"][0]["hooks"][0]))),
 +  "owner-state check removed": lambda s: s["hooks"]["Stop"].pop(),
++  "owner-state command altered": lambda s: s["hooks"]["Stop"][1]["hooks"][0].__setitem__("command", "true"),
++  "owner-state order swapped": lambda s: s["hooks"]["Stop"].reverse(),
    "statusLine command changed": lambda s: s["statusLine"].__setitem__("command", "true"),
    "statusLine type changed": lambda s: s["statusLine"].__setitem__("type", "text"),
    "statusLine refreshInterval changed": lambda s: s["statusLine"].__setitem__("refreshInterval", 30),
-@@ -842,6 +843,7 @@ if run_settings(".claude/settings.json", ".claude/settings.json").returncode !=
+@@ -842,6 +845,7 @@ if run_settings(".claude/settings.json", ".claude/settings.json").returncode !=
  for b in bad: print("  - " + b, file=sys.stderr)
  sys.exit(1 if bad else 0)
  PY
@@ -165,24 +175,21 @@ index 8a8a64a..cd971f9 100755
    READONLY_REVIEWERS="$READONLY_REVIEWERS" python3 -B -I - ".claude/hooks/ro-guard.py" "scripts/fixtures/claude-guard/cases.txt" <<'PY' || fail "Claude guard self-test failed"
  import importlib.util, json, os, subprocess, sys
 diff --git a/scripts/validate-claude-settings.py b/scripts/validate-claude-settings.py
-index 6f779fc..00722fa 100755
+index 6f779fc..be4e154 100755
 --- a/scripts/validate-claude-settings.py
 +++ b/scripts/validate-claude-settings.py
-@@ -73,6 +73,13 @@ EXPECTED_STATE_HOOKS = {
+@@ -73,6 +73,10 @@ EXPECTED_STATE_HOOKS = {
      },
  }
  
-+OWNER_STATE_CMD = (
-+    "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) exec python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/owner-state.py';; "
-+    "*) exec python3 -B -I \"${CLAUDE_PROJECT_DIR:?}/.claude/hooks/owner-state.py\";; esac"
-+)
++OWNER_STATE_CMD = 'r=\'__FRAMEWORK_ROOT__\'; case "$r" in /*) h=\'__FRAMEWORK_ROOT__/.claude/hooks/owner-state.py\';; *) h="${CLAUDE_PROJECT_DIR:-/nonexistent}/.claude/hooks/owner-state.py";; esac; if [ -f "$h" ]; then python3 -B -I "$h" || exit 0; else echo \'{"systemMessage":"Owner Message Standard hook is missing; this reply was not checked."}\'; fi'
 +OWNER_STATE_ENTRY = {"hooks": [{"type": "command", "command": OWNER_STATE_CMD, "timeout": 10}]}
 +EXPECTED_STOP = [EXPECTED_STATE_HOOKS["Stop"], OWNER_STATE_ENTRY]
 +
  if set(tmpl) != {"model", "env", "hooks", "statusLine", "permissions", "sandbox"}:
      bad.append("unexpected top-level keys (a new block needs Security Reviewer approval and a validator change)")
  
-@@ -121,19 +128,10 @@ if len(pre) >= 2:
+@@ -121,19 +125,10 @@ if len(pre) >= 2:
      elif hlist[0] != exp["hooks"][0]:
          bad.append("PreToolUse[1] state hook must equal the exact silent working wrapper with type, command and timeout 1-5")
  
@@ -206,7 +213,7 @@ index 6f779fc..00722fa 100755
  
  EXPECTED_ALLOW = [
      "Bash(gh pr view:*)", "Bash(gh pr list:*)", "Bash(gh pr diff:*)", "Bash(gh pr checks:*)",
-@@ -256,10 +254,9 @@ if g_sl != json.loads(json.dumps(EXPECTED_STATUSLINE).replace(R, root)):
+@@ -256,10 +251,9 @@ if g_sl != json.loads(json.dumps(EXPECTED_STATUSLINE).replace(R, root)):
      bad.append("generated statusLine is not the exact expected object")
  if isinstance(g_sl, dict) and (root + "/.claude/hooks/claude-statusline.sh") not in g_sl.get("command", ""):
      bad.append("generated statusLine does not point at the protected claude-statusline.sh path")

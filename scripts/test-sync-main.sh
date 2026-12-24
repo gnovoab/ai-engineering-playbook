@@ -8,30 +8,71 @@ trap 'rm -rf "$tmp"' EXIT
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 
-git init --quiet -b main "$tmp/origin"
-mkdir "$tmp/origin/scripts"
-cp "$script" "$tmp/origin/scripts/sync-main.sh"
-printf 'a\n\n\n\n\n\nb\n' >"$tmp/origin/file"
-git -C "$tmp/origin" add -A
-git -C "$tmp/origin" commit --quiet -m one
-git clone --quiet "$tmp/origin" "$tmp/clone"
-git -C "$tmp/clone" switch --quiet -c topic
-printf 'a\n\n\n\n\n\nlocal\n' >"$tmp/clone/file"
-printf 'upstream\n\n\n\n\n\nb\n' >"$tmp/origin/file"
-git -C "$tmp/origin" commit --quiet -am two
-
 fail() { echo "FAIL: $1" >&2; exit 1; }
+body() { printf '%s\n\n\n\n\n\n%s\n' "$1" "$2"; }
 
-"$tmp/clone/scripts/sync-main.sh" 2>/dev/null && fail "off-main checkout must not report success"
-[[ "$(git -C "$tmp/clone" symbolic-ref --short HEAD)" == topic ]] || fail "default mode must not switch branch"
+# new_pair <name>: origin with two commits, clone made at the first, on branch topic with a local edit.
+new_pair() {
+  o="$tmp/$1-origin"; c="$tmp/$1-clone"
+  git init --quiet -b main "$o"
+  mkdir "$o/scripts"
+  cp "$script" "$o/scripts/sync-main.sh"
+  body a b >"$o/file"
+  git -C "$o" add -A
+  git -C "$o" commit --quiet -m one
+  git clone --quiet "$o" "$c"
+  git -C "$c" switch --quiet -c topic
+  body a local >"$c/file"
+  body upstream b >"$o/file"
+  git -C "$o" commit --quiet -am two
+}
+on() { git -C "$c" symbolic-ref --short HEAD 2>/dev/null || echo detached; }
+head_is_origin() { [[ "$(git -C "$c" rev-parse HEAD)" == "$(git -C "$o" rev-parse main)" ]]; }
+sync() { "$c/scripts/sync-main.sh" "$@" >/dev/null 2>&1; }
+untouched() { [[ "$(on)" == topic && "$(cat "$c/file")" == "$(body a local)" ]] || fail "$1: checkout was changed"; }
 
-"$tmp/clone/scripts/sync-main.sh" --catch-up 2>/dev/null || fail "catch-up failed"
-[[ "$(git -C "$tmp/clone" symbolic-ref --short HEAD)" == main ]] || fail "not on main"
-[[ "$(git -C "$tmp/clone" rev-parse HEAD)" == "$(git -C "$tmp/origin" rev-parse main)" ]] || fail "not current"
-[[ "$(cat "$tmp/clone/file")" == "$(printf 'upstream\n\n\n\n\n\nlocal')" ]] || fail "local change lost"
-[[ -n "$(git -C "$tmp/clone" stash list)" ]] || fail "safety stash missing"
+new_pair happy
+sync && fail "off-main checkout must not report success"
+untouched "default mode off main"
+sync --catch-up || fail "catch-up failed"
+[[ "$(on)" == main ]] && head_is_origin || fail "not on current main"
+[[ "$(cat "$c/file")" == "$(body upstream local)" ]] || fail "local change lost"
+[[ -n "$(git -C "$c" stash list)" ]] || fail "safety stash missing"
+git -C "$o" commit --quiet --allow-empty -m three
+sync && head_is_origin || fail "fast-forward failed"
 
-git -C "$tmp/origin" commit --quiet --allow-empty -m three
-"$tmp/clone/scripts/sync-main.sh" 2>/dev/null || fail "fast-forward failed"
-[[ "$(git -C "$tmp/clone" rev-parse HEAD)" == "$(git -C "$tmp/origin" rev-parse main)" ]] || fail "fast-forward not applied"
+new_pair ahead
+git -C "$c" branch -f main "$(git -C "$c" commit-tree -p main -m extra 'main^{tree}')"
+sync --catch-up && fail "local main ahead must be refused"
+untouched "local main ahead"
+
+new_pair detached
+git -C "$c" checkout --quiet --detach
+sync --catch-up && fail "detached HEAD must be refused"
+[[ "$(cat "$c/file")" == "$(body a local)" ]] || fail "detached: changes moved"
+
+new_pair conflict
+body a b >"$c/file"; body mine b >"$c/file"
+sync --catch-up && fail "conflicting change must fail"
+[[ "$(on)" == topic && "$(cat "$c/file")" == "$(body mine b)" ]] || fail "conflict: not rolled back"
+
+new_pair untracked
+echo theirs >"$o/new"; git -C "$o" add new; git -C "$o" commit --quiet -m new
+echo mine >"$c/new"
+sync --catch-up && fail "untracked file in the way must fail"
+untouched "untracked file"
+[[ "$(cat "$c/new")" == mine ]] || fail "untracked file overwritten"
+
+new_pair spoof
+git -C "$c" tag origin/main "$(git -C "$c" commit-tree -p HEAD -m evil 'HEAD^{tree}')"
+sync --catch-up || fail "spoof: catch-up failed"
+head_is_origin || fail "a tag named origin/main was followed"
+
+new_pair linked
+git -C "$c" checkout --quiet -- file
+git -C "$c" switch --quiet main
+git -C "$c" worktree add --quiet "$tmp/linked-wt" topic
+"$tmp/linked-wt/scripts/sync-main.sh" >/dev/null 2>&1 || fail "sync from a worktree failed"
+head_is_origin || fail "sync from a worktree left main stale"
+
 echo "PASS: sync-main"
