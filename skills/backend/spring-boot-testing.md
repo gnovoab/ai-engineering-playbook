@@ -52,7 +52,7 @@ Apply the steps the chosen level needs.
 8. **Run and measure:** `./gradlew test jacocoTestReport jacocoTestCoverageVerification`. Confirm that coverage meets thresholds with meaningful assertions.
 
 ## Troubleshooting
-- **Flaky test:** Find the shared state or timing dependency and fix it. Do not add retries to tests or `@Disabled`; the only exception is a documented non-security exception per `## Quality standard` in `workflows/engineering-lifecycle.md` (no exception waives security-relevant gates/tests, required checks, SHA-bound review, or owner-only merge, and existing security holds remain).
+- **Flaky test:** Find the shared state or timing dependency and fix it. Do not add retries to tests or `@Disabled`; the only exception is a documented non-security exception record per `## Quality standard` in `workflows/engineering-lifecycle.md` (a tracked issue alone is not an exception; security tests are never disabled; no exception waives security-relevant gates/tests, required checks, SHA-bound review, or owner-only merge, and existing security holds remain).
 - **Slow suite:** Reuse the Spring context and containers. Move pure logic into unit tests.
 - **Low coverage on a branch:** Add a test for the branch. Do not exclude it.
 
@@ -64,5 +64,5 @@ Apply the steps the chosen level needs.
 - [ ] Concurrency integration tests verify parallel bursts, single-winner mutations, TOCTOU windows, and lock ordering against real PostgreSQL where applicable.
 - [ ] Swagger endpoint test confirms the feature is documented.
 - [ ] Every test class and `@Test` method has a `@DisplayName` that states the behavior.
-- [ ] No flaky, skipped, or disabled tests remain.
+- [ ] No flaky, skipped, or disabled tests remain except under the documented non-security exception record in `## Quality standard` (security tests are never disabled).
 - [ ] `./gradlew check` passes with coverage thresholds met.
