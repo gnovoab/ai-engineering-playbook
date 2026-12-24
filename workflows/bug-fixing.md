@@ -70,6 +70,14 @@ A defect report, production incident, or failing check.
 - For Sev 1 and Sev 2, write a short blameless review: timeline, root cause, detection gap, prevention actions.
 - Add prevention actions to the backlog, such as missing tests, alerts, or validation rules.
 
+## Coverage, Return Paths, Autonomy and Recovery
+
+- Entry/trigger: defect report, production incident, or failing check; severity triage routes risk-based participation and the existing Sev 1/Sev 2 emergency path remains unchanged.
+- Requirement/readiness: when expected behaviour is unclear or the requirement is wrong, return to Business Analyst/Product Manager through `project-coordinator`; apply the Definition of Ready proportionately to item scope and risk (small/low-risk fixes stay lightweight; failing reproduction and root-cause proof belong BUILD/VERIFY, not a DOR precondition).
+- Return paths: failed review returns to the author with fresh SHA-bound re-review; failed verification returns `NOT VERIFIED` or a defect to the owning specialist; material change invalidates affected evidence only while unrelated work continues; unresolved blockers escalate under existing human gates.
+- Autonomy and recovery: agents determine the next permitted action from the work item, workflow, and recorded evidence without routine owner intervention; after interruption, context loss, or runtime handover, resume from the latest durable checkpoint and authoritative issue/PR/branch evidence per `agents/meta/project-coordinator.md` and `agents/meta/task-coordinator.md` without duplicate claims, branches, PRs, or repeated valid work.
+- Definition of Done layers and acceptance evidence semantics follow `docs/outcome-driven-requirements.md` and `## Quality standard` in `workflows/engineering-lifecycle.md`; merged or Board `Done` is engineering completion, not accepted outcome.
+
 ## Handoff Summary
 | From | To | Artifact |
 | --- | --- | --- |

@@ -19,6 +19,10 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 | Backend (Java / Spring Boot / Gradle) | `./gradlew check` | `src/test/` | High-risk paths only (see `workflows/pr-review-loop.md`) |
 | Frontend (TypeScript / React) | `npm run check` | `**/*.test.*`, `**/*.spec.*`, `e2e/` | High-risk primitives only (auth/session refresh, idempotency, self-exclusion, canvas bridge) |
 
+### Requirement Readiness and BUILD Grooming
+- Confirm the evidence-based Definition of Ready in `docs/outcome-driven-requirements.md` before slice planning; keep small/low-risk work lightweight and return specific missing information to BA/PM through `project-coordinator`.
+- Requirement readiness and implementation readiness are distinct: after DOR, the accountable developer with QA Engineer and applicable specialists recommends relevant specialists; `project-coordinator` classifies and dispatches using existing task classes, alignment tiers, and objective risk triggers (ADR-0006 status unchanged). Record the approach concisely on the existing item or same Implementation Agreement; no parallel record, tracker, or approval committee; never replaces independent review, required checks, security review, or owner-only merge.
+
 ### Slices
 - One slice = one behavior or one acceptance-criteria group (e.g. login by email or username; account lockout; refresh-token rotation; logout; self-exclusion check at login; deposit screen & states).
 - Guidance: keep the production diff under about 400 changed lines. That default is the slice's size budget; the code owner may set a different approved ceiling in the dispatch brief or PR approval. If the slice grows past the applicable budget or ceiling, split it, or obtain explicit prior code-owner approval for an exception recorded in the PR. The existing exception authority is preserved.
@@ -74,6 +78,12 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 7. **Hand off to the principal through `project-coordinator`** (only for slice PRs that touch a high-risk path) only after the Code Reviewer approves the head SHA. Ask `project-coordinator` to post `Ready for Principal sign-off @ <full head SHA>` and dispatch the Principal Developer.
 8. **Apply principal findings** the same way as step 6. Wait for `Principal Developer: APPROVED @ <SHA>` on the current head before the code owner merges.
 9. **After merge**, pull `main` and start the next slice from it.
+
+## Coverage, Return Paths, Autonomy and Recovery
+
+- Entry/trigger: any implementation slice from a spec, SDD increment, signed-off `design/ui-spec.md`, or approved OpenAPI contract; small maintenance follows the task tracks in `workflows/engineering-lifecycle.md`.
+- Progression and return paths: the stack gate and readiness evidence must be current before review; incomplete evidence returns to the author; failed review returns to the author with fresh SHA-bound re-review; failed verification returns `NOT VERIFIED` gaps or defects to the owning specialist; material changes invalidate only affected evidence and trigger targeted re-verification while unrelated slices continue; unresolved blockers escalate through `project-coordinator`.
+- Autonomy and recovery: agents determine the next permitted action from the work item, workflow, and recorded evidence without routine owner intervention; after interruption, context loss, or runtime handover, resume from the latest durable checkpoint and authoritative issue/PR/branch/worktree state per `agents/meta/project-coordinator.md` and `agents/meta/task-coordinator.md` without duplicate branches, claims, PRs, or repeated valid work.
 
 ## Quality Checklist (per slice)
 - [ ] Slice is one behavior or AC group, production diff within the default budget or code-owner-approved ceiling, with the measured size recorded in PR evidence.

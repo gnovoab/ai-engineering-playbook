@@ -79,6 +79,18 @@ A scheduled release window, or a set of accepted changes ready to ship.
 - Confirm database migrations are backward compatible, or follow the documented rollback procedure.
 - Notify stakeholders and open a bug-fixing workflow for the root cause.
 
+## Release Definition of Done
+
+- **Engineering completion** (merged, checks, SHA-bound reviews) is not release acceptance.
+- **Acceptance DoD:** current independent evidence is bound to artifact/SHA, environment, data, timestamp, and verifier per acceptance criterion; product capabilities use Product QA evidence plus Product Manager confirmation of AC coverage where applicable, technical/security/operational outcomes use relevant independent specialist assurance, and batched execution stays attributable to each capability. Missing or unavailable independent verification is recorded as `awaiting` or `NOT VERIFIED`; do not lower the standard. Acceptance evidence does not create an implicit merge gate.
+- **Release/operational DoD:** applicable release readiness, handover, monitoring, rollback, and post-release outcome verification are recorded through existing release/issue/PR evidence. Release and rollback decisions remain release-level unless a story or risk requires earlier verification. Material change invalidates only affected acceptance evidence; unaffected scope continues; existing exceptions and security holds remain. Canonical definitions: `docs/outcome-driven-requirements.md` and `## Quality standard` in `workflows/engineering-lifecycle.md`.
+
+## Coverage, Return Paths, Autonomy and Recovery
+
+- Entry/trigger: scheduled release window or a set of changes ready to ship; environment, QA Engineer, Security Reviewer, and DevOps participation is risk-based but required for release sign-off.
+- Progression and return paths: missing critical evidence blocks release until resolved or a documented non-security exception applies (security-relevant evidence/gates are never waived); failed quality/security verification returns to the owning author/QA; rollback or incident opens the bug-fixing path with post-incident follow-up; scope-conflict or genuine blockers escalate through `project-coordinator` and existing human gates.
+- Autonomy and recovery: agents determine the next permitted action from the work item, workflow, and recorded evidence without routine owner intervention; after interruption, context loss, or runtime handover, resume from the latest durable checkpoint and authoritative release/issue/PR evidence per `agents/meta/project-coordinator.md` and `agents/meta/task-coordinator.md` without duplicate tags, artifacts, claims, or repeated valid verification.
+
 ## Handoff Summary
 | From | To | Artifact |
 | --- | --- | --- |
