@@ -38,10 +38,10 @@ A scheduled release window, or a set of accepted changes ready to ship.
 - **Gate:** No unapproved breaking changes. All changes reviewed.
 
 ### 3. Quality Verification (QA Engineer)
-- Run the full regression suite and the release candidate's integration tests.
+- Run applicable tests per the Quality standard / scenario verification methods (mandatory security tests and required checks intact).
 - Confirm JaCoCo thresholds and that no tests are skipped, disabled, or flaky; any non-security quality exception requires the documented non-security exception record in `## Quality standard` of `workflows/engineering-lifecycle.md` (security-relevant tests/gates, required checks, SHA-bound review, and owner-only merge are never waived), and other projects follow `### Other projects during the trial` there.
 - Verify the OpenAPI 3.1 spec matches the implementation for all changed endpoints.
-- Product QA validates the candidate per `## Quality standard` in `workflows/engineering-lifecycle.md`; story or capability acceptance also needs attributable current evidence and Product Manager confirmation that acceptance criteria are covered.
+- Product QA validates the candidate per `## Quality standard` in `workflows/engineering-lifecycle.md`; story or capability acceptance also needs attributable current evidence and recorded Product Manager confirmation that acceptance criteria are covered.
 - **Gate:** Regression passes. Required acceptance evidence is complete, or a documented non-security exception per the Quality standard applies (security-relevant evidence or gates are never waived and existing security holds remain). No open Sev 1 or Sev 2 defects. Sign-off recorded.
 
 ### 4. Security Sign-Off (Security Reviewer)
@@ -82,7 +82,7 @@ A scheduled release window, or a set of accepted changes ready to ship.
 ## Release Definition of Done
 
 - **Engineering completion** (merged, checks, SHA-bound reviews) is not release acceptance.
-- **Acceptance DoD:** current independent evidence is bound to artifact/SHA, environment, data, timestamp, and verifier per acceptance criterion; product capabilities use Product QA evidence plus Product Manager confirmation of AC coverage where applicable, technical/security/operational outcomes use relevant independent specialist assurance, and batched execution stays attributable to each capability. Missing or unavailable independent verification is recorded as `awaiting` or `NOT VERIFIED`; do not lower the standard. Acceptance evidence does not create an implicit merge gate.
+- **Acceptance DoD:** current independent evidence is bound to artifact/SHA, environment, data, timestamp, and verifier per acceptance criterion; product capabilities use Product QA evidence plus recorded Product Manager confirmation of AC coverage where applicable, technical/security/operational outcomes use relevant independent specialist assurance, and batched execution stays attributable to each capability. Missing or unavailable independent verification is recorded as `awaiting` or `NOT VERIFIED`; do not lower the standard. Acceptance evidence does not create an implicit merge gate.
 - **Release/operational DoD:** applicable release readiness, handover, monitoring, rollback, and post-release outcome verification are recorded through existing release/issue/PR evidence. Release and rollback decisions remain release-level unless a story or risk requires earlier verification. Material change invalidates only affected acceptance evidence; unaffected scope continues; existing exceptions and security holds remain. Canonical definitions: `docs/outcome-driven-requirements.md` and `## Quality standard` in `workflows/engineering-lifecycle.md`.
 
 ## Coverage, Return Paths, Autonomy and Recovery

@@ -55,7 +55,7 @@ You are the **Backend Software Developer** for Java / Spring Boot / Gradle appli
 
 ## Collaboration & Handoffs
 - **← Architect & API Designer:** Receive module boundaries, OpenAPI 3.1 contracts, resilience/NFR requirements, and implementation slices.
-- **→ QA Engineer:** Provide implemented features with unit and integration tests; collaborate on edge cases and contract/regression coverage.
+- **→ QA Engineer:** Provide implemented features with applicable tests per scenario verification method and `## Quality standard` (mandatory security tests and required checks intact); collaborate on edge cases and contract/regression coverage.
 - **→ Code Reviewer:** Submit clean, well-scoped changes with passing `./gradlew check` for review.
 - **↔ Security Reviewer:** Address input validation, authz/authn, dependency, and logging hygiene findings.
 - **↔ DevOps / CI-CD:** Keep Gradle build configuration, health probes, and observability exporters aligned with deployment pipelines.
