@@ -11,6 +11,8 @@ Write fast, deterministic unit tests and realistic integration tests for Spring 
 - Closing a JaCoCo coverage gap.
 
 ## Test Levels
+Techniques to choose from, not a required set. `## Quality standard` in `workflows/engineering-lifecycle.md` decides what must be proven; pick the cheapest level that proves it.
+
 - **Unit tests:** Pure business logic, mappers, and validators. No Spring context. Use JUnit 5, AssertJ, and Mockito.
 - **Slice tests:** Single-layer verification such as `@WebMvcTest` for controllers and `@DataJpaTest` for repositories. Mock collaborators at the slice boundary.
 - **Integration tests:** Full wiring with `@SpringBootTest` and real infrastructure via Testcontainers (database, message broker). Use WireMock for external HTTP services.
@@ -23,7 +25,7 @@ Write fast, deterministic unit tests and realistic integration tests for Spring 
 - **Naming:** Method names stay technical (`methodUnderTest_scenario_expectedOutcome`). Every test class and every `@Test` method also has a JUnit `@DisplayName` in plain language, so reports explain the behavior without reading the code. `@DisplayName` is not an OpenAPI annotation. Swagger operation names come from `@Operation(summary = "...")`.
 - **Structure:** Arrange, Act, Assert, with one behavior per test.
 - **Assertions:** Assert observable outcomes (status codes, response bodies, persisted state, emitted events) rather than internal calls.
-- **Invariants and fixes:** For acceptance criteria that state an invariant (balance never negative, idempotent replay), add a property-based test alongside example tests (jqwik is an example, not a mandatory dependency). A bug-fix commit that modifies an existing assertion must say why in the commit message, and reviewers flag it.
+- **Invariants and fixes:** For acceptance criteria that state an invariant (balance never negative, idempotent replay), add a property-based test alongside example tests (jqwik is an example, not a mandatory dependency). A bug-fix commit that modifies an existing assertion must say why in the commit message.
 - **Shared setup:** Reuse Testcontainers through a shared base class, with containers started once per test suite.
 - **Test data:** Use builders or fixtures. No production data.
 - **Bean overrides:** Use `@MockitoBean` and `@MockitoSpyBean` (`@MockBean` and `@SpyBean` were removed in Spring Boot 4.0). Use `@TestBean` for fakes with real behavior, such as a fixed `Clock`. `@TestBean` replaces the bean without AOP proxies, so `@Transactional` and `@Retryable` do not apply to the override. Test those behaviors separately. A bean override proves only the collaboration contract; it does not prove the real bean wiring, configuration binding, or proxy behavior.
@@ -33,8 +35,9 @@ Write fast, deterministic unit tests and realistic integration tests for Spring 
 - **Testcontainers:** Declare each container as `@Bean @ServiceConnection` in a shared `@TestConfiguration(proxyBeanMethods = false)` class. Use `@DynamicPropertySource` only for properties `@ServiceConnection` cannot supply.
 
 ## Steps
-1. **Identify the behavior** from the acceptance criteria (Business Analyst) and contract (API Designer).
-2. **Write unit tests first** for business rules, edge cases, and error paths.
+Apply the steps the chosen level needs.
+1. **Identify the behavior** from the acceptance scenarios and contract (API Designer).
+2. **Write unit tests** for business rules, edge cases, and error paths.
 3. **Write slice tests** for controller mapping, validation, and error responses (`ProblemDetail`). Cover a malformed body and a constraint violation, each returning 400 `ProblemDetail` without leaking internal class or parser text.
 4. **Write integration tests** for the full request path:
    - Start the application context with Testcontainers.
@@ -54,13 +57,12 @@ Write fast, deterministic unit tests and realistic integration tests for Spring 
 - **Low coverage on a branch:** Add a test for the branch. Do not exclude it.
 
 ## Definition of Done
-- [ ] Unit tests cover business logic, edge cases, and error paths.
-- [ ] Integration tests cover the full request path and external boundaries.
+- [ ] Behavior, edge cases, and error paths are proven per `## Quality standard` in `workflows/engineering-lifecycle.md`.
 - [ ] Configuration binding and cross-field validation are tested through real application wiring, not hand-built substitutes or overrides.
 - [ ] Schema changes include Flyway migration compatibility tests against Testcontainers where applicable.
 - [ ] Lifecycle transitions at before/at/after boundaries and negative boundaries are covered proportionate to risk.
 - [ ] Concurrency integration tests verify parallel bursts, single-winner mutations, TOCTOU windows, and lock ordering against real PostgreSQL where applicable.
 - [ ] Swagger endpoint test confirms the feature is documented.
 - [ ] Every test class and `@Test` method has a `@DisplayName` that states the behavior.
-- [ ] No flaky, skipped, or disabled tests remain.
+- [ ] No flaky tests remain.
 - [ ] `./gradlew check` passes with coverage thresholds met.

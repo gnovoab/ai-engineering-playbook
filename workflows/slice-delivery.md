@@ -30,7 +30,7 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 - The traceability summary maps each applicable constraint (`REQ-###`, AC ID, security boundary, or named contract/ADR rule) to the code change and the test, check, or verification that proves it. Low-risk docs or trivial fixes may list applicable IDs and evidence inline; high-risk changes (high-risk paths, security boundaries, migrations, configuration or contract changes) list every applicable constraint that could regress.
 - A missing applicable mapping, missing test evidence, or unexplained gap returns the slice to the author before formal review dispatch (`project-coordinator` verifies readiness evidence first).
 - Early advisory reviews may be requested through `project-coordinator` before the slice is complete. Advisory feedback is not an approval, does not replace the formal SHA-bound review, and does not bypass readiness evidence.
-- Quality-gate changes are allowed only with a justification in the commit or PR explaining the root cause and why the change is needed; never weaken or disable a gate to make it pass. Threshold, exclusion, scope, or configuration changes also receive the gate-integrity review in `workflows/pr-review-loop.md`.
+- Test and quality-gate changes state their root cause and reason in the PR, follow `## Quality standard` in `workflows/engineering-lifecycle.md`, and receive the gate-integrity review in `workflows/pr-review-loop.md`.
 - One slice per branch, named `feature/<spec>-<slice>` and created from `main`.
 - Slices are not stacked by default. The next slice starts from `main` after the previous PR merges. Stacking needs the code owner's approval.
 - Keep the working tree to the current slice. Do not leave another slice's work uncommitted in the same tree.
@@ -45,7 +45,7 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 - Refactors go in their own `refactor:` commits. Never mix a refactor into a feature commit.
 - Messages follow Conventional Commits: `<type>(<scope>): <summary>`, with a body that explains why.
 - Each commit compiles and its touched tests pass (e.g. `./gradlew compileJava compileTestJava` plus targeted tests for backend, or `npm run typecheck` plus targeted Vitest tests for frontend). Run the formatter (`spotlessApply` or Prettier/ESLint fix) before committing.
-- Before pushing, the stack gate (`./gradlew check` or `npm run check`) must pass on the branch head. Never weaken or disable a gate to make it pass.
+- Before pushing, the stack gate (`./gradlew check` or `npm run check`) must pass on the branch head.
 - Framework workarounds are allowed only with the root cause written in the commit body. Do not bypass Spring-managed beans or type-safety checks to get past a wiring error. Find the cause first.
 - No secrets, tokens, or local overrides in any commit.
 

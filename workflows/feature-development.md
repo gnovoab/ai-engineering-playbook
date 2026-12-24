@@ -33,7 +33,7 @@ A new feature request, user story, or business initiative.
 - Work **one capability at a time** (vertical refinement) rather than dumping an entire phase in one giant pass.
 - Product Manager provides capability direction, journey priorities, and outcome criteria; Business Analyst owns detailed requirements and acceptance criteria.
 - Write the requirements document and human-readable solution overview.
-- Produce the SDD or ODD development plan with Given-When-Then acceptance criteria.
+- Produce the SDD or ODD development plan with acceptance scenarios per `## Quality standard` in `workflows/engineering-lifecycle.md`.
 - Flag compliance and PII requirements to the Security Reviewer.
 - **Gate:** Requirements reviewed. Open questions resolved or explicitly accepted as assumptions.
 
@@ -47,7 +47,7 @@ A new feature request, user story, or business initiative.
 - **Gate:** Backend, UI (`design/ui-spec.md` + `design/tokens.json`), Frontend, and DevOps designs approved. Contract agreed. Threat model notes recorded.
 
 ### 3. Test Planning & Spec Gap Review (QA Engineer → BA / Architect / API Designer)
-- Map acceptance criteria to unit, integration, resilience, and contract tests.
+- Confirm each scenario's risk and verification method per `## Quality standard` in `workflows/engineering-lifecycle.md`.
 - Actively hunt for **spec gaps** (concurrency races, idempotency retention, irreversibility proofs, timing parity, missing NFR ACs) and define negative security tests with the Security Reviewer.
 - **Feedback loop:** If QA finds gaps, loop back to Business Analyst, Architect, and API Designer to close them in the specs and OpenAPI contract *before* implementation starts.
 - **Gate:** Test matrix agreed, all QA-identified spec gaps resolved, and coverage thresholds confirmed before implementation starts.
@@ -58,7 +58,7 @@ For tasks designated as pilot-scoped, the Developer submits an Implementation Ag
 ### 4. Implementation (Backend Developer, Frontend Developer)
 - Apply the minimum effective handoff rule in `workflows/engineering-lifecycle.md`: keep related research, implementation, developer-owned testing, correction, refactoring, and verification preparation in one coherent implementation context; delegate only for competency, independence, permissions, genuine parallelism, resource constraints, or demonstrated quality, preserving existing independent Code Reviewer, Principal Developer, Security Reviewer, QA Engineer, and Product QA responsibilities where triggered or applicable.
 - Implement in small, reviewable slices, one story or SDD increment at a time.
-- Write unit and integration tests alongside the code.
+- Write tests alongside the code per `## Quality standard` in `workflows/engineering-lifecycle.md`.
 - Add OpenAPI 3.1 annotations and verify the Swagger endpoint (see the OpenAPI Documentation skill).
 - Run the stack gate (`./gradlew check` for backend; `npm run check` for frontend) locally before each handoff.
 - **Gate:** Slice passes the stack gate, and the contract/UI matches the approved spec.
@@ -71,10 +71,8 @@ For tasks designated as pilot-scoped, the Developer submits an Implementation Ag
 - **Gate:** Approved by Code Reviewer. Principal approval recorded for the same head SHA when Tier 2 applies (PRs touching a high-risk path in `workflows/pr-review-loop.md`). No open Critical or High security findings.
 
 ### 6. Verification (QA Engineer)
-- Run the full suite and confirm acceptance criteria are met.
-- Confirm JaCoCo thresholds (backend), `npm run check` coverage thresholds (frontend), per-slice Playwright E2E and axe WCAG 2.2 AA accessibility checks (frontend), and that no tests are skipped or flaky.
-- Verify end-to-end behavior against the acceptance criteria, including negative and resilience scenarios.
-- Product QA independently verifies running integrated customer journeys at the applicable verification level with evidence fresh for the bound artifact and environment; product acceptance does not replace QA Engineer verification or SHA-bound review.
+- Verify scenarios, including negative and resilience cases, and Product QA acceptance per `## Quality standard` in `workflows/engineering-lifecycle.md`.
+- Confirm JaCoCo thresholds (backend), `npm run check` coverage thresholds (frontend), per-slice Playwright E2E and axe WCAG 2.2 AA accessibility checks (frontend).
 - **Gate:** Acceptance criteria verified. Sign-off recorded.
 
 ### 7. Delivery (DevOps / CI-CD)

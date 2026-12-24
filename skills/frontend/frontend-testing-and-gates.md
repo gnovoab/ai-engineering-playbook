@@ -36,7 +36,7 @@ Define deterministic frontend testing standards, mandatory auth/security negativ
 - **Minimum thresholds:** Enforce at least `80%` lines, statements, functions, and branches in Vitest coverage configuration.
 - **Non-vacuous verification:** Derive coverage scope mechanically from production source roots (or an equivalent measured include configuration), verify every configured coverage target resolves to real source files, thresholds are nonzero, and coverage verification fails the gate on violation. A green run with zero matched files or excluded feature files is a gate failure, not a pass. Cover real app wiring/providers/router and store behavior where that wiring is under test rather than hand-built substitutes.
 - **Strict exclusion scope:** Only entry bootstrap (`src/main.tsx`), test setup files, and generated OpenAPI type files may be excluded from coverage. Never exclude UI components, hooks, state, or business logic. Every exclusion must be explicit in configuration, have a short justification, and be reviewed by the Code Reviewer when changed.
-- **No gate weakening:** Unapproved `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `it.skip` / `test.skip`, lowered coverage thresholds, or weakened assertions are strictly prohibited. Any unavoidable exception requires an inline justification comment and explicit Code Reviewer approval.
+- **No gate weakening:** Unapproved `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `it.skip` / `test.skip`, lowered coverage thresholds, or weakened assertions are prohibited. An unavoidable exception needs an inline justification comment, Code Reviewer approval, and owner visibility per `## Quality standard` in `workflows/engineering-lifecycle.md`.
 
 ### 5. Mandatory Negative Auth & Security Tests
 
@@ -48,7 +48,7 @@ Every frontend with authentication must include automated unit/integration tests
 
 ### 6. QA-Owned Live-Browser E2E & Accessibility (`qa-engineer`)
 
-- **Separate from fast gate:** Run Playwright E2E journeys and `@axe-core/playwright` WCAG 2.2 AA scans in a dedicated E2E stage outside fast `npm run check`.
+- **Separate from fast gate:** Run Playwright E2E journeys and `@axe-core/playwright` WCAG 2.2 AA scans in a dedicated E2E stage outside fast `npm run check`. When they run follows `## Quality standard` in `workflows/engineering-lifecycle.md`.
 - **Zero serious/critical violations:** Every tested route and modal state must report zero `serious` or `critical` axe violations.
 - **Deterministic locators & CI artifacts:** Use Playwright auto-waiting semantic locators (`getByRole`, `getByLabel`), forbid `waitForTimeout`, and upload failure traces, screenshots, and axe reports as CI artifacts.
 

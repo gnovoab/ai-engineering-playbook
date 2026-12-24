@@ -31,8 +31,8 @@ The lifecycle concerns are capabilities; the authoritative workflow owns their o
 | Architecture | Design, contracts, data boundaries, ADRs, or UI, security, and DevOps design is needed | `workflows/feature-development.md`; `agents/02-design/architect.md` and applicable specialists |
 | Pre-development alignment | Implementation is planned for a pilot-scoped task | `workflows/engineering-lifecycle.md`; `workflows/feature-development.md`, `workflows/slice-delivery.md`, `workflows/bug-fixing.md` |
 | Implementation | Code, configuration, documentation, or framework change is required | Existing workflows and `workflows/slice-delivery.md` |
-| Testing and verification | Behavior changes or risk-relevant artifacts require verification | `workflows/feature-development.md`, `workflows/bug-fixing.md`, `workflows/slice-delivery.md` |
-| Product acceptance | Running integrated product must be independently verified from the customer perspective | `agents/04-verify/product-qa.md` |
+| Testing and verification | Behavior changes or risk-relevant artifacts require verification | `## Quality standard` below; `workflows/feature-development.md`, `workflows/bug-fixing.md`, `workflows/slice-delivery.md` |
+| Product acceptance | Running integrated product must be independently verified from the customer perspective | `## Quality standard` below; `agents/04-verify/product-qa.md` |
 | Operational readiness | Deployment, release, or infrastructure readiness needs DevOps participation and handover | `workflows/release-management.md`; `agents/03-build/devops-cicd.md` |
 | Independent review | Every PR, plus risk-triggered reviewers | `workflows/pr-review-loop.md` |
 | Approval | Human merge decision for the current head SHA | `workflows/pr-review-loop.md` and the coordinator human gates |
@@ -87,14 +87,50 @@ The following nine logical evidence milestones are checkpoints for evidence comp
 4. **Delivery plan and readiness evidence:** Integrated plan, dependency and critical-path analysis, competency coverage for substantial initiatives, verification approach, and operational readiness plan.
 5. **Implementation and engineering verification evidence:** Stack gates and unit, integration, contract, and technical regression evidence bound to the artifact/version/SHA.
 6. **Independent review and security evidence:** SHA-bound Code Reviewer approval and Principal Developer approval when Tier 2 applies, Security Reviewer verdict when required, and green required checks.
-7. **Independent product acceptance evidence:** Product QA customer-journey evidence at the applicable verification level, fresh for the bound artifact and environment.
+7. **Independent product acceptance evidence:** Product QA evidence by scenario ID per `## Quality standard`.
 8. **Operational readiness and handover evidence:** Runbooks, observability and SLO alerts, backup and rollback path, deployment readiness, integrated handover record, and DevOps participation.
 9. **Outcome and experience verification evidence:** Post-release monitoring and outcome evidence against success measures and human product-experience evaluation criteria, with residual risks and follow-ups recorded.
 
 ### Delivery readiness and handover
 
-- Delivery readiness requires the applicable evidence milestones to be satisfied or gaps explicitly recorded: engineering gates green, independent SHA-bound reviews current, required Security sign-off, Product QA acceptance evidence fresh at the applicable level (product acceptance does not block unrelated engineering work), operational readiness and rollback/monitoring confirmed with DevOps participation, and an integrated handover record present. Existing release workflow gates remain authoritative and are never weakened.
+- Delivery readiness requires the applicable evidence milestones to be satisfied or gaps explicitly recorded: engineering gates green, independent SHA-bound reviews current, required Security sign-off, acceptance evidence complete per `## Quality standard` (product acceptance does not block unrelated engineering work), operational readiness and rollback/monitoring confirmed with DevOps participation, and an integrated handover record present. Existing release workflow gates remain authoritative and are never weakened.
 - The integrated handover record references scope, artifact version/SHA, product acceptance evidence, operational readiness, unresolved risks or blockers, follow-ups, and owner/next step. It is stored in existing release, issue, or PR evidence through the coordinator and Task Coordinator; no new fields or statuses. The human code owner retains release authority.
+
+## Quality standard
+
+The single source for how behaviour is specified, tested and accepted. Other workflows and skills hold technique only and point here. It is on trial on CASINO first; see "Trial and enforcement" below.
+
+**Critical** means money, login, self-exclusion, personal data, data migrations, and the quality gates themselves.
+
+### Scenarios and tests
+
+- **Scenarios first:** Before implementation, write acceptance scenarios in a tracked file or feature-file folder in the project repository. Each has a stable ID (never renumbered or reused), a risk, and a verification method. Only acceptance scenarios get IDs; other tests do not need one.
+- **Cheapest real proof:** Use the cheapest test that genuinely proves the behaviour. No test type is mandatory. Do not fake anything the project owns on the path to the outcome.
+- **Prove the test:** New tests for defects and critical rules are shown to fail without the change; record that result in the PR.
+- **Run everything:** All automated tests run on every PR while practical. Otherwise use an enforced, risk-based selection that lists what it left out.
+- **Not run is not passed:** A missing, skipped, zero-test or unexecuted result is `NOT VERIFIED`, never success.
+- **Weakening is visible:** Any change that weakens a test or gate is put to the owner under **Decision required** on the PR card, with the reason.
+
+### Independent acceptance
+
+- **Separation:** Builders do not accept their own work or decide which scenarios their change affects. The reviewer and Product QA derive that from the diff. A customer-visible change that names no scenario is flagged.
+- **Product QA:** For every release, Product QA validates all changed customer-facing behaviour on the running integrated app, in addition to technical QA. Depth follows risk; a cosmetic change needs a brief look. Automated results alone are never enough for a changed journey.
+- **Exploratory testing:** Product QA also explores changed and critical areas within a set time and leaves a short note. Real defects found become scenarios.
+- **Results:** Recorded by scenario ID, produced by a tool rather than typed by hand, with the build SHA and any simulated parts stated.
+- **Critical scenarios:** Each needs independent evidence: a Product QA run, or a review of the test's assertions by someone who wrote neither the code nor the test, plus proof that the test fails when the rule is broken. The second route does not replace Product QA for changed customer-facing behaviour.
+- **Simulated money:** Product QA may make simulated-money transactions in the local app. Real money stays prohibited.
+
+### Timing and release
+
+- **Material critical changes** are validated before merge if the app can run from the branch. If it cannot, they are validated right after merge and before dependent work starts, and the release stays blocked until then.
+- **Three states, never mixed:** a *development build* (any commit), a *UAT candidate* (one frozen SHA; any change makes a new candidate), and an *accepted release* (a candidate with its required evidence and the owner's acceptance).
+- **Release acceptance is blocked** while required critical evidence is missing, unless the owner documents an exception.
+
+### Trial and enforcement
+
+- Before wider adoption, measure on CASINO: effectiveness, false positives, maintenance, execution overhead, and delivery impact. The owner decides on adoption.
+- Planted-defect experiments are optional and never run on shared release branches or in production.
+- **Enforced mechanically today:** only each repository's existing required checks. Nothing checks scenario IDs, fail-first proof, omitted tests, test weakening, who accepted the work, or release evidence; reviewers and the owner do. Agents share one GitHub account, so builder and reviewer separation cannot be proven by identity. Add no new enforcement until the gates and separate identities exist.
 
 ## Native event-driven execution procedure (E4)
 

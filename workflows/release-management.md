@@ -15,7 +15,7 @@ A scheduled release window, or a set of accepted changes ready to ship.
 - **API Designer:** Confirms API changes are backward compatible or versioned, with deprecation notices in place.
 - **Business Analyst:** Confirms included features meet acceptance criteria and writes release notes for stakeholders.
 - **Product Manager:** Provides release opportunity, outcome, and human product-experience evaluation criteria; non-coordinating, with human release authority.
-- **Product QA:** Provides independent product acceptance evidence for customer journeys at the applicable verification level and freshness; controlled non-production execution only; never replaces QA Engineer regression or Security/Code review.
+- **Product QA:** Provides independent product acceptance evidence; controlled non-production execution only; never replaces QA Engineer regression or Security/Code review.
 - **Delivery Manager:** Integrates delivery readiness, dependencies, handover, and end-to-end outcome verification; non-coordinating, without dispatch or board writes.
 - **Backend Developer / Frontend Developer:** Resolve blockers and provide change summaries.
 
@@ -28,6 +28,7 @@ A scheduled release window, or a set of accepted changes ready to ship.
 ### 1. Scope Freeze (Business Analyst, DevOps / CI-CD)
 - Freeze the list of included features and fixes.
 - Confirm each item has accepted acceptance criteria or a fixed bug report.
+- Name the UAT candidate: one frozen SHA (see `## Quality standard` in `workflows/engineering-lifecycle.md`).
 - **Gate:** Scope frozen. Items not ready are moved to the next release.
 
 ### 2. Change Review (Architect, API Designer, Code Reviewer)
@@ -38,10 +39,10 @@ A scheduled release window, or a set of accepted changes ready to ship.
 
 ### 3. Quality Verification (QA Engineer)
 - Run the full regression suite and the release candidate's integration tests.
-- Confirm JaCoCo thresholds and that no tests are disabled.
+- Confirm JaCoCo thresholds.
 - Verify the OpenAPI 3.1 spec matches the implementation for all changed endpoints.
-- Product QA provides independent product acceptance evidence at the applicable verification level, fresh for the release candidate artifact and environment; record stale or missing evidence as a gap. Product acceptance of one scope does not block unrelated engineering work.
-- **Gate:** Regression passes. No open Sev 1 or Sev 2 defects. Sign-off recorded.
+- Product QA validates the candidate per `## Quality standard` in `workflows/engineering-lifecycle.md`.
+- **Gate:** Regression passes. Required acceptance evidence is complete, or an owner exception is documented. No open Sev 1 or Sev 2 defects. Sign-off recorded.
 
 ### 4. Security Sign-Off (Security Reviewer)
 - Confirm no unresolved Critical or High findings.

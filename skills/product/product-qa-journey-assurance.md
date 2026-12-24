@@ -13,33 +13,28 @@ Define how Product QA independently verifies running integrated products from th
 
 ## Standards
 
-### Customer journey catalogue
-- Maintain a customer journey catalogue prioritised by business impact and risk. Prioritise by customer outcome, trust and safety, revenue or cost impact, number of customers affected, change history, and prior failures.
-- Each entry records: journey ID; customer goal; critical steps; participating services, APIs, and UI surfaces; final business state; acceptance-criteria references; business-impact and risk rationale; required environments and synthetic data class; required verification level; invalidation triggers; owner and evidence status.
-- Review the catalogue on concrete events (product change, release, incident, feedback), not continuous inference or polling. Store it in existing project planning or evidence records; do not create a new tracker, board fields, labels, or statuses.
-
-### Verification levels
-Select the minimum sufficient verification level for the change and risk, and raise it when the change or evidence gap warrants.
+### What to verify and how deep
+- `## Quality standard` in `workflows/engineering-lifecycle.md` decides what Product QA must validate, when, how results are recorded, and what blocks a release. This skill covers how.
+- Work from the project's acceptance scenarios; do not keep a separate journey catalogue or journey IDs. A journey is one or more scenarios.
+- Choose the depth by risk. For a changed journey, V1 alone is never enough.
 
 | Level | What it proves | Typical use |
 | --- | --- | --- |
-| **V1 — Evidence review and reuse** | Engineering automation or existing evidence covers the journey and executed on the exact bound artifact; Product QA independently checks coverage, execution result, and applicability | Low-risk change or unchanged journey with fresh engineering evidence |
-| **V2 — Controlled non-production end-to-end** | The integrated browser/API journey works against the deployed non-production artifact and produces the correct final business state | Default for a changed customer-visible journey |
-| **V3 — Async, scheduled, and failure-recovery** | Queue and async processing, scheduled jobs, retry and idempotency, dependency failure or restart, and recovery reach correct final state | Changes touching asynchronous, scheduled, persistence, or failure-handling behavior |
-| **V4 — Cross-service and release acceptance** | Critical multi-service or cross-release journeys pass with independent product acceptance evidence | Milestone, release, critical journey, or high-impact change |
-
-- A higher level requires all prior-level expectations for the journey unless explicitly recorded as not applicable. Do not claim a level that the evidence does not support.
+| **V1 — Evidence review** | Existing evidence covers the scenario and ran on the exact artifact | Unchanged journey |
+| **V2 — End-to-end** | The journey works on the running integrated app and reaches the correct final business state | Changed journey; a brief look for a cosmetic change |
+| **V3 — Async and recovery** | Queues, scheduled jobs, retries, dependency failure and recovery reach the correct final state | Asynchronous, scheduled, persistence, or failure-handling changes |
+| **V4 — Release acceptance** | Critical multi-service journeys pass on the UAT candidate | Release, milestone, or high-impact change |
 
 ### Evidence binding and freshness
-- Bind every product acceptance evidence entry to: journey ID; bound artifact/version/SHA or image digest; environment; verification level; scenario and synthetic data class; timestamp or window; executor role; result; evidence reference; and limitations or waivers.
+- Bind every product acceptance evidence entry to: scenario ID; bound artifact/version/SHA or image digest; environment; verification level; synthetic data class; timestamp or window; executor role; result; evidence reference; and limitations or waivers.
 - Evidence is fresh only for its bound artifact/version and environment. Invalidate it when code, configuration, contract, schema, data migration, dependency, journey definition, or environment changes, or when its agreed validity window expires. Record the invalidation reason and re-verify at the minimum affected level or mark the journey `NOT VERIFIED`.
 - Never infer product acceptance from a merge, green unit tests, a prior release, or an unrelated journey. Evidence freshness is explicit, not assumed.
 - Keep durable evidence references in existing issue, PR, report, or evidence links routed through `project-coordinator` and `task-coordinator`; keep no secrets, PII, raw customer data, or unsanitised logs in tracked or shared evidence.
 
 ### Controlled non-production execution
-- Use only approved non-production test or staging environments with least-privilege, time-bound, auditable, and revocable credentials or sessions provisioned or approved through `project-coordinator`, `devops-cicd`, and `security-reviewer`.
+- Use only the local app or approved non-production test or staging environments with least-privilege, time-bound, auditable, and revocable credentials or sessions provisioned or approved through `project-coordinator`, `devops-cicd`, and `security-reviewer`.
 - Allowed: read-only observation; browser and API interaction; synthetic data creation and cleanup in non-production; bounded failure, restart, or recovery scenarios; non-production scheduled-job triggers; and inspection of logs, health, metrics, and traces for the approved environment.
-- Prohibited: production access or data; deployment or release-promotion rights; secret, credential, or administrative rights; IAM or role changes; destructive operations; real-money or ledger-affecting actions; data exfiltration; and bypassing authentication or security controls.
+- Prohibited: production access or data; deployment or release-promotion rights; secret, credential, or administrative rights; IAM or role changes; destructive operations; real-money actions; data exfiltration; and bypassing authentication or security controls.
 - If the capability is unavailable, record the gap and stop or escalate through `project-coordinator`. Never widen access, reuse personal credentials, or improvise production access.
 
 ### Reuse engineering automation and ownership boundary
@@ -59,19 +54,18 @@ Select the minimum sufficient verification level for the change and risk, and ra
 - No speculative telemetry, continuous polling, artificial workloads, or unapproved production probes.
 
 ## Steps
-1. **Select journeys.** Choose journeys from the catalogue by business impact, risk, and changed scope; record why each is in scope.
+1. **Select scenarios.** Take every changed customer-facing scenario, derived from the diff, plus critical ones; flag customer-visible changes with no scenario.
 2. **Choose the verification level and environment.** Select the minimum sufficient level (V1–V4), confirm approved controlled non-production access, and prepare synthetic data.
 3. **Reuse engineering evidence.** Inspect existing automation and evidence for the journey; verify coverage, exact artifact/version, execution result, and applicability; record gaps.
-4. **Verify the running product.** Execute browser, API, and cross-service workflow checks; verify asynchronous, scheduled, failure and recovery behavior, and final business state.
+4. **Verify the running product.** Execute browser, API, and cross-service workflow checks; verify asynchronous, scheduled, failure and recovery behavior, and final business state. Then do the time-boxed exploratory pass and write its note.
 5. **Bind evidence and freshness.** Record the journey evidence entry with artifact/version, environment, level, timestamp, result, evidence reference, limitations, and invalidation triggers.
 6. **Report and route.** Return the Product Acceptance Report and verdict (`Product QA: ACCEPTED @ <artifact/version/evidence-scope>`, `Product QA: CHANGES REQUIRED`, or `Product QA: NOT VERIFIED — <gap>`) to `project-coordinator`; route defects and gaps to the owning specialist and `product-manager`.
 7. **Invalidate and re-verify.** When the artifact, configuration, contract, schema, data migration, dependency, journey, or environment changes, invalidate affected evidence and re-verify at the minimum affected level or mark it stale.
 8. **Close gaps.** Hand off missing automation, data, environment, or access gaps through `project-coordinator`; never bypass controls or widen access yourself.
 
 ## Definition of Done
-- [ ] Customer journeys are prioritised by business impact and mapped to acceptance criteria and verification levels.
-- [ ] Verification level is explicitly chosen and sufficient for the change and risk.
-- [ ] Evidence is bound to journey ID, artifact/version/SHA, environment, scope, timestamp, verifier, result, and limitations.
+- [ ] Validation meets `## Quality standard` in `workflows/engineering-lifecycle.md`, at a depth that fits the risk.
+- [ ] Evidence is bound to scenario ID, artifact/version/SHA, environment, scope, timestamp, verifier, result, and limitations.
 - [ ] Freshness and invalidation triggers are recorded; stale evidence is not reused.
 - [ ] Browser, cross-service, asynchronous, scheduled, final business-state, and failure/recovery behavior were verified as applicable.
 - [ ] Engineering automation was reused and independently checked for coverage, execution, applicability, and gaps.
