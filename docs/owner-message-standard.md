@@ -16,6 +16,7 @@ Coordinator messages put the owner's action at the end or left it implicit, did 
 - **Not governed:** PR bodies, issue and board comments, SHA-bound verdict lines (for example `Code Reviewer: APPROVED @ <sha>`), commit messages, and specialist-to-coordinator returns. Each keeps its existing format.
 - **Out of scope:** relaying prompts between tabs or sessions. That is a [separate proposal](proposals/prompt-relay-between-tabs.md) and is not decided here.
 - **Commands and intake are separate:** suggestions, requests and owner command markers follow the [Proposal-First Intake Rule](proposal-first-intake-rule.md); this standard defines message format only.
+- **Related:** the owner-approved [Outcome-Driven Requirements Standard](outcome-driven-requirements.md) (2026-12-24) covers outcomes, acceptance evidence, and BOARD visibility; it adds no message-format rule and leaves this standard's format unchanged.
 
 ## The rules
 
