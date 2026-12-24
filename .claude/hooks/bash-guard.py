@@ -44,7 +44,7 @@ telemetry. A call with no agent_type stays passthrough for B2 role policy (wheth
 only the global B1 pattern simulation can match it. The summary never logs raw secrets:
 sensitive flag values, secret-looking tokens and KEY=value assignments are redacted.
 """
-import json, os, re, shlex, stat, sys, time
+import hashlib, json, os, pwd, re, shlex, stat, sys, time
 
 OWNER = "gnovoab"
 BOARD = OWNER + "/ai-task-board"
@@ -106,6 +106,87 @@ def _board(spec):
 BOARD_READ_ONLY_REPO = {k: _board(v) for k, v in READ_GH.items() if k[0] == "issue"}
 CLAUDE_EXACT = [["claude", "--version"], ["gh", "--version"], ["gh", "auth", "status"],
                 ["git", "worktree", "list"], ["git", "remote", "-v"]]
+
+# ai-task-board#276 (revision 3): the single privileged dispatch helper (runs outside the sandbox through one excludedCommands entry).
+# Because that entry sits outside the sandbox, the check runs in decide() BEFORE the role-not-in-POLICY early return, for every role and
+# for sessions with no agent_type. Caller set is held in code; no other role (and no unlabelled session) may mention the helper or its
+# directory at all. devops-cicd is NOT in POLICY: its other commands stay unguarded exactly as today.
+DISPATCH_CALLERS = frozenset({"devops-cicd"})
+_HOME = pwd.getpwuid(os.getuid()).pw_dir
+DISPATCH_DIR = _HOME + "/.config/casino-dispatch"
+DISPATCH_HELPER = DISPATCH_DIR + "/bin/uat-dispatch.sh"
+DISPATCH_PIN = DISPATCH_DIR + "/helper.sha256"
+DISPATCH_MARKERS = ("uat-dispatch.sh", "casino-dispatch")
+# Mirrors the helper's own allow-list exactly (same names, same value patterns, per workflow). force_rotate and every other workflow are denied.
+DISPATCH_DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+DISPATCH_INPUTS = {
+    "base_url": re.compile(r"https://casino-uat-frontend(?:-[a-z0-9]{1,8})?\.onrender\.com"),
+    "dry_run": re.compile(r"true|false"),
+    "run_ip_probe": re.compile(r"true|false"),
+    "backend_digest": DISPATCH_DIGEST,
+    "frontend_digest": DISPATCH_DIGEST,
+    "digest_provenance": re.compile(r"[A-Za-z0-9 ._:,;/#()+=@%-]{1,200}"),
+}
+DISPATCH_WORKFLOWS = {  # workflow -> (allowed input names, required input names)
+    "uat-smoke.yml": (("base_url", "dry_run", "run_ip_probe"), ("base_url", "dry_run")),
+    "uat-journeys.yml": (("base_url", "dry_run", "backend_digest", "frontend_digest", "digest_provenance"),
+                         ("base_url", "dry_run", "backend_digest", "frontend_digest", "digest_provenance")),
+}
+
+
+def _owner_file_ok(path, forbidden_bits):
+    """Regular, non-symlink file owned by the current user with none of forbidden_bits set (0o222: no write bit at all)."""
+    st = os.lstat(path)
+    return stat.S_ISREG(st.st_mode) and st.st_uid == os.getuid() and (st.st_mode & forbidden_bits) == 0
+
+
+def _dispatch_decision(argv):
+    if len(argv) < 5 or argv[1] not in DISPATCH_WORKFLOWS or argv[2] != "main":
+        return ("deny", "dispatch helper: only 'uat-smoke.yml|uat-journeys.yml main name=value ...' is allowed")
+    allowed, required = DISPATCH_WORKFLOWS[argv[1]]
+    seen = {}
+    for a in argv[3:]:
+        name, eq, val = a.partition("=")
+        rx = DISPATCH_INPUTS.get(name)
+        if not eq or rx is None or name not in allowed or name in seen or rx.fullmatch(val) is None:
+            return ("deny", "dispatch helper: input not allowed or invalid: " + name[:20])
+        seen[name] = val
+    if any(r not in seen for r in required):
+        return ("deny", "dispatch helper: required inputs missing for " + argv[1])
+    try:
+        if not _owner_file_ok(DISPATCH_HELPER, 0o222) or not _owner_file_ok(DISPATCH_PIN, 0o222):
+            return ("deny", "dispatch helper or pin file has the wrong type, owner or mode")
+        with open(DISPATCH_HELPER, "rb") as fh:
+            digest = hashlib.sha256(fh.read()).hexdigest()
+        with open(DISPATCH_PIN, "r", encoding="ascii") as fh:
+            pin = fh.read().strip()
+    except (OSError, UnicodeDecodeError):
+        return ("deny", "dispatch helper or pin file unreadable (fail closed)")
+    if re.fullmatch(r"[0-9a-f]{64}", pin) is None or digest != pin:
+        return ("deny", "dispatch helper sha256 does not match the pin (fail closed)")
+    return ("allow", shlex.join(argv))
+
+
+def _dispatch_gate(role, command):
+    """None when the command does not mention the helper or its directory; otherwise a final verdict (any role, any session)."""
+    low = command.lower()
+    flat = re.sub(r"[\s'\"\\]", "", low)
+    if not any(m in low or m in flat for m in DISPATCH_MARKERS):
+        return None
+    if role not in DISPATCH_CALLERS:
+        return ("deny", "dispatch helper and its directory are reserved to the devops-cicd role")
+    if len(command) > MAX_COMMAND or CONTROL.search(command):
+        return ("deny", "command too long or contains control characters")
+    try:
+        argv = shlex.split(command, posix=True)
+    except ValueError:
+        return ("deny", "unparseable command")
+    if not argv or command.strip(" ") != shlex.join(argv):
+        return ("deny", "dispatch: raw command must equal canonical shell-inert argv (no ;, &&, pipes, VAR=x prefixes)")
+    if argv[0] != DISPATCH_HELPER:
+        return ("deny", "dispatch: only the exact helper path may be run or mentioned")
+    return _dispatch_decision(argv)
+
 
 POLICY = {
     "project-coordinator": {"gh": {**READ_GH, **PR_COMMENT}, "git": True, "exact": [], "ready_repos": READY_REPOS_PLAYBOOK},
@@ -520,10 +601,16 @@ def _parse_git(argv):
 def decide(data):
     """None (not guarded) or ('deny', reason) or ('allow', rewritten_command)."""
     role = data.get("agent_type")
-    if data.get("tool_name") != "Bash" or role not in POLICY:
+    if data.get("tool_name") != "Bash":
         return None
     ti = data.get("tool_input")
     command = ti.get("command") if isinstance(ti, dict) else None
+    if isinstance(command, str):
+        verdict = _dispatch_gate(role, command)  # before the role check: applies to every role and to no agent_type
+        if verdict is not None:
+            return verdict
+    if role not in POLICY:
+        return None
     if not isinstance(command, str) or not command.strip():
         return ("deny", "missing command")
     if len(command) > MAX_COMMAND or CONTROL.search(command):
