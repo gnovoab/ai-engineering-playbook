@@ -13,6 +13,7 @@
 - GitHub is authoritative for live requirements, tasks, and evidence; BOARD remains derived and read-only. No new reporting platform, database, or duplicate source of truth is introduced.
 
 - This standard sits alongside existing requirements and lifecycle governance; existing requirements IDs, decisions, and approvals remain in force.
+- **Precedence with the Quality standard:** this standard governs the outcome hierarchy, completion versus accepted outcomes, and requirement traceability across all workstreams, products and runtimes. The `## Quality standard` in [workflows/engineering-lifecycle.md](../workflows/engineering-lifecycle.md) governs how behaviour is specified, tested and accepted. They apply together and do not contradict.
 - Collaborative requirement refinement and `OWNER PROPOSAL:`/`OWNER APPROVAL:`/`OWNER DIRECTIVE:` command semantics remain governed by the [Proposal-First Intake Rule](proposal-first-intake-rule.md) (scope, precedence, and protected gates) and the [Owner Message Standard](owner-message-standard.md); this outcome standard adds no second command or message rule.
 
 ## Mandatory standard for all new business requirements
@@ -51,7 +52,7 @@ Every new business requirement in GitHub must record, proportionate to its risk 
 
 - **Engineering completion** means the change is implemented, merged, reviewed, and its required checks and tests pass. Board `Done` or a merged PR is not by itself an accepted business outcome.
 
-- **Product capability outcomes** require independent Product QA evidence bound to the artifact, environment, dataset, timestamp, and verifier, aligned with [`skills/product/product-qa-journey-assurance.md`](../skills/product/product-qa-journey-assurance.md), plus Product Manager confirmation that the acceptance criteria are covered.
+- **Product capability outcomes** require independent Product QA evidence for actual integrated behaviour, including failures, bound to the artifact, environment, dataset, timestamp, and verifier (recorded by acceptance scenario ID with any legacy journey ID preserved), aligned with [`skills/product/product-qa-journey-assurance.md`](../skills/product/product-qa-journey-assurance.md), plus Product Manager confirmation that the acceptance criteria are covered. Batched execution is permitted only when evidence remains attributable to each accepted capability.
 
 - **Technical, architecture, security, and operational outcomes** use the relevant independent specialist assurance (for example QA Engineer, Security Reviewer, Principal Developer, or Enterprise Review Board); they do not require artificial Product QA.
 

@@ -11,7 +11,7 @@ Write fast, deterministic unit tests and realistic integration tests for Spring 
 - Closing a JaCoCo coverage gap.
 
 ## Test Levels
-Techniques to choose from, not a required set. `## Quality standard` in `workflows/engineering-lifecycle.md` decides what must be proven; pick the cheapest level that proves it.
+Techniques to choose from, not a required test set for ordinary behaviour. `## Quality standard` in `workflows/engineering-lifecycle.md` decides what must be proven; pick the cheapest level that proves it. Mandatory auth, authorization and abuse-case negative tests, security boundaries, and existing required checks (Spotless, Error Prone, NullAway, ArchUnit, JaCoCo, Pitest, and the rest) remain mandatory and are never weakened.
 
 - **Unit tests:** Pure business logic, mappers, and validators. No Spring context. Use JUnit 5, AssertJ, and Mockito.
 - **Slice tests:** Single-layer verification such as `@WebMvcTest` for controllers and `@DataJpaTest` for repositories. Mock collaborators at the slice boundary.
@@ -52,7 +52,7 @@ Apply the steps the chosen level needs.
 8. **Run and measure:** `./gradlew test jacocoTestReport jacocoTestCoverageVerification`. Confirm that coverage meets thresholds with meaningful assertions.
 
 ## Troubleshooting
-- **Flaky test:** Find the shared state or timing dependency and fix it. Do not add retries to tests or `@Disabled`; the only exception is one the owner approves per `## Quality standard` in `workflows/engineering-lifecycle.md`.
+- **Flaky test:** Find the shared state or timing dependency and fix it. Do not add retries to tests or `@Disabled`; the only exception is a documented non-security exception per `## Quality standard` in `workflows/engineering-lifecycle.md` (no exception waives security-relevant gates/tests, required checks, SHA-bound review, or owner-only merge, and existing security holds remain).
 - **Slow suite:** Reuse the Spring context and containers. Move pure logic into unit tests.
 - **Low coverage on a branch:** Add a test for the branch. Do not exclude it.
 

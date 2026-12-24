@@ -98,35 +98,38 @@ The following nine logical evidence milestones are checkpoints for evidence comp
 
 ## Quality standard
 
-The single source for how behaviour is specified, tested and accepted. Other workflows and skills hold technique only and point here. **Scope:** until the owner has reviewed the CASINO trial, it applies to CASINO only. Every other project follows "Other projects during the trial" below instead.
+The single source for how behaviour is specified, tested and accepted. Other workflows and skills hold technique only and point here. **Precedence:** the owner-approved outcome-driven requirements standard (docs/outcome-driven-requirements.md) governs the outcome hierarchy, completion versus accepted outcomes, and requirement traceability across all workstreams, products and runtimes; this standard governs how behaviour is specified, tested and accepted. They apply together and do not contradict.
 
-**Critical** means money, login, self-exclusion, personal data, data migrations, and the quality gates themselves. A critical journey is one that includes any of these.
+**Scope:** until the owner has reviewed the CASINO trial, the rules above "Other projects during the trial" apply to CASINO only. Every other project follows "Other projects during the trial" below; those rules retain existing framework-wide requirements, traceability, acceptance and gate semantics and do not narrow or override the outcome-driven requirements standard.
+
+**Critical** means money, payments, ledger, login, authentication, session or identity, self-exclusion or other regulatory requirements, PII or personal data, permissions or admin, data migrations, security or quality gates, cross-service, asynchronous, idempotency or concurrency behaviour, and customer-visible UI. A critical journey is one that includes any of these.
 
 ### Scenarios and tests
 
-- **Scenarios first:** Before implementation, write acceptance scenarios in a tracked file or feature-file folder in the project repository. Each has a stable ID (never renumbered or reused), a risk, and a verification method. Only acceptance scenarios get IDs; other tests do not need one.
-- **Cheapest real proof:** Use the cheapest test that genuinely proves the behaviour. No test type is mandatory. Do not fake anything the project owns on the path to the outcome.
+- **Scenarios first:** Before implementation, write acceptance scenarios in a tracked file or feature-file folder in the project repository. Each has a stable ID (never renumbered or reused), a risk, and a verification method. Only acceptance scenarios get IDs; other tests do not need one. Preserve legacy journey and evidence IDs by mapping them to scenario IDs when a catalogue changes.
+- **Cheapest real proof:** For ordinary behaviour, use the cheapest test that genuinely proves the behaviour; no test type is mandatory. Mandatory auth, authorization and abuse-case negative tests, security boundaries, and existing required checks (for example Spotless, Error Prone, NullAway, ArchUnit, JaCoCo, Pitest, `npm run check`, Playwright, axe, Gitleaks, Trivy) remain mandatory and are never weakened. Do not fake anything the project owns on the path to the outcome.
 - **Prove the test:** Every regression test and every test of a critical rule, new or existing, is shown to fail without the change or rule it protects; record that result in the PR.
 - **Run everything:** All automated tests run on every PR while practical. Otherwise use an enforced, risk-based selection that lists what it left out.
 - **Not run is not passed:** A missing, skipped, zero-test or unexecuted result is `NOT VERIFIED`, never success.
-- **No skipping or weakening:** Skipped, disabled or flaky tests, weakened assertions, and weakened, bypassed or disabled gates (including lowered thresholds and wider exclusions) are not allowed. The only way through is a documented exception the owner approves, shown under **Decision required** on the PR card with the reason.
+- **No skipping or weakening:** Skipped, disabled or flaky tests, weakened assertions, and weakened, bypassed or disabled gates (including lowered thresholds and wider exclusions) are not allowed. No exception may waive a security-relevant gate or test, a required check, SHA-bound review, or owner-only merge; existing security holds remain in force. Any non-security quality exception requires a named, documented owner decision recording scope, rationale, residual risk, compensating controls, expiry and follow-up, shown under **Decision required** on the PR card, with Security Reviewer resolution where applicable (see the Security or safety stop rule in docs/proposal-first-intake-rule.md).
 - **Suppressions:** Narrowly scoped, justified suppressions (`@SuppressWarnings`, `eslint-disable`, `@ts-ignore`, `@ts-expect-error`) and coverage exclusions limited to generated or bootstrap code stay under Code Reviewer approval, as today. They do not need an owner exception.
 - **Replace, not accumulate:** A new test or rule replaces the ones it makes redundant. Removing a redundant test is not weakening if the PR names the test that still proves the behaviour. For a critical rule or a regression test, the remaining test must also cover the same cases and be shown in the PR to fail without the rule; the reviewer confirms both.
 
 ### Independent acceptance
 
 - **Separation:** Builders do not accept their own work or decide which scenarios their change affects. The reviewer and Product QA derive that from the diff. A customer-visible change that names no scenario is flagged.
+- **Acceptance scope:** Customer-facing product capabilities are validated for actual integrated behaviour, including failures. Product QA validates release critical journeys; story or capability acceptance requires attributable current evidence plus Product Manager confirmation that its acceptance criteria are covered. Technical, security and operational capabilities use the relevant independent specialist assurance (for example QA Engineer, Security Reviewer, Principal Developer, or Enterprise Review Board) and do not require artificial Product QA. Batched execution is allowed only when evidence remains attributable to each accepted capability.
 - **Product QA:** For every release, Product QA validates all critical journeys, changed or not, and all changed behaviour a customer could notice, on the running integrated app. This is in addition to technical QA. Depth follows risk; a cosmetic change needs a brief look. Automated results alone are never enough for these.
 - **Exploratory testing:** Product QA also explores changed and critical areas within a set time and leaves a short note. Real defects found become scenarios.
-- **Results:** Recorded by scenario ID, produced by a tool rather than typed by hand, with the build SHA and any simulated parts stated.
+- **Results:** Recorded by scenario ID (with any legacy journey ID mapped), produced by a tool rather than typed by hand, with the build SHA and any simulated parts stated.
 - **Critical scenarios:** Each needs independent evidence: a Product QA run, or a review of the test's assertions by someone who wrote neither the code nor the test, plus proof that the test fails when the rule is broken. The second route does not replace the per-release Product QA validation above.
-- **Simulated money:** Product QA may make simulated-money transactions in the local app, within existing security boundaries. Real money stays prohibited.
+- **Simulated money:** Product QA may make simulated-money transactions only in an isolated, ephemeral, synthetic local environment within existing security boundaries and the #458 Product QA security review. Never in production or against real money or a real ledger. If that environment is unavailable, record the result as `NOT VERIFIED`.
 
 ### Timing and release
 
-- **Material critical changes** are validated before merge if the app can run from the branch. If it cannot, they are validated right after merge and before dependent work starts, and the release stays blocked until then.
+- **Material critical changes** are validated before merge if the app can run from the branch; this pre-merge validation is release or story acceptance where applicable and does not create an implicit merge gate or give Product QA merge authority. If the app cannot run from the branch, they are validated right after merge and before dependent work starts, and the release stays blocked until then. Existing review and merge gates are unchanged.
 - **Three states, never mixed:** a *development build* (any commit), a *UAT candidate* (one frozen SHA; any change makes a new candidate), and an *accepted release* (a candidate with its required evidence and the owner's acceptance).
-- **Release acceptance is blocked** while required critical evidence is missing, unless the owner approves a documented exception.
+- **Release acceptance is blocked** while required critical evidence is missing, unless a documented non-security exception per **No skipping or weakening** applies; security-relevant evidence or gates are never waived and existing security holds remain.
 
 ### Trial and enforcement
 
@@ -136,16 +139,16 @@ The single source for how behaviour is specified, tested and accepted. Other wor
 
 ### Other projects during the trial
 
-Projects other than CASINO follow these rules instead of the rest of this section. Where a shared workflow or skill says otherwise or points to this section, this list wins for them. Everything else in those files applies to them unchanged.
+Projects other than CASINO follow these rules instead of the rest of this section. Where a shared workflow or skill says otherwise or points to this section, this list wins for them, except that it never narrows or overrides the outcome-driven requirements standard or existing required checks, security gates, traceability, and acceptance semantics. Everything else in those files applies to them unchanged.
 
 - **Planning:** Acceptance criteria are written as Given-When-Then and mapped to unit, integration, resilience, and contract tests. The test matrix is agreed before implementation.
 - **Tests:** Unit tests are written first and cover business logic, edge cases, and error paths. Integration tests cover the full request path and external boundaries. Frontend slices each get Playwright E2E and axe checks, in a stage separate from `npm run check`.
 - **Verification:** The full suite runs, and end-to-end behaviour is checked against the acceptance criteria, including negative and resilience scenarios. Product QA verifies the running journeys at the applicable level. No tests are skipped, disabled, or flaky; a backend `@Disabled` needs a tracked issue.
 - **Gates:** Never weaken or disable a gate to make it pass. Gate changes need a justification in the PR and the Code Reviewer's gate-integrity review; unjustified weakening is a Blocker. An unavoidable frontend exception needs an inline justification comment and Code Reviewer approval.
-- **Journey catalogue:** Product QA keeps a catalogue prioritised by business impact and risk, in existing project records, and reviews it on product changes, releases, incidents, and feedback. Each entry has a journey ID, customer goal, critical steps, services and screens involved, final business state, acceptance criteria, risk rationale, environments and synthetic data class, verification level, invalidation triggers, owner, and evidence status. Evidence is bound to the journey ID.
+- **Scenarios and journeys:** Acceptance scenarios are the canonical identifiers. A journey is one or more scenarios, and Product QA's journey view (prioritised by business impact and risk, in existing project records, and reviewed on product changes, releases, incidents, and feedback) maps each journey to scenario IDs. Existing legacy journey IDs and evidence remain valid: record a legacy journey ID to scenario ID mapping when the catalogue changes, never renumber or reuse IDs, and bind evidence to scenario ID with any legacy journey ID retained. Each journey entry has customer goal, critical steps, services and screens involved, final business state, acceptance criteria, risk rationale, environments and synthetic data class, verification level, invalidation triggers, owner, and evidence status.
 - **Verification level:** Use the lowest sufficient level: V1 for a low-risk change or an unchanged journey with fresh evidence; V2 by default for a changed customer-visible journey; V3 for asynchronous, scheduled, persistence, or failure-handling changes; V4 for a milestone, release, critical journey, or high-impact change. A higher level includes the lower ones unless recorded as not applicable.
-- **Product QA limits:** Approved non-production test or staging environments only, and no real-money or ledger-affecting actions. The exploratory pass is not required.
-- **Release:** Product QA evidence is fresh for the release candidate and environment. Stale or missing evidence is recorded as a gap.
+- **Product QA limits:** Approved non-production test or staging environments only, or an isolated, ephemeral, synthetic local environment within existing security boundaries and the #458 Product QA security review for simulated money; no real-money or real-ledger actions, and if that environment is unavailable the result is `NOT VERIFIED`. The exploratory pass is not required.
+- **Release:** Product QA evidence is fresh for the release candidate and environment, attributable to each accepted capability, and recorded by scenario ID. Stale or missing evidence is recorded as a gap.
 
 ## Native event-driven execution procedure (E4)
 

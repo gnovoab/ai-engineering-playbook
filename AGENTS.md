@@ -30,7 +30,7 @@ Organized by lifecycle stage (**when you use them**). Delegate or adopt the appr
 | **03 Build** | Frontend Developer | `agents/03-build/frontend-developer.md` | Frontend implementation, UI components, accessibility, client-side testing |
 | **03 Build** | DevOps / CI-CD | `agents/03-build/devops-cicd.md` | Pipelines, containers, infrastructure, deployment |
 | **04 Verify** | QA Engineer | `agents/04-verify/qa-engineer.md` | Test strategy, unit/integration/contract tests, quality gates |
-| **04 Verify** | Product QA | `agents/04-verify/product-qa.md` | Independent customer-perspective verification of running integrated products, journeys, async/scheduled jobs, final business state, and failure/recovery; product acceptance evidence under controlled non-production execution only; not a SHA-bound review or technical QA replacement |
+| **04 Verify** | Product QA | `agents/04-verify/product-qa.md` | Independent customer-perspective verification of running integrated products, customer-facing capabilities validated for actual integrated behaviour including failures, scenario-derived journeys, async/scheduled jobs, final business state, and failure/recovery; product acceptance evidence under controlled non-production execution only; story/capability acceptance needs attributable current evidence + Product Manager AC confirmation; technical/security/operational capabilities use relevant independent specialist assurance; not a SHA-bound review, technical QA replacement, or merge gate |
 | **04 Verify** | Security Reviewer | `agents/04-verify/security-reviewer.md` | Threat modeling, vulnerability review, OWASP & dependency checks |
 | **04 Verify** | Code Reviewer | `agents/04-verify/code-reviewer.md` | PR reviews, maintainability, style, best practices |
 | **04 Verify** | Principal Developer | `agents/04-verify/principal-developer.md` | Deep frontier-model audit for race conditions, multithreading, DB deadlocks, code smells & rare critical implementations |
@@ -50,7 +50,7 @@ Organized by lifecycle stage (**when you use them**). Delegate or adopt the appr
 - **`principal-developer`** — PRs touching a high-risk path listed in `workflows/pr-review-loop.md` (frontier model: race conditions, multithreading, DB deadlocks, deep code smells, rare critical primitives).
 - **`enterprise-reviewer`** — Phase/milestone gates (frontier model: 10-pillar audit of specs, ADRs, Gradle, CI/CD, observability, UI & AI workflows).
 - **`human-assurance-reviewer`** — Independent, read-only, non-coordinating advisory owner-representing assurance (frontier tier, model-family diversity/premium routing from existing configured capacity only): capability-level or risk-proportional concise A–F packages with verbatim source excerpts, deterministic E1/E2/E5/E9 evidence completeness, and exact-SHA/digest-bound `APPROVE`/`HOLD`/`REJECT` verdicts; not a required merge gate, auto-merge authority, or replacement for existing reviewers, required checks, or human merge/release/risk authority.
-- **`product-qa`** — Independent product acceptance evidence from the customer perspective; not a SHA-bound PR review, not a replacement for QA Engineer technical regression or Security/Code/Principal review, and never a merge gate.
+- **`product-qa`** — Independent product acceptance evidence from the customer perspective for customer-facing product capabilities validated for actual integrated behaviour including failures; story/capability acceptance includes attributable current evidence and Product Manager AC confirmation; technical/security/operational capabilities use relevant independent specialist assurance; not a SHA-bound PR review, not a replacement for QA Engineer technical regression or Security/Code/Principal review, and never a merge gate.
 
 ## Skills (`skills/`)
 Task-specific, step-by-step procedures live under `skills/`. When a task matches a skill, follow its instructions in full.
@@ -77,7 +77,7 @@ Task-specific, step-by-step procedures live under `skills/`. When a task matches
 ### Product & Quality Skills (`skills/product/`)
 | Skill | File | Purpose |
 | --- | --- | --- |
-| Product QA Journey Assurance | `skills/product/product-qa-journey-assurance.md` | Customer journey catalogue, verification levels, evidence binding and freshness, controlled non-production execution, engineering automation reuse, and final business-state correctness |
+| Product QA Journey Assurance | `skills/product/product-qa-journey-assurance.md` | Acceptance-scenario-derived journey view with legacy journey ID mapping, verification levels, evidence binding and freshness, controlled non-production execution including isolated ephemeral synthetic simulated money, engineering automation reuse, and final business-state correctness |
 
 ## Workflows (`workflows/`)
 End-to-end collaboration between specialist agents is defined under `workflows/`:
