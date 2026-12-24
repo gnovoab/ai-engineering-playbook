@@ -98,7 +98,7 @@ The following nine logical evidence milestones are checkpoints for evidence comp
 
 ## Quality standard
 
-The single source for how behaviour is specified, tested and accepted. Other workflows and skills hold technique only and point here. **Scope:** until the owner has reviewed the CASINO trial, it applies to CASINO only. Every other project keeps its current rules, meaning these workflows and skills as they stood at framework commit `110bf03`.
+The single source for how behaviour is specified, tested and accepted. Other workflows and skills hold technique only and point here. **Scope:** until the owner has reviewed the CASINO trial, it applies to CASINO only. Every other project follows "Other projects during the trial" below instead.
 
 **Critical** means money, login, self-exclusion, personal data, data migrations, and the quality gates themselves. A critical journey is one that includes any of these.
 
@@ -110,7 +110,8 @@ The single source for how behaviour is specified, tested and accepted. Other wor
 - **Run everything:** All automated tests run on every PR while practical. Otherwise use an enforced, risk-based selection that lists what it left out.
 - **Not run is not passed:** A missing, skipped, zero-test or unexecuted result is `NOT VERIFIED`, never success.
 - **No skipping or weakening:** Skipped, disabled or flaky tests, weakened assertions, and weakened, bypassed or disabled gates (including lowered thresholds and wider exclusions) are not allowed. The only way through is a documented exception the owner approves, shown under **Decision required** on the PR card with the reason.
-- **Replace, not accumulate:** A new test or rule replaces the ones it makes redundant. Removing a redundant test is not weakening if the PR names the test that still proves the behaviour.
+- **Suppressions:** Narrowly scoped, justified suppressions (`@SuppressWarnings`, `eslint-disable`, `@ts-ignore`, `@ts-expect-error`) and coverage exclusions limited to generated or bootstrap code stay under Code Reviewer approval, as today. They do not need an owner exception.
+- **Replace, not accumulate:** A new test or rule replaces the ones it makes redundant. Removing a redundant test is not weakening if the PR names the test that still proves the behaviour. For a critical rule or a regression test, the remaining test must also cover the same cases and be shown in the PR to fail without the rule; the reviewer confirms both.
 
 ### Independent acceptance
 
@@ -132,6 +133,19 @@ The single source for how behaviour is specified, tested and accepted. Other wor
 - Before wider adoption, measure on CASINO: effectiveness, false positives, maintenance, execution overhead, and delivery impact. The owner decides on adoption.
 - Planted-defect experiments are optional and never run on shared release branches or in production.
 - **Enforced mechanically today:** only each repository's existing required checks. Nothing checks scenario IDs, fail-first proof, omitted tests, test weakening, who accepted the work, or release evidence; reviewers and the owner do. Agents share one GitHub account, so builder and reviewer separation cannot be proven by identity.
+
+### Other projects during the trial
+
+Projects other than CASINO follow these rules instead of the rest of this section. Where a shared workflow or skill says otherwise or points to this section, this list wins for them. Everything else in those files applies to them unchanged.
+
+- **Planning:** Acceptance criteria are written as Given-When-Then and mapped to unit, integration, resilience, and contract tests. The test matrix is agreed before implementation.
+- **Tests:** Unit tests are written first and cover business logic, edge cases, and error paths. Integration tests cover the full request path and external boundaries. Frontend slices each get Playwright E2E and axe checks, in a stage separate from `npm run check`.
+- **Verification:** The full suite runs, and end-to-end behaviour is checked against the acceptance criteria, including negative and resilience scenarios. Product QA verifies the running journeys at the applicable level. No tests are skipped, disabled, or flaky; a backend `@Disabled` needs a tracked issue.
+- **Gates:** Never weaken or disable a gate to make it pass. Gate changes need a justification in the PR and the Code Reviewer's gate-integrity review; unjustified weakening is a Blocker. An unavoidable frontend exception needs an inline justification comment and Code Reviewer approval.
+- **Journey catalogue:** Product QA keeps a catalogue prioritised by business impact and risk, in existing project records, and reviews it on product changes, releases, incidents, and feedback. Each entry has a journey ID, customer goal, critical steps, services and screens involved, final business state, acceptance criteria, risk rationale, environments and synthetic data class, verification level, invalidation triggers, owner, and evidence status. Evidence is bound to the journey ID.
+- **Verification level:** Use the lowest sufficient level: V1 for a low-risk change or an unchanged journey with fresh evidence; V2 by default for a changed customer-visible journey; V3 for asynchronous, scheduled, persistence, or failure-handling changes; V4 for a milestone, release, critical journey, or high-impact change. A higher level includes the lower ones unless recorded as not applicable.
+- **Product QA limits:** Approved non-production test or staging environments only, and no real-money or ledger-affecting actions. The exploratory pass is not required.
+- **Release:** Product QA evidence is fresh for the release candidate and environment. Stale or missing evidence is recorded as a gap.
 
 ## Native event-driven execution procedure (E4)
 
