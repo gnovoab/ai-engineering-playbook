@@ -24,7 +24,7 @@ Claude Code and OpenCode are independent, competing runtimes sharing the same ca
 | Independent assurance | Reviewer shims | Isolated read-only reviewer sessions; SHA-bound; evidence records | Verified on M1-A; authoritative recording gated |
 | Project coordination | Project coordinator | `project-coordinator` shim | Gated (`.claude/activation` is `coordinator=disabled`) |
 | Task Coordinator board writes | Task coordinator | Same role; no bounded credential yet | Gated; owner decision pending |
-| Merge execution | Pilot delegated capability | None; owner merges | Not delegated |
+| Merge execution | Owner-only merge target | None; owner merges | Not delegated; former pilot retired |
 | Parallel execution | Subagents | Spawn depth 1; six-session ceiling; one active session recommended | Configured |
 | Autonomous wake after quota reset | Not applicable | In-session scheduled prompt only; dies if the session ends | Partial; no unattended resume |
 
