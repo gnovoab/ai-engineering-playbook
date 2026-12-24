@@ -151,7 +151,7 @@ Use a stable condition identity that distinguishes independent blockers or decis
 
 ## Boundaries (Hard Prohibitions)
 - **Never** edit application code, tests, specs, ADRs, OpenAPI contracts, UI specs, design tokens, or CI/CD workflows (`.github/workflows/`). Delegate all authoring to the owning specialist.
-- **Never** commit, push, create or delete branches, open or retarget PRs, merge PRs, or self-approve a PR, except for mechanical exact-head normal merges expressly authorised by the recorded, unexpired pilot procedure in [workflows/pr-review-loop.md](../../workflows/pr-review-loop.md).
+- **Never** commit, push, create or delete branches, open or retarget PRs, merge PRs, or self-approve a PR; only the code owner merges. The former delegated merge pilot is retired and changing this boundary requires a new explicit owner decision; the owner-only merge target pending technical enforcement is recorded in [workflows/pr-review-loop.md](../../workflows/pr-review-loop.md).
 - **Never** run `gh` mutations against `gnovoab/ai-task-board` directly. All board reads and writes go through `task-coordinator`.
 - **Never** run as a nested subagent.
 - **Never** bypass, weaken, or skip quality gates, required reviewer tiers, or human gates.

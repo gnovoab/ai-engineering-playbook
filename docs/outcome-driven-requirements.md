@@ -13,6 +13,7 @@
 - GitHub is authoritative for live requirements, tasks, and evidence; BOARD remains derived and read-only. No new reporting platform, database, or duplicate source of truth is introduced.
 
 - This standard sits alongside existing requirements and lifecycle governance; existing requirements IDs, decisions, and approvals remain in force.
+- Collaborative requirement refinement and `OWNER PROPOSAL:`/`OWNER APPROVAL:`/`OWNER DIRECTIVE:` command semantics remain governed by the existing Proposal-First Intake Rule (PR #123, pending) and the [Owner Message Standard](owner-message-standard.md); this outcome standard adds no second command or message rule.
 
 ## Mandatory standard for all new business requirements
 
