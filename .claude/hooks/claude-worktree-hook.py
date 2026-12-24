@@ -3,28 +3,43 @@
 
 Lives under protected `.claude/hooks/`. Creates isolated git worktrees in the
 sibling `<framework-root>-worktrees/<name>` base, bound to the requesting
-Claude `session_id` through ownership metadata under protected `.claude/logs/`,
-and removes only clean, session-owned worktrees whose branch is merged into the
-approved base. Never uses a shell. Create prints only the worktree path on
-stdout; errors go to stderr with a non-zero exit.
+Claude `session_id` through ownership metadata under protected `.claude/logs/`
+updated transactionally under a repository-level exclusive lock. Removes only
+clean, session-owned worktrees whose branch is merged into the approved base.
+Never uses a shell. Create prints only the worktree path on stdout; errors go
+to stderr with a non-zero exit.
 """
+import contextlib
+import fcntl
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
+import time
 
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
 SESSION_RE = re.compile(r"[A-Za-z0-9._:-]{1,128}\Z")
 MAX_INPUT = 100000
+TOTAL_DEADLINE_SECONDS = 20.0
+MAX_GIT_SECONDS = 5.0
 GIT_OPTS = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.pager=cat"]
 SAFE_ENV_KEYS = ("PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "TMP", "TEMP", "SYSTEMROOT")
 _FILTER_CACHE = {}
+_DEADLINE = time.monotonic() + TOTAL_DEADLINE_SECONDS
 
 
 class Refusal(Exception):
     """A validated refusal returned to Claude Code as a hook failure."""
+
+
+def remaining_time(limit=MAX_GIT_SECONDS):
+    left = _DEADLINE - time.monotonic()
+    if left <= 0:
+        raise Refusal("hook deadline exceeded")
+    return min(limit, left)
 
 
 def git_env():
@@ -37,11 +52,16 @@ def git_env():
     return env
 
 
-def _git(args, check=True, extra=()):
-    proc = subprocess.run(
-        ["git"] + GIT_OPTS + list(extra) + args,
-        capture_output=True, text=True, timeout=60, env=git_env(),
-    )
+def _git(args, check=True, extra=(), timeout=None):
+    if timeout is None:
+        timeout = remaining_time()
+    try:
+        proc = subprocess.run(
+            ["git"] + GIT_OPTS + list(extra) + args,
+            capture_output=True, text=True, timeout=max(0.2, timeout), env=git_env(),
+        )
+    except subprocess.TimeoutExpired:
+        raise Refusal("git %s timed out within hook budget" % (" ".join(args[:2]) or "command"))
     if check and proc.returncode != 0:
         detail = (proc.stderr or proc.stdout).strip().splitlines()
         raise Refusal("git %s failed: %s" % (" ".join(args[:2]), detail[0] if detail else "exit %d" % proc.returncode))
@@ -71,9 +91,9 @@ def filter_opts(root):
     return opts
 
 
-def git(args, check=True):
+def git(args, check=True, timeout=None):
     extra = filter_opts(args[1]) if len(args) >= 2 and args[0] == "-C" else ()
-    return _git(args, check=check, extra=extra)
+    return _git(args, check=check, extra=extra, timeout=timeout)
 
 
 def main_root():
@@ -130,24 +150,63 @@ def validate_session(data):
     return sid
 
 
-def metadata_path(root, create):
+def protected_logs(root, create):
     claude = os.path.join(root, ".claude")
     logs = os.path.join(claude, "logs")
     if os.path.islink(claude) or os.path.islink(logs):
-        raise Refusal("ownership metadata path is a symlink")
+        raise Refusal("protected .claude logs path is a symlink")
     if create:
         try:
             os.makedirs(logs, mode=0o700, exist_ok=True)
         except OSError as exc:
-            raise Refusal("cannot create ownership metadata directory: %s" % exc.strerror)
+            raise Refusal("cannot create protected .claude logs directory: %s" % exc.strerror)
     if not os.path.isdir(logs):
         return None
     if os.path.realpath(logs) != logs:
-        raise Refusal("ownership metadata path contains a symlink")
+        raise Refusal("protected .claude logs path contains a symlink")
+    return logs
+
+
+def metadata_path(root, create):
+    logs = protected_logs(root, create)
+    if logs is None:
+        return None
     path = os.path.join(logs, "worktree-owners.json")
     if os.path.islink(path):
         raise Refusal("ownership metadata file is a symlink")
     return path
+
+
+@contextlib.contextmanager
+def hook_lock(root):
+    logs = protected_logs(root, create=True)
+    lock_path = os.path.join(logs, "worktree-hook.lock")
+    if os.path.islink(lock_path):
+        raise Refusal("worktree hook lock is a symlink")
+    flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(lock_path, flags, 0o600)
+    except OSError as exc:
+        raise Refusal("cannot open worktree hook lock: %s" % (exc.strerror or "error"))
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise Refusal("worktree hook lock is not a regular file")
+        os.fchmod(fd, 0o600)
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if _DEADLINE - time.monotonic() <= 0:
+                    raise Refusal("timed out waiting for worktree hook lock")
+                time.sleep(0.05)
+        yield
+    finally:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        except OSError:
+            pass
+        os.close(fd)
 
 
 def load_owners(root):
@@ -227,20 +286,48 @@ def protected_reuse_ok(root, branch_ref, worktree_path=None):
                       "--", ".claude", "AGENTS.md", "agents"], check=False)
         if status.returncode != 0 or status.stdout.strip():
             raise Refusal("worktree has changes in protected paths; refusing reuse")
+        ignored = git(["-C", worktree_path, "ls-files", "--others", "--ignored", "--exclude-standard", "-z",
+                       "--", ".claude", "AGENTS.md", "agents"], check=False)
+        if ignored.returncode != 0 or ignored.stdout.replace("\0", "").strip():
+            raise Refusal("worktree has ignored files in protected paths; refusing reuse")
 
 
-def rollback_new(root, target, branch, branch_existed):
+def rollback_new(root, target, branch, branch_existed, created_target, created_tip):
     notes = []
-    if os.path.lexists(target):
-        git(["-C", root, "worktree", "remove", "--force", target], check=False)
-    git(["-C", root, "worktree", "prune"], check=False)
     branch_ref = "refs/heads/" + branch
-    if not branch_existed and _git(["-C", root, "show-ref", "--verify", "--quiet", branch_ref], check=False).returncode == 0:
-        git(["-C", root, "branch", "-D", branch], check=False)
-    if os.path.lexists(target):
+
+    def run(args):
+        try:
+            return git(args, check=False, timeout=2.0)
+        except Exception as exc:
+            notes.append("rollback command failed (%s)" % type(exc).__name__)
+            return None
+
+    if created_target and os.path.lexists(target):
+        if os.path.islink(target) or not os.path.isdir(target):
+            notes.append("preserved non-directory path " + target)
+        else:
+            proc = run(["-C", root, "worktree", "remove", "--force", target])
+            if proc is None or proc.returncode != 0:
+                notes.append("path " + target)
+    elif os.path.lexists(target):
+        notes.append("preserved unverified path " + target)
+    if not branch_existed:
+        if not created_tip:
+            proc = run(["-C", root, "show-ref", "--verify", "--quiet", branch_ref])
+            if proc is not None and proc.returncode == 0:
+                notes.append("preserved branch with unavailable provenance " + branch)
+        else:
+            ref = run(["-C", root, "rev-parse", "--verify", "--quiet", branch_ref])
+            if ref is not None and ref.returncode == 0:
+                if ref.stdout.strip() != created_tip:
+                    notes.append("preserved branch with changed tip " + branch)
+                else:
+                    proc = run(["-C", root, "branch", "-D", branch])
+                    if proc is None or proc.returncode != 0:
+                        notes.append("branch " + branch)
+    if os.path.lexists(target) and not any(target in note for note in notes):
         notes.append("path " + target)
-    if not branch_existed and _git(["-C", root, "show-ref", "--verify", "--quiet", branch_ref], check=False).returncode == 0:
-        notes.append("branch " + branch)
     return ", ".join(notes)
 
 
@@ -254,61 +341,67 @@ def handle_create(data, root):
     check_event(data, "WorktreeCreate")
     name = validate_name(data.get("name"))
     session_id = validate_session(data)
-    base = worktree_base(root, create=True)
-    target = os.path.join(base, name)
-    branch = "worktree-" + name
-    branch_ref = "refs/heads/" + branch
-    entries = list_worktrees(root)
-    owners = load_owners(root)
-    owner = owners.get(name)
+    with hook_lock(root):
+        base = worktree_base(root, create=True)
+        target = os.path.join(base, name)
+        branch = "worktree-" + name
+        branch_ref = "refs/heads/" + branch
+        entries = list_worktrees(root)
+        owners = load_owners(root)
+        owner = owners.get(name)
 
-    if os.path.lexists(target):
-        if os.path.islink(target) or not os.path.isdir(target):
-            raise Refusal("worktree target exists and is not a real directory: %s" % target)
-        if os.path.realpath(target) != target:
-            raise Refusal("worktree target path contains a symlink")
-        matches = [entry for entry in entries if entry.get("path") == target]
-        if len(matches) != 1 or matches[0].get("branch") != branch_ref:
-            raise Refusal("refusing to reuse unrelated existing directory: %s" % target)
-        if owner is None:
-            raise Refusal("refusing unowned worktree reuse: %s" % target)
-        if owner != session_id:
-            raise Refusal("refusing worktree reuse: owned by another session")
-        protected_reuse_ok(root, branch_ref, target)
+        if os.path.lexists(target):
+            if os.path.islink(target) or not os.path.isdir(target):
+                raise Refusal("worktree target exists and is not a real directory: %s" % target)
+            if os.path.realpath(target) != target:
+                raise Refusal("worktree target path contains a symlink")
+            matches = [entry for entry in entries if entry.get("path") == target]
+            if len(matches) != 1 or matches[0].get("branch") != branch_ref:
+                raise Refusal("refusing to reuse unrelated existing directory: %s" % target)
+            if owner is None:
+                raise Refusal("refusing unowned worktree reuse: %s" % target)
+            if owner != session_id:
+                raise Refusal("refusing worktree reuse: owned by another session")
+            protected_reuse_ok(root, branch_ref, target)
+            print(target)
+            return 0
+
+        if [entry for entry in entries if entry.get("branch") == branch_ref]:
+            raise Refusal("branch %s is already checked out in another worktree" % branch)
+        if owner is not None and owner != session_id:
+            raise Refusal("worktree name is owned by another session")
+        branch_existed = _git(["-C", root, "show-ref", "--verify", "--quiet", branch_ref], check=False).returncode == 0
+        if branch_existed:
+            if owner is None:
+                raise Refusal("refusing unowned existing worktree branch: %s" % branch)
+            protected_reuse_ok(root, branch_ref)
+
+        created_target = False
+        created_tip = None
+        try:
+            if branch_existed:
+                git(["-C", root, "worktree", "add", target, branch])
+            else:
+                base_ref = approved_base_ref(root)
+                git(["-C", root, "worktree", "add", "-b", branch, target, base_ref])
+            created_target = True
+            tip = _git(["-C", root, "rev-parse", "--verify", "--quiet", branch_ref], check=False)
+            created_tip = tip.stdout.strip() if tip.returncode == 0 else None
+            if os.path.islink(target) or not os.path.isdir(target) or os.path.realpath(target) != target:
+                raise Refusal("created worktree path is not a real directory")
+            matches = [entry for entry in list_worktrees(root) if entry.get("path") == target]
+            if len(matches) != 1 or matches[0].get("branch") != branch_ref:
+                raise Refusal("created worktree is not registered as expected")
+            owners = load_owners(root)
+            owners[name] = session_id
+            save_owners(root, owners)
+        except Exception as exc:
+            note = rollback_new(root, target, branch, branch_existed, created_target, created_tip)
+            if note:
+                raise Refusal("%s; rollback incomplete: %s" % (exc, note))
+            raise Refusal("%s; new worktree rolled back" % exc)
         print(target)
         return 0
-
-    if [entry for entry in entries if entry.get("branch") == branch_ref]:
-        raise Refusal("branch %s is already checked out in another worktree" % branch)
-    if owner is not None and owner != session_id:
-        raise Refusal("worktree name is owned by another session")
-    branch_existed = _git(["-C", root, "show-ref", "--verify", "--quiet", branch_ref], check=False).returncode == 0
-    if branch_existed:
-        if owner is None:
-            raise Refusal("refusing unowned existing worktree branch: %s" % branch)
-        protected_reuse_ok(root, branch_ref)
-
-    try:
-        if branch_existed:
-            git(["-C", root, "worktree", "add", target, branch])
-        else:
-            base_ref = approved_base_ref(root)
-            git(["-C", root, "worktree", "add", "-b", branch, target, base_ref])
-        if os.path.islink(target) or not os.path.isdir(target) or os.path.realpath(target) != target:
-            raise Refusal("created worktree path is not a real directory")
-        matches = [entry for entry in list_worktrees(root) if entry.get("path") == target]
-        if len(matches) != 1 or matches[0].get("branch") != branch_ref:
-            raise Refusal("created worktree is not registered as expected")
-        owners = load_owners(root)
-        owners[name] = session_id
-        save_owners(root, owners)
-    except Exception as exc:
-        note = rollback_new(root, target, branch, branch_existed)
-        if note:
-            raise Refusal("%s; rollback incomplete: %s" % (exc, note))
-        raise Refusal("%s; new worktree rolled back" % exc)
-    print(target)
-    return 0
 
 
 def handle_remove(data, root):
@@ -319,57 +412,58 @@ def handle_remove(data, root):
         raise Refusal("invalid worktree path")
     if not os.path.isabs(path) or os.path.normpath(path) != path:
         raise Refusal("worktree path must be normalized and absolute")
-    base = worktree_base(root, create=False)
-    name = os.path.basename(path)
-    validate_name(name)
-    if os.path.dirname(path) != base or path != os.path.join(base, name):
-        raise Refusal("refusing removal outside the approved worktree base")
-    if os.path.islink(base) or os.path.islink(path):
-        raise Refusal("refusing removal through a symlink")
-    if not os.path.isdir(path) or os.path.realpath(path) != path:
-        raise Refusal("worktree path is not a real directory")
+    with hook_lock(root):
+        base = worktree_base(root, create=False)
+        name = os.path.basename(path)
+        validate_name(name)
+        if os.path.dirname(path) != base or path != os.path.join(base, name):
+            raise Refusal("refusing removal outside the approved worktree base")
+        if os.path.islink(base) or os.path.islink(path):
+            raise Refusal("refusing removal through a symlink")
+        if not os.path.isdir(path) or os.path.realpath(path) != path:
+            raise Refusal("worktree path is not a real directory")
 
-    branch = "worktree-" + name
-    branch_ref = "refs/heads/" + branch
-    owners = load_owners(root)
-    owner = owners.get(name)
-    if owner is None:
-        raise Refusal("refusing removal of unowned worktree")
-    if owner != session_id:
-        raise Refusal("refusing removal: worktree is owned by another session")
-    matches = [entry for entry in list_worktrees(root) if entry.get("path") == path]
-    if len(matches) != 1 or matches[0].get("branch") != branch_ref:
-        raise Refusal("refusing removal of a worktree not managed at the approved base")
+        branch = "worktree-" + name
+        branch_ref = "refs/heads/" + branch
+        owners = load_owners(root)
+        owner = owners.get(name)
+        if owner is None:
+            raise Refusal("refusing removal of unowned worktree")
+        if owner != session_id:
+            raise Refusal("refusing removal: worktree is owned by another session")
+        matches = [entry for entry in list_worktrees(root) if entry.get("path") == path]
+        if len(matches) != 1 or matches[0].get("branch") != branch_ref:
+            raise Refusal("refusing removal of a worktree not managed at the approved base")
 
-    status = git(["-C", path, "status", "--porcelain", "--untracked-files=normal"], check=False)
-    if status.returncode != 0:
-        raise Refusal("cannot inspect worktree status")
-    if status.stdout.strip():
-        raise Refusal("worktree has uncommitted or untracked changes; refusing removal")
-    ignored = git(["-C", path, "ls-files", "--others", "--ignored", "--exclude-standard", "-z"], check=False)
-    if ignored.returncode != 0:
-        raise Refusal("cannot inspect ignored files")
-    if ignored.stdout.replace("\0", "").strip():
-        raise Refusal("worktree has ignored files; refusing removal")
-    base_ref = approved_base_ref(root)
-    if _git(["-C", root, "merge-base", "--is-ancestor", branch_ref, base_ref], check=False).returncode != 0:
-        raise Refusal("worktree branch %s has unmerged or unpushed commits; refusing removal" % branch)
-    for current, _dirs, _files in os.walk(path, followlinks=False):
-        if os.path.ismount(current):
-            raise Refusal("worktree contains a mount point; refusing removal")
+        status = git(["-C", path, "status", "--porcelain", "--untracked-files=normal"], check=False)
+        if status.returncode != 0:
+            raise Refusal("cannot inspect worktree status")
+        if status.stdout.strip():
+            raise Refusal("worktree has uncommitted or untracked changes; refusing removal")
+        ignored = git(["-C", path, "ls-files", "--others", "--ignored", "--exclude-standard", "-z"], check=False)
+        if ignored.returncode != 0:
+            raise Refusal("cannot inspect ignored files")
+        if ignored.stdout.replace("\0", "").strip():
+            raise Refusal("worktree has ignored files; refusing removal")
+        base_ref = approved_base_ref(root)
+        if _git(["-C", root, "merge-base", "--is-ancestor", branch_ref, base_ref], check=False).returncode != 0:
+            raise Refusal("worktree branch %s has unmerged or unpushed commits; refusing removal" % branch)
+        for current, _dirs, _files in os.walk(path, followlinks=False):
+            if os.path.ismount(current):
+                raise Refusal("worktree contains a mount point; refusing removal")
 
-    git(["-C", root, "worktree", "remove", path])
-    if os.path.lexists(path):
-        raise Refusal("worktree directory still exists after removal")
-    if [entry for entry in list_worktrees(root)
-            if entry.get("branch") == branch_ref or entry.get("path") == path]:
-        raise Refusal("worktree branch is still registered elsewhere")
-    if _git(["-C", root, "show-ref", "--verify", "--quiet", branch_ref], check=False).returncode == 0:
-        git(["-C", root, "branch", "-D", branch])
-    owners = load_owners(root)
-    owners.pop(name, None)
-    save_owners(root, owners)
-    return 0
+        git(["-C", root, "worktree", "remove", path])
+        if os.path.lexists(path):
+            raise Refusal("worktree directory still exists after removal")
+        if [entry for entry in list_worktrees(root)
+                if entry.get("branch") == branch_ref or entry.get("path") == path]:
+            raise Refusal("worktree branch is still registered elsewhere")
+        if _git(["-C", root, "show-ref", "--verify", "--quiet", branch_ref], check=False).returncode == 0:
+            git(["-C", root, "branch", "-D", branch])
+        owners = load_owners(root)
+        owners.pop(name, None)
+        save_owners(root, owners)
+        return 0
 
 
 def read_payload():

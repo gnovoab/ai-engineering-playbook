@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Behavioural tests for .claude/hooks/claude-worktree-hook.py."""
+import concurrent.futures
 import json
 import os
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 HELPER_SRC = Path(__file__).resolve().parent.parent / ".claude" / "hooks" / "claude-worktree-hook.py"
@@ -32,7 +36,7 @@ def make_repo(parent, name="repo"):
     shutil.copy2(HELPER_SRC, repo / ".claude" / "hooks" / "claude-worktree-hook.py")
     (repo / ".claude" / "hooks" / "claude-worktree-hook.py").chmod(0o755)
     (repo / ".claude" / "settings.json").write_text("{}\n")
-    (repo / ".gitignore").write_text("logs/\nignored.txt\n")
+    (repo / ".gitignore").write_text("logs/\nignored.txt\n.claude/settings.local.json\n")
     (repo / "AGENTS.md").write_text("# test\n")
     (repo / "agents").mkdir()
     (repo / "agents" / "test.md").write_text("agent\n")
@@ -136,6 +140,8 @@ def test_create_fallback_head_and_origin_main(tmp):
     assert (wt / ".claude" / "settings.json").exists() and (wt / "AGENTS.md").exists()
     owners = json.loads((repo / ".claude" / "logs" / "worktree-owners.json").read_text())
     assert owners["fallback"] == "s1"
+    lock_file = repo / ".claude" / "logs" / "worktree-hook.lock"
+    assert stat.S_IMODE(lock_file.stat().st_mode) == 0o600
     # same-session reopen works; cross-session and missing-session reuse are refused
     (wt / "scratch.txt").write_text("keep\n")
     p = create(repo, "fallback", session="s1")
@@ -143,6 +149,12 @@ def test_create_fallback_head_and_origin_main(tmp):
     expect_create_fail(repo, "fallback", session="s2", needle="another session")
     expect_create_fail(repo, "fallback", session=None, needle="session_id")
     assert wt.is_dir()
+    # Ignored files under protected paths block reuse.
+    ignored_wt = expect_create_ok(repo, "ignored-reuse")
+    (ignored_wt / ".claude" / "settings.local.json").write_text("{}\n")
+    expect_create_fail(repo, "ignored-reuse", session="s1", needle="ignored files")
+    (ignored_wt / ".claude" / "settings.local.json").unlink()
+    assert create(repo, "ignored-reuse", session="s1").returncode == 0
 
     (repo / "file.txt").write_text("second\n")
     git(repo, "commit", "-qam", "second")
@@ -195,6 +207,10 @@ def test_existing_unrelated_paths_and_branches(tmp):
     os.symlink(outside, base_dir(repo2))
     expect_create_fail(repo2, "x")
     assert not any(outside.iterdir())
+    repo3 = make_repo(tmp, "locklink")
+    (repo3 / ".claude" / "logs").mkdir(parents=True)
+    os.symlink(outside, repo3 / ".claude" / "logs" / "worktree-hook.lock")
+    expect_create_fail(repo3, "x", needle="symlink")
 
 
 def test_remove_safety(tmp):
@@ -271,6 +287,94 @@ def test_git_sanitized_and_filters(tmp):
     assert (wt / "file.txt").read_text() == "base\n"
 
 
+def run_parallel(calls):
+    barrier = threading.Barrier(len(calls))
+
+    def one(call):
+        barrier.wait()
+        return call()
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(calls)) as pool:
+        return list(pool.map(one, calls))
+
+
+def test_concurrent_serialization(tmp):
+    repo = make_repo(tmp, "concurrent")
+    for round_name in ("same-a", "same-b"):
+        calls = [lambda session="s%d" % i, n=round_name: create(repo, n, session=session) for i in range(4)]
+        results = run_parallel(calls)
+        winners = [i for i, result in enumerate(results) if result.returncode == 0]
+        assert len(winners) == 1, [(r.returncode, r.stderr) for r in results]
+        winner = winners[0]
+        for index, result in enumerate(results):
+            if index != winner:
+                assert result.stdout == "" and result.stderr.strip()
+        wt = base_dir(repo) / round_name
+        assert wt.is_dir()
+        owners = json.loads((repo / ".claude" / "logs" / "worktree-owners.json").read_text())
+        assert owners[round_name] == "s%d" % winner
+        assert git(wt, "branch", "--show-current").stdout.strip() == "worktree-" + round_name
+        marker = wt / "survivor.txt"
+        marker.write_text("alive\n")
+        expect_create_fail(repo, round_name, session="intruder", needle="another session")
+        assert marker.read_text() == "alive\n" and wt.is_dir()
+
+    names = ["multi-%d" % i for i in range(4)]
+    calls = [lambda name=name, session="m%d" % i: create(repo, name, session=session)
+             for i, name in enumerate(names)]
+    results = run_parallel(calls)
+    assert all(result.returncode == 0 for result in results), [r.stderr for r in results]
+    owners = json.loads((repo / ".claude" / "logs" / "worktree-owners.json").read_text())
+    for i, name in enumerate(names):
+        assert owners[name] == "m%d" % i
+        assert (base_dir(repo) / name).is_dir()
+
+    victim = expect_create_ok(repo, "victim", session="owner")
+    calls = [lambda: remove(repo, victim, session="owner")]
+    calls += [lambda i=i: create(repo, "after-%d" % i, session="a%d" % i) for i in range(3)]
+    results = run_parallel(calls)
+    assert all(result.returncode == 0 for result in results), [r.stderr for r in results]
+    assert not victim.exists()
+    owners = json.loads((repo / ".claude" / "logs" / "worktree-owners.json").read_text())
+    assert "victim" not in owners
+    for i in range(3):
+        assert owners["after-%d" % i] == "a%d" % i
+        assert (base_dir(repo) / ("after-%d" % i)).is_dir()
+    live = {path.name for path in base_dir(repo).iterdir()}
+    expected = {"same-a", "same-b", "multi-0", "multi-1", "multi-2", "multi-3", "after-0", "after-1", "after-2"}
+    assert live == expected
+    assert set(owners) == live
+
+
+def test_hung_git_bounded_failure(tmp):
+    repo = make_repo(tmp, "hung")
+    real_git = shutil.which("git")
+    wrapper_dir = tmp / "bin"
+    wrapper_dir.mkdir()
+    state = tmp / "list-count"
+    wrapper = wrapper_dir / "git"
+    wrapper.write_text(
+        "#!/bin/sh\n"
+        "case \"$*\" in\n"
+        "  *\" worktree list --porcelain -z\"*)\n"
+        "    n=$(cat %s 2>/dev/null || echo 0)\n"
+        "    n=$((n+1))\n"
+        "    printf '%%s' \"$n\" > %s\n"
+        "    if [ \"$n\" -ge 2 ]; then exec sleep 30; fi ;;\n"
+        "esac\n"
+        "exec %s \"$@\"\n" % (shlex.quote(str(state)), shlex.quote(str(state)), shlex.quote(real_git))
+    )
+    wrapper.chmod(0o755)
+    env = {"PATH": str(wrapper_dir) + os.pathsep + ENV["PATH"]}
+    started = time.monotonic()
+    p = create(repo, "hung", env=env)
+    elapsed = time.monotonic() - started
+    assert p.returncode != 0 and p.stdout == "" and elapsed < 15, (p.returncode, elapsed, p.stderr)
+    assert "timed out" in p.stderr.lower() or "rolled back" in p.stderr.lower(), p.stderr
+    assert not (base_dir(repo) / "hung").exists()
+    assert git(repo, "show-ref", "--verify", "--quiet", "refs/heads/worktree-hung", check=False).returncode != 0
+
+
 def test_post_add_verification_rollback(tmp):
     repo = make_repo(tmp, "rollback")
     real_git = shutil.which("git")
@@ -303,7 +407,8 @@ def main():
     assert "scripts/claude-worktree-hook.py" not in source
     tests = [test_invalid_names_and_input, test_create_fallback_head_and_origin_main,
              test_existing_unrelated_paths_and_branches, test_remove_safety,
-             test_git_sanitized_and_filters, test_post_add_verification_rollback]
+             test_git_sanitized_and_filters, test_post_add_verification_rollback,
+             test_concurrent_serialization, test_hung_git_bounded_failure]
     try:
         for test in tests:
             with tempfile.TemporaryDirectory(prefix="claude worktree test-") as tmp:
