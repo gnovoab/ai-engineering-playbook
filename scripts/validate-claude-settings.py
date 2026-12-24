@@ -63,10 +63,11 @@ EXPECTED_STATUSLINE = {"type": "command", "command": EXPECTED_STATUSLINE_CMD, "r
 
 
 def worktree_cmd(action):
+    # Raw placeholder settings take the no-op branch: create returns no path (fails
+    # closed), while another generated hook path can still supply the created path.
     return (
         "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) exec python3 -B -I "
-        "'__FRAMEWORK_ROOT__/scripts/claude-worktree-hook.py' " + action + ";; *) exec python3 -B -I "
-        "\"${CLAUDE_PROJECT_DIR:?}/scripts/claude-worktree-hook.py\" " + action + ";; esac"
+        "'__FRAMEWORK_ROOT__/.claude/hooks/claude-worktree-hook.py' " + action + " '__FRAMEWORK_ROOT__';; *) exit 0;; esac"
     )
 
 
@@ -156,6 +157,23 @@ for key, exp_ent in EXPECTED_WORKTREE_HOOKS.items():
     elif val[0] != exp_ent:
         bad.append(f"{key} hook must equal the exact reviewed worktree hook entry (command, timeout 30, onFailure block)")
 
+# Protection audit: every settings hook command must execute a script under
+# protected .claude/hooks/ (covered by .claude/** Edit and sandbox denies).
+def hook_commands(node):
+    if isinstance(node, dict):
+        if isinstance(node.get("command"), str):
+            yield node["command"]
+        for value in node.values():
+            yield from hook_commands(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from hook_commands(value)
+
+for command in list(hook_commands(hk)) + list(hook_commands(tmpl.get("statusLine"))):
+    if "/.claude/hooks/" not in command or "/scripts/" in command:
+        bad.append("every settings hook command must execute a script under protected .claude/hooks/")
+        break
+
 EXPECTED_ALLOW = [
     "Bash(gh pr view:*)", "Bash(gh pr list:*)", "Bash(gh pr diff:*)", "Bash(gh pr checks:*)",
     "Bash(gh issue view:*)", "Bash(gh issue list:*)", "Bash(gh run view:*)", "Bash(gh repo view:*)",
@@ -195,11 +213,13 @@ for cred in ("~/.ssh/**", "~/.aws/**", "~/.claude.json", "~/.netrc", "~/.git-cre
              "~/.kube/**", "~/.config/gcloud/**", "~/.azure/**", "~/.npmrc", "~/.pypirc", "~/.local/share/opencode/**",
              "**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
     need.append("Read(%s)" % cred)
+for cred in ("**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
+    need.append("Read(/%s-worktrees/*/%s)" % (R, cred))
 bad += ["missing deny " + n for n in need if n not in deny]
 bad += ["Read(~/.config/gh/**) deny breaks gh inside the sandbox (observed); keep it out" for d in deny if "config/gh" in d]
 bad += ["Write() rules are not effective; use Edit(): " + d for d in deny if d.startswith("Write(")]
 bad += ["single-slash path is anchored at the settings file directory, not the framework root: " + d for d in deny
-        if d.startswith("Edit(/") and not (d.startswith("Edit(/%s/" % R) or d.startswith("Edit(/%s-" % R))
+        if d.startswith("Edit(/") and not (d.startswith("Edit(/%s/" % R) or d.startswith("Edit(/%s-worktrees/" % R))
         and d not in ("Edit(/.claude/**)", "Edit(/AGENTS.md)", "Edit(/agents/**)")]
 if not sb.get("enabled"):
     bad.append("sandbox must be enabled")
@@ -239,13 +259,18 @@ if sorted(colima_selected(fs.get("denyWrite", []))) != sorted(COLIMA_DENYWRITE):
     bad.append("sandbox.filesystem.denyWrite Colima/docker-agent entries must be exactly the five reviewed paths, each once")
 if sorted(colima_selected(fs.get("denyRead", []))) != sorted(COLIMA_DENYREAD):
     bad.append("sandbox.filesystem.denyRead Colima/docker-agent entry must be exactly ~/.colima/_lima/_config")
-for w in (".claude", "AGENTS.md", "agents", R + "/.claude", R + "/AGENTS.md", R + "/agents",
-          R + "-worktrees/*/.claude", R + "-worktrees/*/AGENTS.md", R + "-worktrees/*/agents"):
+for w in (".claude", "AGENTS.md", "agents", R + "/.claude", R + "/.claude/**", R + "/AGENTS.md", R + "/agents", R + "/agents/**",
+          R + "-worktrees/*/.claude", R + "-worktrees/*/.claude/**", R + "-worktrees/*/AGENTS.md",
+          R + "-worktrees/*/agents", R + "-worktrees/*/agents/**"):
     if w not in fs.get("denyWrite", []):
         bad.append("sandbox denyWrite missing " + w)
 for r in ("~/.ssh", "~/.aws", "~/.claude.json", "~/.netrc", "~/.git-credentials", "~/.gnupg", "~/.docker/config.json", "~/.kube", "~/.config/gcloud", "~/.azure", "~/.npmrc", "~/.pypirc", "~/.local/share/opencode", "**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
     if r not in fs.get("denyRead", []):
         bad.append("sandbox denyRead missing " + r)
+for r in ("**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
+    w = R + "-worktrees/*/" + r
+    if w not in fs.get("denyRead", []):
+        bad.append("sandbox denyRead missing " + w)
 if "~/.config/gh" in fs.get("denyRead", []):
     bad.append("sandbox denyRead must not hide ~/.config/gh (gh would stop working for coordinators)")
 
@@ -262,9 +287,19 @@ for target in (".claude/**", "AGENTS.md", "agents/**"):
     must = "Edit(//%s-worktrees/*/%s)" % (root.lstrip("/"), target)
     if must not in gen["permissions"]["deny"]:
         bad.append("generated settings missing worktree deny " + must)
-for must in (root + "-worktrees/*/.claude", root + "-worktrees/*/AGENTS.md", root + "-worktrees/*/agents"):
+for cred in ("**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
+    must = "Read(//%s-worktrees/*/%s)" % (root.lstrip("/"), cred)
+    if must not in gen["permissions"]["deny"]:
+        bad.append("generated settings missing worktree secret read deny " + must)
+for must in (root + "-worktrees/*/.claude", root + "-worktrees/*/.claude/**", root + "-worktrees/*/AGENTS.md",
+             root + "-worktrees/*/agents", root + "-worktrees/*/agents/**",
+             root + "/.claude/**", root + "/agents/**"):
     if must not in gen["sandbox"]["filesystem"]["denyWrite"]:
-        bad.append("generated settings missing worktree sandbox denyWrite " + must)
+        bad.append("generated settings missing sandbox denyWrite " + must)
+for cred in ("**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
+    must = root + "-worktrees/*/" + cred
+    if must not in gen["sandbox"]["filesystem"]["denyRead"]:
+        bad.append("generated settings missing worktree sandbox denyRead " + must)
 g_hooks = gen.get("hooks", {})
 g_pre = g_hooks.get("PreToolUse") if isinstance(g_hooks, dict) else []
 if not isinstance(g_pre, list) or len(g_pre) != 2:
@@ -295,8 +330,8 @@ for key in ("WorktreeCreate", "WorktreeRemove"):
     exp_ent = json.loads(json.dumps(EXPECTED_WORKTREE_HOOKS[key]["hooks"][0]).replace(R, root))
     if g_hooks.get(key) != [{"hooks": [exp_ent]}]:
         bad.append(f"generated {key} hook is not the exact expected object")
-    if (root + "/scripts/claude-worktree-hook.py") not in exp_ent.get("command", ""):
-        bad.append(f"generated {key} hook command does not point at the absolute worktree helper path")
+    if (root + "/.claude/hooks/claude-worktree-hook.py") not in exp_ent.get("command", ""):
+        bad.append(f"generated {key} hook command does not point at the absolute protected worktree helper path")
 if gen.get("permissions", {}).get("defaultMode") != "acceptEdits" or gen.get("permissions", {}).get("allow") != EXPECTED_ALLOW:
     bad.append("generated permissions lost defaultMode/allow narrow rules")
 if gen.get("sandbox", {}).get("autoAllowBashIfSandboxed") is not True:

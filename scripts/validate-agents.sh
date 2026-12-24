@@ -636,7 +636,7 @@ case "$activation_state" in
 esac
 [[ -x .claude/hooks/ro-guard.py ]] || fail ".claude/hooks/ro-guard.py must be executable"
 [[ -x .claude/hooks/bash-guard.py && -x scripts/test-bash-guard.py ]] || fail ".claude/hooks/bash-guard.py and scripts/test-bash-guard.py must be executable"
-[[ -x scripts/claude-worktree-hook.py && -x scripts/test-claude-worktree.py ]] || fail "scripts/claude-worktree-hook.py and scripts/test-claude-worktree.py must be executable"
+[[ -x .claude/hooks/claude-worktree-hook.py && -x .claude/hooks/claude-notify.sh && -x scripts/test-claude-worktree.py ]] || fail ".claude/hooks/claude-worktree-hook.py, .claude/hooks/claude-notify.sh and scripts/test-claude-worktree.py must be executable"
 for need in scripts/claude-settings.sh scripts/claude-provider.sh scripts/test-claude-provider.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
 python3 -B -I scripts/test-claude-worktree.py >/dev/null 2>&1 || fail "scripts/test-claude-worktree.py failed (worktree hook create/remove/path safety tests)"
 ./scripts/test-claude-provider.sh >/dev/null 2>&1 || fail "scripts/test-claude-provider.sh failed (provider launcher, canonical settings/permissions, Bash-guard hook preservation, credential scrub or fail-closed tests)"
@@ -675,14 +675,14 @@ def check(s):
     ph = (pre.get("hooks") or [{}])[0]
     if ph.get("onFailure") != "block": errs.append("operator-merged PreToolUse lost onFailure block")
     if (root + "/.claude/hooks/bash-guard.py") not in ph.get("command", ""): errs.append("operator-merged PreToolUse lost the absolute bash-guard.py hook path")
-    if not (nt.get("hooks") or [{}])[0].get("command", "").endswith("/scripts/claude-notify.sh"): errs.append("operator-merged Notification lost claude-notify.sh")
+    if not (nt.get("hooks") or [{}])[0].get("command", "").endswith("/.claude/hooks/claude-notify.sh"): errs.append("operator-merged Notification lost protected .claude/hooks/claude-notify.sh")
     ncmds = s.get("notification_commands") or []
     if not any("terminal-state.py" in c and " waiting " in c and c.rstrip().endswith("exit 0") for c in ncmds): errs.append("operator-merged Notification lost the waiting state writer")
     for key, action in (("worktree_create", "create"), ("worktree_remove", "remove")):
         wh = (s.get(key) or {}).get("hooks") or [{}]
         wcmd = wh[0].get("command", "") if wh else ""
-        if (root + "/scripts/claude-worktree-hook.py") not in wcmd or not wcmd.rstrip().endswith(" " + action + ";; esac"):
-            errs.append("operator-merged " + key + " lost the absolute worktree helper command")
+        if (root + "/.claude/hooks/claude-worktree-hook.py") not in wcmd or ("' " + action + " '" + root + "'") not in wcmd:
+            errs.append("operator-merged " + key + " lost the absolute protected worktree helper command")
         if wh[0].get("onFailure") != "block" or wh[0].get("timeout") != 30:
             errs.append("operator-merged " + key + " lost onFailure block or timeout 30")
     sl = s.get("statusLine") or {}
@@ -706,6 +706,10 @@ for ev in ("PreToolUse", "Notification", "UserPromptSubmit", "Stop", "WorktreeCr
     if not check(mut): errs.append("operator-merge check did not reject a dropped " + ev + " event")
 if not check({**summary, "worktree_create": {"hooks": [{"type": "command", "command": "true", "timeout": 30, "onFailure": "block"}]}}):
     errs.append("operator-merge check did not reject a weakened WorktreeCreate hook")
+mut = json.loads(json.dumps(summary))
+mut["notification"]["hooks"][0]["command"] = mut["notification"]["hooks"][0]["command"].replace("/.claude/hooks/claude-notify.sh", "/scripts/claude-notify.sh")
+if not check(mut):
+    errs.append("operator-merge check did not reject an unprotected Notification hook path")
 for e in errs: print("  - " + e, file=sys.stderr)
 sys.exit(1 if errs else 0)
 PY
@@ -765,7 +769,9 @@ mutations = {
   "WorktreeRemove fails open": lambda s: s["hooks"]["WorktreeRemove"][0]["hooks"][0].__setitem__("onFailure", "allow"),
   "WorktreeCreate timeout zero": lambda s: s["hooks"]["WorktreeCreate"][0]["hooks"][0].__setitem__("timeout", 0),
   "WorktreeRemove timeout unbounded": lambda s: s["hooks"]["WorktreeRemove"][0]["hooks"][0].__setitem__("timeout", 3600),
-  "WorktreeCreate relative placeholder": lambda s: s["hooks"]["WorktreeCreate"][0]["hooks"][0].__setitem__("command", "python3 -B -I '__FRAMEWORK_ROOT__/scripts/claude-worktree-hook.py' create"),
+  "WorktreeCreate relative placeholder": lambda s: s["hooks"]["WorktreeCreate"][0]["hooks"][0].__setitem__("command", "python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/claude-worktree-hook.py' create"),
+  "WorktreeCreate unprotected script": lambda s: s["hooks"]["WorktreeCreate"][0]["hooks"][0].__setitem__("command", "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) exec python3 -B -I '__FRAMEWORK_ROOT__/scripts/claude-worktree-hook.py' create '__FRAMEWORK_ROOT__';; *) exec python3 -B -I \"${CLAUDE_PROJECT_DIR:?}/scripts/claude-worktree-hook.py\" create;; esac"),
+  "unrelated sibling-prefix deny": lambda s: s["permissions"]["deny"].append("Edit(/__FRAMEWORK_ROOT__-worktrees-extra/.claude/**)"),
   "WorktreeRemove another script": lambda s: s["hooks"]["WorktreeRemove"][0]["hooks"][0].__setitem__("command", "true"),
   "WorktreeCreate matcher added": lambda s: s["hooks"]["WorktreeCreate"][0].__setitem__("matcher", ".*"),
   "worktree Edit deny dropped": drop("Edit(/__FRAMEWORK_ROOT__-worktrees/*/.claude/**)"),

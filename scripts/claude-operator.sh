@@ -43,7 +43,7 @@ case "$NAME" in
 esac
 
 SL_CMD="r='$ROOT'; case \"\$r\" in /*) exec /bin/bash --norc --noprofile '$ROOT/.claude/hooks/claude-statusline.sh';; *) exec /bin/bash --norc --noprofile \"\${CLAUDE_PROJECT_DIR:?}/.claude/hooks/claude-statusline.sh\";; esac"
-NT_CMD="$(printf '%q' "$ROOT/scripts/claude-notify.sh")"
+NT_CMD="$(printf '%q' "$ROOT/.claude/hooks/claude-notify.sh")"
 # Waiting-state writer: same silent wrapper form as the settings state hooks, state "waiting".
 WT_CMD="r='$ROOT'; case \"\$r\" in /*) python3 -B -I '$ROOT/.claude/hooks/terminal-state.py' waiting >/dev/null 2>&1;; *) python3 -B -I \"\${CLAUDE_PROJECT_DIR:-/nonexistent}/.claude/hooks/terminal-state.py\" waiting >/dev/null 2>&1;; esac; exit 0"
 OVERLAY="$("$JQ" -n --arg sl "$SL_CMD" --arg nt "$NT_CMD" --arg wt "$WT_CMD" \

@@ -59,7 +59,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) exec python3 -B -I '__FRAMEWORK_ROOT__/scripts/claude-worktree-hook.py' create;; *) exec python3 -B -I \"${CLAUDE_PROJECT_DIR:?}/scripts/claude-worktree-hook.py\" create;; esac",
+            "command": "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) exec python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/claude-worktree-hook.py' create '__FRAMEWORK_ROOT__';; *) exit 0;; esac",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -71,7 +71,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) exec python3 -B -I '__FRAMEWORK_ROOT__/scripts/claude-worktree-hook.py' remove;; *) exec python3 -B -I \"${CLAUDE_PROJECT_DIR:?}/scripts/claude-worktree-hook.py\" remove;; esac",
+            "command": "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) exec python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/claude-worktree-hook.py' remove '__FRAMEWORK_ROOT__';; *) exit 0;; esac",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -119,6 +119,11 @@
       "Read(**/*.pem)",
       "Read(**/*.key)",
       "Read(**/credentials.json)",
+      "Read(/__FRAMEWORK_ROOT__-worktrees/*/**/.env)",
+      "Read(/__FRAMEWORK_ROOT__-worktrees/*/**/.env.local)",
+      "Read(/__FRAMEWORK_ROOT__-worktrees/*/**/*.pem)",
+      "Read(/__FRAMEWORK_ROOT__-worktrees/*/**/*.key)",
+      "Read(/__FRAMEWORK_ROOT__-worktrees/*/**/credentials.json)",
       "Edit(~/.colima/**)",
       "Edit(~/.docker-agent/**)",
       "Read(~/.colima/_lima/_config/**)",
@@ -163,11 +168,15 @@
         "AGENTS.md",
         "agents",
         "__FRAMEWORK_ROOT__/.claude",
+        "__FRAMEWORK_ROOT__/.claude/**",
         "__FRAMEWORK_ROOT__/AGENTS.md",
         "__FRAMEWORK_ROOT__/agents",
+        "__FRAMEWORK_ROOT__/agents/**",
         "__FRAMEWORK_ROOT__-worktrees/*/.claude",
+        "__FRAMEWORK_ROOT__-worktrees/*/.claude/**",
         "__FRAMEWORK_ROOT__-worktrees/*/AGENTS.md",
-        "__FRAMEWORK_ROOT__-worktrees/*/agents"
+        "__FRAMEWORK_ROOT__-worktrees/*/agents",
+        "__FRAMEWORK_ROOT__-worktrees/*/agents/**"
       ],
       "denyRead": [
         "~/.colima/_lima/_config",
@@ -188,7 +197,12 @@
         "**/.env.local",
         "**/*.pem",
         "**/*.key",
-        "**/credentials.json"
+        "**/credentials.json",
+        "__FRAMEWORK_ROOT__-worktrees/*/**/.env",
+        "__FRAMEWORK_ROOT__-worktrees/*/**/.env.local",
+        "__FRAMEWORK_ROOT__-worktrees/*/**/*.pem",
+        "__FRAMEWORK_ROOT__-worktrees/*/**/*.key",
+        "__FRAMEWORK_ROOT__-worktrees/*/**/credentials.json"
       ]
     },
     "autoAllowBashIfSandboxed": true
