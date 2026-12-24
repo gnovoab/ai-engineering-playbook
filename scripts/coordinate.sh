@@ -207,6 +207,10 @@ if ! command -v "$CLI" >/dev/null 2>&1; then
   exit 1
 fi
 
+# Keep the main checkout current before the session reads it. Never blocks a launch:
+# sync-main.sh only fast-forwards and prints a warning when it cannot.
+"$SCRIPT_DIR/sync-main.sh" || true
+
 echo "==> Launching '$CLI' as project-coordinator for '$PROJECT'..."
 case "$CLI" in
   opencode)
