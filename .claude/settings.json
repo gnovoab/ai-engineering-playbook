@@ -53,6 +53,30 @@
           }
         ]
       }
+    ],
+    "WorktreeCreate": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) exec python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/claude-worktree-hook.py' create '__FRAMEWORK_ROOT__';; *) exit 0;; esac",
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "WorktreeRemove": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) exec python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/claude-worktree-hook.py' remove '__FRAMEWORK_ROOT__';; *) exit 0;; esac",
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
     ]
   },
   "permissions": {
@@ -67,6 +91,29 @@
       "Edit(/__FRAMEWORK_ROOT__/AGENTS.md)",
       "Edit(/agents/**)",
       "Edit(/__FRAMEWORK_ROOT__/agents/**)",
+      "Edit(/.git/config)",
+      "Edit(/__FRAMEWORK_ROOT__/.git/config)",
+      "Edit(/.git/config.worktree)",
+      "Edit(/__FRAMEWORK_ROOT__/.git/config.worktree)",
+      "Edit(/.git/info/attributes)",
+      "Edit(/__FRAMEWORK_ROOT__/.git/info/attributes)",
+      "Edit(/.git/info/exclude)",
+      "Edit(/__FRAMEWORK_ROOT__/.git/info/exclude)",
+      "Edit(/.git/worktrees/*/config.worktree)",
+      "Edit(/__FRAMEWORK_ROOT__/.git/worktrees/*/config.worktree)",
+      "Edit(/.git/index)",
+      "Edit(/__FRAMEWORK_ROOT__/.git/index)",
+      "Edit(/.git/HEAD)",
+      "Edit(/__FRAMEWORK_ROOT__/.git/HEAD)",
+      "Edit(/.git/packed-refs)",
+      "Edit(/__FRAMEWORK_ROOT__/.git/packed-refs)",
+      "Edit(/.git/refs/remotes/origin/main)",
+      "Edit(/__FRAMEWORK_ROOT__/.git/refs/remotes/origin/main)",
+      "Edit(/.git/refs/heads/main)",
+      "Edit(/__FRAMEWORK_ROOT__/.git/refs/heads/main)",
+      "Edit(/__FRAMEWORK_ROOT__-worktrees/*/.claude/**)",
+      "Edit(/__FRAMEWORK_ROOT__-worktrees/*/AGENTS.md)",
+      "Edit(/__FRAMEWORK_ROOT__-worktrees/*/agents/**)",
       "Bash(gh pr merge:*)",
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
@@ -92,6 +139,16 @@
       "Read(**/*.pem)",
       "Read(**/*.key)",
       "Read(**/credentials.json)",
+      "Read(/__FRAMEWORK_ROOT__/**/.env)",
+      "Read(/__FRAMEWORK_ROOT__/**/.env.local)",
+      "Read(/__FRAMEWORK_ROOT__/**/*.pem)",
+      "Read(/__FRAMEWORK_ROOT__/**/*.key)",
+      "Read(/__FRAMEWORK_ROOT__/**/credentials.json)",
+      "Read(/__FRAMEWORK_ROOT__-worktrees/*/**/.env)",
+      "Read(/__FRAMEWORK_ROOT__-worktrees/*/**/.env.local)",
+      "Read(/__FRAMEWORK_ROOT__-worktrees/*/**/*.pem)",
+      "Read(/__FRAMEWORK_ROOT__-worktrees/*/**/*.key)",
+      "Read(/__FRAMEWORK_ROOT__-worktrees/*/**/credentials.json)",
       "Edit(~/.colima/**)",
       "Edit(~/.docker-agent/**)",
       "Read(~/.colima/_lima/_config/**)",
@@ -136,8 +193,35 @@
         "AGENTS.md",
         "agents",
         "__FRAMEWORK_ROOT__/.claude",
+        "__FRAMEWORK_ROOT__/.claude/**",
         "__FRAMEWORK_ROOT__/AGENTS.md",
-        "__FRAMEWORK_ROOT__/agents"
+        "__FRAMEWORK_ROOT__/agents",
+        "__FRAMEWORK_ROOT__/agents/**",
+        ".git/config",
+        "__FRAMEWORK_ROOT__/.git/config",
+        ".git/config.worktree",
+        "__FRAMEWORK_ROOT__/.git/config.worktree",
+        ".git/info/attributes",
+        "__FRAMEWORK_ROOT__/.git/info/attributes",
+        ".git/info/exclude",
+        "__FRAMEWORK_ROOT__/.git/info/exclude",
+        ".git/worktrees/*/config.worktree",
+        "__FRAMEWORK_ROOT__/.git/worktrees/*/config.worktree",
+        ".git/index",
+        "__FRAMEWORK_ROOT__/.git/index",
+        ".git/HEAD",
+        "__FRAMEWORK_ROOT__/.git/HEAD",
+        ".git/packed-refs",
+        "__FRAMEWORK_ROOT__/.git/packed-refs",
+        ".git/refs/remotes/origin/main",
+        "__FRAMEWORK_ROOT__/.git/refs/remotes/origin/main",
+        ".git/refs/heads/main",
+        "__FRAMEWORK_ROOT__/.git/refs/heads/main",
+        "__FRAMEWORK_ROOT__-worktrees/*/.claude",
+        "__FRAMEWORK_ROOT__-worktrees/*/.claude/**",
+        "__FRAMEWORK_ROOT__-worktrees/*/AGENTS.md",
+        "__FRAMEWORK_ROOT__-worktrees/*/agents",
+        "__FRAMEWORK_ROOT__-worktrees/*/agents/**"
       ],
       "denyRead": [
         "~/.colima/_lima/_config",
@@ -158,7 +242,17 @@
         "**/.env.local",
         "**/*.pem",
         "**/*.key",
-        "**/credentials.json"
+        "**/credentials.json",
+        "__FRAMEWORK_ROOT__/**/.env",
+        "__FRAMEWORK_ROOT__/**/.env.local",
+        "__FRAMEWORK_ROOT__/**/*.pem",
+        "__FRAMEWORK_ROOT__/**/*.key",
+        "__FRAMEWORK_ROOT__/**/credentials.json",
+        "__FRAMEWORK_ROOT__-worktrees/*/**/.env",
+        "__FRAMEWORK_ROOT__-worktrees/*/**/.env.local",
+        "__FRAMEWORK_ROOT__-worktrees/*/**/*.pem",
+        "__FRAMEWORK_ROOT__-worktrees/*/**/*.key",
+        "__FRAMEWORK_ROOT__-worktrees/*/**/credentials.json"
       ]
     },
     "autoAllowBashIfSandboxed": true

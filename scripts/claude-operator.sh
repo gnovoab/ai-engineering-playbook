@@ -43,7 +43,7 @@ case "$NAME" in
 esac
 
 SL_CMD="r='$ROOT'; case \"\$r\" in /*) exec /bin/bash --norc --noprofile '$ROOT/.claude/hooks/claude-statusline.sh';; *) exec /bin/bash --norc --noprofile \"\${CLAUDE_PROJECT_DIR:?}/.claude/hooks/claude-statusline.sh\";; esac"
-NT_CMD="$(printf '%q' "$ROOT/scripts/claude-notify.sh")"
+NT_CMD="$(printf '%q' "$ROOT/.claude/hooks/claude-notify.sh")"
 # Waiting-state writer: same silent wrapper form as the settings state hooks, state "waiting".
 WT_CMD="r='$ROOT'; case \"\$r\" in /*) python3 -B -I '$ROOT/.claude/hooks/terminal-state.py' waiting >/dev/null 2>&1;; *) python3 -B -I \"\${CLAUDE_PROJECT_DIR:-/nonexistent}/.claude/hooks/terminal-state.py\" waiting >/dev/null 2>&1;; esac; exit 0"
 OVERLAY="$("$JQ" -n --arg sl "$SL_CMD" --arg nt "$NT_CMD" --arg wt "$WT_CMD" \
@@ -83,6 +83,8 @@ if ! "$JQ" -e --argjson b "$BASE_JSON" --argjson o "$OVERLAY" --arg sl "$SL_CMD"
     and .hooks.PreToolUse == $b.hooks.PreToolUse
     and .hooks.UserPromptSubmit == $b.hooks.UserPromptSubmit
     and .hooks.Stop == $b.hooks.Stop
+    and .hooks.WorktreeCreate == $b.hooks.WorktreeCreate
+    and .hooks.WorktreeRemove == $b.hooks.WorktreeRemove
     and .hooks.Notification == $o.hooks.Notification
     and .statusLine == {type:"command",command:$sl,refreshInterval:60}
     and ([.hooks.Notification[].hooks[] | select(.command == $wt and .timeout == 1)] | length) == 1
@@ -94,7 +96,7 @@ if ! "$JQ" -e --argjson b "$BASE_JSON" --argjson o "$OVERLAY" --arg sl "$SL_CMD"
 fi
 
 if [[ $DRY -eq 1 ]]; then
-  "$JQ" -c '{model,statusLine,hooks:(.hooks|keys),pre_tool_use:(.hooks.PreToolUse[0] // null),pre_tool_use_len:(.hooks.PreToolUse|length),user_prompt_submit:(.hooks.UserPromptSubmit != null),stop:(.hooks.Stop != null),notification:(.hooks.Notification[0] // null),notification_commands:[.hooks.Notification[0].hooks[]?.command],deny_count:(.permissions.deny|length),default_mode:.permissions.defaultMode,allow_count:(.permissions.allow|length),auto_allow:.sandbox.autoAllowBashIfSandboxed}' "$TMP"
+  "$JQ" -c '{model,statusLine,hooks:(.hooks|keys),pre_tool_use:(.hooks.PreToolUse[0] // null),pre_tool_use_len:(.hooks.PreToolUse|length),user_prompt_submit:(.hooks.UserPromptSubmit != null),stop:(.hooks.Stop != null),worktree_create:(.hooks.WorktreeCreate[0] // null),worktree_remove:(.hooks.WorktreeRemove[0] // null),notification:(.hooks.Notification[0] // null),notification_commands:[.hooks.Notification[0].hooks[]?.command],deny_count:(.permissions.deny|length),default_mode:.permissions.defaultMode,allow_count:(.permissions.allow|length),auto_allow:.sandbox.autoAllowBashIfSandboxed}' "$TMP"
   echo "would run: claude --agent $AGENT --name $NAME --settings <tmp> --add-dir $ROOT"
   exit 0
 fi
