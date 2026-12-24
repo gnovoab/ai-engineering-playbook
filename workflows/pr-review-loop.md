@@ -59,7 +59,7 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 ### 4. Author applies the Code Reviewer findings
 - Read all review comments in full before making any edits so related findings are addressed together.
 - Verify each finding against the actual code and spec before changing anything; do not apply suggestions blindly.
-- If any comment is ambiguous or conflicts with another requirement, ask for clarification before starting partial implementation.
+- If any comment is ambiguous or conflicts with another requirement, ask the reviewer for clarification through `project-coordinator` and apply the unambiguous compatible findings meanwhile; do not start partial implementation of the ambiguous finding.
 - Reply on each thread with technical facts (what changed and the commit SHA) or a reasoned rejection—avoid performative agreement.
 - Apply every finding. For each, either:
   - push a fix commit and reply with its SHA, or
@@ -98,7 +98,7 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 - Agents never merge; the code owner merges.
 
 ### Override: merging with an open `Request Changes` verdict
-- Merging despite an open `Request Changes` verdict is the code owner's prerogative. Agents never merge; the code owner merges.
+- Merging despite an open `Request Changes` verdict is the code owner's prerogative; agents never merge.
 - Before the merge, the coordinator records the override on the PR with `gh pr comment`:
   - The head SHA (checked with `gh pr view <number> --json headRefOid --jq .headRefOid`) against the latest approval comments.
   - The open Blocker, Critical, or High finding IDs being overridden.
@@ -122,7 +122,7 @@ gh pr view <number> --json headRefOid --jq .headRefOid
 ```
 Compare the result with the newest `Code Reviewer: APPROVED @` comment and, when Tier 2 applies, the newest `Principal Developer: APPROVED @` comment. If a required approval names an older SHA, the merge is blocked until the reviewer approves the current head.
 See [docs/pr-merge-checklist.md](../docs/pr-merge-checklist.md) for the operational merge checklist.
-Agents never merge, self-approve, or bypass protected gates or required checks. Autonomy runs through testing, review, independent assurance, and verification up to merge.
+Agents never self-approve or bypass protected gates or required checks. Autonomy runs through testing, review, independent assurance, and verification up to merge.
 
 ### Retired exception — Delegated Capability Merge Execution (closed 2026-12-24)
 
