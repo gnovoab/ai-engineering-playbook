@@ -1,0 +1,47 @@
+{
+  "schema": "qa-artifact-record/v1",
+  "collectedAt": "2026-12-24T17:37:11.498Z",
+  "repo": {
+    "path": "~/Development/ai-engineering-playbook",
+    "head": "34095c6dbe25083b3747c80c66c7362caa142d3f",
+    "dirty": true
+  },
+  "containers": [
+    {
+      "name": "casino-local-web-1",
+      "status": "running",
+      "imageRef": "casino-local-web",
+      "imageId": "sha256:3266b243da608310d2c32139356a75d4af07060d0e8756396a91ee525d4f07b2",
+      "repoDigests": [
+        "casino-local-web@sha256:3266b243da608310d2c32139356a75d4af07060d0e8756396a91ee525d4f07b2"
+      ]
+    },
+    {
+      "name": "casino-local-slot-1",
+      "status": "running",
+      "imageRef": "casino-local-slot",
+      "imageId": "sha256:2481c34b4245de9049f146ec36e0f57665f740db78d16c39d624d014e9cbfa3d",
+      "repoDigests": [
+        "casino-local-slot@sha256:2481c34b4245de9049f146ec36e0f57665f740db78d16c39d624d014e9cbfa3d"
+      ]
+    },
+    {
+      "name": "casino-local-backend-1",
+      "status": "running",
+      "imageRef": "casino-local-backend",
+      "imageId": "sha256:d62c5b366f986071fffa2a64bbd60a5ed1fcc212ce08148549039173480f7645",
+      "repoDigests": [
+        "casino-local-backend@sha256:d62c5b366f986071fffa2a64bbd60a5ed1fcc212ce08148549039173480f7645"
+      ]
+    },
+    {
+      "name": "casino-local-db-1",
+      "status": "running",
+      "imageRef": "postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93",
+      "imageId": "sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93",
+      "repoDigests": [
+        "postgres@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93"
+      ]
+    }
+  ]
+}
