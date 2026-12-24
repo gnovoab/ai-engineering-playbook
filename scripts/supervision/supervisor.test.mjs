@@ -8,11 +8,13 @@ import { fileURLToPath } from "node:url";
 import {
   ACTIONS,
   ATTEMPT_STATUSES,
+  BOARD_SNAPSHOT_STALE_MS,
   CLASSIFICATIONS,
   MAX_ATTEMPTS,
   OBSERVATION_MAX_AGE_MS,
   PRIORITIES,
   RUNTIMES,
+  SNAPSHOT_SCHEMA,
   decideSupervision,
   failClosedDecision,
 } from "./supervisor.mjs";
@@ -55,6 +57,7 @@ function snapshot({
   extra = {},
 } = {}) {
   return {
+    schema: SNAPSHOT_SCHEMA,
     runtime,
     coordinator: { ...coordinator },
     pinnedIdentity: { ...pinnedIdentity },
@@ -614,6 +617,108 @@ test("structured evidence summary exposes input-derived age, latency, resumption
   );
   assert.equal(conflict.evidenceSummary.conflict, true);
   assert.equal(conflict.evidenceSummary.duplicateOrConflict, true);
+});
+
+test("multiple in-progress items never fail closed on a running session and parallel work stays active", () => {
+  const parallel = [
+    workItem({ id: "issue-201", status: "In Progress", claim: { runtime: PIN.runtime, sessionId: PIN.sessionId, agent: PIN.agent } }),
+    workItem({ id: "issue-202", status: "In Progress", claim: { runtime: PIN.runtime, sessionId: PIN.sessionId, agent: PIN.agent } }),
+  ];
+  for (const observation of [{ running: true }, { busy: true }]) {
+    const decision = decideSupervision(snapshot({ observation, workItems: parallel }));
+    assert.equal(decision.action, "none");
+    assert.equal(decision.classification, "active");
+    assert.equal(decision.failClosed, false);
+    assert.equal(decision.evidenceSummary.interruptedInProgressCount, 2);
+  }
+  const idle = decideSupervision(snapshot({ workItems: parallel }));
+  assert.equal(idle.action, "none");
+  assert.equal(idle.classification, "interrupted_unverified");
+  assert.equal(idle.failClosed, false);
+  assert.equal(idle.evidenceSummary.interruptedInProgressCount, 2);
+  const foreignClaim = decideSupervision(
+    snapshot({
+      workItems: [
+        workItem({ id: "issue-201", status: "In Progress", claim: { runtime: PIN.runtime, sessionId: PIN.sessionId, agent: PIN.agent } }),
+        workItem({ id: "issue-203", status: "In Progress", claim: { runtime: PIN.runtime, sessionId: "ses_otherParallel0001", agent: PIN.agent } }),
+      ],
+    }),
+  );
+  assert.equal(foreignClaim.action, "fail_closed");
+  assert.equal(foreignClaim.reason, "conflicting-ownership");
+});
+
+test("idle stale in-progress items remain interrupted while unrelated eligible work is progressed", () => {
+  const staleParallel = [
+    workItem({ id: "issue-201", status: "In Progress", claim: { runtime: PIN.runtime, sessionId: PIN.sessionId, agent: PIN.agent } }),
+    workItem({ id: "issue-202", status: "In Progress", claim: { runtime: PIN.runtime, sessionId: PIN.sessionId, agent: PIN.agent } }),
+    workItem({ id: "issue-300", priority: "P1", status: "Todo" }),
+  ];
+  const decision = decideSupervision(snapshot({ workItems: staleParallel }));
+  assert.equal(decision.classification, "interrupted_unverified");
+  assert.equal(decision.action, "prompt_existing_session");
+  assert.equal(decision.reason, "interrupted-with-eligible-work");
+  assert.equal(decision.selectedItem.id, "issue-300");
+  assert.equal(decision.target.sessionId, PIN.sessionId);
+  assert.equal(decision.failClosed, false);
+  assert.equal(decision.evidenceSummary.reconcileFromState, true);
+  assert.equal(decision.evidenceSummary.interruptedInProgressCount, 2);
+  assert.deepEqual(decision.readyQueue.map((item) => item.id), ["issue-300"]);
+  const exclusions = Object.fromEntries(decision.exclusions.map((item) => [item.id, item.reason]));
+  assert.equal(exclusions["issue-201"], "in-progress-interrupted");
+  assert.equal(exclusions["issue-202"], "in-progress-interrupted");
+  const replay = decideSupervision(
+    snapshot({
+      workItems: staleParallel,
+      previousAttempts: [{
+        conditionId: decision.conditionId,
+        attemptId: decision.attemptId,
+        dedupeKey: decision.dedupeKey,
+        attemptNumber: decision.attemptNumber,
+        status: "pending",
+      }],
+    }),
+  );
+  assert.equal(replay.classification, "interrupted_unverified");
+  assert.equal(replay.action, "none");
+  assert.equal(replay.deduplicated, true);
+});
+
+test("runtime-neutral snapshot schema and shared BOARD snapshot metadata align", () => {
+  for (const bad of [undefined, 2, "1"]) {
+    const sample = snapshot();
+    if (bad === undefined) delete sample.schema;
+    else sample.schema = bad;
+    const decision = decideSupervision(sample);
+    assert.equal(decision.action, "fail_closed");
+    assert.equal(decision.reason, "unsupported-snapshot-schema");
+  }
+  const nowSeconds = Math.floor(Date.parse(NOW) / 1000);
+  const valid = decideSupervision(
+    snapshot({
+      extra: {
+        boardSnapshot: {
+          schema: SNAPSHOT_SCHEMA,
+          shape: "sha256:fixture",
+          read_at: nowSeconds - 60,
+          complete: true,
+        },
+      },
+    }),
+  );
+  assert.equal(valid.action, "prompt_existing_session");
+  assert.equal(valid.evidenceSummary.boardSnapshotReadAgeMs, 60000);
+  for (const [boardSnapshot, reason] of [
+    [{ schema: SNAPSHOT_SCHEMA, shape: "sha256:fixture", read_at: nowSeconds - 60, complete: false }, "incomplete-board-snapshot"],
+    [{ schema: 2, shape: "sha256:fixture", read_at: nowSeconds - 60, complete: true }, "unsupported-board-snapshot-schema"],
+    [{ schema: SNAPSHOT_SCHEMA, shape: "sha256:fixture", read_at: nowSeconds - Math.ceil(BOARD_SNAPSHOT_STALE_MS / 1000) - 1, complete: true }, "stale-board-snapshot"],
+    [{ schema: SNAPSHOT_SCHEMA, shape: "sha256:fixture", read_at: nowSeconds + 5, complete: true }, "board-snapshot-from-future"],
+    [{ schema: SNAPSHOT_SCHEMA, shape: "", read_at: nowSeconds - 60, complete: true }, "invalid-board-snapshot"],
+  ]) {
+    const decision = decideSupervision(snapshot({ extra: { boardSnapshot } }));
+    assert.equal(decision.action, "fail_closed");
+    assert.equal(decision.reason, reason);
+  }
 });
 
 test("service unreachable or missing session fails closed with no model call", () => {
