@@ -26,6 +26,7 @@ esac
 BACKUP_ROOT="$STATE/terminal-backup"
 LIVE_DIR="$HOME/Library/Application Support/iTerm2/DynamicProfiles"
 LIVE_PROFILE="$LIVE_DIR/0-gnovoa-workstations.json"
+BOARD_DIR="$HOME/.local/share/gnovoa/board"
 SETTINGS_LOCAL="$FRAMEWORK_ROOT/.claude/settings.local.json"
 TEMPLATE="$REPO_ROOT/adapters/claude/iterm2/gnovoa-profiles.template.json"
 DEFAULTS_DOMAIN="com.googlecode.iterm2"
@@ -101,14 +102,16 @@ ensure_state_dirs() {
   safe_dir "$BACKUP_ROOT" || return 1
 }
 
-# apply writes live profiles from the working tree, so refuse unless the checkout is reviewed
-# code: HEAD must be contained in local origin/main and the template and the script must be
-# byte-identical to the blobs committed at HEAD (git hash-object --no-filters against
-# git rev-parse HEAD:<path>). This guards against accidental drift (a local edit, a stale or
-# unmerged branch), not against a hostile local actor who can rewrite local refs, the object
-# store or this script. It makes no network call, so origin/main is the last fetched ref.
+# apply writes live profiles and the durable BOARD runtime from the working tree, so refuse unless
+# the checkout is reviewed code: HEAD must be contained in local origin/main and the template,
+# scripts and board files must be byte-identical to the blobs committed at HEAD
+# (git hash-object --no-filters against git rev-parse HEAD:<path>). This guards against accidental
+# drift (a local edit, a stale or unmerged branch), not against a hostile local actor who can
+# rewrite local refs, the object store or this script. It makes no network call, so origin/main is
+# the last fetched ref.
 require_reviewed_checkout() {
   local rel_t="adapters/claude/iterm2/gnovoa-profiles.template.json" rel_s="scripts/terminal-setup.sh"
+  local rel_bp="scripts/board.py" rel_bt="scripts/board-tab.sh"
   local rel disk head
   if [[ -n "${GIT_DIR+x}" || -n "${GIT_WORK_TREE+x}" || -n "${GIT_COMMON_DIR+x}" ]]; then
     die "apply refused: GIT_DIR, GIT_WORK_TREE or GIT_COMMON_DIR is set"
@@ -117,7 +120,7 @@ require_reviewed_checkout() {
     || die "apply refused: no local origin/main ref (run git fetch)"
   git -C "$REPO_ROOT" merge-base --is-ancestor HEAD refs/remotes/origin/main \
     || die "apply refused: HEAD is not an ancestor of origin/main (check out merged main)"
-  for rel in "$rel_t" "$rel_s"; do
+  for rel in "$rel_t" "$rel_s" "$rel_bp" "$rel_bt"; do
     [[ -f "$REPO_ROOT/$rel" && ! -L "$REPO_ROOT/$rel" ]] \
       || die "apply refused: $rel is missing or a symlink"
     disk="$(git -C "$REPO_ROOT" hash-object --no-filters -- "$REPO_ROOT/$rel" 2>/dev/null)" \
@@ -145,14 +148,14 @@ scan_token_like() {
 }
 
 render_profile_stdout() {
-  python3 -B -I - "$TEMPLATE" "$FRAMEWORK_ROOT" <<'PY'
+  python3 -B -I - "$TEMPLATE" "$FRAMEWORK_ROOT" "$BOARD_DIR" <<'PY'
 import json, sys
-template, root = sys.argv[1:3]
+template, root, board = sys.argv[1:4]
 with open(template, encoding="utf-8") as fh:
     data = json.load(fh)
 def repl(value):
     if isinstance(value, str):
-        return value.replace("__REPO_ROOT__", root)
+        return value.replace("__REPO_ROOT__", root).replace("__BOARD_DIR__", board)
     if isinstance(value, list):
         return [repl(v) for v in value]
     if isinstance(value, dict):
@@ -163,14 +166,14 @@ PY
 }
 
 profile_matches_target() {
-  python3 -B -I - "$LIVE_PROFILE" "$TEMPLATE" "$FRAMEWORK_ROOT" <<'PY'
+  python3 -B -I - "$LIVE_PROFILE" "$TEMPLATE" "$FRAMEWORK_ROOT" "$BOARD_DIR" <<'PY'
 import json, os, sys
-live, template, root = sys.argv[1:4]
+live, template, root, board = sys.argv[1:5]
 if not os.path.isfile(live):
     sys.exit(1)
 def repl(value):
     if isinstance(value, str):
-        return value.replace("__REPO_ROOT__", root)
+        return value.replace("__REPO_ROOT__", root).replace("__BOARD_DIR__", board)
     if isinstance(value, list):
         return [repl(v) for v in value]
     if isinstance(value, dict):
@@ -183,6 +186,40 @@ except Exception:
     sys.exit(1)
 sys.exit(0 if a == b else 1)
 PY
+}
+
+board_runtime_matches() {
+  local f
+  for f in board.py board-tab.sh; do
+    [[ -f "$BOARD_DIR/$f" && ! -L "$BOARD_DIR/$f" ]] || return 1
+    cmp -s "$REPO_ROOT/scripts/$f" "$BOARD_DIR/$f" || return 1
+  done
+}
+
+install_board_runtime() {
+  local f src tmp d
+  for d in "$HOME/.local" "$HOME/.local/share" "$HOME/.local/share/gnovoa" "$BOARD_DIR"; do
+    if [[ -L "$d" || ( -e "$d" && ! -d "$d" ) ]]; then
+      echo "Error: refusing board runtime path: $d" >&2
+      return 1
+    fi
+  done
+  mkdir -p "$BOARD_DIR" || return 1
+  chmod 700 "$BOARD_DIR" || return 1
+  for f in board.py board-tab.sh; do
+    src="$REPO_ROOT/scripts/$f"
+    [[ -f "$src" && ! -L "$src" ]] || { echo "Error: $src is missing or a symlink" >&2; return 1; }
+    if [[ -L "$BOARD_DIR/$f" || ( -e "$BOARD_DIR/$f" && ! -f "$BOARD_DIR/$f" ) ]]; then
+      echo "Error: refusing board runtime file: $BOARD_DIR/$f" >&2
+      return 1
+    fi
+    tmp="$(mktemp "$BOARD_DIR/.$f.XXXXXX")" || return 1
+    if ! cp "$src" "$tmp" || ! chmod 755 "$tmp" || ! mv "$tmp" "$BOARD_DIR/$f"; then
+      rm -f "$tmp"
+      return 1
+    fi
+  done
+  return 0
 }
 
 toolbelt_is_target() {
@@ -353,6 +390,7 @@ apply_set() {
     else
       printf 'profile: unchanged\n'
     fi
+    printf 'board runtime %s: %s\n' "$BOARD_DIR" "$(board_runtime_matches && echo unchanged || echo 'would install')"
     if [[ "$tb_changed" -eq 1 ]]; then
       printf 'defaults %s ToolbeltTools: would set to (Session Status)\n' "$DEFAULTS_DOMAIN"
     else
@@ -369,6 +407,7 @@ apply_set() {
     check_manifest "$dir" || die "backup incomplete"
     printf 'backup: %s\n' "$dir"
   fi
+  install_board_runtime || die "board runtime install failed"
   mkdir -p "$LIVE_DIR" || return 1
   if [[ -L "$LIVE_PROFILE" ]]; then
     die "refusing symlink live profile"

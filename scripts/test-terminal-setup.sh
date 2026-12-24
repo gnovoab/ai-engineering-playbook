@@ -19,8 +19,9 @@ mkfixture() {
   rm -rf -- "$F/home" "$F/state" "$F/repo" "$F/bin" "$F/db"
   mkdir -p "$F/home" "$F/state" "$F/bin" "$F/repo/scripts" "$F/repo/adapters/claude/iterm2" "$F/repo/.claude"
   cp "$ROOT/scripts/terminal-setup.sh" "$F/repo/scripts/"
+  cp "$ROOT/scripts/board.py" "$ROOT/scripts/board-tab.sh" "$F/repo/scripts/"
   cp "$ROOT/adapters/claude/iterm2/gnovoa-profiles.template.json" "$F/repo/adapters/claude/iterm2/"
-  chmod +x "$F/repo/scripts/terminal-setup.sh"
+  chmod +x "$F/repo/scripts/terminal-setup.sh" "$F/repo/scripts/board-tab.sh"
   git -C "$F/repo" init -q -b main
   git -C "$F/repo" add -A
   git -C "$F/repo" -c user.name=t -c user.email=t@example.invalid commit -q -m fixture
@@ -62,13 +63,21 @@ grep -q $'^file\t.*\tABSENT\tdelete$' "$d/manifest.txt" || bad "absent profile n
 ok "clean-machine backup"
 
 ts apply >"$F/out" 2>&1 || bad "apply on clean machine failed: $(cat "$F/out")"
+BDR="$F/home/.local/share/gnovoa/board"
 [[ -f "$LIVE" ]] || bad "apply did not write the live profile"
 "$JQ" -e '.Profiles | length == 8' "$LIVE" >/dev/null || bad "rendered profile is not 8 profiles"
-if grep -q '__REPO_ROOT__\|__HOME__' "$LIVE"; then bad "placeholders left in rendered profile"; fi
-"$JQ" -e --arg r "$F/repo" '[.Profiles[].Command | select(contains("cd \"" + $r + "\"") or contains("cd \"" + $r + "/"))] | length == 8' "$LIVE" >/dev/null || bad "REPO_ROOT not double-quoted in all 8 commands"
+if grep -q '__REPO_ROOT__\|__BOARD_DIR__\|__HOME__' "$LIVE"; then bad "placeholders left in rendered profile"; fi
+"$JQ" -e --arg r "$F/repo" '[.Profiles[] | select(.Name != "BOARD") | .Command | select(contains("cd \"" + $r + "\"") or contains("cd \"" + $r + "/"))] | length == 7' "$LIVE" >/dev/null || bad "REPO_ROOT not double-quoted in the 7 non-BOARD commands"
 "$JQ" -e '[.Profiles[] | select(.Name == "BOARD" and ."Badge Text" == "BOARD" and .Guid == "7c1f0a10-board-0003")] | length == 1' "$LIVE" >/dev/null || bad "BOARD profile missing or invalid"
 "$JQ" -e '[.Profiles[].Guid] | length == (unique | length)' "$LIVE" >/dev/null || bad "profile GUIDs are not unique"
-"$JQ" -e --arg r "$F/repo" '[.Profiles[] | select(.Name == "BOARD") | .Command | contains("cd \"" + $r + "\" && ./scripts/board-tab.sh; exec zsh -l")] | length == 1' "$LIVE" >/dev/null || bad "BOARD command does not launch board-tab.sh"
+"$JQ" -e --arg b "$BDR" --arg r "$F/repo" '[.Profiles[] | select(.Name == "BOARD")
+  | (.Command | contains("\"" + $b + "/board-tab.sh\"")) and ."Working Directory" == $b
+    and ."Prevent Opening in a Tab" == true and ((.Command | contains($r)) | not)] | length == 1' "$LIVE" >/dev/null \
+  || bad "BOARD must run the durable installed runtime in its own window, not the repo checkout"
+for f in board.py board-tab.sh; do
+  cmp -s "$F/repo/scripts/$f" "$BDR/$f" || bad "durable BOARD runtime $f not installed byte-identical"
+done
+[[ -x "$BDR/board-tab.sh" ]] || bad "durable BOARD wrapper is not executable"
 [[ "$(tr -d '[:space:]"' < "$F/db")" == "SessionStatus" ]] || bad "toolbelt not set"
 ok "clean-machine apply and renderer"
 
@@ -225,7 +234,21 @@ git -C "$F/repo" reset -q --hard HEAD
 printf '\n' >> "$F/repo/adapters/claude/iterm2/gnovoa-profiles.template.json"
 if ts apply >"$F/out" 2>&1; then bad "apply accepted a template differing from the HEAD blob"; fi
 grep -q 'differs from the committed blob' "$F/out" || bad "no blob-hash message: $(cat "$F/out")"
+mkfixture
+printf '\n' >> "$F/repo/scripts/board.py"
+if ts apply >"$F/out" 2>&1; then bad "apply accepted a board.py differing from the HEAD blob"; fi
+grep -q 'differs from the committed blob' "$F/out" || bad "no board.py blob-hash message: $(cat "$F/out")"
 ok "reviewed-checkout guard uses blob hashes and refuses GIT_* overrides"
+
+# 8b. A symlinked durable runtime path is refused and writes nothing outside HOME.
+mkfixture
+mkdir -p "$F/home/.local/share" "$F/elsewhere2"
+ln -s "$F/elsewhere2" "$F/home/.local/share/gnovoa"
+if ts apply >"$F/out" 2>&1; then bad "apply followed a symlinked board runtime directory"; fi
+[[ ! -e "$LIVE" ]] || bad "symlinked board runtime still wrote the profile"
+[[ -z "$(ls -A "$F/elsewhere2")" ]] || bad "symlinked board runtime wrote outside its path"
+rm -f "$F/home/.local/share/gnovoa"
+ok "symlinked board runtime path refused"
 
 # 9. Apply warns (names only) when another DynamicProfiles file reuses a template GUID.
 mkfixture

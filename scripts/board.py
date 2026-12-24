@@ -269,7 +269,7 @@ def collect(now=None):
                                      "--limit", ITEM_LIMIT])
         if not isinstance(d, dict) or not isinstance(d.get("items"), list):
             board_ok = False
-            if d is not None:
+            if sources["board " + board]["ok"]:
                 sources["board " + board].update(ok=False, note="unexpected shape")
             continue
         total = d.get("totalCount")
@@ -281,14 +281,24 @@ def collect(now=None):
     data["items"] = items if board_ok else (items or None)
     data["board_complete"] = board_ok
     for short, repo in REPOS.items():
-        d = read(short + " PRs", ["gh", "pr", "list", "--repo", repo, "--state", "open", "--limit", PR_LIMIT,
-                                  "--json", PR_FIELDS])
-        if isinstance(d, list) and len(d) >= int(PR_LIMIT):
-            sources[short + " PRs"].update(ok=False, note="truncated")
-        data["prs"][short] = d if isinstance(d, list) else None
-        d = read(short + " CI", ["gh", "run", "list", "--repo", repo, "--branch", "main", "--limit", RUN_LIMIT,
-                                 "--json", RUN_FIELDS])
-        data["ci"][short] = d if isinstance(d, list) else None
+        name = short + " PRs"
+        d = read(name, ["gh", "pr", "list", "--repo", repo, "--state", "open", "--limit", PR_LIMIT,
+                        "--json", PR_FIELDS])
+        if not isinstance(d, list):
+            if sources[name]["ok"]:
+                sources[name].update(ok=False, note="unexpected shape")
+            d = None
+        elif len(d) >= int(PR_LIMIT):
+            sources[name].update(ok=False, note="truncated")
+        data["prs"][short] = d
+        name = short + " CI"
+        d = read(name, ["gh", "run", "list", "--repo", repo, "--branch", "main", "--limit", RUN_LIMIT,
+                        "--json", RUN_FIELDS])
+        if not isinstance(d, list):
+            if sources[name]["ok"]:
+                sources[name].update(ok=False, note="unexpected shape")
+            d = None
+        data["ci"][short] = d
     return build(data, sources, now)
 
 
