@@ -2,6 +2,8 @@
 
 **Status:** Evidence-based investigation addendum for stakeholder review. This extends the Engineering Resource Consumption and Delivery Efficiency investigation in [`framework-quota-incident-2026-12-20.md`](framework-quota-incident-2026-12-20.md) to cover both **OpenCode Go Plus** and **Claude Pro**. It uses existing recorded evidence only; it adds no polling, collectors, artificial workloads, infrastructure or expenditure, and makes no engineering-quality, security, acceptance or economic-sustainability conclusion beyond the evidence labels stated. **Related records:** [multi-provider execution proposal](../software-factory-multi-provider-execution-proposal.md), [requirements register SF-REQ-26/27](../software-factory-requirements-baseline.md), [Claude capacity ledger](claude-capacity-ledger.md), [metrics guidance](../metrics.md), [OpenCode Go Plus ledger PR #86](https://github.com/gnovoab/ai-engineering-playbook/pull/86), [daily scorecard PR #95](https://github.com/gnovoab/ai-engineering-playbook/pull/95), [GO-SETUP #224](https://github.com/gnovoab/ai-task-board/issues/224), [incident #225](https://github.com/gnovoab/ai-task-board/issues/225), [continuity #226](https://github.com/gnovoab/ai-task-board/issues/226), [funding/capacity policy #220](https://github.com/gnovoab/ai-task-board/issues/220).
 
+> **2026-12-24 update:** See `## Addendum — 2026-12-24: monthly-allowance-first update` at the end of this record. It changes the priority lens to monthly subscription sustainability; the 2026-12-20 sections below are retained unchanged as supporting context.
+
 ## 1. Scope, methodology and evidence rules
 
 - **Providers covered:** OpenCode Go Plus (OpenCode runtime subscription) and Claude Pro (Claude Code runtime subscription). OpenRouter free usage is included only as an adjacent free-profile reference where already recorded; it is not combined with paid subscription ledgers.
@@ -79,3 +81,92 @@
 - Phase-pure implementation/review/remediation/recovery time, active-versus-idle time, and parallel time savings beyond the recorded proxy are **Unavailable**; PR/comment timestamps are only proxies.
 - The Draft scorecard (PR #95) and the open PR #86 Go Plus ledger are open PR evidence, not owner-accepted baseline facts; source telemetry is recorded as Verified only for its own scope/window and was not re-measured here.
 - Precision on current FRAMEWORK consumption, exact prompt-interruption counts, causal attribution of exhaustion solely to coordination vs delivery, and provider/model comparative suitability remains **Unavailable**; no cross-runtime percentage/token comparison or quality/economic conclusion is claimed.
+
+## Addendum — 2026-12-24: monthly-allowance-first update
+
+Recorded 2026-12-24. This addendum changes the priority lens to monthly subscription sustainability while keeping the 2026-12-20 record above intact as supporting token/cache evidence. It reuses the existing `opencode-quota` provider cache, `opencode stats` output and read-only session-row aggregates; it adds no telemetry, polling, workloads, spend or provider switch. Evidence labels follow [docs/metrics.md](../metrics.md). Provider-reported quota, local telemetry, derived ratios and limitations are kept separate; percentages are used/remaining of each provider cap, not compute units.
+
+### A1. Monthly-first lens (owner-confirmed provider design)
+
+- Per owner-confirmed official provider documentation (2026-12-24; not independently re-fetched in this local record): the OpenCode Go five-hour limit is 20% of the monthly allowance and the weekly limit is 50% of the monthly allowance.
+- Therefore the monthly allowance is cumulative and the shorter windows reset independently. Healthy five-hour/weekly remaining does not mean monthly consumption is sustainable; recurring monthly exhaustion despite healthy shorter windows is consistent with subscription design.
+- **Priority change:** monthly sustainability is the primary lens below. The 2026-12-20 token/cache analysis remains supporting evidence; nothing above is contradicted, only re-prioritised.
+
+### A2. Provider-reported allowance snapshots
+
+Snapshot from the existing `opencode-quota` provider cache read at `2026-12-24T02:09:52Z` (`remote_api`; **Verified** for that key/window; single point, no start/end pair yet).
+
+| Provider / window | Used / remaining | Window start | Reset | Label |
+| --- | --- | --- | --- | --- |
+| OpenCode Go — monthly | 20% used / 80% remaining | 2026-12-19T18:43:08Z | 2027-01-19T18:43:08Z | **Verified** snapshot |
+| OpenCode Go — weekly | 24% used / 76% remaining | 2026-12-21T00:00:00Z | 2026-12-28T00:00:00Z | **Verified** snapshot |
+| OpenCode Go — five-hour | 3% used / 97% remaining | 2026-12-24T00:28:01Z | 2026-12-24T05:28:01Z | **Verified** snapshot |
+| OpenRouter — monthly | $0.00 usage (free) | — | — | **Verified** snapshot |
+| OpenAI (ChatGPT) | Quota unavailable for API key | — | — | **Unavailable** |
+
+- **Separate ledger (not subscription allowance):** the same cached provider snapshot shows `opencode` provider monthly usage amount `$82.09763223` and balance `$0`. This is a provider-reported usage amount; the actual invoice/subscription charge is **Unavailable**, and it must not be treated as subscription allowance or as a nominal API estimate.
+- **Observed monthly pace (Proxy; linear illustrative only, not a forecast):** 20% consumed in ~4.31 days since the monthly window start (~4.6 percentage points/day versus ~3.2/day even pace over a ~31-day window). At that linear pace the monthly allowance would exhaust ~9.5 days before reset; usage is bursty and no historical monthly delta series exists.
+- **Shorter windows can look healthy while monthly cumulative is at risk:** weekly 24% in ~3.1 days; five-hour 3% in ~1.7h; both reset sooner.
+- **Quota rule implication:** monthly allowance pace/admission should be the primary quota rule; five-hour and weekly limits remain short-term guardrails only.
+
+### A3. Local telemetry snapshot
+
+Existing `opencode stats --days 7 --json` at ~`2026-12-24T02:10Z` (**Verified** local session aggregate for its stated 7-day scope; flat-fee local `cost` of 0 is not spend; not provider-weighted compute).
+
+- 70 sessions, 834 subagents, 506 prompts, 24,601 steps, 40,941 tool calls.
+- Tokens: input 120,278,555; output 14,180,724; reasoning 22,263,851; cache-read 4,751,204,032; cache-write 0.
+- **Derived ratios (arithmetic from the same aggregate; Proxy for interpretation):** cache-read ≈39.5× input and ≈335× output; cache-read is ~96.5% of token volume.
+- **Tool calls:** shell 19,387; read 8,423; execute 4,131; edit 2,645; grep 1,535; webfetch 1,327; subagent 1,302; glob 1,082; write 864; websearch 219; totals succeeded 40,373 / failed 567 / unfinished 1.
+- About 11.9 subagents per root session.
+
+### A4. Read-only SQLite session-row aggregates by window
+
+Rows grouped by session `time_created`, matching local IDs/timestamps. **Verified** local aggregate for rows created in the window; **Proxy** for quota attribution because long-running/overlapping sessions crossing window boundaries are not subtractable and rows are not provider-weighted.
+
+| Window | Rows (root / sub) | Total tokens | Input / output / reasoning / cache-read | Model share |
+| --- | --- | --- | --- | --- |
+| Monthly since 2026-12-19T18:43:08Z | 549 (19 / 530) | 2,570,914,334 | 68,764,305 / 7,693,144 / 13,425,461 / 2,481,031,424 | `opencode-go/deepseek-v4.1-flash` (default variant + unvarianted) ~99.9%; other OpenCode Go/free models <0.1% |
+| Weekly since 2026-12-21T00:00:00Z | 311 (14 / 297) | 1,869,824,394 | — | `deepseek-v4.1-flash` ~99.9% |
+
+Monthly-window agent concentration (share of total tokens; sessions in brackets):
+
+| Role | Monthly token share | Sessions |
+| --- | --- | --- |
+| project-coordinator | 31.4% (791M cache-read) | 12 (all root) |
+| backend-developer | 18.7% | 11 |
+| task-coordinator | 15.5% | 109 |
+| code-reviewer | 7.1% | 108 |
+| devops-cicd | 6.2% | 35 |
+| security-reviewer | 5.5% | 65 |
+| principal-developer | 4.9% | 48 |
+| architect | 2.4% | 17 |
+| playbook-curator | 1.7% | 35 |
+| frontend-developer | 1.2% | 4 |
+| remaining roles | each <1% | — |
+
+- **Last-7-day agent shares (coverage only; includes sessions created before the monthly window start):** project-coordinator 30.5% (22 sessions), backend-developer 14.3% (24), task-coordinator 14.0% (159), platform-operator 9.6% (4 sessions, 436.7M cache-read; created before the monthly window start, so absent from the 18:43 monthly cut — window-boundary limitation), devops-cicd 6.1%, code-reviewer 5.0%, security-reviewer 3.9%, orchestrator 3.3% (6 sessions), principal-developer 3.4%, remaining roles smaller.
+- **Concentration:** project-coordinator + backend-developer + task-coordinator + platform-operator account for ~48–75% of tokens across windows. Independent review roles (code + security + principal + enterprise + HA + QA) are a material share (e.g. ~17% monthly token share excluding QA) and remain required quality/security investment. Backend/frontend/QA/implementer/DevOps work produces delivery artifacts, but per-agent accepted-outcome attribution is **Unavailable**; do not equate token share with value or declare any assurance reduction.
+
+### A5. Findings
+
+1. **Model routing is effectively single-model:** `opencode-go/deepseek-v4.1-flash` carries ~99.9% of OpenCode Go consumption across all roles (coordination, board, prose, review); free/alternate model use is negligible. Model routing is not diversified enough to test value/cost trade-offs.
+2. **Context expansion and cache re-reads dominate:** ~96.5% of token volume is cache-read, not output or reasoning; shell/read/execute/grep/glob activity and subagent fan-out (1,302 subagent calls; 834 subagents vs 70 sessions) indicate repeated loading, long outputs and high context growth.
+3. **Coordination/board/TOOLING overhead is large:** task-coordinator 159 sessions / 14% 7-day volume; project-coordinator ~30–33%; platform-operator 9.6% 7-day (4 sessions) plus long isolation/verification sessions. Repeated investigations/verification and multi-round coordination consume allowance without direct code output.
+4. **Independent assurance is not waste:** review/security/principal consumption is material, but optimize review inputs and rounds, not gates.
+5. **Attribution gap:** no per-task/per-outcome quota attribution or provider-weighted token accounting exists; per-agent delivered-value ratio is **Unavailable**. Avoid activity-count targets; exact monthly exhaustion cannot be attributed to one role.
+
+### A6. Recommendations (prioritised for monthly sustainability)
+
+1. **Monthly quota admission rule:** use provider-reported monthly remaining %, window start, reset and days remaining; apply a pace guard (avoid exceeding even monthly burn; pause/throttle new heavy analysis/fan-out when monthly burn exceeds remaining days; reserve weekly/monthly headroom); capture milestone snapshots only (no polling); keep five-hour/weekly limits as short-term guardrails only.
+2. **Cut context/cache growth:** minimal role/skill/scoped reads; summaries with evidence links instead of re-reading full files/docs; cap shell/grep/read outputs; avoid repeated whole-repo scans and duplicate investigations; bounded subagent fan-out and one active coordinator per scope; reuse existing evidence/PR/board state; concise handoffs.
+3. **Reduce coordination/prose overhead:** fewer routine acknowledgements/status exchanges; batch board/evidence writes; avoid repeated re-verification of unchanged state; use existing capabilities and reuse validated outputs; keep owner cards terse; do not duplicate CASINO/FRAMEWORK work.
+4. **Model routing experiment only where quality gates permit:** test lower-cost/free profiles for lightweight/mechanical internal tasks (summaries/titles already free; board formatting/extraction) under existing approved modes; keep prime/security/review on strong models; no provider/subscription change or expenditure without owner approval; evaluate on fixed representative workloads recording monthly quota delta, gate results, review defects and elapsed; do not infer from token counts.
+5. **Measurement:** reuse the existing quota plugin snapshot and `opencode stats`/read-only DB aggregates; track monthly burn and cache-read/context per accepted outcome (**Verified**/**Proxy**/**Unavailable**), not activity counts; preserve all independent review/security/QA gates.
+
+### A7. Limitations
+
+- The monthly-allowance snapshot is a single point with no full-month series or start/end pair.
+- Local telemetry windows overlap and sessions cross window boundaries; rows are not provider-weighted and provider quota weighting is unknown.
+- Flat-fee local `cost` of 0 and the `$82.09763223` provider usage amount are not actual invoices or an approved subscription change; actual billing/paid-through remains **Unavailable**.
+- Per-role/per-task outcome attribution and provider-weighted quota attribution are **Unavailable**; no cross-provider comparison is made.
+- No telemetry, polling, workload, spend or provider switch is added by this addendum.
