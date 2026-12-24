@@ -160,8 +160,9 @@ owner-decision pending, BOARD snapshot read age and reconcile flag.
     bounded resume is allowed only with interruption evidence and an authorised
     checkpoint (`observation.recovery`). Parallel in-progress items are supported.
 12. Single-runtime boundary: cross-runtime or mixed identity is rejected; no
-    output or logic targets another runtime. SUP-3 Claude adapter is deferred;
-    this contract stays runtime-neutral.
+    output or logic targets another runtime. The shared contract stays
+    runtime-neutral; SUP-3 stays in the approved plan with thin per-runtime
+    adapters, not implemented in this slice.
 13. Pure functions: no clock, I/O or hidden state. Callers record returned
     `conditionId`/`attemptId`/`dedupeKey` in `previousAttempts`.
 
@@ -206,6 +207,9 @@ Existing references only: `#228` (SUP-1 / SUPERVISION-2026-12-24), `#211`, `#179
 `SF-REQ-22.02`, `SF-REQ-22.03`, `SF-REQ-22.04`, `SF-REQ-27.05`,
 `SF-REQ-09.02`, `SF-REQ-09.03`. No new requirement IDs, telemetry, daemon,
 polling, credentials, permissions, spend or runtime activation are introduced.
-SUP-3 (Claude adapter) is deferred per ASESOR/owner no-renewal decision; no
-expansion is planned in this slice. Any future snapshot adapter consumes the
-shared BOARD snapshot schema and is a separate approved slice.
+Software Factory remains multi-runtime. SUP-3 stays in the approved plan and is
+sequenced by business value, security readiness, architectural dependencies and
+available capacity. The shared core has no runtime-specific dependency; each
+runtime uses a thin adapter, and no forced identical implementations are
+assumed. SUP-3 is not implemented in this slice. Any future snapshot adapter
+consumes the shared BOARD snapshot schema and is a separate approved slice.
