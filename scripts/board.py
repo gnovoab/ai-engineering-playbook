@@ -247,6 +247,11 @@ def item_stream(item, board):
     return "Unassigned stream"
 
 
+def _list_of_dicts(value):
+    """A JSON list whose every element is an object; anything else is an unexpected shape."""
+    return isinstance(value, list) and all(isinstance(v, dict) for v in value)
+
+
 def collect(now=None):
     """Read every source through run(); a failing source is recorded, never silently zeroed."""
     now = time.time() if now is None else now
@@ -262,17 +267,26 @@ def collect(now=None):
             sources[name] = {"ok": False, "note": clean(str(e), 60), "read_at": time.time()}
             return None
 
+    def unexpected(name):
+        if sources[name]["ok"]:
+            sources[name].update(ok=False, note="unexpected shape")
+
     items = []
     board_ok = True
     for board, num in BOARDS.items():
         d = read("board " + board, ["gh", "project", "item-list", num, "--owner", OWNER, "--format", "json",
                                      "--limit", ITEM_LIMIT])
-        if not isinstance(d, dict) or not isinstance(d.get("items"), list):
+        bad_shape = (not isinstance(d, dict) or not isinstance(d.get("items"), list)
+                     or not all(isinstance(it, dict) for it in d["items"]))
+        total = None
+        if not bad_shape and "totalCount" in d:
+            total = d.get("totalCount")
+            if isinstance(total, bool) or not isinstance(total, int) or total < 0:
+                bad_shape = True
+        if bad_shape:
             board_ok = False
-            if sources["board " + board]["ok"]:
-                sources["board " + board].update(ok=False, note="unexpected shape")
+            unexpected("board " + board)
             continue
-        total = d.get("totalCount")
         if (total > len(d["items"])) if isinstance(total, int) else len(d["items"]) >= int(ITEM_LIMIT):
             sources["board " + board].update(ok=False, note="truncated")
             board_ok = False
@@ -284,9 +298,8 @@ def collect(now=None):
         name = short + " PRs"
         d = read(name, ["gh", "pr", "list", "--repo", repo, "--state", "open", "--limit", PR_LIMIT,
                         "--json", PR_FIELDS])
-        if not isinstance(d, list):
-            if sources[name]["ok"]:
-                sources[name].update(ok=False, note="unexpected shape")
+        if not _list_of_dicts(d):
+            unexpected(name)
             d = None
         elif len(d) >= int(PR_LIMIT):
             sources[name].update(ok=False, note="truncated")
@@ -294,9 +307,8 @@ def collect(now=None):
         name = short + " CI"
         d = read(name, ["gh", "run", "list", "--repo", repo, "--branch", "main", "--limit", RUN_LIMIT,
                         "--json", RUN_FIELDS])
-        if not isinstance(d, list):
-            if sources[name]["ok"]:
-                sources[name].update(ok=False, note="unexpected shape")
+        if not _list_of_dicts(d):
+            unexpected(name)
             d = None
         data["ci"][short] = d
     return build(data, sources, now)

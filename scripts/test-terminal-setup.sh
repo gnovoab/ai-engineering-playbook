@@ -46,6 +46,14 @@ ts() {
     GNOVOA_TERMINAL_SETUP_TEST=1 GNOVOA_DEFAULTS_BIN="$F/bin/defaults" GNOVOA_IT2_BIN="" FIXTURE_DEFAULTS_DB="$F/db" \
     "$F/repo/scripts/terminal-setup.sh" "$@"
 }
+board_profile_assert() {
+  "$JQ" -e --arg b "$BDR" --arg r "$F/repo" '
+    [.Profiles[] | select(.Name == "BOARD")
+     | select((.Command | contains("\"" + $b + "/board-tab.sh\""))
+         and ."Working Directory" == $b
+         and ."Prevent Opening in a Tab" == true
+         and ((.Command | contains($r)) | not))] | length == 1' "$1"
+}
 LIVE="$F/home/Library/Application Support/iTerm2/DynamicProfiles/0-gnovoa-workstations.json"
 BK="$F/state/gnovoa/terminal-backup"
 SL="$F/repo/.claude/settings.local.json"
@@ -59,6 +67,8 @@ ts backup >"$F/out" 2>&1 || bad "backup on clean machine failed: $(cat "$F/out")
 d="$(find "$BK" -mindepth 1 -maxdepth 1 -type d | head -n1)"
 [[ -n "$d" && -f "$d/manifest.txt" && -f "$d/ORIGINAL" ]] || bad "clean backup lacks manifest or ORIGINAL"
 grep -q $'^file\t.*\tABSENT\tdelete$' "$d/manifest.txt" || bad "absent profile not recorded as ABSENT"
+grep -q $'^runtime\tboard.py\tABSENT\trestore-runtime$' "$d/manifest.txt" || bad "absent board.py not recorded in manifest"
+grep -q $'^runtime\tboard-tab.sh\tABSENT\trestore-runtime$' "$d/manifest.txt" || bad "absent board-tab.sh not recorded in manifest"
 [[ -z "$(find "$BK" -mindepth 1 -maxdepth 1 -type d ! -name '[0-9]*')" ]] || bad "stray directory after backup"
 ok "clean-machine backup"
 
@@ -70,23 +80,39 @@ if grep -q '__REPO_ROOT__\|__BOARD_DIR__\|__HOME__' "$LIVE"; then bad "placehold
 "$JQ" -e --arg r "$F/repo" '[.Profiles[] | select(.Name != "BOARD") | .Command | select(contains("cd \"" + $r + "\"") or contains("cd \"" + $r + "/"))] | length == 7' "$LIVE" >/dev/null || bad "REPO_ROOT not double-quoted in the 7 non-BOARD commands"
 "$JQ" -e '[.Profiles[] | select(.Name == "BOARD" and ."Badge Text" == "BOARD" and .Guid == "7c1f0a10-board-0003")] | length == 1' "$LIVE" >/dev/null || bad "BOARD profile missing or invalid"
 "$JQ" -e '[.Profiles[].Guid] | length == (unique | length)' "$LIVE" >/dev/null || bad "profile GUIDs are not unique"
-"$JQ" -e --arg b "$BDR" --arg r "$F/repo" '[.Profiles[] | select(.Name == "BOARD")
-  | (.Command | contains("\"" + $b + "/board-tab.sh\"")) and ."Working Directory" == $b
-    and ."Prevent Opening in a Tab" == true and ((.Command | contains($r)) | not)] | length == 1' "$LIVE" >/dev/null \
-  || bad "BOARD must run the durable installed runtime in its own window, not the repo checkout"
+board_profile_assert "$LIVE" >/dev/null || bad "BOARD must run the durable installed runtime in its own window, not the repo checkout"
+"$JQ" --arg r "$F/repo" '(.Profiles[] | select(.Name == "BOARD") | .Command) = ("/bin/zsh -lic \u0027cd \"" + $r + "\" && ./scripts/board-tab.sh; exec zsh -l\u0027")' "$LIVE" > "$F/live.bad"
+if board_profile_assert "$F/live.bad" >/dev/null 2>&1; then bad "BOARD assertion accepted the old repo-root command"; fi
+"$JQ" --arg r "$F/repo" '(.Profiles[] | select(.Name == "BOARD") | ."Working Directory") = $r' "$LIVE" > "$F/live.bad"
+if board_profile_assert "$F/live.bad" >/dev/null 2>&1; then bad "BOARD assertion accepted the repo-root working directory"; fi
+"$JQ" '(.Profiles[] | select(.Name == "BOARD") | ."Prevent Opening in a Tab") = false' "$LIVE" > "$F/live.bad"
+if board_profile_assert "$F/live.bad" >/dev/null 2>&1; then bad "BOARD assertion accepted opening in a tab"; fi
 for f in board.py board-tab.sh; do
   cmp -s "$F/repo/scripts/$f" "$BDR/$f" || bad "durable BOARD runtime $f not installed byte-identical"
 done
 [[ -x "$BDR/board-tab.sh" ]] || bad "durable BOARD wrapper is not executable"
+[[ -z "$(find "$BDR" -maxdepth 1 -name '.*' -print)" ]] || bad "temporary runtime file leaked"
 [[ "$(tr -d '[:space:]"' < "$F/db")" == "SessionStatus" ]] || bad "toolbelt not set"
 ok "clean-machine apply and renderer"
+
+# CR-5: dry-run detects a non-executable installed wrapper; apply restores the executable bit.
+ts apply --dry-run >"$F/out" 2>&1 || bad "dry-run after apply failed"
+grep -q 'board runtime .*: unchanged' "$F/out" || bad "dry-run did not report unchanged runtime: $(cat "$F/out")"
+chmod -x "$BDR/board-tab.sh"
+ts apply --dry-run >"$F/out" 2>&1 || bad "dry-run with non-executable wrapper failed"
+grep -q 'board runtime .*: would install' "$F/out" || bad "dry-run missed a non-executable wrapper: $(cat "$F/out")"
+ts apply >"$F/out" 2>&1 || bad "apply did not repair non-executable wrapper: $(cat "$F/out")"
+[[ -x "$BDR/board-tab.sh" ]] || bad "apply left the wrapper non-executable"
+ok "dry-run detects non-executable wrapper"
 
 ts revert ORIGINAL >"$F/out" 2>&1 || bad "revert to ORIGINAL failed: $(cat "$F/out")"
 [[ ! -e "$LIVE" ]] || bad "revert did not delete the absent-state profile"
 [[ ! -f "$F/db" ]] || bad "revert did not restore absent toolbelt"
+[[ ! -e "$BDR/board.py" && ! -e "$BDR/board-tab.sh" ]] || bad "revert did not remove installed runtime files"
+[[ ! -d "$BDR" ]] || bad "revert left an empty runtime directory"
 ok "clean-machine revert round trip"
 
-# 2. Existing state: profile content, toolbelt, statusLine object plus other keys.
+# 2. Existing state: profile content, toolbelt, statusLine object plus other keys, old runtime files.
 mkfixture
 mkdir -p "$(dirname "$LIVE")"
 printf '{"Profiles":[{"Name":"old","Guid":"x"}]}\n' > "$LIVE"
@@ -94,13 +120,25 @@ printf '%s\n' Profiles Jobs > "$F/db"
 cp "$LIVE" "$F/live.orig"; cp "$F/db" "$F/db.orig"
 printf '{"model":"opus","statusLine":{"type":"command","command":"echo \\"hi\\" # q","refreshInterval":30,"padding":2}}\n' > "$SL"
 "$JQ" -S . "$SL" > "$F/sl.orig"
+BDR="$F/home/.local/share/gnovoa/board"
+mkdir -p "$BDR"
+printf 'old board.py\n' > "$BDR/board.py"; printf 'old board-tab.sh\n' > "$BDR/board-tab.sh"; chmod 755 "$BDR/board-tab.sh"
+cp "$BDR/board.py" "$F/rt-py.orig"; cp "$BDR/board-tab.sh" "$F/rt-tab.orig"
 ts apply >"$F/out" 2>&1 || bad "apply with existing state failed: $(cat "$F/out")"
+bdir="$(sed -n 's/^backup: //p' "$F/out" | head -n1)"
+[[ -n "$bdir" && -f "$bdir/runtime/board.py" && -f "$bdir/runtime/board-tab.sh" ]] || bad "backup did not save existing runtime files"
+[[ "$(shasum -a 256 "$bdir/runtime/board.py" | awk '{print $1}')" == "$(shasum -a 256 "$F/rt-py.orig" | awk '{print $1}')" ]] || bad "backup board.py copy hash mismatch"
+[[ "$(shasum -a 256 "$bdir/runtime/board-tab.sh" | awk '{print $1}')" == "$(shasum -a 256 "$F/rt-tab.orig" | awk '{print $1}')" ]] || bad "backup board-tab.sh copy hash mismatch"
+grep -q $'^runtime\tboard.py\t'"$(shasum -a 256 "$F/rt-py.orig" | awk '{print $1}')"$'\trestore-runtime$' "$bdir/manifest.txt" || bad "manifest board.py hash not recorded"
+grep -q $'^runtime\tboard-tab.sh\t'"$(shasum -a 256 "$F/rt-tab.orig" | awk '{print $1}')"$'\trestore-runtime$' "$bdir/manifest.txt" || bad "manifest board-tab.sh hash not recorded"
 "$JQ" -e 'has("statusLine") | not' "$SL" >/dev/null || bad "apply did not remove statusLine"
 "$JQ" -e '.model == "opus"' "$SL" >/dev/null || bad "apply changed other settings keys"
 ts revert latest >"$F/out" 2>&1 || bad "revert latest failed: $(cat "$F/out")"
 cmp -s "$LIVE" "$F/live.orig" || bad "profile not restored byte-for-byte"
 cmp -s "$F/db" "$F/db.orig" || bad "toolbelt not restored"
 [[ "$("$JQ" -S . "$SL")" == "$(cat "$F/sl.orig")" ]] || bad "statusLine object or other keys not restored exactly"
+cmp -s "$BDR/board.py" "$F/rt-py.orig" || bad "board.py not restored byte-for-byte"
+cmp -s "$BDR/board-tab.sh" "$F/rt-tab.orig" || bad "board-tab.sh not restored byte-for-byte"
 ok "existing-state round trip"
 
 # 2b. Revert with settings.local.json deleted in between must still finish.
@@ -249,6 +287,29 @@ if ts apply >"$F/out" 2>&1; then bad "apply followed a symlinked board runtime d
 [[ -z "$(ls -A "$F/elsewhere2")" ]] || bad "symlinked board runtime wrote outside its path"
 rm -f "$F/home/.local/share/gnovoa"
 ok "symlinked board runtime path refused"
+
+# 8c. Runtime install preflight refuses a non-file destination before replacing the first file.
+mkfixture
+BDR="$F/home/.local/share/gnovoa/board"
+ts apply >/dev/null 2>&1 || bad "initial apply for atomic preflight test failed"
+printf 'old board.py\n' > "$BDR/board.py"
+rm -f "$BDR/board-tab.sh"; mkdir "$BDR/board-tab.sh"
+cp "$LIVE" "$F/live.keep"
+if ts apply >"$F/out" 2>&1; then bad "apply accepted a directory as the second runtime file"; fi
+grep -q 'refusing board runtime file' "$F/out" || bad "no preflight refusal message: $(cat "$F/out")"
+[[ "$(cat "$BDR/board.py")" == "old board.py" ]] || bad "failed runtime install partially replaced board.py"
+cmp -s "$LIVE" "$F/live.keep" || bad "failed runtime install changed the live profile"
+ok "runtime preflight leaves no partial install"
+
+# 8d. A symlinked ~/.local is refused clearly and nothing is written outside HOME.
+mkfixture
+mkdir -p "$F/elsewhere3"
+ln -s "$F/elsewhere3" "$F/home/.local"
+if ts apply >"$F/out" 2>&1; then bad "apply accepted a symlinked ~/.local"; fi
+grep -q 'refusing board runtime path' "$F/out" || bad "no symlinked ~/.local message: $(cat "$F/out")"
+[[ -z "$(ls -A "$F/elsewhere3")" ]] || bad "symlinked ~/.local wrote outside its path"
+[[ ! -e "$LIVE" ]] || bad "symlinked ~/.local still wrote the profile"
+ok "symlinked ~/.local runtime path refused"
 
 # 9. Apply warns (names only) when another DynamicProfiles file reuses a template GUID.
 mkfixture

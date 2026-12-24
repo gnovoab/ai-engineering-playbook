@@ -334,7 +334,7 @@ rc, out, _ = report(resp)
 check(rc == 1 and "CI main: playbook ?" in out, "unreadable CI shows ?")
 # Valid JSON of the wrong shape (or null) must be reported as not ok with an unexpected-shape note,
 # and every affected value must render as ?, never as a zero or an empty result.
-for bad_pr in (None, {"message": "not a list"}, 42):
+for bad_pr in (None, {"message": "not a list"}, 42, [None], [42]):
     resp = responses([], []); resp["gh pr list " + PB] = (0, bad_pr)
     rc, out, _ = report(resp)
     check(rc == 1 and "playbook PRs unexpected shape" in out and "open PRs 0" not in out,
@@ -343,18 +343,20 @@ resp = responses([], []); resp["gh pr list " + CA] = (0, None)
 rc, out, _ = report(resp)
 check(rc == 1 and "casino PRs unexpected shape" in out and "open PRs 0" not in out,
       "null PR reply is PARTIAL with ? not 0: %r" % out.splitlines()[:4])
-for bad_ci in (None, {"message": "not a list"}, 42):
+for bad_ci in (None, {"message": "not a list"}, 42, [None], [42]):
     resp = responses([], []); resp["gh run list " + PB] = (0, bad_ci)
     rc, out, _ = report(resp)
     check(rc == 1 and "playbook CI unexpected shape" in out and "CI main: playbook ?" in out,
           "wrong-shape CI reply is PARTIAL with ?: %r -> %r" % (bad_ci, out.splitlines()[:4]))
-for bad_board in (None, {"items": "not-a-list"}, []):
+for bad_board in (None, {"items": "not-a-list"}, [], {"items": [None]}, {"items": [42]},
+                  {"items": WS, "totalCount": "5"}, {"items": WS, "totalCount": True},
+                  {"items": WS, "totalCount": -1}):
     resp = responses([], []); resp["gh project item-list 3"] = (0, bad_board)
     rc, out, _ = report(resp)
     check(rc == 1 and "board engineering unexpected shape" in out and "board ?" in out and "todo 0" not in out,
           "wrong-shape board reply is PARTIAL with ? not 0: %r -> %r" % (bad_board, out.splitlines()[:4]))
 resp = responses([], [])
-resp["gh pr list " + PB] = (0, {"message": "not a list"})
+resp["gh pr list " + PB] = (0, [None])
 resp["gh run list " + CA] = (0, None)
 rc, jbad, _ = report(resp, ("--json",))
 jbad = json.loads(jbad)
@@ -363,6 +365,13 @@ check(rc == 1 and jbad["sources"]["playbook PRs"] == {"ok": False, "note": "unex
       "wrong-shape sources are not ok in JSON: %r" % jbad["sources"])
 check(jbad["merge_now_complete"] is False and jbad["waiting_complete"] is False,
       "wrong-shape source marks completeness false in JSON")
+resp = responses([], []); resp["gh project item-list 3"] = (0, {"items": WS, "totalCount": "5"})
+rc, jboard, _ = report(resp, ("--json",))
+jboard = json.loads(jboard)
+check(rc == 1 and jboard["sources"]["board engineering"] == {"ok": False, "note": "unexpected shape"}
+      and jboard["waiting_complete"] is False and jboard["parked_complete"] is False
+      and all(v["board"] is None for v in jboard["streams"].values()),
+      "malformed totalCount is PARTIAL and cannot look complete: %r" % jboard["sources"])
 resp = responses([], []); resp["gh project item-list 4"] = (0, {"items": WS[:1], "totalCount": 500})
 rc, out, _ = report(resp)
 check(rc == 1 and "truncated" in out, "truncated board read is PARTIAL")
