@@ -60,7 +60,7 @@ index 0000000..fa0341d
 +if __name__ == "__main__":
 +    main()
 diff --git a/.claude/settings.json b/.claude/settings.json
-index 9e652a9..0f32e2e 100644
+index 9e652a9..5699eab 100644
 --- a/.claude/settings.json
 +++ b/.claude/settings.json
 @@ -52,6 +52,15 @@
@@ -72,7 +72,7 @@ index 9e652a9..0f32e2e 100644
 +        "hooks": [
 +          {
 +            "type": "command",
-+            "command": "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) h='__FRAMEWORK_ROOT__/.claude/hooks/owner-state.py';; *) h=\"${CLAUDE_PROJECT_DIR:-/nonexistent}/.claude/hooks/owner-state.py\";; esac; if [ -f \"$h\" ]; then python3 -B -I \"$h\" || exit 0; else echo '{\"systemMessage\":\"Owner Message Standard hook is missing; this reply was not checked.\"}'; fi",
++            "command": "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) h='__FRAMEWORK_ROOT__/.claude/hooks/owner-state.py';; *) h=\"${CLAUDE_PROJECT_DIR:-/nonexistent}/.claude/hooks/owner-state.py\";; esac; if [ -f \"$h\" ]; then python3 -B -I \"$h\" || echo '{\"systemMessage\":\"Owner Message Standard hook failed; this reply was not checked.\"}'; else echo '{\"systemMessage\":\"Owner Message Standard hook is missing; this reply was not checked.\"}'; fi",
 +            "timeout": 10
 +          }
 +        ]
@@ -187,14 +187,14 @@ index 8a8a64a..59fc854 100755
    READONLY_REVIEWERS="$READONLY_REVIEWERS" python3 -B -I - ".claude/hooks/ro-guard.py" "scripts/fixtures/claude-guard/cases.txt" <<'PY' || fail "Claude guard self-test failed"
  import importlib.util, json, os, subprocess, sys
 diff --git a/scripts/validate-claude-settings.py b/scripts/validate-claude-settings.py
-index 6f779fc..be4e154 100755
+index 6f779fc..a28a961 100755
 --- a/scripts/validate-claude-settings.py
 +++ b/scripts/validate-claude-settings.py
 @@ -73,6 +73,10 @@ EXPECTED_STATE_HOOKS = {
      },
  }
  
-+OWNER_STATE_CMD = 'r=\'__FRAMEWORK_ROOT__\'; case "$r" in /*) h=\'__FRAMEWORK_ROOT__/.claude/hooks/owner-state.py\';; *) h="${CLAUDE_PROJECT_DIR:-/nonexistent}/.claude/hooks/owner-state.py";; esac; if [ -f "$h" ]; then python3 -B -I "$h" || exit 0; else echo \'{"systemMessage":"Owner Message Standard hook is missing; this reply was not checked."}\'; fi'
++OWNER_STATE_CMD = 'r=\'__FRAMEWORK_ROOT__\'; case "$r" in /*) h=\'__FRAMEWORK_ROOT__/.claude/hooks/owner-state.py\';; *) h="${CLAUDE_PROJECT_DIR:-/nonexistent}/.claude/hooks/owner-state.py";; esac; if [ -f "$h" ]; then python3 -B -I "$h" || echo \'{"systemMessage":"Owner Message Standard hook failed; this reply was not checked."}\'; else echo \'{"systemMessage":"Owner Message Standard hook is missing; this reply was not checked."}\'; fi'
 +OWNER_STATE_ENTRY = {"hooks": [{"type": "command", "command": OWNER_STATE_CMD, "timeout": 10}]}
 +EXPECTED_STOP = [EXPECTED_STATE_HOOKS["Stop"], OWNER_STATE_ENTRY]
 +

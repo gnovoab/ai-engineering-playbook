@@ -66,9 +66,14 @@ fi
 
 stash=""
 backup=""
+restoring=""
+start="$(g rev-parse HEAD)"
+umask_was="$(umask)"
 if ! g diff --quiet HEAD; then
   backup="$common/sync-main-backup-$(date -u +%Y%m%dT%H%M%SZ)-$$.patch"
-  g diff --binary HEAD >"$backup"
+  umask 077
+  g diff --binary --no-ext-diff --no-textconv HEAD >"$backup"
+  umask "$umask_was"
   tag="sync-main-$$-$(date -u +%s)"
   g stash push --quiet -m "$tag"
   # The stash stack is shared by all worktrees, so find our own entry by its tag.
@@ -86,11 +91,18 @@ rollback() {
   local status=$?
   trap - EXIT
   [[ $status -eq 0 ]] && return
-  # Only a half-applied restore can leave the tree dirty here; the stash holds the changes.
-  if [[ -n "$stash" ]] && ! g diff --quiet HEAD; then
+  # Reset only after our own restore half-applied. An edit that appeared for any other
+  # reason belongs to someone else and must not be discarded.
+  if [[ -n "$restoring" ]]; then
+    (umask 077; g diff --binary --no-ext-diff --no-textconv HEAD >"$backup.half-restored")
     g reset --quiet --hard HEAD
+    # Catch-up started on main: undo the fast-forward so the changes fit again.
+    [[ "$branch" != "main" ]] || g reset --quiet --hard "$start"
   fi
-  g checkout --quiet --no-overwrite-ignore "$branch" || say "could not switch back to '$branch'"
+  if ! g checkout --quiet --no-overwrite-ignore "$branch"; then
+    say "could not switch back to '$branch'${stash:+; your changes are in stash $stash and $backup}"
+    exit "$status"
+  fi
   if [[ -n "$stash" ]]; then
     restore || say "restore failed: apply stash $stash or $backup by hand"
   fi
@@ -103,6 +115,7 @@ g checkout --quiet --no-overwrite-ignore main
 fast_forward
 if [[ -n "$stash" ]]; then
   # The stash entry is kept on purpose, so nothing is lost if the result is wrong.
+  restoring=1
   restore
 fi
 trap - EXIT

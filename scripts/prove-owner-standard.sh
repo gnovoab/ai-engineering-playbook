@@ -34,6 +34,8 @@ printf '%s\n' "$reply"
 [[ "$(printf '%s\n' "$reply" | head -n 1)" == "WAITING ON YOU | CARD "* ]] || fail "line 1 is not WAITING ON YOU"
 printf '%s\n' "$reply" | python3 -B -I scripts/test-owner-message.py - || fail "the reply is not a valid card"
 
+# Without AGENTS.md in this throwaway clone, only the hook can ask for a state line.
+mv AGENTS.md AGENTS.md.off
 events="$("${run[@]}" --output-format stream-json --verbose --include-hook-events 'Reply with exactly the word hello and nothing else.')"
 grep -q 'the reply has no valid state line' <<<"$events" || fail "no sign that the Stop hook rejected a reply without a state line"
 echo "PASS: pending item reported as WAITING ON YOU, and the hook rejected a reply without a state line"

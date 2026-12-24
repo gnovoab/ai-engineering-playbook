@@ -52,9 +52,18 @@ sync --catch-up && fail "detached HEAD must be refused"
 [[ "$(cat "$c/file")" == "$(body a local)" ]] || fail "detached: changes moved"
 
 new_pair conflict
-body a b >"$c/file"; body mine b >"$c/file"
+body mine b >"$c/file"
 sync --catch-up && fail "conflicting change must fail"
 [[ "$(on)" == topic && "$(cat "$c/file")" == "$(body mine b)" ]] || fail "conflict: not rolled back"
+
+new_pair onmain
+git -C "$c" checkout --quiet -- file
+git -C "$c" switch --quiet main
+body mine b >"$c/file"
+before="$(git -C "$c" rev-parse HEAD)"
+sync --catch-up && fail "conflicting change on main must fail"
+[[ "$(on)" == main && "$(git -C "$c" rev-parse HEAD)" == "$before" ]] || fail "on main: fast-forward not undone"
+[[ "$(cat "$c/file")" == "$(body mine b)" ]] || fail "on main: change not restored"
 
 new_pair untracked
 echo theirs >"$o/new"; git -C "$o" add new; git -C "$o" commit --quiet -m new
