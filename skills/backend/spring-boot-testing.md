@@ -11,6 +11,8 @@ Write fast, deterministic unit tests and realistic integration tests for Spring 
 - Closing a JaCoCo coverage gap.
 
 ## Test Levels
+Techniques to choose from, not a required test set for ordinary behaviour. `## Quality standard` in `workflows/engineering-lifecycle.md` decides what must be proven; pick the cheapest level that proves it. Mandatory auth, authorization and abuse-case negative tests, security boundaries, and existing required checks (Spotless, Error Prone, NullAway, ArchUnit, JaCoCo, Pitest, and the rest) remain mandatory and are never weakened.
+
 - **Unit tests:** Pure business logic, mappers, and validators. No Spring context. Use JUnit 5, AssertJ, and Mockito.
 - **Slice tests:** Single-layer verification such as `@WebMvcTest` for controllers and `@DataJpaTest` for repositories. Mock collaborators at the slice boundary.
 - **Integration tests:** Full wiring with `@SpringBootTest` and real infrastructure via Testcontainers (database, message broker). Use WireMock for external HTTP services.
@@ -33,8 +35,9 @@ Write fast, deterministic unit tests and realistic integration tests for Spring 
 - **Testcontainers:** Declare each container as `@Bean @ServiceConnection` in a shared `@TestConfiguration(proxyBeanMethods = false)` class. Use `@DynamicPropertySource` only for properties `@ServiceConnection` cannot supply.
 
 ## Steps
-1. **Identify the behavior** from the acceptance criteria (Business Analyst) and contract (API Designer).
-2. **Write unit tests first** for business rules, edge cases, and error paths.
+Apply the steps the chosen level needs.
+1. **Identify the behavior** from the acceptance scenarios and contract (API Designer).
+2. **Write unit tests** for business rules, edge cases, and error paths.
 3. **Write slice tests** for controller mapping, validation, and error responses (`ProblemDetail`). Cover a malformed body and a constraint violation, each returning 400 `ProblemDetail` without leaking internal class or parser text.
 4. **Write integration tests** for the full request path:
    - Start the application context with Testcontainers.
@@ -49,18 +52,17 @@ Write fast, deterministic unit tests and realistic integration tests for Spring 
 8. **Run and measure:** `./gradlew test jacocoTestReport jacocoTestCoverageVerification`. Confirm that coverage meets thresholds with meaningful assertions.
 
 ## Troubleshooting
-- **Flaky test:** Find the shared state or timing dependency and fix it. Do not add retries to tests or `@Disabled` without a tracked issue.
+- **Flaky test:** Find the shared state or timing dependency and fix it. Do not add retries to tests or `@Disabled`; the only exception is a documented non-security exception record per `## Quality standard` in `workflows/engineering-lifecycle.md` (a tracked issue alone is not an exception; security tests are never disabled; no exception waives security-relevant gates/tests, required checks, SHA-bound review, or owner-only merge, and existing security holds remain).
 - **Slow suite:** Reuse the Spring context and containers. Move pure logic into unit tests.
 - **Low coverage on a branch:** Add a test for the branch. Do not exclude it.
 
 ## Definition of Done
-- [ ] Unit tests cover business logic, edge cases, and error paths.
-- [ ] Integration tests cover the full request path and external boundaries.
+- [ ] Behavior, edge cases, and error paths are proven per `## Quality standard` in `workflows/engineering-lifecycle.md`.
 - [ ] Configuration binding and cross-field validation are tested through real application wiring, not hand-built substitutes or overrides.
 - [ ] Schema changes include Flyway migration compatibility tests against Testcontainers where applicable.
 - [ ] Lifecycle transitions at before/at/after boundaries and negative boundaries are covered proportionate to risk.
 - [ ] Concurrency integration tests verify parallel bursts, single-winner mutations, TOCTOU windows, and lock ordering against real PostgreSQL where applicable.
 - [ ] Swagger endpoint test confirms the feature is documented.
 - [ ] Every test class and `@Test` method has a `@DisplayName` that states the behavior.
-- [ ] No flaky, skipped, or disabled tests remain.
+- [ ] No flaky, skipped, or disabled tests remain except under the documented non-security exception record in `## Quality standard` (security tests are never disabled).
 - [ ] `./gradlew check` passes with coverage thresholds met.

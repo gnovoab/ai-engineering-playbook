@@ -19,6 +19,10 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 | Backend (Java / Spring Boot / Gradle) | `./gradlew check` | `src/test/` | High-risk paths only (see `workflows/pr-review-loop.md`) |
 | Frontend (TypeScript / React) | `npm run check` | `**/*.test.*`, `**/*.spec.*`, `e2e/` | High-risk primitives only (auth/session refresh, idempotency, self-exclusion, canvas bridge) |
 
+### Requirement Readiness and BUILD Grooming
+- Confirm the evidence-based Definition of Ready in `docs/outcome-driven-requirements.md` before slice planning; keep small/low-risk work lightweight and return specific missing information to BA/PM through `project-coordinator`.
+- Requirement readiness and implementation readiness are distinct: after DOR, the accountable developer with QA Engineer and applicable specialists recommends relevant specialists; `project-coordinator` classifies and dispatches using existing task classes, alignment tiers, and objective risk triggers (ADR-0006 status unchanged). Record the approach concisely on the existing item or same Implementation Agreement; no parallel record, tracker, or approval committee; never replaces independent review, required checks, security review, or owner-only merge.
+
 ### Slices
 - One slice = one behavior or one acceptance-criteria group (e.g. login by email or username; account lockout; refresh-token rotation; logout; self-exclusion check at login; deposit screen & states).
 - Guidance: keep the production diff under about 400 changed lines. That default is the slice's size budget; the code owner may set a different approved ceiling in the dispatch brief or PR approval. If the slice grows past the applicable budget or ceiling, split it, or obtain explicit prior code-owner approval for an exception recorded in the PR. The existing exception authority is preserved.
@@ -30,7 +34,7 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 - The traceability summary maps each applicable constraint (`REQ-###`, AC ID, security boundary, or named contract/ADR rule) to the code change and the test, check, or verification that proves it. Low-risk docs or trivial fixes may list applicable IDs and evidence inline; high-risk changes (high-risk paths, security boundaries, migrations, configuration or contract changes) list every applicable constraint that could regress.
 - A missing applicable mapping, missing test evidence, or unexplained gap returns the slice to the author before formal review dispatch (`project-coordinator` verifies readiness evidence first).
 - Early advisory reviews may be requested through `project-coordinator` before the slice is complete. Advisory feedback is not an approval, does not replace the formal SHA-bound review, and does not bypass readiness evidence.
-- Quality-gate changes are allowed only with a justification in the commit or PR explaining the root cause and why the change is needed; never weaken or disable a gate to make it pass. Threshold, exclusion, scope, or configuration changes also receive the gate-integrity review in `workflows/pr-review-loop.md`.
+- Never weaken or disable a test or gate to make it pass. Test and quality-gate changes state their root cause and reason in the PR, follow `## Quality standard` in `workflows/engineering-lifecycle.md` (skipped/disabled tests, lowered thresholds, weakened assertions or gates need the documented non-security exception record; narrow suppressions only otherwise), and receive the gate-integrity review in `workflows/pr-review-loop.md`.
 - One slice per branch, named `feature/<spec>-<slice>` and created from `main`.
 - Slices are not stacked by default. The next slice starts from `main` after the previous PR merges. Stacking needs the code owner's approval.
 - Keep the working tree to the current slice. Do not leave another slice's work uncommitted in the same tree.
@@ -45,7 +49,7 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 - Refactors go in their own `refactor:` commits. Never mix a refactor into a feature commit.
 - Messages follow Conventional Commits: `<type>(<scope>): <summary>`, with a body that explains why.
 - Each commit compiles and its touched tests pass (e.g. `./gradlew compileJava compileTestJava` plus targeted tests for backend, or `npm run typecheck` plus targeted Vitest tests for frontend). Run the formatter (`spotlessApply` or Prettier/ESLint fix) before committing.
-- Before pushing, the stack gate (`./gradlew check` or `npm run check`) must pass on the branch head. Never weaken or disable a gate to make it pass.
+- Before pushing, the stack gate (`./gradlew check` or `npm run check`) must pass on the branch head.
 - Framework workarounds are allowed only with the root cause written in the commit body. Do not bypass Spring-managed beans or type-safety checks to get past a wiring error. Find the cause first.
 - No secrets, tokens, or local overrides in any commit.
 
@@ -69,11 +73,17 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
    - for pilot-scoped tasks: task reference, Alignment Tier, agreement revision label, and private-board reference only (never agreement body, threat details, PII, or secrets)
    - open questions
    - For the card's **Visual evidence** field on user-visible changes, provide proportionate before/after screenshots or a short recording where relevant and available (prefer existing QA/Playwright/local preview evidence with synthetic or sanitised data), or state `No visible change`, `Not applicable`, or `Visual evidence not captured — <reason/limitation>`. Do not add extra browser runs solely to populate it; if new capture would materially increase verification effort, record that limitation instead of adding proof obligations. Never include secrets, PII, real customer data, or raw sensitive logs.
-5. **Request the Code Reviewer review through `project-coordinator`** and follow `workflows/pr-review-loop.md` (plus `qa-engineer` per-slice live-browser and axe verification for frontend slices). Do not invoke reviewers directly; `project-coordinator` verifies the Decision / Evidence Card and readiness evidence from the authoritative evidence links without reproducing detailed traceability, then dispatches the reviewer, which returns its SHA-bound verdict for `project-coordinator` to post with `gh pr comment`. An early advisory review may be requested through `project-coordinator` before completion, but it is not a formal approval.
+5. **Request the Code Reviewer review through `project-coordinator`** and follow `workflows/pr-review-loop.md` (plus `qa-engineer` live-browser E2E and axe WCAG 2.2 AA verification for frontend slices where required by the scenario verification method and `## Quality standard`—CASINO trial per-slice scoping; other projects per-slice checks under `### Other projects during the trial`; configured required checks including Playwright/axe where required remain mandatory). Do not invoke reviewers directly; `project-coordinator` verifies the Decision / Evidence Card and readiness evidence from the authoritative evidence links without reproducing detailed traceability, then dispatches the reviewer, which returns its SHA-bound verdict for `project-coordinator` to post with `gh pr comment`. An early advisory review may be requested through `project-coordinator` before completion, but it is not a formal approval.
 6. **Respond to review in new commits.** Use `fix(<scope>): <finding ID> <summary>`. Reply on each thread with the commit SHA, or with reasoning if you disagree. Do not force-push during review unless the reviewer agrees. Keep history visible to reviewers.
 7. **Hand off to the principal through `project-coordinator`** (only for slice PRs that touch a high-risk path) only after the Code Reviewer approves the head SHA. Ask `project-coordinator` to post `Ready for Principal sign-off @ <full head SHA>` and dispatch the Principal Developer.
 8. **Apply principal findings** the same way as step 6. Wait for `Principal Developer: APPROVED @ <SHA>` on the current head before the code owner merges.
 9. **After merge**, pull `main` and start the next slice from it.
+
+## Coverage, Return Paths, Autonomy and Recovery
+
+- Entry/trigger: any implementation slice from a spec, SDD increment, signed-off `design/ui-spec.md`, or approved OpenAPI contract; small maintenance follows the task tracks in `workflows/engineering-lifecycle.md`.
+- Progression and return paths: the stack gate and readiness evidence must be current before review; incomplete evidence returns to the author; failed review returns to the author with fresh SHA-bound re-review; failed verification returns `NOT VERIFIED` gaps or defects to the owning specialist; material changes invalidate only affected evidence and trigger targeted re-verification while unrelated slices continue; unresolved blockers escalate through `project-coordinator`.
+- Autonomy and recovery: agents determine the next permitted action from the work item, workflow, and recorded evidence without routine owner intervention; after interruption, context loss, or runtime handover, resume from the latest durable checkpoint and authoritative issue/PR/branch/worktree state per `agents/meta/project-coordinator.md` and `agents/meta/task-coordinator.md` without duplicate branches, claims, PRs, or repeated valid work.
 
 ## Quality Checklist (per slice)
 - [ ] Slice is one behavior or AC group, production diff within the default budget or code-owner-approved ceiling, with the measured size recorded in PR evidence.
@@ -81,7 +91,7 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 - [ ] Applicable normative constraints (existing `REQ-###`/AC/security-boundary/contract IDs) are traced to code and test evidence at a risk-proportionate level.
 - [ ] Every commit compiles and has one concern.
 - [ ] Pattern reference named and followed.
-- [ ] No suppressed gates, no weakened thresholds, no secrets; any quality-gate change is justified and reviewed.
+- [ ] No unapproved suppressions or weakened thresholds; narrow suppressions only; skipped/disabled tests or weakened gates require the documented non-security exception; configured required checks (including Playwright/axe where required) remain mandatory; no secrets.
 - [ ] Stack gate (`./gradlew check` or `npm run check`) green on the head SHA.
 - [ ] For pilot-scoped tasks, the pre-development alignment gate is approved (or a human-owner exception is recorded) and the PR references the task, Alignment Tier, and current agreement revision label.
 - [ ] Code Reviewer approval (and Principal Developer approval where required) recorded for the same SHA before merge; early advisory feedback is not approval.

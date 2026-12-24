@@ -44,4 +44,4 @@ Protect outbound calls (HTTP, RPC, messaging, databases) from transient failures
 - [ ] Retry scope is limited to transient failures and idempotent operations.
 - [ ] Fallback behavior is defined, documented, and tested.
 - [ ] Resilience events are exposed as metrics and logged without secrets or PII.
-- [ ] Unit and integration tests cover retry, circuit-open, and timeout scenarios.
+- [ ] Tests per scenario verification methods and `## Quality standard` cover retry, circuit-open, and timeout scenarios.

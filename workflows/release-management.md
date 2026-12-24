@@ -15,7 +15,7 @@ A scheduled release window, or a set of accepted changes ready to ship.
 - **API Designer:** Confirms API changes are backward compatible or versioned, with deprecation notices in place.
 - **Business Analyst:** Confirms included features meet acceptance criteria and writes release notes for stakeholders.
 - **Product Manager:** Provides release opportunity, outcome, and human product-experience evaluation criteria; non-coordinating, with human release authority.
-- **Product QA:** Provides independent product acceptance evidence for customer journeys at the applicable verification level and freshness; controlled non-production execution only; never replaces QA Engineer regression or Security/Code review.
+- **Product QA:** Provides independent product acceptance evidence; controlled non-production execution only; never replaces QA Engineer regression or Security/Code review.
 - **Delivery Manager:** Integrates delivery readiness, dependencies, handover, and end-to-end outcome verification; non-coordinating, without dispatch or board writes.
 - **Backend Developer / Frontend Developer:** Resolve blockers and provide change summaries.
 
@@ -28,6 +28,7 @@ A scheduled release window, or a set of accepted changes ready to ship.
 ### 1. Scope Freeze (Business Analyst, DevOps / CI-CD)
 - Freeze the list of included features and fixes.
 - Confirm each item has accepted acceptance criteria or a fixed bug report.
+- Name the UAT candidate: one frozen SHA (see `## Quality standard` in `workflows/engineering-lifecycle.md`).
 - **Gate:** Scope frozen. Items not ready are moved to the next release.
 
 ### 2. Change Review (Architect, API Designer, Code Reviewer)
@@ -37,11 +38,11 @@ A scheduled release window, or a set of accepted changes ready to ship.
 - **Gate:** No unapproved breaking changes. All changes reviewed.
 
 ### 3. Quality Verification (QA Engineer)
-- Run the full regression suite and the release candidate's integration tests.
-- Confirm JaCoCo thresholds and that no tests are disabled.
+- Run applicable tests per the Quality standard / scenario verification methods (mandatory security tests and required checks intact).
+- Confirm JaCoCo thresholds and that no tests are skipped, disabled, or flaky; any non-security quality exception requires the documented non-security exception record in `## Quality standard` of `workflows/engineering-lifecycle.md` (security-relevant tests/gates, required checks, SHA-bound review, and owner-only merge are never waived), and other projects follow `### Other projects during the trial` there.
 - Verify the OpenAPI 3.1 spec matches the implementation for all changed endpoints.
-- Product QA provides independent product acceptance evidence at the applicable verification level, fresh for the release candidate artifact and environment; record stale or missing evidence as a gap. Product acceptance of one scope does not block unrelated engineering work.
-- **Gate:** Regression passes. No open Sev 1 or Sev 2 defects. Sign-off recorded.
+- Product QA validates the candidate per `## Quality standard` in `workflows/engineering-lifecycle.md`; story or capability acceptance also needs attributable current evidence and recorded Product Manager confirmation that acceptance criteria are covered.
+- **Gate:** Regression passes. Required acceptance evidence is complete, or a documented non-security exception per the Quality standard applies (security-relevant evidence or gates are never waived and existing security holds remain). No open Sev 1 or Sev 2 defects. Sign-off recorded.
 
 ### 4. Security Sign-Off (Security Reviewer)
 - Confirm no unresolved Critical or High findings.
@@ -77,6 +78,18 @@ A scheduled release window, or a set of accepted changes ready to ship.
 - Revert to the previous known-good artifact.
 - Confirm database migrations are backward compatible, or follow the documented rollback procedure.
 - Notify stakeholders and open a bug-fixing workflow for the root cause.
+
+## Release Definition of Done
+
+- **Engineering completion** (merged, checks, SHA-bound reviews) is not release acceptance.
+- **Acceptance DoD:** current independent evidence is bound to artifact/SHA, environment, data, timestamp, and verifier per acceptance criterion; product capabilities use Product QA evidence plus recorded Product Manager confirmation of AC coverage where applicable, technical/security/operational outcomes use relevant independent specialist assurance, and batched execution stays attributable to each capability. Missing or unavailable independent verification is recorded as `awaiting` or `NOT VERIFIED`; do not lower the standard. Acceptance evidence does not create an implicit merge gate.
+- **Release/operational DoD:** applicable release readiness, handover, monitoring, rollback, and post-release outcome verification are recorded through existing release/issue/PR evidence. Release and rollback decisions remain release-level unless a story or risk requires earlier verification. Material change invalidates only affected acceptance evidence; unaffected scope continues; existing exceptions and security holds remain. Canonical definitions: `docs/outcome-driven-requirements.md` and `## Quality standard` in `workflows/engineering-lifecycle.md`.
+
+## Coverage, Return Paths, Autonomy and Recovery
+
+- Entry/trigger: scheduled release window or a set of changes ready to ship; environment, QA Engineer, Security Reviewer, and DevOps participation is risk-based but required for release sign-off.
+- Progression and return paths: missing critical evidence blocks release until resolved or a documented non-security exception applies (security-relevant evidence/gates are never waived); failed quality/security verification returns to the owning author/QA; rollback or incident opens the bug-fixing path with post-incident follow-up; scope-conflict or genuine blockers escalate through `project-coordinator` and existing human gates.
+- Autonomy and recovery: agents determine the next permitted action from the work item, workflow, and recorded evidence without routine owner intervention; after interruption, context loss, or runtime handover, resume from the latest durable checkpoint and authoritative release/issue/PR evidence per `agents/meta/project-coordinator.md` and `agents/meta/task-coordinator.md` without duplicate tags, artifacts, claims, or repeated valid verification.
 
 ## Handoff Summary
 | From | To | Artifact |
