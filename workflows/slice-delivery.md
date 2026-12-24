@@ -30,7 +30,7 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 - The traceability summary maps each applicable constraint (`REQ-###`, AC ID, security boundary, or named contract/ADR rule) to the code change and the test, check, or verification that proves it. Low-risk docs or trivial fixes may list applicable IDs and evidence inline; high-risk changes (high-risk paths, security boundaries, migrations, configuration or contract changes) list every applicable constraint that could regress.
 - A missing applicable mapping, missing test evidence, or unexplained gap returns the slice to the author before formal review dispatch (`project-coordinator` verifies readiness evidence first).
 - Early advisory reviews may be requested through `project-coordinator` before the slice is complete. Advisory feedback is not an approval, does not replace the formal SHA-bound review, and does not bypass readiness evidence.
-- Test and quality-gate changes state their root cause and reason in the PR, follow `## Quality standard` in `workflows/engineering-lifecycle.md`, and receive the gate-integrity review in `workflows/pr-review-loop.md`.
+- Never weaken or disable a test or gate to make it pass. Test and quality-gate changes state their root cause and reason in the PR, follow `## Quality standard` in `workflows/engineering-lifecycle.md`, and receive the gate-integrity review in `workflows/pr-review-loop.md`.
 - One slice per branch, named `feature/<spec>-<slice>` and created from `main`.
 - Slices are not stacked by default. The next slice starts from `main` after the previous PR merges. Stacking needs the code owner's approval.
 - Keep the working tree to the current slice. Do not leave another slice's work uncommitted in the same tree.

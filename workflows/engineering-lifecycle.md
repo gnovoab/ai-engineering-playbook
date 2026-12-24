@@ -98,39 +98,40 @@ The following nine logical evidence milestones are checkpoints for evidence comp
 
 ## Quality standard
 
-The single source for how behaviour is specified, tested and accepted. Other workflows and skills hold technique only and point here. It is on trial on CASINO first; see "Trial and enforcement" below.
+The single source for how behaviour is specified, tested and accepted. Other workflows and skills hold technique only and point here. **Scope:** until the owner has reviewed the CASINO trial, it applies to CASINO only. Every other project keeps its current rules, meaning these workflows and skills as they stood at framework commit `110bf03`.
 
-**Critical** means money, login, self-exclusion, personal data, data migrations, and the quality gates themselves.
+**Critical** means money, login, self-exclusion, personal data, data migrations, and the quality gates themselves. A critical journey is one that includes any of these.
 
 ### Scenarios and tests
 
 - **Scenarios first:** Before implementation, write acceptance scenarios in a tracked file or feature-file folder in the project repository. Each has a stable ID (never renumbered or reused), a risk, and a verification method. Only acceptance scenarios get IDs; other tests do not need one.
 - **Cheapest real proof:** Use the cheapest test that genuinely proves the behaviour. No test type is mandatory. Do not fake anything the project owns on the path to the outcome.
-- **Prove the test:** New tests for defects and critical rules are shown to fail without the change; record that result in the PR.
+- **Prove the test:** Every regression test and every test of a critical rule, new or existing, is shown to fail without the change or rule it protects; record that result in the PR.
 - **Run everything:** All automated tests run on every PR while practical. Otherwise use an enforced, risk-based selection that lists what it left out.
 - **Not run is not passed:** A missing, skipped, zero-test or unexecuted result is `NOT VERIFIED`, never success.
-- **Weakening is visible:** Any change that weakens a test or gate is put to the owner under **Decision required** on the PR card, with the reason.
+- **No skipping or weakening:** Skipped, disabled or flaky tests, weakened assertions, and weakened, bypassed or disabled gates (including lowered thresholds and wider exclusions) are not allowed. The only way through is a documented exception the owner approves, shown under **Decision required** on the PR card with the reason.
+- **Replace, not accumulate:** A new test or rule replaces the ones it makes redundant. Removing a redundant test is not weakening if the PR names the test that still proves the behaviour.
 
 ### Independent acceptance
 
 - **Separation:** Builders do not accept their own work or decide which scenarios their change affects. The reviewer and Product QA derive that from the diff. A customer-visible change that names no scenario is flagged.
-- **Product QA:** For every release, Product QA validates all changed customer-facing behaviour on the running integrated app, in addition to technical QA. Depth follows risk; a cosmetic change needs a brief look. Automated results alone are never enough for a changed journey.
+- **Product QA:** For every release, Product QA validates all critical journeys, changed or not, and all changed behaviour a customer could notice, on the running integrated app. This is in addition to technical QA. Depth follows risk; a cosmetic change needs a brief look. Automated results alone are never enough for these.
 - **Exploratory testing:** Product QA also explores changed and critical areas within a set time and leaves a short note. Real defects found become scenarios.
 - **Results:** Recorded by scenario ID, produced by a tool rather than typed by hand, with the build SHA and any simulated parts stated.
-- **Critical scenarios:** Each needs independent evidence: a Product QA run, or a review of the test's assertions by someone who wrote neither the code nor the test, plus proof that the test fails when the rule is broken. The second route does not replace Product QA for changed customer-facing behaviour.
-- **Simulated money:** Product QA may make simulated-money transactions in the local app. Real money stays prohibited.
+- **Critical scenarios:** Each needs independent evidence: a Product QA run, or a review of the test's assertions by someone who wrote neither the code nor the test, plus proof that the test fails when the rule is broken. The second route does not replace the per-release Product QA validation above.
+- **Simulated money:** Product QA may make simulated-money transactions in the local app, within existing security boundaries. Real money stays prohibited.
 
 ### Timing and release
 
 - **Material critical changes** are validated before merge if the app can run from the branch. If it cannot, they are validated right after merge and before dependent work starts, and the release stays blocked until then.
 - **Three states, never mixed:** a *development build* (any commit), a *UAT candidate* (one frozen SHA; any change makes a new candidate), and an *accepted release* (a candidate with its required evidence and the owner's acceptance).
-- **Release acceptance is blocked** while required critical evidence is missing, unless the owner documents an exception.
+- **Release acceptance is blocked** while required critical evidence is missing, unless the owner approves a documented exception.
 
 ### Trial and enforcement
 
 - Before wider adoption, measure on CASINO: effectiveness, false positives, maintenance, execution overhead, and delivery impact. The owner decides on adoption.
 - Planted-defect experiments are optional and never run on shared release branches or in production.
-- **Enforced mechanically today:** only each repository's existing required checks. Nothing checks scenario IDs, fail-first proof, omitted tests, test weakening, who accepted the work, or release evidence; reviewers and the owner do. Agents share one GitHub account, so builder and reviewer separation cannot be proven by identity. Add no new enforcement until the gates and separate identities exist.
+- **Enforced mechanically today:** only each repository's existing required checks. Nothing checks scenario IDs, fail-first proof, omitted tests, test weakening, who accepted the work, or release evidence; reviewers and the owner do. Agents share one GitHub account, so builder and reviewer separation cannot be proven by identity.
 
 ## Native event-driven execution procedure (E4)
 

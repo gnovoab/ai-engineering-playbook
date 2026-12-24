@@ -50,10 +50,10 @@ A new feature request, user story, or business initiative.
 - Confirm each scenario's risk and verification method per `## Quality standard` in `workflows/engineering-lifecycle.md`.
 - Actively hunt for **spec gaps** (concurrency races, idempotency retention, irreversibility proofs, timing parity, missing NFR ACs) and define negative security tests with the Security Reviewer.
 - **Feedback loop:** If QA finds gaps, loop back to Business Analyst, Architect, and API Designer to close them in the specs and OpenAPI contract *before* implementation starts.
-- **Gate:** Test matrix agreed, all QA-identified spec gaps resolved, and coverage thresholds confirmed before implementation starts.
+- **Gate:** Scenarios, risks, and verification methods agreed, all QA-identified spec gaps resolved, and coverage thresholds confirmed before implementation starts.
 
 ### 3a. Pre-Development Alignment (pilot-scoped)
-For tasks designated as pilot-scoped, the Developer submits an Implementation Agreement to `project-coordinator` after the requirements, Design, and Test Planning gates and before Implementation. Required specialists assess it per the `## Pre-development alignment` section of `workflows/engineering-lifecycle.md`; the gate reuses the approved requirements, acceptance criteria, OpenAPI/UI contracts, threat-model notes, test matrix, ADRs, and Implementation Plan by reference and does not re-approve them. Implementation starts only on the recorded alignment gate outcome (Alignment Tier 0 eligibility verification or Alignment Tier 1–3 alignment verdict) or a recorded human-owner exception.
+For tasks designated as pilot-scoped, the Developer submits an Implementation Agreement to `project-coordinator` after the requirements, Design, and Test Planning gates and before Implementation. Required specialists assess it per the `## Pre-development alignment` section of `workflows/engineering-lifecycle.md`; the gate reuses the approved requirements, acceptance criteria, OpenAPI/UI contracts, threat-model notes, scenarios and verification methods, ADRs, and Implementation Plan by reference and does not re-approve them. Implementation starts only on the recorded alignment gate outcome (Alignment Tier 0 eligibility verification or Alignment Tier 1–3 alignment verdict) or a recorded human-owner exception.
 
 ### 4. Implementation (Backend Developer, Frontend Developer)
 - Apply the minimum effective handoff rule in `workflows/engineering-lifecycle.md`: keep related research, implementation, developer-owned testing, correction, refactoring, and verification preparation in one coherent implementation context; delegate only for competency, independence, permissions, genuine parallelism, resource constraints, or demonstrated quality, preserving existing independent Code Reviewer, Principal Developer, Security Reviewer, QA Engineer, and Product QA responsibilities where triggered or applicable.
@@ -72,7 +72,7 @@ For tasks designated as pilot-scoped, the Developer submits an Implementation Ag
 
 ### 6. Verification (QA Engineer)
 - Verify scenarios, including negative and resilience cases, and Product QA acceptance per `## Quality standard` in `workflows/engineering-lifecycle.md`.
-- Confirm JaCoCo thresholds (backend), `npm run check` coverage thresholds (frontend), per-slice Playwright E2E and axe WCAG 2.2 AA accessibility checks (frontend).
+- Confirm JaCoCo thresholds (backend), `npm run check` coverage thresholds (frontend), and axe WCAG 2.2 AA accessibility checks for UI changes. Browser tests are used where a scenario's verification method calls for them. No tests are skipped, disabled, or flaky.
 - **Gate:** Acceptance criteria verified. Sign-off recorded.
 
 ### 7. Delivery (DevOps / CI-CD)
@@ -95,7 +95,7 @@ For tasks designated as pilot-scoped, the Developer submits an Implementation Ag
 | Architect | Backend Developer, API Designer | Design, ADRs, module boundaries, NFRs |
 | API Designer | Backend Developer, Frontend Developer | Approved OpenAPI 3.1 contract |
 | Product Designer | Frontend Developer | Approved `design/ui-spec.md` and `design/tokens.json` |
-| QA Engineer | Backend Developer | Test matrix |
+| QA Engineer | Backend Developer | Scenarios with risk and verification method |
 | Backend Developer | Code Reviewer, QA Engineer | Pull request with passing `./gradlew check` |
 | Frontend Developer | Code Reviewer, QA Engineer | Pull request with passing `npm run check` |
 | Code Reviewer | Backend Developer | Review result (Approve or Request Changes) |

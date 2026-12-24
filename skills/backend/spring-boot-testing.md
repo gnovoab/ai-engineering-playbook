@@ -52,7 +52,7 @@ Apply the steps the chosen level needs.
 8. **Run and measure:** `./gradlew test jacocoTestReport jacocoTestCoverageVerification`. Confirm that coverage meets thresholds with meaningful assertions.
 
 ## Troubleshooting
-- **Flaky test:** Find the shared state or timing dependency and fix it. Do not add retries to tests or `@Disabled` without a tracked issue.
+- **Flaky test:** Find the shared state or timing dependency and fix it. Do not add retries to tests or `@Disabled`; the only exception is one the owner approves per `## Quality standard` in `workflows/engineering-lifecycle.md`.
 - **Slow suite:** Reuse the Spring context and containers. Move pure logic into unit tests.
 - **Low coverage on a branch:** Add a test for the branch. Do not exclude it.
 
@@ -64,5 +64,5 @@ Apply the steps the chosen level needs.
 - [ ] Concurrency integration tests verify parallel bursts, single-winner mutations, TOCTOU windows, and lock ordering against real PostgreSQL where applicable.
 - [ ] Swagger endpoint test confirms the feature is documented.
 - [ ] Every test class and `@Test` method has a `@DisplayName` that states the behavior.
-- [ ] No flaky tests remain.
+- [ ] No flaky, skipped, or disabled tests remain.
 - [ ] `./gradlew check` passes with coverage thresholds met.

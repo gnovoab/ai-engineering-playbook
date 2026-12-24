@@ -46,7 +46,7 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 ### 3. Tier 1: Code Reviewer review
 - Review the PR diff against `main`.
 - Verify the traceability summary is complete for the change's risk and that tests exercise real application wiring where wiring is under test rather than hand-built substitutes.
-- Inspect every change to quality-gate configuration, thresholds, exclusions, or mechanical coverage/mutation scope; require a justification and reject unjustified gate weakening as a Blocker. Check scenario coverage, test proof, and that weakening is put to the owner, per `## Quality standard` in `workflows/engineering-lifecycle.md`. Confirm mechanically verifiable scope is non-vacuous (targets resolve to production sources, thresholds nonzero, exclusions do not hide production code).
+- Inspect every change to quality-gate configuration, thresholds, exclusions, or mechanical coverage/mutation scope; require a justification and reject as a Blocker any skipped or disabled test, or weakened test or gate, without an owner-approved exception. Check scenario coverage and test proof per `## Quality standard` in `workflows/engineering-lifecycle.md`. Confirm mechanically verifiable scope is non-vacuous (targets resolve to production sources, thresholds nonzero, exclusions do not hide production code).
 - Check the measured production diff size against the applicable budget or approved ceiling before line-by-line review; request a split when it exceeds the budget without a recorded code-owner exception.
 - Classify findings as Blocker, Suggestion, or Nit, with `file:line` and a concrete fix.
 - Mark any pattern or naming concern that goes beyond the spec as `[harmony]` so the principal can weigh in at tier 2.
@@ -67,7 +67,7 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 - Batch all compatible findings from the review round into one remediation pass where practical before requesting re-review; do not defer compatible fixes to later rounds. Legitimate later findings or corrections are still allowed.
 - Commit each fix group with the finding ID in the message (e.g. `fix(auth): CR-3 reject blank identifier`).
 - Re-measure production diff size before pushing when remediation changes production lines and confirm it remains within the applicable budget or approved ceiling; obtain prior code-owner approval before pushing beyond the ceiling.
-- Re-run the stack gate (`./gradlew check` or `npm run check`) on the new head SHA before pushing. Any quality-gate change requires the justification and review in Step 3.
+- Re-run the stack gate (`./gradlew check` or `npm run check`) on the new head SHA before pushing. Do not weaken or disable any test or gate; any quality-gate change requires the justification and review in Step 3.
 - The Code Reviewer re-reviews the delta. Repeat until approval; every push still requires a fresh SHA-bound re-review even when the remediation was consolidated.
 - **Any push after an approval needs a fresh review.** This includes a fix commit that looks small. The author does not request Principal sign-off, and does not rely on an earlier `APPROVED` comment, until the Code Reviewer has re-approved the new head SHA.
 - If a thread is disputed twice, escalate to the code owner. Neither side overrides the other.

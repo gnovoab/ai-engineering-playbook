@@ -16,14 +16,14 @@ Define how Product QA independently verifies running integrated products from th
 ### What to verify and how deep
 - `## Quality standard` in `workflows/engineering-lifecycle.md` decides what Product QA must validate, when, how results are recorded, and what blocks a release. This skill covers how.
 - Work from the project's acceptance scenarios; do not keep a separate journey catalogue or journey IDs. A journey is one or more scenarios.
-- Choose the depth by risk. For a changed journey, V1 alone is never enough.
+- Choose the depth by risk. V1 alone is never enough for a critical journey or for changed behaviour a customer could notice.
 
 | Level | What it proves | Typical use |
 | --- | --- | --- |
-| **V1 — Evidence review** | Existing evidence covers the scenario and ran on the exact artifact | Unchanged journey |
+| **V1 — Evidence review** | Existing evidence covers the scenario and ran on the exact artifact | Unchanged, non-critical journey |
 | **V2 — End-to-end** | The journey works on the running integrated app and reaches the correct final business state | Changed journey; a brief look for a cosmetic change |
 | **V3 — Async and recovery** | Queues, scheduled jobs, retries, dependency failure and recovery reach the correct final state | Asynchronous, scheduled, persistence, or failure-handling changes |
-| **V4 — Release acceptance** | Critical multi-service journeys pass on the UAT candidate | Release, milestone, or high-impact change |
+| **V4 — Release acceptance** | All critical journeys, changed or not, and all changed customer-noticeable behaviour pass on the running UAT candidate | Every release |
 
 ### Evidence binding and freshness
 - Bind every product acceptance evidence entry to: scenario ID; bound artifact/version/SHA or image digest; environment; verification level; synthetic data class; timestamp or window; executor role; result; evidence reference; and limitations or waivers.
@@ -54,7 +54,7 @@ Define how Product QA independently verifies running integrated products from th
 - No speculative telemetry, continuous polling, artificial workloads, or unapproved production probes.
 
 ## Steps
-1. **Select scenarios.** Take every changed customer-facing scenario, derived from the diff, plus critical ones; flag customer-visible changes with no scenario.
+1. **Select scenarios.** Take all critical journeys, changed or not, plus every changed behaviour a customer could notice, derived from the diff; flag customer-visible changes with no scenario.
 2. **Choose the verification level and environment.** Select the minimum sufficient level (V1–V4), confirm approved controlled non-production access, and prepare synthetic data.
 3. **Reuse engineering evidence.** Inspect existing automation and evidence for the journey; verify coverage, exact artifact/version, execution result, and applicability; record gaps.
 4. **Verify the running product.** Execute browser, API, and cross-service workflow checks; verify asynchronous, scheduled, failure and recovery behavior, and final business state. Then do the time-boxed exploratory pass and write its note.

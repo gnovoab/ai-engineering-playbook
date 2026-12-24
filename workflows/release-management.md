@@ -39,10 +39,10 @@ A scheduled release window, or a set of accepted changes ready to ship.
 
 ### 3. Quality Verification (QA Engineer)
 - Run the full regression suite and the release candidate's integration tests.
-- Confirm JaCoCo thresholds.
+- Confirm JaCoCo thresholds and that no tests are skipped, disabled, or flaky.
 - Verify the OpenAPI 3.1 spec matches the implementation for all changed endpoints.
 - Product QA validates the candidate per `## Quality standard` in `workflows/engineering-lifecycle.md`.
-- **Gate:** Regression passes. Required acceptance evidence is complete, or an owner exception is documented. No open Sev 1 or Sev 2 defects. Sign-off recorded.
+- **Gate:** Regression passes. Required acceptance evidence is complete, or the owner has approved a documented exception. No open Sev 1 or Sev 2 defects. Sign-off recorded.
 
 ### 4. Security Sign-Off (Security Reviewer)
 - Confirm no unresolved Critical or High findings.

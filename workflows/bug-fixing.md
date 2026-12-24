@@ -32,7 +32,7 @@ A defect report, production incident, or failing check.
 ### 2. Reproduce with a Failing Test (QA Engineer, Backend Developer)
 - **Repro Loop Gate:** Do not theorize or write fix code until you have a fast, deterministic command that demonstrates the failure. Escalate in order until it reproduces reliably: failing automated test, then HTTP call or `curl`, then trace replay, then a stress loop for flaky failures.
 - Write a failing automated test (unit, integration, or API-level) that reproduces the defect.
-- Confirm the test fails for the right reason.
+- Confirm the test fails for the right reason, and prove it per `## Quality standard` in `workflows/engineering-lifecycle.md`.
 - **Gate:** Failing regression test committed. No fix code yet.
 
 ### 3. Root-Cause Analysis (Backend Developer, Architect if design-related)
