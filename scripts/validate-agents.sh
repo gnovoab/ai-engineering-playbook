@@ -636,7 +636,9 @@ case "$activation_state" in
 esac
 [[ -x .claude/hooks/ro-guard.py ]] || fail ".claude/hooks/ro-guard.py must be executable"
 [[ -x .claude/hooks/bash-guard.py && -x scripts/test-bash-guard.py ]] || fail ".claude/hooks/bash-guard.py and scripts/test-bash-guard.py must be executable"
+[[ -x scripts/claude-worktree-hook.py && -x scripts/test-claude-worktree.py ]] || fail "scripts/claude-worktree-hook.py and scripts/test-claude-worktree.py must be executable"
 for need in scripts/claude-settings.sh scripts/claude-provider.sh scripts/test-claude-provider.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
+python3 -B -I scripts/test-claude-worktree.py >/dev/null 2>&1 || fail "scripts/test-claude-worktree.py failed (worktree hook create/remove/path safety tests)"
 ./scripts/test-claude-provider.sh >/dev/null 2>&1 || fail "scripts/test-claude-provider.sh failed (provider launcher, canonical settings/permissions, Bash-guard hook preservation, credential scrub or fail-closed tests)"
 [[ -x scripts/test-terminal-setup.sh ]] || fail "scripts/test-terminal-setup.sh must be executable"
 ./scripts/test-terminal-setup.sh >/dev/null 2>&1 || fail "scripts/test-terminal-setup.sh failed (terminal setup backup, apply, revert fixtures)"
@@ -666,7 +668,7 @@ summary = json.loads(os.environ["OP_SUMMARY"]); root = os.environ["ROOT_DIR"]
 def check(s):
     errs = []
     hooks = s.get("hooks", [])
-    for ev in ("PreToolUse", "Notification", "UserPromptSubmit", "Stop"):
+    for ev in ("PreToolUse", "Notification", "UserPromptSubmit", "Stop", "WorktreeCreate", "WorktreeRemove"):
         if ev not in hooks: errs.append("operator-merged settings dropped hook event " + ev)
     pre = s.get("pre_tool_use") or {}; nt = s.get("notification") or {}
     if pre.get("matcher") != "Bash": errs.append("operator-merged PreToolUse must match Bash")
@@ -676,6 +678,13 @@ def check(s):
     if not (nt.get("hooks") or [{}])[0].get("command", "").endswith("/scripts/claude-notify.sh"): errs.append("operator-merged Notification lost claude-notify.sh")
     ncmds = s.get("notification_commands") or []
     if not any("terminal-state.py" in c and " waiting " in c and c.rstrip().endswith("exit 0") for c in ncmds): errs.append("operator-merged Notification lost the waiting state writer")
+    for key, action in (("worktree_create", "create"), ("worktree_remove", "remove")):
+        wh = (s.get(key) or {}).get("hooks") or [{}]
+        wcmd = wh[0].get("command", "") if wh else ""
+        if (root + "/scripts/claude-worktree-hook.py") not in wcmd or not wcmd.rstrip().endswith(" " + action + ";; esac"):
+            errs.append("operator-merged " + key + " lost the absolute worktree helper command")
+        if wh[0].get("onFailure") != "block" or wh[0].get("timeout") != 30:
+            errs.append("operator-merged " + key + " lost onFailure block or timeout 30")
     sl = s.get("statusLine") or {}
     if sl.get("type") != "command" or sl.get("refreshInterval") != 60 or ".claude/hooks/claude-statusline.sh" not in sl.get("command", ""): errs.append("operator-merged settings lost the protected status line command")
     if s.get("pre_tool_use_len") != 2: errs.append("operator-merged PreToolUse must keep exactly two entries")
@@ -686,13 +695,17 @@ errs = check(summary)
 # and a Notification hook list without the waiting state writer.
 mut = json.loads(json.dumps(summary)); mut["notification_commands"] = [c for c in mut.get("notification_commands", []) if "terminal-state.py" not in c]
 if not check(mut): errs.append("operator-merge check did not reject a Notification without the waiting writer")
-for ev in ("PreToolUse", "Notification", "UserPromptSubmit", "Stop"):
+for ev in ("PreToolUse", "Notification", "UserPromptSubmit", "Stop", "WorktreeCreate", "WorktreeRemove"):
     mut = json.loads(json.dumps(summary)); mut["hooks"] = [h for h in mut.get("hooks", []) if h != ev]
     if ev == "PreToolUse": mut["pre_tool_use"] = None
     if ev == "Notification": mut["notification"] = None; mut["notification_commands"] = []
     if ev == "UserPromptSubmit": mut["user_prompt_submit"] = False
     if ev == "Stop": mut["stop"] = False
+    if ev == "WorktreeCreate": mut["worktree_create"] = None
+    if ev == "WorktreeRemove": mut["worktree_remove"] = None
     if not check(mut): errs.append("operator-merge check did not reject a dropped " + ev + " event")
+if not check({**summary, "worktree_create": {"hooks": [{"type": "command", "command": "true", "timeout": 30, "onFailure": "block"}]}}):
+    errs.append("operator-merge check did not reject a weakened WorktreeCreate hook")
 for e in errs: print("  - " + e, file=sys.stderr)
 sys.exit(1 if errs else 0)
 PY
@@ -746,6 +759,21 @@ mutations = {
   "state hook fails open": lambda s: s["hooks"]["PreToolUse"][1]["hooks"][0].__setitem__("onFailure", "block"),
   "state hook different command": lambda s: s["hooks"]["UserPromptSubmit"][0]["hooks"][0].__setitem__("command", "true"),
   "extra hook event": lambda s: s["hooks"].__setitem__("PostToolUse", []),
+  "WorktreeCreate hook dropped": lambda s: s["hooks"].pop("WorktreeCreate"),
+  "WorktreeRemove hook dropped": lambda s: s["hooks"].pop("WorktreeRemove"),
+  "WorktreeCreate fails open": lambda s: s["hooks"]["WorktreeCreate"][0]["hooks"][0].pop("onFailure"),
+  "WorktreeRemove fails open": lambda s: s["hooks"]["WorktreeRemove"][0]["hooks"][0].__setitem__("onFailure", "allow"),
+  "WorktreeCreate timeout zero": lambda s: s["hooks"]["WorktreeCreate"][0]["hooks"][0].__setitem__("timeout", 0),
+  "WorktreeRemove timeout unbounded": lambda s: s["hooks"]["WorktreeRemove"][0]["hooks"][0].__setitem__("timeout", 3600),
+  "WorktreeCreate relative placeholder": lambda s: s["hooks"]["WorktreeCreate"][0]["hooks"][0].__setitem__("command", "python3 -B -I '__FRAMEWORK_ROOT__/scripts/claude-worktree-hook.py' create"),
+  "WorktreeRemove another script": lambda s: s["hooks"]["WorktreeRemove"][0]["hooks"][0].__setitem__("command", "true"),
+  "WorktreeCreate matcher added": lambda s: s["hooks"]["WorktreeCreate"][0].__setitem__("matcher", ".*"),
+  "worktree Edit deny dropped": drop("Edit(/__FRAMEWORK_ROOT__-worktrees/*/.claude/**)"),
+  "worktree AGENTS deny dropped": drop("Edit(/__FRAMEWORK_ROOT__-worktrees/*/AGENTS.md)"),
+  "worktree agents deny dropped": drop("Edit(/__FRAMEWORK_ROOT__-worktrees/*/agents/**)"),
+  "worktree sandbox denyWrite .claude dropped": drop_from(("sandbox", "filesystem", "denyWrite"), "__FRAMEWORK_ROOT__-worktrees/*/.claude"),
+  "worktree sandbox denyWrite AGENTS dropped": drop_from(("sandbox", "filesystem", "denyWrite"), "__FRAMEWORK_ROOT__-worktrees/*/AGENTS.md"),
+  "worktree sandbox denyWrite agents dropped": drop_from(("sandbox", "filesystem", "denyWrite"), "__FRAMEWORK_ROOT__-worktrees/*/agents"),
   "Notification added to base": lambda s: s["hooks"].__setitem__("Notification", []),
   "PreToolUse length 3": lambda s: s["hooks"]["PreToolUse"].append(json.loads(json.dumps(s["hooks"]["PreToolUse"][1]))),
   "PreToolUse[1] matcher changed": lambda s: s["hooks"]["PreToolUse"][1].__setitem__("matcher", "Write"),

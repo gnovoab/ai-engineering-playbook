@@ -53,6 +53,30 @@
           }
         ]
       }
+    ],
+    "WorktreeCreate": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) exec python3 -B -I '__FRAMEWORK_ROOT__/scripts/claude-worktree-hook.py' create;; *) exec python3 -B -I \"${CLAUDE_PROJECT_DIR:?}/scripts/claude-worktree-hook.py\" create;; esac",
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "WorktreeRemove": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r='__FRAMEWORK_ROOT__'; case \"$r\" in /*) exec python3 -B -I '__FRAMEWORK_ROOT__/scripts/claude-worktree-hook.py' remove;; *) exec python3 -B -I \"${CLAUDE_PROJECT_DIR:?}/scripts/claude-worktree-hook.py\" remove;; esac",
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
     ]
   },
   "permissions": {
@@ -67,6 +91,9 @@
       "Edit(/__FRAMEWORK_ROOT__/AGENTS.md)",
       "Edit(/agents/**)",
       "Edit(/__FRAMEWORK_ROOT__/agents/**)",
+      "Edit(/__FRAMEWORK_ROOT__-worktrees/*/.claude/**)",
+      "Edit(/__FRAMEWORK_ROOT__-worktrees/*/AGENTS.md)",
+      "Edit(/__FRAMEWORK_ROOT__-worktrees/*/agents/**)",
       "Bash(gh pr merge:*)",
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
@@ -137,7 +164,10 @@
         "agents",
         "__FRAMEWORK_ROOT__/.claude",
         "__FRAMEWORK_ROOT__/AGENTS.md",
-        "__FRAMEWORK_ROOT__/agents"
+        "__FRAMEWORK_ROOT__/agents",
+        "__FRAMEWORK_ROOT__-worktrees/*/.claude",
+        "__FRAMEWORK_ROOT__-worktrees/*/AGENTS.md",
+        "__FRAMEWORK_ROOT__-worktrees/*/agents"
       ],
       "denyRead": [
         "~/.colima/_lima/_config",
