@@ -26,6 +26,7 @@ esac
 BACKUP_ROOT="$STATE/terminal-backup"
 LIVE_DIR="$HOME/Library/Application Support/iTerm2/DynamicProfiles"
 LIVE_PROFILE="$LIVE_DIR/0-gnovoa-workstations.json"
+BOARD_DIR="$HOME/.local/share/gnovoa/board"
 SETTINGS_LOCAL="$FRAMEWORK_ROOT/.claude/settings.local.json"
 TEMPLATE="$REPO_ROOT/adapters/claude/iterm2/gnovoa-profiles.template.json"
 DEFAULTS_DOMAIN="com.googlecode.iterm2"
@@ -101,14 +102,16 @@ ensure_state_dirs() {
   safe_dir "$BACKUP_ROOT" || return 1
 }
 
-# apply writes live profiles from the working tree, so refuse unless the checkout is reviewed
-# code: HEAD must be contained in local origin/main and the template and the script must be
-# byte-identical to the blobs committed at HEAD (git hash-object --no-filters against
-# git rev-parse HEAD:<path>). This guards against accidental drift (a local edit, a stale or
-# unmerged branch), not against a hostile local actor who can rewrite local refs, the object
-# store or this script. It makes no network call, so origin/main is the last fetched ref.
+# apply writes live profiles and the durable BOARD runtime from the working tree, so refuse unless
+# the checkout is reviewed code: HEAD must be contained in local origin/main and the template,
+# scripts and board files must be byte-identical to the blobs committed at HEAD
+# (git hash-object --no-filters against git rev-parse HEAD:<path>). This guards against accidental
+# drift (a local edit, a stale or unmerged branch), not against a hostile local actor who can
+# rewrite local refs, the object store or this script. It makes no network call, so origin/main is
+# the last fetched ref.
 require_reviewed_checkout() {
   local rel_t="adapters/claude/iterm2/gnovoa-profiles.template.json" rel_s="scripts/terminal-setup.sh"
+  local rel_bp="scripts/board.py" rel_bt="scripts/board-tab.sh"
   local rel disk head
   if [[ -n "${GIT_DIR+x}" || -n "${GIT_WORK_TREE+x}" || -n "${GIT_COMMON_DIR+x}" ]]; then
     die "apply refused: GIT_DIR, GIT_WORK_TREE or GIT_COMMON_DIR is set"
@@ -117,7 +120,7 @@ require_reviewed_checkout() {
     || die "apply refused: no local origin/main ref (run git fetch)"
   git -C "$REPO_ROOT" merge-base --is-ancestor HEAD refs/remotes/origin/main \
     || die "apply refused: HEAD is not an ancestor of origin/main (check out merged main)"
-  for rel in "$rel_t" "$rel_s"; do
+  for rel in "$rel_t" "$rel_s" "$rel_bp" "$rel_bt"; do
     [[ -f "$REPO_ROOT/$rel" && ! -L "$REPO_ROOT/$rel" ]] \
       || die "apply refused: $rel is missing or a symlink"
     disk="$(git -C "$REPO_ROOT" hash-object --no-filters -- "$REPO_ROOT/$rel" 2>/dev/null)" \
@@ -145,14 +148,14 @@ scan_token_like() {
 }
 
 render_profile_stdout() {
-  python3 -B -I - "$TEMPLATE" "$FRAMEWORK_ROOT" <<'PY'
+  python3 -B -I - "$TEMPLATE" "$FRAMEWORK_ROOT" "$BOARD_DIR" <<'PY'
 import json, sys
-template, root = sys.argv[1:3]
+template, root, board = sys.argv[1:4]
 with open(template, encoding="utf-8") as fh:
     data = json.load(fh)
 def repl(value):
     if isinstance(value, str):
-        return value.replace("__REPO_ROOT__", root)
+        return value.replace("__REPO_ROOT__", root).replace("__BOARD_DIR__", board)
     if isinstance(value, list):
         return [repl(v) for v in value]
     if isinstance(value, dict):
@@ -163,14 +166,14 @@ PY
 }
 
 profile_matches_target() {
-  python3 -B -I - "$LIVE_PROFILE" "$TEMPLATE" "$FRAMEWORK_ROOT" <<'PY'
+  python3 -B -I - "$LIVE_PROFILE" "$TEMPLATE" "$FRAMEWORK_ROOT" "$BOARD_DIR" <<'PY'
 import json, os, sys
-live, template, root = sys.argv[1:4]
+live, template, root, board = sys.argv[1:5]
 if not os.path.isfile(live):
     sys.exit(1)
 def repl(value):
     if isinstance(value, str):
-        return value.replace("__REPO_ROOT__", root)
+        return value.replace("__REPO_ROOT__", root).replace("__BOARD_DIR__", board)
     if isinstance(value, list):
         return [repl(v) for v in value]
     if isinstance(value, dict):
@@ -183,6 +186,92 @@ except Exception:
     sys.exit(1)
 sys.exit(0 if a == b else 1)
 PY
+}
+
+board_runtime_paths_ok() {
+  local d
+  for d in "$HOME/.local" "$HOME/.local/share" "$HOME/.local/share/gnovoa" "$BOARD_DIR"; do
+    [[ -L "$d" || ( -e "$d" && ! -d "$d" ) ]] && return 1
+  done
+  return 0
+}
+
+board_runtime_matches() {
+  local f
+  board_runtime_paths_ok || return 1
+  [[ -x "$BOARD_DIR/board-tab.sh" && ! -L "$BOARD_DIR/board-tab.sh" ]] || return 1
+  for f in board.py board-tab.sh; do
+    [[ -f "$BOARD_DIR/$f" && ! -L "$BOARD_DIR/$f" ]] || return 1
+    cmp -s "$REPO_ROOT/scripts/$f" "$BOARD_DIR/$f" || return 1
+  done
+}
+
+# Preflights both runtime files, stages both before replacing either, and restores the previous
+# board.py if the second rename fails on a best-effort basis. A preflight failure changes nothing;
+# a signal or kill during the renames is not covered.
+install_board_runtime() {
+  local f src tmp d
+  local tmp_py="" tmp_tab="" bak_py="" bak_tab=""
+  local had_py=0 had_tab=0
+  if ! board_runtime_paths_ok; then
+    for d in "$HOME/.local" "$HOME/.local/share" "$HOME/.local/share/gnovoa" "$BOARD_DIR"; do
+      if [[ -L "$d" || ( -e "$d" && ! -d "$d" ) ]]; then
+        echo "Error: refusing board runtime path: $d (must be a real directory, not a symlink)" >&2
+        break
+      fi
+    done
+    return 1
+  fi
+  for f in board.py board-tab.sh; do
+    src="$REPO_ROOT/scripts/$f"
+    [[ -f "$src" && ! -L "$src" ]] || { echo "Error: $src is missing or a symlink" >&2; return 1; }
+    if [[ -L "$BOARD_DIR/$f" || ( -e "$BOARD_DIR/$f" && ! -f "$BOARD_DIR/$f" ) ]]; then
+      echo "Error: refusing board runtime file: $BOARD_DIR/$f" >&2
+      return 1
+    fi
+  done
+  mkdir -p "$BOARD_DIR" || return 1
+  chmod 700 "$BOARD_DIR" || return 1
+  tmp_py="$(mktemp "$BOARD_DIR/.board.py.new.XXXXXX")" || return 1
+  if ! cp "$REPO_ROOT/scripts/board.py" "$tmp_py" || ! chmod 755 "$tmp_py"; then
+    rm -f "$tmp_py"
+    return 1
+  fi
+  tmp_tab="$(mktemp "$BOARD_DIR/.board-tab.sh.new.XXXXXX")" || { rm -f "$tmp_py"; return 1; }
+  if ! cp "$REPO_ROOT/scripts/board-tab.sh" "$tmp_tab" || ! chmod 755 "$tmp_tab"; then
+    rm -f "$tmp_py" "$tmp_tab"
+    return 1
+  fi
+  if [[ -f "$BOARD_DIR/board.py" ]]; then
+    had_py=1
+    bak_py="$(mktemp "$BOARD_DIR/.board.py.old.XXXXXX")" || { rm -f "$tmp_py" "$tmp_tab"; return 1; }
+    cp "$BOARD_DIR/board.py" "$bak_py" || { rm -f "$tmp_py" "$tmp_tab" "$bak_py"; return 1; }
+  fi
+  if [[ -f "$BOARD_DIR/board-tab.sh" ]]; then
+    had_tab=1
+    bak_tab="$(mktemp "$BOARD_DIR/.board-tab.sh.old.XXXXXX")" || { rm -f "$tmp_py" "$tmp_tab" "$bak_py"; return 1; }
+    cp "$BOARD_DIR/board-tab.sh" "$bak_tab" || { rm -f "$tmp_py" "$tmp_tab" "$bak_py" "$bak_tab"; return 1; }
+  fi
+  if ! mv "$tmp_py" "$BOARD_DIR/board.py"; then
+    if [[ "$had_py" -eq 1 && -f "$bak_py" ]]; then cp "$bak_py" "$BOARD_DIR/board.py" 2>/dev/null || true; fi
+    rm -f "$tmp_py" "$tmp_tab" "$bak_py" "$bak_tab"
+    return 1
+  fi
+  if ! mv "$tmp_tab" "$BOARD_DIR/board-tab.sh"; then
+    if [[ "$had_py" -eq 1 && -f "$bak_py" ]]; then
+      mv "$bak_py" "$BOARD_DIR/board.py" || true
+    else
+      rm -f "$BOARD_DIR/board.py"
+    fi
+    if [[ "$had_tab" -eq 1 && -f "$bak_tab" ]]; then
+      cp "$bak_tab" "$BOARD_DIR/board-tab.sh" 2>/dev/null || true
+      chmod 755 "$BOARD_DIR/board-tab.sh" 2>/dev/null || true
+    fi
+    rm -f "$tmp_tab" "$bak_py" "$bak_tab"
+    return 1
+  fi
+  rm -f "$bak_py" "$bak_tab"
+  return 0
 }
 
 toolbelt_is_target() {
@@ -198,7 +287,7 @@ statusline_present() {
 }
 
 state_is_target() {
-  profile_matches_target && toolbelt_is_target && ! statusline_present
+  profile_matches_target && toolbelt_is_target && ! statusline_present && board_runtime_matches
 }
 
 check_manifest() {
@@ -240,7 +329,7 @@ create_backup() {
 # Fills $1 (a fresh, empty directory). Markers are created only after the manifest is complete.
 # An absent live profile is a valid saved state (manifest ABSENT; revert deletes the file).
 build_backup() {
-  local dir="$1" original="$2" marker="$3" profsha tbsha slsha tbfile slfile m
+  local dir="$1" original="$2" marker="$3" profsha tbsha slsha tbfile slfile m f rpsha rbtsha
   if [[ -f "$LIVE_PROFILE" && ! -L "$LIVE_PROFILE" ]]; then
     mkdir -p "$dir/DynamicProfiles" || return 1
     cp "$LIVE_PROFILE" "$dir/DynamicProfiles/0-gnovoa-workstations.json" || return 1
@@ -271,13 +360,38 @@ build_backup() {
     slsha="$(sha_file "$slfile")" || return 1
   fi
 
+  board_runtime_paths_ok || {
+    echo "Error: refusing board runtime path: $BOARD_DIR (not a regular directory chain)" >&2
+    return 1
+  }
+  rpsha="ABSENT"
+  rbtsha="ABSENT"
+  for f in board.py board-tab.sh; do
+    if [[ -f "$BOARD_DIR/$f" && ! -L "$BOARD_DIR/$f" ]]; then
+      mkdir -p "$dir/runtime" || return 1
+      chmod 700 "$dir/runtime" || return 1
+      cp "$BOARD_DIR/$f" "$dir/runtime/$f" || return 1
+      chmod 600 "$dir/runtime/$f" || return 1
+      if [[ "$f" == "board.py" ]]; then
+        rpsha="$(sha_file "$dir/runtime/$f")" || return 1
+      else
+        rbtsha="$(sha_file "$dir/runtime/$f")" || return 1
+      fi
+    elif [[ -e "$BOARD_DIR/$f" || -L "$BOARD_DIR/$f" ]]; then
+      echo "Error: board runtime file is not a regular file: $BOARD_DIR/$f" >&2
+      return 1
+    fi
+  done
+
   m="$dir/manifest.txt"
   {
     printf 'MANIFEST v1 %s%s\n' "$(basename "$dir")" "$([[ "$original" -eq 1 ]] && printf ' [ORIGINAL]')"
     printf 'file\tDynamicProfiles/0-gnovoa-workstations.json\t%s\t%s\n' "$profsha" "$([[ "$profsha" == ABSENT ]] && echo delete || echo copy-back)"
     printf 'defaults\tToolbeltTools\t%s\trestore-toolbelt\n' "$tbsha"
     printf 'statusline\tstatusLine\t%s\trestore-statusline\n' "$slsha"
-    printf 'END 3\n'
+    printf 'runtime\tboard.py\t%s\trestore-runtime\n' "$rpsha"
+    printf 'runtime\tboard-tab.sh\t%s\trestore-runtime\n' "$rbtsha"
+    printf 'END 5\n'
   } > "$m" || return 1
   chmod 600 "$m"
   check_manifest "$dir" || return 1
@@ -353,6 +467,7 @@ apply_set() {
     else
       printf 'profile: unchanged\n'
     fi
+    printf 'board runtime %s: %s\n' "$BOARD_DIR" "$(board_runtime_matches && echo unchanged || echo 'would install')"
     if [[ "$tb_changed" -eq 1 ]]; then
       printf 'defaults %s ToolbeltTools: would set to (Session Status)\n' "$DEFAULTS_DOMAIN"
     else
@@ -369,6 +484,7 @@ apply_set() {
     check_manifest "$dir" || die "backup incomplete"
     printf 'backup: %s\n' "$dir"
   fi
+  install_board_runtime || die "board runtime install failed"
   mkdir -p "$LIVE_DIR" || return 1
   if [[ -L "$LIVE_PROFILE" ]]; then
     die "refusing symlink live profile"
@@ -392,6 +508,10 @@ apply_set() {
 
 manifest_field() { # <manifest> <kind> <column>
   awk -F '\t' -v k="$2" -v c="$3" '$1==k{print $c}' "$1" | head -n1
+}
+
+manifest_entry_field() { # <manifest> <kind> <key> <column>
+  awk -F '\t' -v k="$2" -v key="$3" -v c="$4" '$1==k && $2==key {print $c}' "$1" | head -n1
 }
 
 # Parses a saved `defaults read` array and either only checks it ("check") or writes it ("write").
@@ -514,11 +634,35 @@ restore_profile() {
   return "$rc"
 }
 
+restore_runtime_files() {
+  local dir="$1" manifest="$1/manifest.txt" f sha src dest tmp rc=0
+  grep -q $'^runtime\t' "$manifest" || return 0
+  for f in board.py board-tab.sh; do
+    sha="$(manifest_entry_field "$manifest" runtime "$f" 3)"
+    dest="$BOARD_DIR/$f"
+    if [[ "$sha" == "ABSENT" ]]; then
+      rm -f -- "$dest" || return 1
+      [[ ! -e "$dest" && ! -L "$dest" ]] || return 1
+    else
+      src="$dir/runtime/$f"
+      [[ -f "$src" && ! -L "$src" && "$(sha_file "$src")" == "$sha" ]] || return 1
+      mkdir -p "$BOARD_DIR" || return 1
+      chmod 700 "$BOARD_DIR" || return 1
+      tmp="$(mktemp "$BOARD_DIR/.$f.XXXXXX")" || return 1
+      if cp "$src" "$tmp" && chmod 755 "$tmp" && mv "$tmp" "$dest"; then :; else rc=1; fi
+      rm -f "$tmp"
+      [[ "$rc" -eq 0 ]] || return 1
+    fi
+  done
+  rmdir "$BOARD_DIR" 2>/dev/null || true
+  return 0
+}
+
 # Checks every restore input (profile source sha, toolbelt file sha and parse, statusLine file
-# sha and type, settings.local.json shape, symlinks) before anything is changed, so a revert
-# either runs to the end or changes nothing.
+# sha and type, runtime files and their directory path, settings.local.json shape, symlinks)
+# before anything is changed, so a revert either runs to the end or changes nothing.
 validate_restore_inputs() {
-  local dir="$1" manifest="$1/manifest.txt" sha key
+  local dir="$1" manifest="$1/manifest.txt" sha key f
   sha="$(manifest_field "$manifest" file 3)"
   if [[ "$sha" == "ABSENT" ]]; then
     [[ ! -L "$LIVE_PROFILE" ]] || { echo "Error: live profile is a symlink" >&2; return 1; }
@@ -541,6 +685,19 @@ validate_restore_inputs() {
   if [[ "$sha" != "ABSENT" ]]; then
     statusline_object "$dir" "$sha" >/dev/null \
       || { echo "Error: saved statusLine missing, sha mismatch or not a usable object" >&2; return 1; }
+  fi
+  if grep -q $'^runtime\t' "$manifest"; then
+    board_runtime_paths_ok || { echo "Error: refusing board runtime path: $BOARD_DIR (not a regular directory chain)" >&2; return 1; }
+    for f in board.py board-tab.sh; do
+      sha="$(manifest_entry_field "$manifest" runtime "$f" 3)"
+      [[ -n "$sha" ]] || { echo "Error: manifest has no runtime entry for $f" >&2; return 1; }
+      [[ ! -L "$BOARD_DIR/$f" && ! ( -e "$BOARD_DIR/$f" && ! -f "$BOARD_DIR/$f" ) ]] \
+        || { echo "Error: live board runtime file is not a regular file: $f" >&2; return 1; }
+      if [[ "$sha" != "ABSENT" ]]; then
+        [[ -f "$dir/runtime/$f" && ! -L "$dir/runtime/$f" && "$(sha_file "$dir/runtime/$f")" == "$sha" ]] \
+          || { echo "Error: saved board runtime $f missing or sha mismatch" >&2; return 1; }
+      fi
+    done
   fi
   if [[ -e "$SETTINGS_LOCAL" || -L "$SETTINGS_LOCAL" ]]; then
     [[ -f "$SETTINGS_LOCAL" && ! -L "$SETTINGS_LOCAL" ]] \
@@ -586,6 +743,8 @@ revert_set() {
   printf 'backup: %s\n' "$dir"
   restore_profile "$target" || die "restore profile failed"
   printf 'restored profile from %s\n' "$target"
+  restore_runtime_files "$target" || die "restore board runtime failed"
+  printf 'restored board runtime from %s\n' "$target"
   restore_toolbelt "$target" || die "restore defaults failed"
   printf 'restored defaults from %s\n' "$target"
   restore_statusline "$target" || die "restore statusLine failed"

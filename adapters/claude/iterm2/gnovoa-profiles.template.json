@@ -1866,9 +1866,10 @@
       "Name": "BOARD",
       "Guid": "7c1f0a10-board-0003",
       "Custom Command": "Yes",
-      "Command": "/bin/zsh -lic 'cd \"__REPO_ROOT__\" && ./scripts/board-tab.sh; exec zsh -l'",
+      "Command": "/bin/zsh -lic '\"__BOARD_DIR__/board-tab.sh\"; exec zsh -l'",
       "Custom Directory": "Yes",
-      "Working Directory": "__REPO_ROOT__",
+      "Working Directory": "__BOARD_DIR__",
+      "Prevent Opening in a Tab": true,
       "Use Separate Colors for Light and Dark Mode": false,
       "Tab Color": {
         "Red Component": 0.6,
