@@ -62,6 +62,11 @@ jobs:
             node --check scripts/context-lifecycle/plugin/index.js
           fi
           node --test scripts/context-lifecycle/tests/*.test.mjs
+      - name: Validate product QA browser tests and syntax
+        run: |
+          set -euo pipefail
+          find scripts/product-qa-browser -type f -name '*.mjs' -print0 | xargs -0 -r -n1 node --check
+          node --test scripts/product-qa-browser/tests/*.test.mjs
 
   secrets:
     name: secrets
