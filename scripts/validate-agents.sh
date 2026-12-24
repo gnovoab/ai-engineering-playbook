@@ -42,6 +42,14 @@ fail() {
   ERRORS=$((ERRORS + 1))
 }
 
+# Run a nested test script: quiet on success, full output on stderr on failure.
+run_nested_test() {
+  local log="$TMP_DIR/nested-test.log"
+  "$@" >"$log" 2>&1 && return 0
+  cat "$log" >&2
+  return 1
+}
+
 is_readonly_reviewer() {
   local role="$1"
   local r
@@ -637,9 +645,9 @@ esac
 [[ -x .claude/hooks/ro-guard.py ]] || fail ".claude/hooks/ro-guard.py must be executable"
 [[ -x .claude/hooks/bash-guard.py && -x scripts/test-bash-guard.py ]] || fail ".claude/hooks/bash-guard.py and scripts/test-bash-guard.py must be executable"
 for need in scripts/claude-settings.sh scripts/claude-provider.sh scripts/test-claude-provider.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
-./scripts/test-claude-provider.sh >/dev/null 2>&1 || fail "scripts/test-claude-provider.sh failed (provider launcher, canonical settings/permissions, Bash-guard hook preservation, credential scrub or fail-closed tests)"
+run_nested_test ./scripts/test-claude-provider.sh || fail "scripts/test-claude-provider.sh failed (provider launcher, canonical settings/permissions, Bash-guard hook preservation, credential scrub or fail-closed tests)"
 [[ -x scripts/test-terminal-setup.sh ]] || fail "scripts/test-terminal-setup.sh must be executable"
-./scripts/test-terminal-setup.sh >/dev/null 2>&1 || fail "scripts/test-terminal-setup.sh failed (terminal setup backup, apply, revert fixtures)"
+run_nested_test ./scripts/test-terminal-setup.sh || fail "scripts/test-terminal-setup.sh failed (terminal setup backup, apply, revert fixtures)"
 
 # claude-settings.sh must refuse roots that could corrupt the generated JSON.
 if [[ -x scripts/claude-settings.sh ]]; then
