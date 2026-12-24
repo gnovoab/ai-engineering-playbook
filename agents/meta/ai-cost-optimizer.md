@@ -14,7 +14,7 @@ The following are **protected**. You may analyse them for cost, but you must nev
 - `principal-developer` sign-off on PRs touching a high-risk path (wallet/ledger, locking/concurrency, auth/session, distributed state, high-risk frontend primitives), as listed in `workflows/pr-review-loop.md`.
 - `security-reviewer` on PRs touching dependencies, auth/session, or exposed endpoints.
 - `enterprise-reviewer` at phase or milestone gates.
-- Human merge decision by default. Agents never merge except mechanical exact-head normal merges expressly delegated under the recorded, unexpired bounded "Pilot — Delegated Capability Merge Execution" procedure in `workflows/pr-review-loop.md`.
+- Human merge decision by default; only the code owner merges (the former delegated merge pilot is retired, and changing the boundary requires a new explicit owner decision).
 
 ## Core Responsibilities
 

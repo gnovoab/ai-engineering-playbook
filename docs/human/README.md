@@ -21,7 +21,7 @@ Live, read-only visibility from the owner's terminal: the `BOARD` iTerm2 profile
 
 | Actor | Authority and boundary |
 | --- | --- |
-| Human code owner | Sets priorities; approves human gates, security waivers, risk acceptance, releases, and governance changes; performs every merge by default (agents never merge except mechanical exact-head normal merges expressly delegated under the recorded, unexpired bounded "Pilot — Delegated Capability Merge Execution" procedure in [workflows/pr-review-loop.md](../../workflows/pr-review-loop.md)). Final authority for merge, release, and risk. |
+| Human code owner | Sets priorities; approves human gates, security waivers, risk acceptance, releases, and governance changes; performs every merge (only the code owner merges per [workflows/pr-review-loop.md](../../workflows/pr-review-loop.md); owner-only merge target pending GitHub technical enforcement; the former delegated merge pilot is retired and changing the boundary requires a new explicit owner decision). Final authority for merge, release, and risk. |
 | Project / station coordinator | Single human entry point for its assigned project, station, or workspace; parent-only; owns workflow progression and dispatch; one-level delegation; exclusive coordinator authority. |
 | Platform Operator (`TOOLING`) | Global on-demand runtime/tooling role; runtime and configuration operations only; distinct from project/station coordinators; not their parent and never takes over delivery. Current native ID `platform-operator` (migrated from decision-time `tooling-coordinator`). |
 | `task-coordinator` | Sole operator of GitHub Projects in `gnovoab/ai-task-board`; coordinators delegate all board reads and writes. |
