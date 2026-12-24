@@ -197,8 +197,16 @@ Owner-approved record of current fact and direction. Tracking: [gnovoab/ai-task-
 - **Source:** owner statement (2026-12-21, on #266), with the activation enabled by PR [#113](https://github.com/gnovoab/ai-engineering-playbook/pull/113) (merged 2026-12-20) and the Option A owner decision recorded in [`docs/runtime-evaluation/claude-activation-path.md`](../runtime-evaluation/claude-activation-path.md); activation boundary in [`adapters/claude/README.md`](../../adapters/claude/README.md).
 - **Conflicting earlier record:** an owner comment on [gnovoab/ai-task-board#216](https://github.com/gnovoab/ai-task-board/issues/216) (2026-12-20 13:06Z) designated OpenCode as temporary operational primary with Claude activation disabled; PR #113 later that day enabled activation under Option A. This addendum records the posture after PR #113 and supersedes the posture sentence only.
 - **Unchanged limits:** no agent on any runtime has merge or push authority; the owner performs every merge. The L4 control (narrowed credential plus merge restriction, [gnovoab/ai-task-board#227](https://github.com/gnovoab/ai-task-board/issues/227)) is still open. Option B is required before any unattended Claude use; Option A covers supervised use only. The `.claude/activation` interlock and its rollback to `coordinator=disabled` are unchanged.
-- **Owner direction (not a decision to switch):** Claude is likely to become the primary runtime. OpenCode stays installed as a fallback until switch criteria are met. Those criteria are a pending set to be defined by research item [gnovoab/ai-task-board#267](https://github.com/gnovoab/ai-task-board/issues/267) (held, not started). Until then no further scope moves to Claude without explicit owner approval.
+- **Owner direction (not a decision to switch):** *(Superseded 2026-12-24: see the 2026-12-24 addendum below; the limit on moving further scope to Claude stands.)* Claude is likely to become the primary runtime. OpenCode stays installed as a fallback until switch criteria are met. Those criteria are a pending set to be defined by research item [gnovoab/ai-task-board#267](https://github.com/gnovoab/ai-task-board/issues/267) (held, not started). Until then no further scope moves to Claude without explicit owner approval.
 - **Not claimed:** FRAMEWORK or TOOLING are not primary on Claude; runtime validation is not complete; L4 is not closed; no unattended operation is authorised.
+
+## Addendum — 2026-12-24: permanent support for both runtimes (supersedes the 2026-12-21 owner-direction bullet)
+
+Owner-approved correction recorded 2026-12-24 (owner approval gnovoab/ai-task-board#233), matching SF-REQ-11.09 as amended in the [requirements baseline](../software-factory-requirements-baseline.md). No decision D1–D8 changes.
+
+- **Superseded:** the 2026-12-21 bullet "Owner direction (not a decision to switch)": Claude is likely to become the primary runtime, with OpenCode as fallback until switch criteria are met. It is retained above, marked superseded, for history.
+- **Direction:** both runtimes are permanently supported; workload is allocated by capacity, cost, capability and priority; no single primary runtime is required.
+- **Unchanged:** no further scope moves to Claude without explicit owner approval; runtimes stay independent, with no cross-runtime communication or orchestration (SF-REQ-11.07, SF-REQ-22.04); all other limits in earlier addenda stand.
 
 ## Supersession
 
