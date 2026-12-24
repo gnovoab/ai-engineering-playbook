@@ -5,9 +5,9 @@ Lives under protected `.claude/hooks/`. Creates isolated git worktrees in the
 sibling `<framework-root>-worktrees/<name>` base, bound to the requesting
 Claude `session_id` through ownership metadata under protected `.claude/logs/`
 updated transactionally under a repository-level exclusive lock. Removes only
-clean, session-owned worktrees whose branch is merged into the approved base.
-Never uses a shell. Create prints only the worktree path on stdout; errors go
-to stderr with a non-zero exit.
+clean, session-owned worktrees whose branch is merged into the verified
+approved base. Never uses a shell. Create prints only the worktree path on
+stdout; errors go to stderr with a non-zero exit.
 """
 import contextlib
 import fcntl
@@ -22,6 +22,9 @@ import time
 
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
 SESSION_RE = re.compile(r"[A-Za-z0-9._:-]{1,128}\Z")
+FILTER_DRIVER_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
+COMMIT_RE = re.compile(r"[0-9a-f]{40,64}\Z")
+PROTECTED_PATHS = (".claude", "AGENTS.md", "agents")
 MAX_INPUT = 100000
 TOTAL_DEADLINE_SECONDS = 20.0
 MAX_GIT_SECONDS = 5.0
@@ -52,13 +55,16 @@ def git_env():
     return env
 
 
-def _git(args, check=True, extra=(), timeout=None):
+def _git(args, check=True, extra=(), timeout=None, env=None, cwd=None):
     if timeout is None:
         timeout = remaining_time()
+    run_env = git_env()
+    if env:
+        run_env.update(env)
     try:
         proc = subprocess.run(
             ["git"] + GIT_OPTS + list(extra) + args,
-            capture_output=True, text=True, timeout=max(0.2, timeout), env=git_env(),
+            capture_output=True, text=True, timeout=max(0.2, timeout), env=run_env, cwd=cwd,
         )
     except subprocess.TimeoutExpired:
         raise Refusal("git %s timed out within hook budget" % (" ".join(args[:2]) or "command"))
@@ -68,23 +74,35 @@ def _git(args, check=True, extra=(), timeout=None):
     return proc
 
 
+def parse_filter_drivers(output):
+    """Parse configured filter section keys and reject unsafe driver names."""
+    drivers = set()
+    for key in output.split("\0"):
+        if not key:
+            continue
+        if not key.startswith("filter."):
+            raise Refusal("unexpected git filter configuration key")
+        for suffix in (".smudge", ".clean", ".process"):
+            if key.endswith(suffix):
+                driver = key[len("filter."):-len(suffix)]
+                if not driver or not FILTER_DRIVER_RE.fullmatch(driver):
+                    raise Refusal("unsafe git filter driver name")
+                drivers.add(driver)
+                break
+    return drivers
+
+
 def filter_opts(root):
     """Neutralize configured clean/smudge/process filter drivers for one repo."""
     if root in _FILTER_CACHE:
         return _FILTER_CACHE[root]
-    proc = _git(["-C", root, "config", "--name-only", "--get-regexp",
-                 r"^filter\..*\.(smudge|clean|process)$"], check=False)
+    proc = _git(["-C", root, "config", "--null", "--name-only", "--get-regexp",
+                 r"^filter\."], check=False)
     if proc.returncode not in (0, 1):
         raise Refusal("cannot inspect git filter configuration")
-    drivers = set()
-    for key in proc.stdout.splitlines():
-        matched = re.fullmatch(r"filter\.(.+)\.(?:smudge|clean|process)", key)
-        if matched and matched.group(1):
-            drivers.add(matched.group(1))
+    drivers = parse_filter_drivers(proc.stdout)
     opts = []
     for driver in sorted(drivers):
-        if "\n" in driver or "\0" in driver:
-            continue
         opts += ["-c", "filter.%s.smudge=cat" % driver, "-c", "filter.%s.clean=cat" % driver,
                  "-c", "filter.%s.process=" % driver]
     _FILTER_CACHE[root] = opts
@@ -112,6 +130,91 @@ def main_root():
     if root == "/" or not os.path.isdir(root):
         raise Refusal("invalid framework root")
     return root
+
+
+def read_bytes(path, limit=4096):
+    """Read a small regular, non-symlink file without following links."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        raise Refusal("missing hook path metadata: %s" % os.path.basename(path))
+    if not stat.S_ISREG(st.st_mode) or stat.S_ISLNK(st.st_mode):
+        raise Refusal("hook path is not a regular file: %s" % os.path.basename(path))
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags)
+    except OSError:
+        raise Refusal("cannot open hook path: %s" % os.path.basename(path))
+    try:
+        raw = os.read(fd, limit + 1)
+    finally:
+        os.close(fd)
+    if len(raw) > limit:
+        raise Refusal("hook path content is too large: %s" % os.path.basename(path))
+    return raw
+
+
+def git_common_dir_from_cwd(cwd):
+    """Resolve cwd's git common dir by walking parents, never running git in cwd."""
+    current = os.path.realpath(cwd)
+    while True:
+        dotgit = os.path.join(current, ".git")
+        if os.path.lexists(dotgit):
+            if os.path.islink(dotgit):
+                raise Refusal("cwd .git path is a symlink")
+            if os.path.isdir(dotgit):
+                return os.path.realpath(dotgit)
+            raw = read_bytes(dotgit)
+            if not raw.endswith(b"\n") or b"\0" in raw:
+                raise Refusal("invalid cwd .git gitdir pointer")
+            line = raw[:-1]
+            if b"\n" in line or b"\r" in line:
+                raise Refusal("invalid cwd .git gitdir pointer")
+            try:
+                text = line.decode("utf-8")
+            except UnicodeDecodeError:
+                raise Refusal("invalid cwd .git gitdir pointer")
+            if not text.startswith("gitdir: ") or len(text) <= len("gitdir: "):
+                raise Refusal("invalid cwd .git gitdir pointer")
+            pointer = text[len("gitdir: "):]
+            if not os.path.isabs(pointer):
+                pointer = os.path.join(current, pointer)
+            git_dir = os.path.realpath(pointer)
+            if not os.path.isdir(git_dir):
+                raise Refusal("cwd gitdir target does not exist")
+            commondir_file = os.path.join(git_dir, "commondir")
+            if os.path.lexists(commondir_file):
+                raw_common = read_bytes(commondir_file)
+                if not raw_common.endswith(b"\n") or b"\0" in raw_common:
+                    raise Refusal("invalid cwd git commondir file")
+                try:
+                    common_text = raw_common[:-1].decode("utf-8")
+                except UnicodeDecodeError:
+                    raise Refusal("invalid cwd git commondir file")
+                if not common_text or "\n" in common_text or "\r" in common_text:
+                    raise Refusal("invalid cwd git commondir file")
+                common = common_text if os.path.isabs(common_text) else os.path.join(git_dir, common_text)
+                return os.path.realpath(common)
+            return git_dir
+        parent = os.path.dirname(current)
+        if parent == current:
+            break
+        current = parent
+    raise Refusal("cwd is not inside a git repository")
+
+
+def validate_cwd(data, root):
+    cwd = data.get("cwd")
+    if not isinstance(cwd, str) or not cwd or any(ord(ch) < 32 for ch in cwd) or "\x7f" in cwd:
+        raise Refusal("missing or invalid cwd in hook input")
+    if not os.path.isabs(cwd):
+        raise Refusal("hook cwd must be absolute")
+    if not os.path.isdir(cwd):
+        raise Refusal("hook cwd is not an existing directory")
+    common = git_common_dir_from_cwd(cwd)
+    framework_common = os.path.realpath(os.path.join(root, ".git"))
+    if common != framework_common:
+        raise Refusal("worktree create refused: cwd is not the framework repository (independent project repos are not routed)")
 
 
 def worktree_base(root, create):
@@ -264,32 +367,117 @@ def list_worktrees(root):
     return entries
 
 
-def approved_base_ref(root):
-    if _git(["-C", root, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"], check=False).returncode == 0:
-        return "refs/remotes/origin/main"
-    if _git(["-C", root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], check=False).returncode == 0:
-        return "HEAD"
+def expected_worktree_gitdir(root, name, path):
+    admin_root = os.path.join(root, ".git", "worktrees")
+    if os.path.islink(admin_root):
+        raise Refusal("worktree metadata path is a symlink")
+    git_dir = os.path.join(admin_root, name)
+    if os.path.islink(git_dir) or not os.path.isdir(git_dir) or os.path.realpath(git_dir) != git_dir:
+        raise Refusal("worktree gitdir pointer is missing or invalid")
+    dotgit = os.path.join(path, ".git")
+    raw = read_bytes(dotgit)
+    expected = ("gitdir: %s\n" % git_dir).encode("utf-8")
+    if raw != expected:
+        raise Refusal("worktree .git pointer does not match the expected gitdir pointer")
+    return git_dir
+
+
+def worktree_git(root, path, name, args, check=True, timeout=None):
+    # Never run git -C inside the agent-writable worktree: pass the verified
+    # admin gitdir and worktree explicitly so git cannot trust worktree .git.
+    git_dir = expected_worktree_gitdir(root, name, path)
+    return _git(args, check=check, extra=filter_opts(root), timeout=timeout,
+                env={"GIT_DIR": git_dir, "GIT_WORK_TREE": path}, cwd=path)
+
+
+def verify_main_checkout_protected(root, commit):
+    if not COMMIT_RE.fullmatch(commit):
+        raise Refusal("approved base commit is not a valid commit id")
+    diff = _git(["-C", root, "diff", "--quiet", "--no-ext-diff", "--no-textconv",
+                 commit, "HEAD", "--", *PROTECTED_PATHS], check=False)
+    if diff.returncode == 1:
+        raise Refusal("approved base protected paths differ from the main checkout")
+    if diff.returncode != 0:
+        raise Refusal("cannot compare approved base protected paths with the main checkout")
+    status = git(["-C", root, "status", "--porcelain", "--untracked-files=normal",
+                  "--", *PROTECTED_PATHS], check=False)
+    if status.returncode != 0:
+        raise Refusal("cannot inspect main checkout protected paths")
+    if status.stdout.strip():
+        raise Refusal("main checkout protected paths have local changes")
+
+
+def approved_base_commit(root):
+    for ref in ("refs/remotes/origin/main", "HEAD"):
+        proc = _git(["-C", root, "rev-parse", "--verify", "--quiet", ref + "^{commit}"], check=False)
+        if proc.returncode == 0 and proc.stdout.strip():
+            commit = proc.stdout.strip()
+            verify_main_checkout_protected(root, commit)
+            return commit
     raise Refusal("no origin/main or local HEAD commit")
 
 
-def protected_reuse_ok(root, branch_ref, worktree_path=None):
-    base_ref = approved_base_ref(root)
-    merge_base = _git(["-C", root, "merge-base", base_ref, branch_ref], check=False)
+def check_worktree_clean(root, name, path, protected_only=False):
+    index = worktree_git(root, path, name, ["ls-files", "-v", "-z"], check=False)
+    if index.returncode != 0:
+        raise Refusal("cannot inspect worktree index")
+    for entry in index.stdout.split("\0"):
+        if not entry:
+            continue
+        if len(entry) < 2 or entry[1] != " " or entry[0] != "H":
+            raise Refusal("worktree has hidden index bits; refusing unsafe worktree operation")
+    args = ["status", "--porcelain", "--untracked-files=normal"]
+    if protected_only:
+        args += ["--", *PROTECTED_PATHS]
+    status = worktree_git(root, path, name, args, check=False)
+    if status.returncode != 0:
+        raise Refusal("cannot inspect worktree status")
+    if status.stdout.strip():
+        if protected_only:
+            raise Refusal("worktree has changes in protected paths; refusing reuse")
+        raise Refusal("worktree has uncommitted or untracked changes; refusing removal")
+    ignored_args = ["ls-files", "--others", "--ignored", "--exclude-standard", "-z"]
+    if protected_only:
+        ignored_args += ["--", *PROTECTED_PATHS]
+    ignored = worktree_git(root, path, name, ignored_args, check=False)
+    if ignored.returncode != 0:
+        raise Refusal("cannot inspect ignored files")
+    if ignored.stdout.replace("\0", "").strip():
+        if protected_only:
+            raise Refusal("worktree has ignored files in protected paths; refusing reuse")
+        raise Refusal("worktree has ignored files; refusing removal")
+
+
+def protected_reuse_ok(root, branch_ref, base_commit, worktree_path=None, name=None):
+    merge_base = _git(["-C", root, "merge-base", base_commit, branch_ref], check=False)
     if merge_base.returncode != 0 or not merge_base.stdout.strip():
         raise Refusal("existing worktree branch is unrelated to the approved base; refusing reuse")
     diff = git(["-C", root, "diff", "--quiet", "--no-ext-diff", "--no-textconv",
-                merge_base.stdout.strip(), branch_ref, "--", ".claude", "AGENTS.md", "agents"], check=False)
-    if diff.returncode != 0:
+                base_commit, branch_ref, "--", *PROTECTED_PATHS], check=False)
+    if diff.returncode == 1:
         raise Refusal("existing worktree branch changes protected paths; refusing reuse")
+    if diff.returncode != 0:
+        raise Refusal("cannot compare existing worktree protected paths")
     if worktree_path:
-        status = git(["-C", worktree_path, "status", "--porcelain", "--untracked-files=normal",
-                      "--", ".claude", "AGENTS.md", "agents"], check=False)
-        if status.returncode != 0 or status.stdout.strip():
-            raise Refusal("worktree has changes in protected paths; refusing reuse")
-        ignored = git(["-C", worktree_path, "ls-files", "--others", "--ignored", "--exclude-standard", "-z",
-                       "--", ".claude", "AGENTS.md", "agents"], check=False)
-        if ignored.returncode != 0 or ignored.stdout.replace("\0", "").strip():
-            raise Refusal("worktree has ignored files in protected paths; refusing reuse")
+        if not name:
+            raise Refusal("missing worktree name for reuse validation")
+        check_worktree_clean(root, name, worktree_path, protected_only=True)
+
+
+def branch_contained(root, tip, base_commit):
+    ancestor = _git(["-C", root, "merge-base", "--is-ancestor", tip, base_commit], check=False)
+    if ancestor.returncode == 0:
+        return True
+    if ancestor.returncode != 1:
+        raise Refusal("cannot verify branch containment in the approved base")
+    # A squash-merged branch is not an ancestor but its tree equals the base tree.
+    tree = _git(["-C", root, "diff", "--quiet", "--no-ext-diff", "--no-textconv",
+                 tip, base_commit], check=False)
+    if tree.returncode == 0:
+        return True
+    if tree.returncode != 1:
+        raise Refusal("cannot compare branch tree with the approved base")
+    return False
 
 
 def rollback_new(root, target, branch, branch_existed, created_target, created_tip):
@@ -318,12 +506,12 @@ def rollback_new(root, target, branch, branch_existed, created_target, created_t
             if proc is not None and proc.returncode == 0:
                 notes.append("preserved branch with unavailable provenance " + branch)
         else:
-            ref = run(["-C", root, "rev-parse", "--verify", "--quiet", branch_ref])
+            ref = run(["-C", root, "rev-parse", "--verify", "--quiet", branch_ref + "^{commit}"])
             if ref is not None and ref.returncode == 0:
                 if ref.stdout.strip() != created_tip:
                     notes.append("preserved branch with changed tip " + branch)
                 else:
-                    proc = run(["-C", root, "branch", "-D", branch])
+                    proc = run(["-C", root, "update-ref", "-d", branch_ref, created_tip])
                     if proc is None or proc.returncode != 0:
                         notes.append("branch " + branch)
     if os.path.lexists(target) and not any(target in note for note in notes):
@@ -341,6 +529,7 @@ def handle_create(data, root):
     check_event(data, "WorktreeCreate")
     name = validate_name(data.get("name"))
     session_id = validate_session(data)
+    validate_cwd(data, root)
     with hook_lock(root):
         base = worktree_base(root, create=True)
         target = os.path.join(base, name)
@@ -349,6 +538,13 @@ def handle_create(data, root):
         entries = list_worktrees(root)
         owners = load_owners(root)
         owner = owners.get(name)
+        branch_existed = _git(["-C", root, "show-ref", "--verify", "--quiet", branch_ref], check=False).returncode == 0
+        registered = any(entry.get("branch") == branch_ref or entry.get("path") == target for entry in entries)
+        if owner is not None and not os.path.lexists(target) and not branch_existed and not registered:
+            # Ownership entry is stale after manual cleanup; clear it safely under the lock.
+            owners.pop(name, None)
+            save_owners(root, owners)
+            owner = None
 
         if os.path.lexists(target):
             if os.path.islink(target) or not os.path.isdir(target):
@@ -362,7 +558,8 @@ def handle_create(data, root):
                 raise Refusal("refusing unowned worktree reuse: %s" % target)
             if owner != session_id:
                 raise Refusal("refusing worktree reuse: owned by another session")
-            protected_reuse_ok(root, branch_ref, target)
+            base_commit = approved_base_commit(root)
+            protected_reuse_ok(root, branch_ref, base_commit, target, name)
             print(target)
             return 0
 
@@ -370,11 +567,11 @@ def handle_create(data, root):
             raise Refusal("branch %s is already checked out in another worktree" % branch)
         if owner is not None and owner != session_id:
             raise Refusal("worktree name is owned by another session")
-        branch_existed = _git(["-C", root, "show-ref", "--verify", "--quiet", branch_ref], check=False).returncode == 0
+        base_commit = approved_base_commit(root)
         if branch_existed:
             if owner is None:
                 raise Refusal("refusing unowned existing worktree branch: %s" % branch)
-            protected_reuse_ok(root, branch_ref)
+            protected_reuse_ok(root, branch_ref, base_commit)
 
         created_target = False
         created_tip = None
@@ -382,13 +579,13 @@ def handle_create(data, root):
             if branch_existed:
                 git(["-C", root, "worktree", "add", target, branch])
             else:
-                base_ref = approved_base_ref(root)
-                git(["-C", root, "worktree", "add", "-b", branch, target, base_ref])
+                git(["-C", root, "worktree", "add", "-b", branch, target, base_commit])
             created_target = True
-            tip = _git(["-C", root, "rev-parse", "--verify", "--quiet", branch_ref], check=False)
+            tip = _git(["-C", root, "rev-parse", "--verify", "--quiet", branch_ref + "^{commit}"], check=False)
             created_tip = tip.stdout.strip() if tip.returncode == 0 else None
             if os.path.islink(target) or not os.path.isdir(target) or os.path.realpath(target) != target:
                 raise Refusal("created worktree path is not a real directory")
+            expected_worktree_gitdir(root, name, target)
             matches = [entry for entry in list_worktrees(root) if entry.get("path") == target]
             if len(matches) != 1 or matches[0].get("branch") != branch_ref:
                 raise Refusal("created worktree is not registered as expected")
@@ -435,31 +632,45 @@ def handle_remove(data, root):
         if len(matches) != 1 or matches[0].get("branch") != branch_ref:
             raise Refusal("refusing removal of a worktree not managed at the approved base")
 
-        status = git(["-C", path, "status", "--porcelain", "--untracked-files=normal"], check=False)
-        if status.returncode != 0:
-            raise Refusal("cannot inspect worktree status")
-        if status.stdout.strip():
-            raise Refusal("worktree has uncommitted or untracked changes; refusing removal")
-        ignored = git(["-C", path, "ls-files", "--others", "--ignored", "--exclude-standard", "-z"], check=False)
-        if ignored.returncode != 0:
-            raise Refusal("cannot inspect ignored files")
-        if ignored.stdout.replace("\0", "").strip():
-            raise Refusal("worktree has ignored files; refusing removal")
-        base_ref = approved_base_ref(root)
-        if _git(["-C", root, "merge-base", "--is-ancestor", branch_ref, base_ref], check=False).returncode != 0:
+        # Validate the exact worktree gitdir pointer before any worktree git use.
+        expected_worktree_gitdir(root, name, path)
+        check_worktree_clean(root, name, path)
+
+        base_commit = approved_base_commit(root)
+        branch_tip = _git(["-C", root, "rev-parse", "--verify", "--quiet", branch_ref + "^{commit}"], check=False)
+        if branch_tip.returncode != 0 or not branch_tip.stdout.strip():
+            raise Refusal("managed worktree branch is missing")
+        tip = branch_tip.stdout.strip()
+        head = worktree_git(root, path, name, ["rev-parse", "--verify", "HEAD"], check=False)
+        if head.returncode != 0 or head.stdout.strip() != tip:
+            raise Refusal("worktree HEAD does not match the managed branch")
+        if not branch_contained(root, tip, base_commit):
             raise Refusal("worktree branch %s has unmerged or unpushed commits; refusing removal" % branch)
         for current, _dirs, _files in os.walk(path, followlinks=False):
             if os.path.ismount(current):
                 raise Refusal("worktree contains a mount point; refusing removal")
 
+        expected_worktree_gitdir(root, name, path)
         git(["-C", root, "worktree", "remove", path])
         if os.path.lexists(path):
             raise Refusal("worktree directory still exists after removal")
         if [entry for entry in list_worktrees(root)
                 if entry.get("branch") == branch_ref or entry.get("path") == path]:
             raise Refusal("worktree branch is still registered elsewhere")
-        if _git(["-C", root, "show-ref", "--verify", "--quiet", branch_ref], check=False).returncode == 0:
-            git(["-C", root, "branch", "-D", branch])
+        still = _git(["-C", root, "rev-parse", "--verify", "--quiet", branch_ref + "^{commit}"], check=False)
+        if still.returncode == 0:
+            still_tip = still.stdout.strip()
+            if still_tip != tip or not branch_contained(root, still_tip, base_commit):
+                owners = load_owners(root)
+                owners.pop(name, None)
+                save_owners(root, owners)
+                raise Refusal("worktree removed but branch %s preserved because it is not safely contained" % branch)
+            proc = _git(["-C", root, "update-ref", "-d", branch_ref, still_tip], check=False)
+            if proc.returncode != 0:
+                owners = load_owners(root)
+                owners.pop(name, None)
+                save_owners(root, owners)
+                raise Refusal("worktree removed but managed branch %s was not deleted" % branch)
         owners = load_owners(root)
         owners.pop(name, None)
         save_owners(root, owners)

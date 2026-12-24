@@ -213,6 +213,8 @@ for cred in ("~/.ssh/**", "~/.aws/**", "~/.claude.json", "~/.netrc", "~/.git-cre
              "~/.kube/**", "~/.config/gcloud/**", "~/.azure/**", "~/.npmrc", "~/.pypirc", "~/.local/share/opencode/**",
              "**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
     need.append("Read(%s)" % cred)
+for suffix in (".env", ".env.local", "*.pem", "*.key", "credentials.json"):
+    need.append("Read(/__FRAMEWORK_ROOT__/**/%s)" % suffix)
 for cred in ("**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
     need.append("Read(/%s-worktrees/*/%s)" % (R, cred))
 bad += ["missing deny " + n for n in need if n not in deny]
@@ -271,6 +273,10 @@ for r in ("**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.js
     w = R + "-worktrees/*/" + r
     if w not in fs.get("denyRead", []):
         bad.append("sandbox denyRead missing " + w)
+for suffix in (".env", ".env.local", "*.pem", "*.key", "credentials.json"):
+    w = R + "/**/" + suffix
+    if w not in fs.get("denyRead", []):
+        bad.append("sandbox denyRead missing " + w)
 if "~/.config/gh" in fs.get("denyRead", []):
     bad.append("sandbox denyRead must not hide ~/.config/gh (gh would stop working for coordinators)")
 
@@ -291,6 +297,10 @@ for cred in ("**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials
     must = "Read(//%s-worktrees/*/%s)" % (root.lstrip("/"), cred)
     if must not in gen["permissions"]["deny"]:
         bad.append("generated settings missing worktree secret read deny " + must)
+for suffix in (".env", ".env.local", "*.pem", "*.key", "credentials.json"):
+    must = "Read(//%s/**/%s)" % (root.lstrip("/"), suffix)
+    if must not in gen["permissions"]["deny"]:
+        bad.append("generated settings missing anchored main-checkout secret read deny " + must)
 for must in (root + "-worktrees/*/.claude", root + "-worktrees/*/.claude/**", root + "-worktrees/*/AGENTS.md",
              root + "-worktrees/*/agents", root + "-worktrees/*/agents/**",
              root + "/.claude/**", root + "/agents/**"):
@@ -300,6 +310,10 @@ for cred in ("**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials
     must = root + "-worktrees/*/" + cred
     if must not in gen["sandbox"]["filesystem"]["denyRead"]:
         bad.append("generated settings missing worktree sandbox denyRead " + must)
+for suffix in (".env", ".env.local", "*.pem", "*.key", "credentials.json"):
+    must = root + "/**/" + suffix
+    if must not in gen["sandbox"]["filesystem"]["denyRead"]:
+        bad.append("generated settings missing anchored main-checkout sandbox denyRead " + must)
 g_hooks = gen.get("hooks", {})
 g_pre = g_hooks.get("PreToolUse") if isinstance(g_hooks, dict) else []
 if not isinstance(g_pre, list) or len(g_pre) != 2:
@@ -327,10 +341,18 @@ for key in ("UserPromptSubmit", "Stop"):
     if g_hooks.get(key) != [exp_ent]:
         bad.append(f"generated {key} hook is not the exact expected object")
 for key in ("WorktreeCreate", "WorktreeRemove"):
-    exp_ent = json.loads(json.dumps(EXPECTED_WORKTREE_HOOKS[key]["hooks"][0]).replace(R, root))
-    if g_hooks.get(key) != [{"hooks": [exp_ent]}]:
+    exp_wrapper = json.loads(json.dumps(EXPECTED_WORKTREE_HOOKS[key]).replace(R, root))
+    actual = g_hooks.get(key)
+    if actual != [exp_wrapper]:
         bad.append(f"generated {key} hook is not the exact expected object")
-    if (root + "/.claude/hooks/claude-worktree-hook.py") not in exp_ent.get("command", ""):
+    g_cmd = ""
+    if isinstance(actual, list) and actual and isinstance(actual[0], dict):
+        g_list = actual[0].get("hooks")
+        if isinstance(g_list, list) and g_list and isinstance(g_list[0], dict):
+            candidate = g_list[0].get("command")
+            if isinstance(candidate, str):
+                g_cmd = candidate
+    if (root + "/.claude/hooks/claude-worktree-hook.py") not in g_cmd:
         bad.append(f"generated {key} hook command does not point at the absolute protected worktree helper path")
 if gen.get("permissions", {}).get("defaultMode") != "acceptEdits" or gen.get("permissions", {}).get("allow") != EXPECTED_ALLOW:
     bad.append("generated permissions lost defaultMode/allow narrow rules")

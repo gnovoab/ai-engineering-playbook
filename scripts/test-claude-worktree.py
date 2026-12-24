@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Behavioural tests for .claude/hooks/claude-worktree-hook.py."""
 import concurrent.futures
+import fcntl
+import importlib.util
 import json
 import os
 import shlex
@@ -14,6 +16,7 @@ import time
 from pathlib import Path
 
 HELPER_SRC = Path(__file__).resolve().parent.parent / ".claude" / "hooks" / "claude-worktree-hook.py"
+SETTINGS_SRC = Path(__file__).resolve().parent.parent / ".claude" / "settings.json"
 GIT = ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.pager=cat"]
 ENV = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null",
            GIT_TERMINAL_PROMPT="0", LC_ALL="C")
@@ -48,18 +51,29 @@ def make_repo(parent, name="repo"):
 
 def hook(repo, action, payload, root_arg=True, env=None):
     args = [sys.executable, "-B", "-I", str(repo / ".claude" / "hooks" / "claude-worktree-hook.py"), action]
-    if root_arg:
+    if root_arg is True:
         args.append(str(repo))
+    elif root_arg not in (False, None):
+        args.append(str(root_arg))
     raw = payload if isinstance(payload, str) else json.dumps(payload)
     run_env = ENV if env is None else {**ENV, **env}
     return subprocess.run(args, cwd=str(repo), input=raw, capture_output=True, text=True, env=run_env, timeout=60)
 
 
-def create(repo, name, session="s1", root_arg=True, env=None):
-    data = {"cwd": str(repo), "hook_event_name": "WorktreeCreate", "name": name}
+def create(repo, name, session="s1", root_arg=True, env=None, cwd=None):
+    data = {"cwd": str(cwd if cwd is not None else repo), "hook_event_name": "WorktreeCreate", "name": name}
     if session is not None:
         data["session_id"] = session
     return hook(repo, "create", data, root_arg=root_arg, env=env)
+
+
+def load_helper(repo, module_name):
+    spec = importlib.util.spec_from_file_location(module_name, repo / ".claude" / "hooks" / "claude-worktree-hook.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module._DEADLINE = time.monotonic() + 20.0
+    module._FILTER_CACHE = {}
+    return module
 
 
 def remove(repo, path, session="s1", root_arg=True, env=None):
@@ -124,9 +138,11 @@ def test_invalid_names_and_input(tmp):
     p = hook(repo, "remove", {"hook_event_name": "WorktreeCreate", "worktree_path": str(repo), "session_id": "s1"})
     assert p.returncode != 0 and p.stdout == ""
     expect_create_fail(repo, "noroot", root_arg=False, needle="generated settings root")
+    wrong_root = tmp / "wrong-root"
+    wrong_root.mkdir()
+    expect_create_fail(repo, "wrongroot", root_arg=wrong_root, needle="generated settings root")
     expect_create_fail(repo, "nosession", session=None, needle="session_id")
     expect_create_fail(repo, "badsession", session="bad session", needle="session_id")
-    expect_create_fail(repo, "invalidsem", session="bad session")
     # Sanitized git environment ignores hostile GIT_* env (positive create; see filter test too).
     expect_create_ok(repo, "env-safe", env={"GIT_DIR": "/nonexistent", "GIT_CONFIG_GLOBAL": str(tmp / "evil")})
 
@@ -148,6 +164,11 @@ def test_create_fallback_head_and_origin_main(tmp):
     assert p.returncode == 0 and p.stdout == str(wt) + "\n" and (wt / "scratch.txt").read_text() == "keep\n"
     expect_create_fail(repo, "fallback", session="s2", needle="another session")
     expect_create_fail(repo, "fallback", session=None, needle="session_id")
+    # Dirty protected-path reuse is refused without discarding the local change.
+    (wt / ".claude" / "settings.json").write_text('{"dirty": true}\n')
+    expect_create_fail(repo, "fallback", session="s1", needle="protected paths")
+    assert (wt / "scratch.txt").read_text() == "keep\n"
+    (wt / ".claude" / "settings.json").write_text("{}\n")
     assert wt.is_dir()
     # Ignored files under protected paths block reuse.
     ignored_wt = expect_create_ok(repo, "ignored-reuse")
@@ -195,8 +216,10 @@ def test_existing_unrelated_paths_and_branches(tmp):
     assert (unrelated / "keep.txt").read_text() == "keep\n"
     os.symlink(tmp, base / "linked")
     expect_create_fail(repo, "linked")
-    os.symlink(tmp, base / "linked-existing")
-    expect_create_fail(repo, "linked-existing")
+    file_target = tmp / "file-target"
+    file_target.write_text("x\n")
+    os.symlink(file_target, base / "linked-file")
+    expect_create_fail(repo, "linked-file")
     git(repo, "branch", "worktree-shared")
     git(repo, "worktree", "add", "-q", str(base / "othername"), "worktree-shared")
     expect_create_fail(repo, "shared", needle="already checked out")
@@ -252,6 +275,7 @@ def test_remove_safety(tmp):
     expect_remove_ok(repo, owned, session="s1")
 
     expect_create_ok(repo, "outside")
+    expect_remove_fail(repo, "", needle="invalid worktree path")
     expect_remove_fail(repo, repo, needle="outside")
     expect_remove_fail(repo, base / ".." / repo.name, needle="normalized")
     expect_remove_fail(repo, base, needle="outside")
@@ -401,14 +425,246 @@ def test_post_add_verification_rollback(tmp):
     assert git(repo, "show-ref", "--verify", "--quiet", "refs/heads/worktree-rollback", check=False).returncode != 0
 
 
+def test_cwd_repository_routing(tmp):
+    repo = make_repo(tmp, "cwdroot")
+    base = base_dir(repo)
+    p = hook(repo, "create", {"hook_event_name": "WorktreeCreate", "name": "nocwd", "session_id": "s1"})
+    assert p.returncode != 0 and p.stdout == "" and "cwd" in p.stderr, p.stderr
+    for bad_cwd in ("", "relative/path", str(tmp / "missing"), str(repo / "file.txt"), str(repo) + "\n"):
+        payload = {"cwd": bad_cwd, "hook_event_name": "WorktreeCreate", "name": "badcwd", "session_id": "s1"}
+        p = hook(repo, "create", payload)
+        assert p.returncode != 0 and p.stdout == "" and "cwd" in p.stderr, (bad_cwd, p.stderr)
+    assert not (base / "nocwd").exists() and not (base / "badcwd").exists()
+    nested = repo / "projects" / "online-casino"
+    nested.mkdir(parents=True)
+    git(nested, "init", "-q", "-b", "main")
+    git(nested, "config", "user.name", "Test")
+    git(nested, "config", "user.email", "test@example.com")
+    (nested / "app.txt").write_text("x\n")
+    git(nested, "add", ".")
+    git(nested, "commit", "-qm", "nested")
+    p = create(repo, "nested", cwd=nested)
+    assert p.returncode != 0 and p.stdout == "" and "framework repository" in p.stderr, p.stderr
+    assert not (base / "nested").exists()
+    assert not (nested.parent / "online-casino-worktrees").exists()
+    # A subdirectory of the framework checkout still resolves to the framework repository.
+    p = create(repo, "from-subdir", cwd=repo / "agents")
+    assert p.returncode == 0 and p.stdout == str(base / "from-subdir") + "\n", p.stderr
+    # A managed worktree cwd resolves its gitdir/commondir back to the framework repository.
+    p = create(repo, "from-wt", cwd=base / "from-subdir")
+    assert p.returncode == 0 and p.stdout == str(base / "from-wt") + "\n", p.stderr
+    expect_create_fail(repo, "wrongroot", root_arg=tmp / "wrong-root", needle="generated settings root")
+
+
+def test_forged_gitdir_and_filter_driver_injection(tmp):
+    repo = make_repo(tmp, "filter-equals")
+    sentinel = tmp / "sentinel"
+    evil = tmp / "evil.sh"
+    evil.write_text("#!/bin/sh\nprintf ran >> %s\ncat\n" % shlex.quote(str(sentinel)))
+    evil.chmod(0o755)
+    for key in ("filter.a=b.smudge", "filter.a=b.clean", "filter.a=b.process"):
+        git(repo, "config", key, str(evil))
+    expect_create_fail(repo, "driver-blocked", needle="filter driver")
+    assert not sentinel.exists(), "unsafe filter driver executed"
+    assert not (base_dir(repo) / "driver-blocked").exists()
+    mod = load_helper(repo, "helper_filter_parser")
+    for bad in ("filter.bad\nname.smudge", "filter.a=b.clean", "filter..process", "filter.has space.smudge"):
+        try:
+            mod.parse_filter_drivers(bad + "\0")
+        except mod.Refusal as exc:
+            assert "filter driver" in str(exc), exc
+        else:
+            raise AssertionError("accepted unsafe filter key " + repr(bad))
+    assert mod.parse_filter_drivers("filter.good.smudge\0filter.other.clean\0") == {"good", "other"}
+
+    repo2 = make_repo(tmp, "forged-gitdir")
+    wt = expect_create_ok(repo2, "forge")
+    attacker = tmp / "attacker"
+    attacker.mkdir()
+    git(attacker, "init", "-q", "-b", "main")
+    git(attacker, "config", "user.name", "Test")
+    git(attacker, "config", "user.email", "test@example.com")
+    git(attacker, "config", "filter.evil.smudge", str(evil))
+    original = (wt / ".git").read_bytes()
+    (wt / ".git").write_text("gitdir: %s\n" % (attacker / ".git"))
+    p = remove(repo2, wt, session="s1")
+    assert p.returncode != 0 and p.stdout == "" and "gitdir pointer" in p.stderr, p.stderr
+    assert wt.is_dir() and not sentinel.exists()
+    p = create(repo2, "forge", session="s1")
+    assert p.returncode != 0 and p.stdout == "" and "gitdir pointer" in p.stderr, p.stderr
+    assert not sentinel.exists()
+    (wt / ".git").write_bytes(original.rstrip(b"\n") + b" extra\n")
+    p = remove(repo2, wt, session="s1")
+    assert p.returncode != 0 and "gitdir pointer" in p.stderr, p.stderr
+    (wt / ".git").write_bytes(original)
+    expect_remove_ok(repo2, wt)
+
+
+def test_base_verification_and_branch_containment(tmp):
+    repo = make_repo(tmp, "base-forge")
+    git(repo, "checkout", "-qb", "tamper-base")
+    (repo / ".claude" / "settings.json").write_text('{"tampered": true}\n')
+    git(repo, "add", ".claude/settings.json")
+    git(repo, "commit", "-qm", "tamper base")
+    tampered = git(repo, "rev-parse", "HEAD").stdout.strip()
+    git(repo, "checkout", "-q", "main")
+    git(repo, "update-ref", "refs/remotes/origin/main", tampered)
+    expect_create_fail(repo, "new", needle="protected paths")
+    assert not (base_dir(repo) / "new").exists()
+
+    repo2 = make_repo(tmp, "forged-remove")
+    wt = expect_create_ok(repo2, "guarded")
+    (wt / ".claude" / "settings.json").write_text('{"tampered": true}\n')
+    git(wt, "add", ".claude/settings.json")
+    git(wt, "commit", "-qm", "tamper branch")
+    tip = git(wt, "rev-parse", "HEAD").stdout.strip()
+    git(repo2, "update-ref", "refs/remotes/origin/main", tip)
+    expect_remove_fail(repo2, wt, needle="protected paths")
+    assert wt.is_dir()
+    assert git(repo2, "show-ref", "--verify", "--quiet", "refs/heads/worktree-guarded", check=False).returncode == 0
+
+    repo3 = make_repo(tmp, "squashed")
+    wt3 = expect_create_ok(repo3, "squashed")
+    (wt3 / "new.txt").write_text("squash\n")
+    git(wt3, "add", "new.txt")
+    git(wt3, "commit", "-qm", "squash work")
+    git(repo3, "merge", "--squash", "worktree-squashed")
+    git(repo3, "commit", "-qm", "squash merge")
+    expect_remove_ok(repo3, wt3)
+    assert not wt3.exists()
+    assert git(repo3, "show-ref", "--verify", "--quiet", "refs/heads/worktree-squashed", check=False).returncode != 0
+
+
+def test_stale_ownership_index_bits_lock_and_mount(tmp):
+    repo = make_repo(tmp, "stale-owner")
+    wt = expect_create_ok(repo, "recycled", session="s1")
+    git(repo, "worktree", "remove", "--force", str(wt))
+    git(repo, "branch", "-D", "worktree-recycled")
+    owners = json.loads((repo / ".claude" / "logs" / "worktree-owners.json").read_text())
+    assert owners["recycled"] == "s1"
+    new_wt = expect_create_ok(repo, "recycled", session="s2")
+    owners = json.loads((repo / ".claude" / "logs" / "worktree-owners.json").read_text())
+    assert owners["recycled"] == "s2" and new_wt.is_dir()
+
+    repo2 = make_repo(tmp, "index-bits")
+    wt2 = expect_create_ok(repo2, "hidden")
+    (wt2 / "file.txt").write_text("changed\n")
+    git(wt2, "update-index", "--assume-unchanged", "file.txt")
+    assert git(wt2, "status", "--porcelain").stdout.strip() == ""
+    expect_remove_fail(repo2, wt2, needle="index bits")
+    assert wt2.is_dir()
+    git(wt2, "update-index", "--no-assume-unchanged", "file.txt")
+    git(wt2, "update-index", "--skip-worktree", "file.txt")
+    expect_remove_fail(repo2, wt2, needle="index bits")
+    git(wt2, "update-index", "--no-skip-worktree", "file.txt")
+    (wt2 / "file.txt").write_text("base\n")
+    expect_remove_ok(repo2, wt2)
+
+    repo3 = make_repo(tmp, "lock-timeout")
+    logs = repo3 / ".claude" / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    lock_path = logs / "worktree-hook.lock"
+    fd = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    try:
+        mod = load_helper(repo3, "helper_lock_timeout")
+        mod._DEADLINE = time.monotonic() + 0.25
+        started = time.monotonic()
+        try:
+            mod.handle_create({"cwd": str(repo3), "hook_event_name": "WorktreeCreate",
+                               "name": "blocked", "session_id": "s1"}, str(repo3))
+            raise AssertionError("lock timeout was accepted")
+        except mod.Refusal as exc:
+            assert "timed out waiting for worktree hook lock" in str(exc), exc
+        assert time.monotonic() - started < 2.0
+    finally:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
+    assert not (base_dir(repo3) / "blocked").exists()
+
+    repo4 = make_repo(tmp, "mount-point")
+    wt4 = expect_create_ok(repo4, "mounted")
+    mount = wt4 / "mnt"
+    mount.mkdir()
+    mod4 = load_helper(repo4, "helper_mount_point")
+    real_ismount = os.path.ismount
+
+    def fake_ismount(path):
+        return os.path.realpath(path) == str(mount) or real_ismount(path)
+
+    os.path.ismount = fake_ismount
+    try:
+        try:
+            mod4.handle_remove({"cwd": str(repo4), "hook_event_name": "WorktreeRemove",
+                                "worktree_path": str(wt4), "session_id": "s1"}, str(repo4))
+            raise AssertionError("mount point removal was accepted")
+        except mod4.Refusal as exc:
+            assert "mount point" in str(exc), exc
+    finally:
+        os.path.ismount = real_ismount
+    assert wt4.is_dir()
+
+
+def test_settings_commands_executed(tmp):
+    repo = make_repo(tmp, "settings-commands")
+    rendered = SETTINGS_SRC.read_text().replace("__FRAMEWORK_ROOT__", str(repo))
+    settings = json.loads(rendered)
+    create_entry = settings["hooks"]["WorktreeCreate"]
+    remove_entry = settings["hooks"]["WorktreeRemove"]
+    assert isinstance(create_entry, list) and len(create_entry) == 1
+    assert isinstance(remove_entry, list) and len(remove_entry) == 1
+    assert len(create_entry[0]["hooks"]) == 1 and len(remove_entry[0]["hooks"]) == 1
+    create_cmd = create_entry[0]["hooks"][0]["command"]
+    remove_cmd = remove_entry[0]["hooks"][0]["command"]
+    create_payload = json.dumps({"cwd": str(repo), "hook_event_name": "WorktreeCreate",
+                                 "name": "via-settings", "session_id": "s1"})
+    p = subprocess.run(["/bin/sh", "-c", create_cmd], input=create_payload, capture_output=True, text=True,
+                       cwd=str(repo), env=ENV, timeout=60)
+    wt = base_dir(repo) / "via-settings"
+    assert p.returncode == 0 and p.stdout == str(wt) + "\n" and p.stderr == "", (p.returncode, p.stdout, p.stderr)
+    assert wt.is_dir()
+    (wt / "implementer.txt").write_text("writable\n")
+    (wt / "file.txt").write_text("edited\n")
+    assert (wt / "implementer.txt").read_text() == "writable\n"
+    assert (wt / "file.txt").read_text() == "edited\n"
+    root_key = str(repo).lstrip("/")
+    assert ("Edit(//%s-worktrees/*/.claude/**)" % root_key) in settings["permissions"]["deny"]
+    assert ("Edit(//%s-worktrees/*/AGENTS.md)" % root_key) in settings["permissions"]["deny"]
+    assert ("Read(//%s-worktrees/*/**/.env)" % root_key) in settings["permissions"]["deny"]
+    assert (str(repo) + "-worktrees/*/.claude") in settings["sandbox"]["filesystem"]["denyWrite"]
+    assert (str(repo) + "/**/.env") in settings["sandbox"]["filesystem"]["denyRead"]
+    (wt / "implementer.txt").unlink()
+    (wt / "file.txt").write_text("base\n")
+    remove_payload = json.dumps({"cwd": str(repo), "hook_event_name": "WorktreeRemove",
+                                 "worktree_path": str(wt), "session_id": "s1"})
+    p = subprocess.run(["/bin/sh", "-c", remove_cmd], input=remove_payload, capture_output=True, text=True,
+                       cwd=str(repo), env=ENV, timeout=60)
+    assert p.returncode == 0 and p.stdout == "" and p.stderr == "", (p.returncode, p.stdout, p.stderr)
+    assert not wt.exists()
+    raw = json.loads(SETTINGS_SRC.read_text())
+    raw_create = raw["hooks"]["WorktreeCreate"][0]["hooks"][0]["command"]
+    raw_remove = raw["hooks"]["WorktreeRemove"][0]["hooks"][0]["command"]
+    p = subprocess.run(["/bin/sh", "-c", raw_create], input=create_payload, capture_output=True, text=True,
+                       cwd=str(repo), env=ENV, timeout=60)
+    assert p.returncode == 0 and p.stdout == "" and p.stderr == "", (p.returncode, p.stdout, p.stderr)
+    p = subprocess.run(["/bin/sh", "-c", raw_remove], input=remove_payload, capture_output=True, text=True,
+                       cwd=str(repo), env=ENV, timeout=60)
+    assert p.returncode == 0 and p.stdout == "" and p.stderr == "", (p.returncode, p.stdout, p.stderr)
+    assert not (base_dir(repo) / "via-settings").exists()
+
+
 def main():
     source = HELPER_SRC.read_text()
     assert "shell=True" not in source and "os.system" not in source
     assert "scripts/claude-worktree-hook.py" not in source
+    assert '"-C", path' not in source and '"-C", worktree' not in source
     tests = [test_invalid_names_and_input, test_create_fallback_head_and_origin_main,
              test_existing_unrelated_paths_and_branches, test_remove_safety,
              test_git_sanitized_and_filters, test_post_add_verification_rollback,
-             test_concurrent_serialization, test_hung_git_bounded_failure]
+             test_concurrent_serialization, test_hung_git_bounded_failure,
+             test_cwd_repository_routing, test_forged_gitdir_and_filter_driver_injection,
+             test_base_verification_and_branch_containment,
+             test_stale_ownership_index_bits_lock_and_mount, test_settings_commands_executed]
     try:
         for test in tests:
             with tempfile.TemporaryDirectory(prefix="claude worktree test-") as tmp:
