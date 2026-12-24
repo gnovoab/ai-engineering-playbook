@@ -147,6 +147,28 @@ ts revert latest >"$F/out" 2>&1 || bad "revert with missing settings.local.json 
 "$JQ" -e '.statusLine.refreshInterval == 30' "$SL" >/dev/null 2>&1 || bad "statusLine not recreated when file was missing"
 ok "revert with missing settings.local.json"
 
+# 2c. After a merged board.py update, apply must back up the installed runtime so revert latest
+# restores that previous runtime rather than the earlier pre-install ABSENT backup.
+mkfixture
+ts apply >/dev/null 2>&1 || bad "initial apply for runtime update test failed"
+BDR="$F/home/.local/share/gnovoa/board"
+cp "$BDR/board.py" "$F/runtime-v1.py"; cp "$BDR/board-tab.sh" "$F/runtime-tab-v1.sh"
+printf '\n# merged board change\n' >> "$F/repo/scripts/board.py"
+git -C "$F/repo" add scripts/board.py
+git -C "$F/repo" -c user.name=t -c user.email=t@example.invalid commit -q -m "update board"
+git -C "$F/repo" update-ref refs/remotes/origin/main HEAD
+ts apply >"$F/out" 2>&1 || bad "second apply after board.py update failed: $(cat "$F/out")"
+grep -q '^backup: ' "$F/out" || bad "runtime update apply skipped backup"
+cmp -s "$F/repo/scripts/board.py" "$BDR/board.py" || bad "runtime update did not install new board.py"
+ts revert latest >"$F/out" 2>&1 || bad "revert latest after runtime update failed: $(cat "$F/out")"
+cmp -s "$BDR/board.py" "$F/runtime-v1.py" || bad "revert latest did not restore previous board.py"
+cmp -s "$BDR/board-tab.sh" "$F/runtime-tab-v1.sh" || bad "revert latest did not restore previous board-tab.sh"
+ts apply >"$F/out" 2>&1 || bad "apply after restoring v1 failed: $(cat "$F/out")"
+ts revert ORIGINAL >"$F/out" 2>&1 || bad "revert ORIGINAL after update failed: $(cat "$F/out")"
+[[ ! -e "$BDR/board.py" && ! -e "$BDR/board-tab.sh" && ! -e "$LIVE" ]] \
+  || bad "revert ORIGINAL did not remove the initial-install runtime and profile"
+ok "runtime update backs up and reverts latest"
+
 # 3. Reviewed-checkout guard on apply.
 mkfixture
 echo "// local edit" >> "$F/repo/scripts/terminal-setup.sh"
@@ -288,7 +310,7 @@ if ts apply >"$F/out" 2>&1; then bad "apply followed a symlinked board runtime d
 rm -f "$F/home/.local/share/gnovoa"
 ok "symlinked board runtime path refused"
 
-# 8c. Runtime install preflight refuses a non-file destination before replacing the first file.
+# 8c. Runtime path preflight refuses a non-file destination before replacing the first file.
 mkfixture
 BDR="$F/home/.local/share/gnovoa/board"
 ts apply >/dev/null 2>&1 || bad "initial apply for atomic preflight test failed"
@@ -296,10 +318,10 @@ printf 'old board.py\n' > "$BDR/board.py"
 rm -f "$BDR/board-tab.sh"; mkdir "$BDR/board-tab.sh"
 cp "$LIVE" "$F/live.keep"
 if ts apply >"$F/out" 2>&1; then bad "apply accepted a directory as the second runtime file"; fi
-grep -q 'refusing board runtime file' "$F/out" || bad "no preflight refusal message: $(cat "$F/out")"
+grep -q 'board runtime file is not a regular file' "$F/out" || bad "no preflight refusal message: $(cat "$F/out")"
 [[ "$(cat "$BDR/board.py")" == "old board.py" ]] || bad "failed runtime install partially replaced board.py"
 cmp -s "$LIVE" "$F/live.keep" || bad "failed runtime install changed the live profile"
-ok "runtime preflight leaves no partial install"
+ok "runtime path preflight leaves no partial install"
 
 # 8d. A symlinked ~/.local is refused clearly and nothing is written outside HOME.
 mkfixture

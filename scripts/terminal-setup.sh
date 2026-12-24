@@ -206,8 +206,9 @@ board_runtime_matches() {
   done
 }
 
-# Stages both runtime files before replacing either, and restores the previous files if the second
-# rename fails, so an apply never leaves a half-updated BOARD runtime.
+# Preflights both runtime files, stages both before replacing either, and restores the previous
+# board.py if the second rename fails on a best-effort basis. A preflight failure changes nothing;
+# a signal or kill during the renames is not covered.
 install_board_runtime() {
   local f src tmp d
   local tmp_py="" tmp_tab="" bak_py="" bak_tab=""
@@ -286,7 +287,7 @@ statusline_present() {
 }
 
 state_is_target() {
-  profile_matches_target && toolbelt_is_target && ! statusline_present
+  profile_matches_target && toolbelt_is_target && ! statusline_present && board_runtime_matches
 }
 
 check_manifest() {
