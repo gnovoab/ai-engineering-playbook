@@ -177,3 +177,62 @@ deny|project-coordinator|env gh pr ready 133 --repo gnovoab/ai-engineering-playb
 deny|task-coordinator|gh pr ready 133 --repo gnovoab/ai-engineering-playbook
 deny|platform-operator|gh pr ready 133 --repo gnovoab/ai-engineering-playbook
 passthru||gh pr ready 133 --repo gnovoab/ai-engineering-playbook
+allow|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/133 --event com.github.pull_request.review.submitted.v1 --timeout 30m
+allow|project-coordinator|gh event listen --event com.github.pull_request.state.changed.v1,com.github.pull_request.comment.created.v1 --timeout 2h --resource https://github.com/gnovoab/online-casino/pull/7 --count 1
+allow|project-coordinator|gh event listen --resource https://github.com/gnovoab/online-casino/pull/42 --event com.github.pull_request.check_suite.status.changed.v1 --timeout 300
+deny|task-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/133 --event com.github.pull_request.review.submitted.v1 --timeout 30m
+deny|platform-operator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/133 --event com.github.pull_request.review.submitted.v1 --timeout 30m
+deny|project-coordinator|gh event listen
+deny|project-coordinator|gh event listen --event com.github.pull_request.review.submitted.v1 --timeout 30m
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/133 --timeout 30m
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/133 --event com.github.pull_request.review.submitted.v1
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/133 --event com.github.pull_request.review.dismissed.v1 --timeout 30m
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/133 --event com.github.pull_request.review.submitted.v1, --timeout 30m
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/133 --event com.github.pull_request.review.submitted.v1,com.github.pull_request.review.submitted.v1 --timeout 30m
+deny|project-coordinator|gh event listen --resource https://github.com/evil/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-task-board/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/issues/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m
+deny|project-coordinator|gh event listen --resource http://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m
+deny|project-coordinator|gh event listen --resource https://github.com.evil/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1/ --event com.github.pull_request.review.submitted.v1 --timeout 30m
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1?x=1 --event com.github.pull_request.review.submitted.v1 --timeout 30m
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/0 --event com.github.pull_request.review.submitted.v1 --timeout 30m
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 0
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 0s
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 3h
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 7201s
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 121m
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 1h30m
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout -1m
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout abc
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 99999h
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 1.5h
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m --follow
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m --follow=true
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m --subscription sub_123
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m --count 2
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m --count 0
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m --count=1
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m --count
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m --jq .type
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m --template x
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m -q .type
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m --unknown x
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m --web
+deny|project-coordinator|gh event listen --resource=https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m --timeout 30m
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m extra
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m; id
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m && id
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m | cat
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m > /tmp/x
+deny|project-coordinator|GH_TOKEN=x gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m
+deny|project-coordinator|env gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m
+deny|project-coordinator|command gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout 30m\nid
+deny|project-coordinator|gh event listen --resource https://github.com/gnovoab/ai-engineering-playbook/pull/1 --event com.github.pull_request.review.submitted.v1 --timeout $(id)
+deny|project-coordinator|gh event subscription list
+deny|project-coordinator|gh event subscription delete sub_123
+deny|project-coordinator|gh event
+deny|platform-operator|gh event subscription list
+deny|task-coordinator|gh event subscription list

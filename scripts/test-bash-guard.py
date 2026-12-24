@@ -245,6 +245,51 @@ with tempfile.TemporaryDirectory(prefix="claude-bash-guard-logcase-") as d:
     finally:
         if saved is not None: os.environ["CLAUDE_BASH_GUARD_DENY_LOG"] = saved
 
+# --- 2026-12-24 narrow project-coordinator `gh event listen` allow -----------------------
+event_types = [
+    "com.github.pull_request.review.submitted.v1",
+    "com.github.pull_request.comment.created.v1",
+    "com.github.pull_request.state.changed.v1",
+    "com.github.pull_request.head.changed.v1",
+    "com.github.pull_request.merge_conflict.v1",
+    "com.github.pull_request.check_suite.status.changed.v1",
+]
+listen_repos = ("gnovoab/ai-engineering-playbook", "gnovoab/online-casino")
+if g.EVENT_LISTEN_EVENTS != frozenset(event_types): bad.append("EVENT_LISTEN_EVENTS drifted from the approved list")
+if g.EVENT_LISTEN_REPOS != listen_repos: bad.append("EVENT_LISTEN_REPOS drifted from the approved repos")
+if g.POLICY["project-coordinator"].get("event_listen") is not True: bad.append("project-coordinator must carry the event_listen policy")
+for other in ("task-coordinator", "platform-operator"):
+    if g.POLICY[other].get("event_listen"): bad.append("event_listen policy must not extend to " + other)
+def listen_cmd(repo="gnovoab/ai-engineering-playbook", pr="123", event=event_types[0], timeout="30m", extra=()):
+    return g.shlex.join(["gh", "event", "listen", "--resource", "https://github.com/" + repo + "/pull/" + pr,
+                         "--event", event, "--timeout", timeout] + list(extra))
+def listen_verdict(cmd, role="project-coordinator"):
+    v = g.decide({"tool_name": "Bash", "agent_type": role, "tool_input": {"command": cmd}})
+    return v
+for repo in listen_repos:
+    for event in event_types:
+        cmd = listen_cmd(repo=repo, event=event)
+        v = listen_verdict(cmd)
+        if not v or v[0] != "allow" or v[1] != cmd: bad.append("event listen should allow each approved event/repo: %r -> %r" % (cmd, v))
+        for role in ("task-coordinator", "platform-operator"):
+            v = listen_verdict(cmd, role)
+            if not v or v[0] != "deny": bad.append("event listen must stay denied for %s: %r" % (role, v))
+for t in ("1s", "30m", "120m", "2h", "7200s", "60"):
+    cmd = listen_cmd(timeout=t)
+    v = listen_verdict(cmd)
+    if not v or v[0] != "allow": bad.append("event listen timeout %s should be allowed: %r" % (t, v))
+for t in ("0", "0s", "0m", "7201s", "121m", "3h", "-1m", "2h1s", "1h30m", "abc", "1.5h", "99999h"):
+    v = listen_verdict(listen_cmd(timeout=t))
+    if not v or v[0] != "deny": bad.append("event listen timeout %s should be denied: %r" % (t, v))
+for event in ("com.github.issue.comment.created.v1", "com.github.pull_request.review.submitted.v1.evil",
+              "com.github.pull_request.review.dismissed.v1", "", "com.github.pull_request.review.submitted.v1,"):
+    v = listen_verdict(listen_cmd(event=event))
+    if not v or v[0] != "deny": bad.append("event listen event %r should be denied: %r" % (event, v))
+for repo, pr in (("gnovoab/ai-task-board", "1"), ("evil/ai-engineering-playbook", "1"),
+                 ("gnovoab/ai-engineering-playbook", "0"), ("gnovoab/ai-engineering-playbook", "abc")):
+    v = listen_verdict(listen_cmd(repo=repo, pr=pr))
+    if not v or v[0] != "deny": bad.append("event listen resource %s#%s should be denied: %r" % (repo, pr, v))
+
 if not g.GIT_BRANCH_RO_FLAGS <= g.GIT_FLAGS: bad.append("GIT_BRANCH_RO_FLAGS must be a subset of GIT_FLAGS (no dead flags)")
 if min(seen.values()) == 0 or sum(seen.values()) < 100: bad.append("fixture too small or lacks a category: %r" % seen)
 for raw in ("not json", "[]", json.dumps({"tool_name": "Bash", "agent_type": "task-coordinator", "tool_input": None}),
