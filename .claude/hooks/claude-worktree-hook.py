@@ -11,6 +11,7 @@ stdout; errors go to stderr with a non-zero exit.
 """
 import contextlib
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -25,12 +26,12 @@ SESSION_RE = re.compile(r"[A-Za-z0-9._:-]{1,128}\Z")
 FILTER_DRIVER_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
 COMMIT_RE = re.compile(r"[0-9a-f]{40,64}\Z")
 PROTECTED_PATHS = (".claude", "AGENTS.md", "agents")
+FILTER_LEAVES = (".smudge", ".clean", ".process", ".required")
 MAX_INPUT = 100000
 TOTAL_DEADLINE_SECONDS = 20.0
 MAX_GIT_SECONDS = 5.0
 GIT_OPTS = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.pager=cat"]
 SAFE_ENV_KEYS = ("PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "TMP", "TEMP", "SYSTEMROOT")
-_FILTER_CACHE = {}
 _DEADLINE = time.monotonic() + TOTAL_DEADLINE_SECONDS
 
 
@@ -51,6 +52,7 @@ def git_env():
         "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", "LANG": "C",
         "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull,
         "GIT_CONFIG_NOSYSTEM": "1", "GIT_ATTR_NOSYSTEM": "1",
+        "GIT_NO_REPLACE_OBJECTS": "1",
     })
     return env
 
@@ -75,38 +77,56 @@ def _git(args, check=True, extra=(), timeout=None, env=None, cwd=None):
 
 
 def parse_filter_drivers(output):
-    """Parse configured filter section keys and reject unsafe driver names."""
+    """Parse effective config keys; reject worktreeConfig and unsafe/unknown filters."""
     drivers = set()
     for key in output.split("\0"):
         if not key:
             continue
-        if not key.startswith("filter."):
-            raise Refusal("unexpected git filter configuration key")
-        for suffix in (".smudge", ".clean", ".process"):
-            if key.endswith(suffix):
+        had_control = any(ord(ch) < 32 or ord(ch) == 127 for ch in key)
+        lower = key.lower()
+        if lower == "extensions.worktreeconfig":
+            raise Refusal("git extensions.worktreeConfig is not supported; refusing unsafe configuration")
+        if not lower.startswith("filter."):
+            if had_control:
+                raise Refusal("unsafe git configuration key")
+            continue
+        if had_control:
+            raise Refusal("unsafe git filter driver name")
+        for suffix in FILTER_LEAVES:
+            if lower.endswith(suffix):
                 driver = key[len("filter."):-len(suffix)]
                 if not driver or not FILTER_DRIVER_RE.fullmatch(driver):
                     raise Refusal("unsafe git filter driver name")
-                drivers.add(driver)
+                if suffix != ".required":
+                    drivers.add(driver)
                 break
+        else:
+            raise Refusal("unknown git filter configuration key")
     return drivers
 
 
-def filter_opts(root):
-    """Neutralize configured clean/smudge/process filter drivers for one repo."""
-    if root in _FILTER_CACHE:
-        return _FILTER_CACHE[root]
-    proc = _git(["-C", root, "config", "--null", "--name-only", "--get-regexp",
-                 r"^filter\."], check=False)
-    if proc.returncode not in (0, 1):
-        raise Refusal("cannot inspect git filter configuration")
+def filter_opts_for(root, git_dir=None, work_tree=None):
+    """Inspect effective config for the exact repo/worktree on every call (no cache)."""
+    if git_dir is None:
+        env = {"GIT_DIR": os.path.join(root, ".git"), "GIT_WORK_TREE": root}
+        cwd = root
+    else:
+        env = {"GIT_DIR": git_dir, "GIT_WORK_TREE": work_tree}
+        cwd = work_tree
+    proc = _git(["config", "--null", "--name-only", "--list"], check=False, env=env, cwd=cwd)
+    if proc.returncode != 0:
+        raise Refusal("cannot inspect effective git configuration")
     drivers = parse_filter_drivers(proc.stdout)
     opts = []
     for driver in sorted(drivers):
         opts += ["-c", "filter.%s.smudge=cat" % driver, "-c", "filter.%s.clean=cat" % driver,
                  "-c", "filter.%s.process=" % driver]
-    _FILTER_CACHE[root] = opts
     return opts
+
+
+def filter_opts(root):
+    """Neutralize configured clean/smudge/process filter drivers for one repo."""
+    return filter_opts_for(root)
 
 
 def git(args, check=True, timeout=None):
@@ -115,6 +135,11 @@ def git(args, check=True, timeout=None):
 
 
 def main_root():
+    """Resolve root from this protected script location.
+
+    Same-user manual invocation remains possible only with the exact generated
+    root argument; the hook is not a same-user containment boundary.
+    """
     # This script lives in <root>/.claude/hooks/, so climb three levels.
     script_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
     proc = _git(["-C", script_root, "rev-parse", "--git-common-dir"], check=False)
@@ -386,19 +411,65 @@ def worktree_git(root, path, name, args, check=True, timeout=None):
     # Never run git -C inside the agent-writable worktree: pass the verified
     # admin gitdir and worktree explicitly so git cannot trust worktree .git.
     git_dir = expected_worktree_gitdir(root, name, path)
-    return _git(args, check=check, extra=filter_opts(root), timeout=timeout,
+    extra = filter_opts_for(root, git_dir, path)
+    return _git(args, check=check, extra=extra, timeout=timeout,
                 env={"GIT_DIR": git_dir, "GIT_WORK_TREE": path}, cwd=path)
+
+
+def blob_oid(data, algo):
+    digest = hashlib.sha1() if algo == "sha1" else hashlib.sha256()
+    digest.update(("blob %d\0" % len(data)).encode("ascii"))
+    digest.update(data)
+    return digest.hexdigest()
 
 
 def verify_main_checkout_protected(root, commit):
     if not COMMIT_RE.fullmatch(commit):
         raise Refusal("approved base commit is not a valid commit id")
-    diff = _git(["-C", root, "diff", "--quiet", "--no-ext-diff", "--no-textconv",
-                 commit, "HEAD", "--", *PROTECTED_PATHS], check=False)
-    if diff.returncode == 1:
-        raise Refusal("approved base protected paths differ from the main checkout")
-    if diff.returncode != 0:
-        raise Refusal("cannot compare approved base protected paths with the main checkout")
+    algo = "sha1" if len(commit) == 40 else "sha256"
+    tree = _git(["-C", root, "ls-tree", "-r", "-z", commit, "--", *PROTECTED_PATHS], check=False)
+    if tree.returncode != 0:
+        raise Refusal("cannot inspect approved base protected paths")
+    entries = {}
+    for record in tree.stdout.split("\0"):
+        if not record:
+            continue
+        meta, sep, rel = record.partition("\t")
+        parts = meta.split()
+        if not sep or len(parts) != 3:
+            raise Refusal("invalid approved base protected-path tree entry")
+        mode, objtype, oid = parts
+        if objtype != "blob" or mode not in ("100644", "100755"):
+            raise Refusal("unexpected protected-path type in approved base")
+        segments = rel.split("/")
+        if not rel or os.path.isabs(rel) or any(seg in ("", ".", "..") for seg in segments):
+            raise Refusal("unsafe protected path in approved base")
+        entries[rel] = oid
+    if not entries:
+        raise Refusal("approved base has no protected paths to verify")
+    for rel, oid in sorted(entries.items()):
+        file_path = os.path.join(root, *rel.split("/"))
+        try:
+            st = os.lstat(file_path)
+        except OSError:
+            raise Refusal("approved base protected paths differ from the main checkout")
+        if not stat.S_ISREG(st.st_mode) or stat.S_ISLNK(st.st_mode):
+            raise Refusal("approved base protected paths differ from the main checkout")
+        try:
+            with open(file_path, "rb") as handle:
+                content = handle.read()
+        except OSError:
+            raise Refusal("cannot read main checkout protected path")
+        if blob_oid(content, algo) != oid:
+            raise Refusal("approved base protected paths differ from the main checkout")
+    index = _git(["-C", root, "ls-files", "-v", "-z", "--", *PROTECTED_PATHS], check=False)
+    if index.returncode != 0:
+        raise Refusal("cannot inspect main checkout protected paths")
+    for entry in index.stdout.split("\0"):
+        if not entry:
+            continue
+        if len(entry) < 2 or entry[1] != " " or entry[0] != "H":
+            raise Refusal("main checkout protected paths have hidden index bits")
     status = git(["-C", root, "status", "--porcelain", "--untracked-files=normal",
                   "--", *PROTECTED_PATHS], check=False)
     if status.returncode != 0:
@@ -650,7 +721,12 @@ def handle_remove(data, root):
             if os.path.ismount(current):
                 raise Refusal("worktree contains a mount point; refusing removal")
 
+        if os.path.islink(path) or not os.path.isdir(path) or os.path.realpath(path) != path:
+            raise Refusal("worktree path changed before removal")
         expected_worktree_gitdir(root, name, path)
+        matches = [entry for entry in list_worktrees(root) if entry.get("path") == path]
+        if len(matches) != 1 or matches[0].get("branch") != branch_ref:
+            raise Refusal("worktree registration changed before removal")
         git(["-C", root, "worktree", "remove", path])
         if os.path.lexists(path):
             raise Refusal("worktree directory still exists after removal")

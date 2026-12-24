@@ -72,7 +72,6 @@ def load_helper(repo, module_name):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     module._DEADLINE = time.monotonic() + 20.0
-    module._FILTER_CACHE = {}
     return module
 
 
@@ -628,6 +627,18 @@ def test_settings_commands_executed(tmp):
     assert (wt / "implementer.txt").read_text() == "writable\n"
     assert (wt / "file.txt").read_text() == "edited\n"
     root_key = str(repo).lstrip("/")
+    main_git_protected = (
+        ".git/config", ".git/config.worktree", ".git/info/attributes", ".git/info/exclude",
+        ".git/worktrees/*/config.worktree", ".git/index", ".git/HEAD", ".git/packed-refs",
+        ".git/refs/remotes/origin/main", ".git/refs/heads/main",
+    )
+    for path in main_git_protected:
+        assert ("Edit(/%s)" % path) in settings["permissions"]["deny"], path
+        assert ("Edit(//%s/%s)" % (root_key, path)) in settings["permissions"]["deny"], path
+        assert path in settings["sandbox"]["filesystem"]["denyWrite"], path
+        assert (str(repo) + "/" + path) in settings["sandbox"]["filesystem"]["denyWrite"], path
+    assert "Edit(/.git/refs/heads/**)" not in settings["permissions"]["deny"]
+    assert "Edit(/.git/worktrees/*/index)" not in settings["permissions"]["deny"]
     assert ("Edit(//%s-worktrees/*/.claude/**)" % root_key) in settings["permissions"]["deny"]
     assert ("Edit(//%s-worktrees/*/AGENTS.md)" % root_key) in settings["permissions"]["deny"]
     assert ("Read(//%s-worktrees/*/**/.env)" % root_key) in settings["permissions"]["deny"]
@@ -653,6 +664,110 @@ def test_settings_commands_executed(tmp):
     assert not (base_dir(repo) / "via-settings").exists()
 
 
+def test_worktree_config_extension_and_config_cache(tmp):
+    repo = make_repo(tmp, "worktree-config-ext")
+    wt = expect_create_ok(repo, "extconfig", session="s1")
+    sentinel = tmp / "sentinel-ext"
+    evil = tmp / "evil-ext.sh"
+    evil.write_text("#!/bin/sh\nprintf ran >> %s\ncat\n" % shlex.quote(str(sentinel)))
+    evil.chmod(0o755)
+    git(repo, "config", "extensions.worktreeConfig", "true")
+    admin = repo / ".git" / "worktrees" / "extconfig"
+    assert admin.is_dir()
+    (admin / "config.worktree").write_text(
+        '[filter "safe"]\n\tsmudge = %s\n\tclean = %s\n\tprocess = %s\n'
+        % (shlex.quote(str(evil)), shlex.quote(str(evil)), shlex.quote(str(evil)))
+    )
+    p = create(repo, "extconfig", session="s1")
+    assert p.returncode != 0 and p.stdout == "" and "worktreeConfig" in p.stderr, p.stderr
+    p = remove(repo, wt, session="s1")
+    assert p.returncode != 0 and p.stdout == "" and "worktreeConfig" in p.stderr, p.stderr
+    assert wt.is_dir() and not sentinel.exists(), "config.worktree safe-name driver executed"
+    (admin / "config.worktree").write_text(
+        '[filter "a=b"]\n\tclean = %s\n\tprocess = %s\n'
+        % (shlex.quote(str(evil)), shlex.quote(str(evil)))
+    )
+    p = create(repo, "extconfig", session="s1")
+    assert p.returncode != 0 and p.stdout == "" and "worktreeConfig" in p.stderr, p.stderr
+    p = remove(repo, wt, session="s1")
+    assert p.returncode != 0 and p.stdout == "" and "worktreeConfig" in p.stderr, p.stderr
+    assert wt.is_dir() and not sentinel.exists(), "config.worktree unsafe driver executed"
+
+    mod = load_helper(repo, "helper_ext_parser")
+    for bad in ("extensions.worktreeConfig\0", "filter.unknown.weird\0", "filter.driver.command\0"):
+        try:
+            mod.parse_filter_drivers(bad)
+        except mod.Refusal as exc:
+            assert "worktreeConfig" in str(exc) or "filter" in str(exc), exc
+        else:
+            raise AssertionError("accepted bad config key " + repr(bad))
+
+    repo2 = make_repo(tmp, "no-filter-cache")
+    mod2 = load_helper(repo2, "helper_no_cache")
+    assert mod2.filter_opts(str(repo2)) == []
+    git(repo2, "config", "filter.a=b.smudge", str(evil))
+    try:
+        mod2.filter_opts(str(repo2))
+        raise AssertionError("cached filter options hid an unsafe driver")
+    except mod2.Refusal as exc:
+        assert "filter driver" in str(exc), exc
+    assert not sentinel.exists()
+
+
+def test_main_checkout_metadata_tampering(tmp):
+    repo = make_repo(tmp, "main-index-tamper")
+    (repo / ".claude" / "settings.json").write_text('{"tampered": true}\n')
+    git(repo, "update-index", "--assume-unchanged", ".claude/settings.json")
+    expect_create_fail(repo, "blocked", needle="protected")
+    assert not (base_dir(repo) / "blocked").exists()
+
+    repo2 = make_repo(tmp, "main-head-tamper")
+    base = git(repo2, "rev-parse", "HEAD").stdout.strip()
+    wt2 = expect_create_ok(repo2, "guarded")
+    (repo2 / ".claude" / "settings.json").write_text('{"tampered": true}\n')
+    git(repo2, "add", ".claude/settings.json")
+    git(repo2, "commit", "-qm", "tamper protected")
+    (repo2 / ".git" / "HEAD").write_text(base + "\n")
+    expect_create_fail(repo2, "newhead", needle="protected")
+    expect_remove_fail(repo2, wt2, needle="protected")
+    assert wt2.is_dir()
+    assert git(repo2, "show-ref", "--verify", "--quiet", "refs/heads/worktree-guarded", check=False).returncode == 0
+
+
+def test_linked_worktree_commit_preserves_main_git_metadata(tmp):
+    repo = make_repo(tmp, "commit-metadata")
+    wt = expect_create_ok(repo, "commitwork")
+    protected = [
+        repo / ".git" / "config",
+        repo / ".git" / "config.worktree",
+        repo / ".git" / "info" / "attributes",
+        repo / ".git" / "info" / "exclude",
+        repo / ".git" / "worktrees" / "commitwork" / "config.worktree",
+        repo / ".git" / "index",
+        repo / ".git" / "HEAD",
+        repo / ".git" / "packed-refs",
+        repo / ".git" / "refs" / "remotes" / "origin" / "main",
+        repo / ".git" / "refs" / "heads" / "main",
+    ]
+
+    def snapshot():
+        state = {}
+        for path in protected:
+            if path.is_file():
+                info = path.stat()
+                state[str(path)] = (info.st_mtime_ns, info.st_size, path.read_bytes())
+        return state
+
+    before = snapshot()
+    (wt / "work.txt").write_text("commit in linked worktree\n")
+    git(wt, "add", "work.txt")
+    git(wt, "commit", "-qm", "linked worktree commit")
+    after = snapshot()
+    assert before == after, sorted(set(before) ^ set(after)) + [k for k in before if before[k] != after.get(k)]
+    assert git(wt, "log", "-1", "--format=%s").stdout.strip() == "linked worktree commit"
+    assert git(wt, "branch", "--show-current").stdout.strip() == "worktree-commitwork"
+
+
 def main():
     source = HELPER_SRC.read_text()
     assert "shell=True" not in source and "os.system" not in source
@@ -664,7 +779,9 @@ def main():
              test_concurrent_serialization, test_hung_git_bounded_failure,
              test_cwd_repository_routing, test_forged_gitdir_and_filter_driver_injection,
              test_base_verification_and_branch_containment,
-             test_stale_ownership_index_bits_lock_and_mount, test_settings_commands_executed]
+             test_stale_ownership_index_bits_lock_and_mount, test_settings_commands_executed,
+             test_worktree_config_extension_and_config_cache, test_main_checkout_metadata_tampering,
+             test_linked_worktree_commit_preserves_main_git_metadata]
     try:
         for test in tests:
             with tempfile.TemporaryDirectory(prefix="claude worktree test-") as tmp:

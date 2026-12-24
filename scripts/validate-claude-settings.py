@@ -42,6 +42,18 @@ sb = tmpl.get("sandbox", {})
 fs = sb.get("filesystem", {})
 bad = []
 R = "__FRAMEWORK_ROOT__"
+MAIN_GIT_PROTECTED = (
+    ".git/config",
+    ".git/config.worktree",
+    ".git/info/attributes",
+    ".git/info/exclude",
+    ".git/worktrees/*/config.worktree",
+    ".git/index",
+    ".git/HEAD",
+    ".git/packed-refs",
+    ".git/refs/remotes/origin/main",
+    ".git/refs/heads/main",
+)
 
 
 def state_cmd(state):
@@ -209,6 +221,8 @@ need = ["Agent(general-purpose)", "Agent(Explore)", "Agent(Plan)", "Bash(gh pr m
 for target in (".claude/**", "AGENTS.md", "agents/**"):
     need += ["Edit(/%s)" % target, "Edit(/%s/%s)" % (R, target)]
     need.append("Edit(/%s-worktrees/*/%s)" % (R, target))
+for path in MAIN_GIT_PROTECTED:
+    need += ["Edit(/%s)" % path, "Edit(/%s/%s)" % (R, path)]
 for cred in ("~/.ssh/**", "~/.aws/**", "~/.claude.json", "~/.netrc", "~/.git-credentials", "~/.gnupg/**", "~/.docker/config.json",
              "~/.kube/**", "~/.config/gcloud/**", "~/.azure/**", "~/.npmrc", "~/.pypirc", "~/.local/share/opencode/**",
              "**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
@@ -222,7 +236,8 @@ bad += ["Read(~/.config/gh/**) deny breaks gh inside the sandbox (observed); kee
 bad += ["Write() rules are not effective; use Edit(): " + d for d in deny if d.startswith("Write(")]
 bad += ["single-slash path is anchored at the settings file directory, not the framework root: " + d for d in deny
         if d.startswith("Edit(/") and not (d.startswith("Edit(/%s/" % R) or d.startswith("Edit(/%s-worktrees/" % R))
-        and d not in ("Edit(/.claude/**)", "Edit(/AGENTS.md)", "Edit(/agents/**)")]
+        and d not in (("Edit(/.claude/**)", "Edit(/AGENTS.md)", "Edit(/agents/**)")
+                      + tuple("Edit(/%s)" % path for path in MAIN_GIT_PROTECTED))]
 if not sb.get("enabled"):
     bad.append("sandbox must be enabled")
 if set(sb) != {"enabled", "failIfUnavailable", "allowUnsandboxedCommands", "enableWeakerNetworkIsolation", "network", "filesystem", "autoAllowBashIfSandboxed"}:
@@ -266,6 +281,10 @@ for w in (".claude", "AGENTS.md", "agents", R + "/.claude", R + "/.claude/**", R
           R + "-worktrees/*/agents", R + "-worktrees/*/agents/**"):
     if w not in fs.get("denyWrite", []):
         bad.append("sandbox denyWrite missing " + w)
+for path in MAIN_GIT_PROTECTED:
+    for w in (path, R + "/" + path):
+        if w not in fs.get("denyWrite", []):
+            bad.append("sandbox denyWrite missing " + w)
 for r in ("~/.ssh", "~/.aws", "~/.claude.json", "~/.netrc", "~/.git-credentials", "~/.gnupg", "~/.docker/config.json", "~/.kube", "~/.config/gcloud", "~/.azure", "~/.npmrc", "~/.pypirc", "~/.local/share/opencode", "**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
     if r not in fs.get("denyRead", []):
         bad.append("sandbox denyRead missing " + r)
@@ -306,6 +325,13 @@ for must in (root + "-worktrees/*/.claude", root + "-worktrees/*/.claude/**", ro
              root + "/.claude/**", root + "/agents/**"):
     if must not in gen["sandbox"]["filesystem"]["denyWrite"]:
         bad.append("generated settings missing sandbox denyWrite " + must)
+for path in MAIN_GIT_PROTECTED:
+    for must in ("Edit(/%s)" % path, "Edit(//%s/%s)" % (root.lstrip("/"), path)):
+        if must not in gen["permissions"]["deny"]:
+            bad.append("generated settings missing main-git metadata deny " + must)
+    for must in (path, root + "/" + path):
+        if must not in gen["sandbox"]["filesystem"]["denyWrite"]:
+            bad.append("generated settings missing main-git metadata sandbox denyWrite " + must)
 for cred in ("**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
     must = root + "-worktrees/*/" + cred
     if must not in gen["sandbox"]["filesystem"]["denyRead"]:

@@ -840,7 +840,17 @@ mutations = {
   "duplicate deny Edit(~/.colima/**)": lambda s: s["permissions"]["deny"].append("Edit(~/.colima/**)"),
   "case variant deny Edit(~/.Colima/**)": sub(P, "Edit(~/.colima/**)", "Edit(~/.Colima/**)"),
   "extra deny Read(~/.docker-agent/**)": lambda s: s["permissions"]["deny"].append("Read(~/.docker-agent/**)"),
+  "broad .git single-slash deny": lambda s: s["permissions"]["deny"].append("Edit(/.git/refs/heads/**)"),
 }
+for main_git_path in (
+    ".git/config", ".git/config.worktree", ".git/info/attributes", ".git/info/exclude",
+    ".git/worktrees/*/config.worktree", ".git/index", ".git/HEAD", ".git/packed-refs",
+    ".git/refs/remotes/origin/main", ".git/refs/heads/main",
+):
+    mutations["drop main-git single Edit deny " + main_git_path] = drop("Edit(/" + main_git_path + ")")
+    mutations["drop main-git rooted Edit deny " + main_git_path] = drop("Edit(/__FRAMEWORK_ROOT__/" + main_git_path + ")")
+    mutations["drop main-git relative denyWrite " + main_git_path] = drop_from(DW, main_git_path)
+    mutations["drop main-git rooted denyWrite " + main_git_path] = drop_from(DW, "__FRAMEWORK_ROOT__/" + main_git_path)
 bad = []
 for name, mutate in mutations.items():
     s = json.loads(json.dumps(base)); mutate(s); path = tmp + "/mut.json"; json.dump(s, open(path, "w"))

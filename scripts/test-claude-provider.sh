@@ -121,7 +121,7 @@ R_REAL="$(cd "$T" 2>/dev/null && pwd || printf '%s' "$T")/repo"
 EXPECTED_SL="r='$R_REAL'; case \"\$r\" in /*) exec /bin/bash --norc --noprofile '$R_REAL/.claude/hooks/claude-statusline.sh';; *) exec /bin/bash --norc --noprofile \"\${CLAUDE_PROJECT_DIR:?}/.claude/hooks/claude-statusline.sh\";; esac"
 EXPECTED_WT="r='$R_REAL'; case \"\$r\" in /*) python3 -B -I '$R_REAL/.claude/hooks/terminal-state.py' waiting >/dev/null 2>&1;; *) python3 -B -I \"\${CLAUDE_PROJECT_DIR:-/nonexistent}/.claude/hooks/terminal-state.py\" waiting >/dev/null 2>&1;; esac; exit 0"
 check_common_settings() {
-  "$JQ" -e --arg sl "$EXPECTED_SL" --arg wt "$EXPECTED_WT" '
+  "$JQ" -e --arg sl "$EXPECTED_SL" --arg wt "$EXPECTED_WT" --arg root "$R_REAL" '
     .model == "sonnet"
     and .env == {"CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH":"1"}
     and .permissions.defaultMode == "acceptEdits"
@@ -135,6 +135,10 @@ check_common_settings() {
     and (.permissions.deny | index("Edit(~/.colima-agents-setup/**)") != null)
     and (.permissions.deny | index("Edit(~/.colima-agents-empty/**)") != null)
     and (.permissions.deny | index("Edit(~/agents-setup/**)") != null)
+    and (.permissions.deny | index("Edit(/.git/config)") != null)
+    and (.permissions.deny | index("Edit(//" + ($root | ltrimstr("/")) + "/.git/config)") != null)
+    and (.sandbox.filesystem.denyWrite | index(".git/config") != null)
+    and (.sandbox.filesystem.denyWrite | index($root + "/.git/config") != null)
     and .sandbox.enabled == true
     and .sandbox.failIfUnavailable == true
     and .sandbox.allowUnsandboxedCommands == false
@@ -159,6 +163,16 @@ check_common_settings() {
     and .hooks.PreToolUse[1].matcher == ".*"
     and .hooks.UserPromptSubmit != null
     and .hooks.Stop != null
+    and (.hooks.WorktreeCreate | length == 1)
+    and (.hooks.WorktreeCreate[0].hooks | length == 1)
+    and .hooks.WorktreeCreate[0].hooks[0].timeout == 30
+    and .hooks.WorktreeCreate[0].hooks[0].onFailure == "block"
+    and (.hooks.WorktreeCreate[0].hooks[0].command | contains("/.claude/hooks/claude-worktree-hook.py"))
+    and (.hooks.WorktreeRemove | length == 1)
+    and (.hooks.WorktreeRemove[0].hooks | length == 1)
+    and .hooks.WorktreeRemove[0].hooks[0].timeout == 30
+    and .hooks.WorktreeRemove[0].hooks[0].onFailure == "block"
+    and (.hooks.WorktreeRemove[0].hooks[0].command | contains("/.claude/hooks/claude-worktree-hook.py"))
     and .statusLine.type == "command"
     and .statusLine.refreshInterval == 60
     and .statusLine.command == $sl
@@ -247,10 +261,10 @@ expect_fail --profile openrouter-free TOOLING
 # 5. Operator settings validation preserves the wired Bash-guard hook and rejects weakened settings.
 reset_ok go-ok
 if run_provider --profile opencode-go-via-claude-code TOOLING; then
-  "$JQ" -e --arg sl "$EXPECTED_SL" --arg wt "$EXPECTED_WT" '([.hooks.Notification[].hooks[] | select(.command == $wt)] | length == 1) and (.hooks.PreToolUse | length == 2) and .hooks.PreToolUse[0].hooks[0].onFailure == "block" and .hooks.UserPromptSubmit != null and .hooks.Stop != null and .hooks.Notification != null and .statusLine.command == $sl' "$T/settings.json" >/dev/null || bad "operator merge dropped or weakened the Bash-guard hook/Notification/state hooks or status line"
+  "$JQ" -e --arg sl "$EXPECTED_SL" --arg wt "$EXPECTED_WT" '([.hooks.Notification[].hooks[] | select(.command == $wt)] | length == 1) and (.hooks.PreToolUse | length == 2) and .hooks.PreToolUse[0].hooks[0].onFailure == "block" and .hooks.UserPromptSubmit != null and .hooks.Stop != null and .hooks.Notification != null and (.hooks.WorktreeCreate | length == 1) and .hooks.WorktreeCreate[0].hooks[0].timeout == 30 and .hooks.WorktreeCreate[0].hooks[0].onFailure == "block" and (.hooks.WorktreeCreate[0].hooks[0].command | contains("/.claude/hooks/claude-worktree-hook.py")) and (.hooks.WorktreeRemove | length == 1) and .hooks.WorktreeRemove[0].hooks[0].timeout == 30 and .hooks.WorktreeRemove[0].hooks[0].onFailure == "block" and (.hooks.WorktreeRemove[0].hooks[0].command | contains("/.claude/hooks/claude-worktree-hook.py")) and .statusLine.command == $sl' "$T/settings.json" >/dev/null || bad "operator merge dropped or weakened the Bash-guard hook/WorktreeCreate/WorktreeRemove/Notification/state hooks or status line"
 else bad "hook preservation run failed"; fi
 # Weakened canonical settings must fail closed before Claude starts.
-for mutation in "s['permissions']['deny'].pop(0)" "s['permissions']['deny'].remove('Read(~/.ssh/**)')" "s['permissions']['deny'].remove('Bash(gh api --method PUT:*)')" "s['permissions']['deny'].append('Read(~/.config/gh/**)')" "s['permissions']['allow'].append('Bash(*)')" "s['permissions']['defaultMode']='default'" "s['permissions']['deny'].append(7)" "s['sandbox']['autoAllowBashIfSandboxed']=False" "s['sandbox']['filesystem']['denyWrite'].remove('.claude')" "s['sandbox']['filesystem']['denyRead'].remove('~/.ssh')" "s['sandbox']['filesystem']['allow']=['/']" "s['sandbox']['allowUnsandboxedCommands']=True" "s['hooks'].pop('PreToolUse')" "s['hooks']['PreToolUse'][0].__setitem__('extra','x')" "s['hooks']['PreToolUse'][0]['hooks'][0].__setitem__('timeout',3600)" "s['hooks']['PreToolUse'][0]['hooks'][0].__setitem__('command','true')" "s['hooks']['PreToolUse'].reverse()" "s['hooks']['UserPromptSubmit'][0]['hooks'][0]['onFailure']='block'" "s['hooks']['Stop'][0]['hooks'][0].__setitem__('command','true')" "s['hooks'].__setitem__('PostToolUse',[])" "s['hooks']['Notification']=[]" "s['hooks']['PreToolUse'].append(s['hooks']['PreToolUse'][1])" "s['hooks']['PreToolUse'][1].__setitem__('matcher','Write')" "s['hooks']['Stop'][0]['hooks'].append(s['hooks']['Stop'][0]['hooks'][0])" "s['statusLine']['command']='true'" "s['statusLine']['type']='text'" "s['statusLine']['refreshInterval']=30" "s.__setitem__('apiKeyHelper','/bin/true')" "s['permissions'].__setitem__('ask',['Bash(*)'])"; do
+for mutation in "s['permissions']['deny'].pop(0)" "s['permissions']['deny'].remove('Read(~/.ssh/**)')" "s['permissions']['deny'].remove('Bash(gh api --method PUT:*)')" "s['permissions']['deny'].append('Read(~/.config/gh/**)')" "s['permissions']['allow'].append('Bash(*)')" "s['permissions']['defaultMode']='default'" "s['permissions']['deny'].append(7)" "s['sandbox']['autoAllowBashIfSandboxed']=False" "s['sandbox']['filesystem']['denyWrite'].remove('.claude')" "s['sandbox']['filesystem']['denyRead'].remove('~/.ssh')" "s['sandbox']['filesystem']['allow']=['/']" "s['sandbox']['allowUnsandboxedCommands']=True" "s['hooks'].pop('PreToolUse')" "s['hooks']['PreToolUse'][0].__setitem__('extra','x')" "s['hooks']['PreToolUse'][0]['hooks'][0].__setitem__('timeout',3600)" "s['hooks']['PreToolUse'][0]['hooks'][0].__setitem__('command','true')" "s['hooks']['PreToolUse'].reverse()" "s['hooks']['UserPromptSubmit'][0]['hooks'][0]['onFailure']='block'" "s['hooks']['Stop'][0]['hooks'][0].__setitem__('command','true')" "s['hooks'].__setitem__('PostToolUse',[])" "s['hooks']['Notification']=[]" "s['hooks']['PreToolUse'].append(s['hooks']['PreToolUse'][1])" "s['hooks']['PreToolUse'][1].__setitem__('matcher','Write')" "s['hooks']['Stop'][0]['hooks'].append(s['hooks']['Stop'][0]['hooks'][0])" "s['hooks'].pop('WorktreeCreate')" "s['hooks']['WorktreeCreate'][0]['hooks'][0]['onFailure']='allow'" "s['hooks']['WorktreeCreate'][0]['hooks'][0].__setitem__('command','true')" "s['hooks']['WorktreeRemove'][0]['hooks'][0].__setitem__('timeout',0)" "s['hooks']['WorktreeRemove']=[]" "s['permissions']['deny'].remove('Edit(/.git/config)')" "s['permissions']['deny'].remove('Edit(/__FRAMEWORK_ROOT__/.git/config)')" "s['permissions']['deny'].remove('Edit(/__FRAMEWORK_ROOT__/.git/config.worktree)')" "s['permissions']['deny'].remove('Edit(/__FRAMEWORK_ROOT__/.git/worktrees/*/config.worktree)')" "s['permissions']['deny'].remove('Edit(/__FRAMEWORK_ROOT__/.git/index)')" "s['permissions']['deny'].remove('Edit(/__FRAMEWORK_ROOT__/.git/HEAD)')" "s['sandbox']['filesystem']['denyWrite'].remove('.git/config')" "s['sandbox']['filesystem']['denyWrite'].remove('__FRAMEWORK_ROOT__/.git/worktrees/*/config.worktree')" "s['statusLine']['command']='true'" "s['statusLine']['type']='text'" "s['statusLine']['refreshInterval']=30" "s.__setitem__('apiKeyHelper','/bin/true')" "s['permissions'].__setitem__('ask',['Bash(*)'])"; do
   reset_ok go-ok
   MUT="$mutation" python3 - "$R/.claude/settings.json" <<'PY'
 import json, os, sys
