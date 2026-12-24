@@ -1,0 +1,10 @@
+{
+  "name": "product-qa-browser-poc",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Unreviewed Product QA browser POC with CLI and stdio MCP executor (no activation/registration).",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

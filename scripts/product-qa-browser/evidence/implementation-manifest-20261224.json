@@ -1,0 +1,93 @@
+{
+  "schema": "product-qa-browser-implementation-manifest/v1",
+  "generatedAt": "2026-12-24T17:46:23.873Z",
+  "status": "unreviewed/inactive; no activation, registration, config or permission change",
+  "originalPocSha256": "28a3b3fea0ff3f570a25267ec786506aba97c740e2365e7363d39849ff19b7d0",
+  "files": [
+    {
+      "path": "qa-browser-core.mjs",
+      "bytes": 36748,
+      "sha256": "31a3f9349b4ec90913c7bda19c4987e9c49a4e6d2d02e6dd8140bc032f5c0b97"
+    },
+    {
+      "path": "qa-browser-cli.mjs",
+      "bytes": 3157,
+      "sha256": "bf975fd590e4030c5ed0751b6306c70a88603fb05e91c0193c10df3208e5f7d6"
+    },
+    {
+      "path": "qa-browser-mcp.mjs",
+      "bytes": 5342,
+      "sha256": "29ba07c96fd28453f01239ede1b34bef0586a21231f62f1f1db07282303a5c34"
+    },
+    {
+      "path": "lib/run-scenario.mjs",
+      "bytes": 1267,
+      "sha256": "9331952a774df0c76abfba68b4cbcb1ed4f659be5d3e72e964f07aeb9a12cef3"
+    },
+    {
+      "path": "lib/artifact-record.mjs",
+      "bytes": 3737,
+      "sha256": "c979cd216e8d09be18b2726847a66578f5906c8a92f1942098c81696939ff4c2"
+    },
+    {
+      "path": "lib/keychain-verification.mjs",
+      "bytes": 4504,
+      "sha256": "c5d7db8b5b6f67fd90ccd00603469febabe8e402bff0cc3540a43d98f048ffc5"
+    },
+    {
+      "path": "tests/core.test.mjs",
+      "bytes": 6708,
+      "sha256": "94f129a5f481e9c9c1533fb0f253af378803df71413031e44cd0cddfda0cba3b"
+    },
+    {
+      "path": "tests/executor.test.mjs",
+      "bytes": 6482,
+      "sha256": "3288fdee3fad3a2a670c46b95bd58419abace8ecfce609e0f914561aa9b78143"
+    },
+    {
+      "path": "tests/keychain.test.mjs",
+      "bytes": 1565,
+      "sha256": "3177c6f1f08707b415b7963a4e4ab9281604fe86ab91328e88cc877d503356f0"
+    },
+    {
+      "path": "tests/mcp.test.mjs",
+      "bytes": 3032,
+      "sha256": "42d4efeba01872755ce58e4f4c1b3b9e2cfd5ab21169d06111c3a1de262a4a03"
+    },
+    {
+      "path": "README.md",
+      "bytes": 5319,
+      "sha256": "21ed48538ef0c776ccaf8f0766a455f3135d816e73181da287b469fea3e4f6a9"
+    },
+    {
+      "path": "SECURITY-REVIEW.md",
+      "bytes": 13371,
+      "sha256": "56a381c6fb118e5e38bec18f142cd868bfb860c57900713ba9b0ec3d3d1691f8"
+    },
+    {
+      "path": "package.json",
+      "bytes": 279,
+      "sha256": "3ad87b79315dcba77a2fc9586601ddda8411a97d015d70e81b6701730104ee3a"
+    },
+    {
+      "path": "poc/qa-browser-core.poc-20261224T1643Z.mjs",
+      "bytes": 29453,
+      "sha256": "28a3b3fea0ff3f570a25267ec786506aba97c740e2365e7363d39849ff19b7d0"
+    },
+    {
+      "path": "evidence/keychain-verification-20261224.json",
+      "bytes": 810,
+      "sha256": "96bbdb78d216e0693affb4f5e0b86b93f78cab97bad0bc7e8f00eb3bd264074c"
+    },
+    {
+      "path": "evidence/test-results-20261224.txt",
+      "bytes": 1650,
+      "sha256": "83fc2bc558d81f9f2a79a16f604b6ed49a0a102aef045c6f6227758e586b850f"
+    },
+    {
+      "path": "evidence/artifact-20261224173711499.json",
+      "bytes": 1675,
+      "sha256": "a58933119a5b0b7ded43a1173c763cd85cea41e973e755f06a82d1f80a8ec597"
+    }
+  ]
+}

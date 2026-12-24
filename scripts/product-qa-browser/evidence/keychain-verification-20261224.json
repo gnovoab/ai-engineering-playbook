@@ -1,0 +1,28 @@
+{
+  "schema": "qa-keychain-verification/v1",
+  "checkedAt": "2026-12-24T17:36:10.410Z",
+  "chromeLaunched": false,
+  "staticChecks": {
+    "usesMockKeychainFlag": true,
+    "usesBasicPasswordStore": true,
+    "userDataDirInsideEphemeralRun": true,
+    "noGlobalIgnoreCertificateErrorsFlag": true,
+    "isolatedHomeEnv": true,
+    "isolatedTempEnv": true,
+    "homeReadDeniedInProfile": true,
+    "networkDeniedByDefault": true,
+    "networkOnlyLocalOrigin": true,
+    "noNetworkBindAllow": true,
+    "keychainPathNeverInChromeArgs": true
+  },
+  "probe": {
+    "keychainFilePresent": true,
+    "denied": true,
+    "exitStatus": 1,
+    "stdoutBytes": 0,
+    "denialEvidence": "seatbelt-denied",
+    "keychainMetadataUnchanged": true,
+    "allowedRunTmpReadWorks": true,
+    "allowedRunTmpWriteWorks": true
+  }
+}

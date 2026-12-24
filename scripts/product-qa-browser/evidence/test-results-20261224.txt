@@ -1,0 +1,28 @@
+Product QA browser POC verification
+timestamp_utc: 2026-12-24T17:46:23Z
+node: v24.19.0
+command: node --test tests/*.test.mjs
+---
+✔ sandbox profile denies home read, denies network, allows only local origin and ephemeral writes (0.715042ms)
+✔ Chrome args use mock keychain, isolated profile, no global cert ignore; SPKI pin optional/validated (2.753208ms)
+✔ default mock keychain / cert pin and mutation default-deny limits stay explicit (0.155084ms)
+✔ origin/path/selector validation fail closed (0.354042ms)
+✔ scenario validation accepts read-only steps and rejects invalid/oversized/mutating-by-default steps (0.577625ms)
+✔ redaction removes sensitive keys/tokens before evidence persistence (0.566ms)
+✔ runScenarioRequest validates before constructing/starting a browser session (1.370625ms)
+✔ allowMutations true passes explicit authorisation to the session (no real browser) (0.368125ms)
+✔ CLI invalid scenario fails closed without launching browser or writing evidence (50.680333ms)
+✔ CLI rejects unknown args and missing scenario (101.868584ms)
+✔ artifact record uses fixed read-only git/docker args and parses digests (1.799541ms)
+✔ artifact record rejects invalid container names and deduplicates (0.395958ms)
+✔ redactText output is safe for CLI errors (0.360667ms)
+✔ Keychain non-interaction controls are present and seatbelt denies Keychain read without launching Chrome (67.580667ms)
+✔ stdio MCP initializes, lists tools, fails closed on invalid tool input and unknown methods (55.062625ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 240.476125
