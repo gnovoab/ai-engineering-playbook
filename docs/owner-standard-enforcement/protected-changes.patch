@@ -98,6 +98,18 @@ index 63d2659..517211d 100644
  ## Specialist Agents (`agents/`)
  Organized by lifecycle stage (**when you use them**). Delegate or adopt the appropriate specialist role depending on the task:
  
+diff --git a/scripts/framework-root-manifest.txt b/scripts/framework-root-manifest.txt
+index d45dcdf..8f1bead 100644
+--- a/scripts/framework-root-manifest.txt
++++ b/scripts/framework-root-manifest.txt
+@@ -83,6 +83,7 @@ exact .claude/agents/task-coordinator.md
+ exact .claude/agents/upgrade-advisor.md
+ exact .claude/hooks/ro-guard.py
+ exact .claude/hooks/bash-guard.py
++exact .claude/hooks/owner-state.py
+ exact .claude/hooks/claude-statusline.sh
+ exact .claude/hooks/terminal-state.py
+ exact .claude/settings.json
 diff --git a/scripts/test-owner-state-hook.py b/scripts/test-owner-state-hook.py
 new file mode 100755
 index 0000000..535f497
