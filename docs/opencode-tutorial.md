@@ -117,7 +117,7 @@ This framework ships with a switchable AI cost/quality configuration system. Fiv
 
 ### Level 0–4 Mode Allocation Table
 
-| Role | Level 0: Free ($0/mo) | Level 1: OpenCode Go (~$10–12/mo) | Level 2: Freelance (~$20–35/mo) | Level 3: Professional (~$60–120/mo) | Level 4: Enterprise (~$350–850/mo) |
+| Role | Level 0: Free (zero cost) | Level 1: OpenCode Go | Level 2: Freelance | Level 3: Professional | Level 4: Enterprise |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Default** | `openrouter/nvidia/nemotron-3-ultra-550b-a55b:free` | `opencode-go/deepseek-v4.1-flash` | `opencode-go/deepseek-v4.1-flash` | `opencode-go/deepseek-v4.1-flash` | `openrouter/anthropic/claude-sonnet-5.5` |
 | **architect** | `openrouter/z-ai/glm-5.3:free` | `opencode-go/deepseek-v4.1-flash` | `openrouter/anthropic/claude-sonnet-5.5` | `openrouter/openai/gpt-6.2-sol` | `openrouter/anthropic/claude-fable-5.2` |
@@ -136,13 +136,13 @@ This framework ships with a switchable AI cost/quality configuration system. Fiv
 
 ### Intended Use Cases
 
-| Level | Name | Intended Use Case | Target Monthly Cost |
+| Level | Name | Intended Use Case | Cost Basis |
 | :--- | :--- | :--- | :--- |
-| 0 | Free | Learning, experimentation, zero-budget projects | $0 |
-| 1 | OpenCode Go | Everyday development, portfolio, job hunting | ~$10–12 (subscription) |
-| 2 | Freelance | Personal commercial products, freelance, small contracts | ~$20–35 |
-| 3 | Professional | Serious commercial contracts, production systems | ~$60–120 |
-| 4 | Enterprise | High-value contracts, critical systems, security-sensitive work | ~$350–850 |
+| 0 | Free | Learning, experimentation, zero-budget projects | Free tier, zero cost |
+| 1 | OpenCode Go | Everyday development, portfolio, job hunting | Subscription amount held in private tracking |
+| 2 | Freelance | Personal commercial products, freelance, small contracts | Budget band held in private tracking |
+| 3 | Professional | Serious commercial contracts, production systems | Budget band held in private tracking |
+| 4 | Enterprise | High-value contracts, critical systems, security-sensitive work | Budget band held in private tracking |
 
 ---
 
@@ -276,15 +276,14 @@ These are the authoritative Go usage meters — `/credit` only checks Go model a
   "warning_threshold_pct": 75,
   "warning_threshold_usd": 30,
   "hard_api_budget_usd": 50,
-  "opencode_go_subscription_usd": 12,
   "currency": "USD",
-  "notes": "Local config cannot hard-block upstream provider billing. Set provider-side spending caps in OpenRouter/Anthropic/OpenAI dashboards as the hard enforcement layer. OpenCode Go subscription (~$10-12/mo) tracked separately from pay-as-you-go API spend."
+  "notes": "Local config cannot hard-block upstream provider billing. Set provider-side spending caps in OpenRouter/Anthropic/OpenAI dashboards as the hard enforcement layer. OpenCode Go subscription tracked separately from pay-as-you-go API spend; subscription amount held in private tracking."
 }
 ```
 
 - **Monthly API budget**: $40 (pay-as-you-go across OpenRouter/Anthropic/OpenAI)
 - **Warning threshold**: 75% ($30) — visible in `/mode status` and `/credit`
 - **Hard API budget**: $50 — requires explicit human approval before exceeding
-- **OpenCode Go subscription**: ~$10–12/mo, tracked separately (not part of the $40 API budget)
+- **OpenCode Go subscription**: tracked separately (not part of the API budget); amount held in private tracking
 
 > **Critical**: Local configuration **cannot** hard-block upstream provider billing. The only hard enforcement layer is **provider-side spending caps** set in the OpenRouter, Anthropic, and OpenAI dashboards. Configure those caps to match your budget.

@@ -39,7 +39,6 @@
   "_meta": {
     "level": 4,
     "name": "Enterprise",
-    "description": "High-value contracts, critical systems and security-sensitive projects (~$350–$850/month estimate, not a guarantee of zero throttling).",
-    "target_monthly_cost_usd": 850
+    "description": "High-value contracts, critical systems and security-sensitive projects (not a guarantee of zero throttling)."
   }
 }

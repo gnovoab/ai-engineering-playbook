@@ -145,7 +145,7 @@ cat <<EOF
 
 **Notes:**
 - Free tier: 1,000 requests/day reset at 00:00 UTC
-- OpenCode Go subscription (~\$10–12/mo) tracked separately from pay-as-you-go API spend
+- OpenCode Go subscription: tracked separately from pay-as-you-go API spend; amount held in private tracking
 - Local config cannot hard-block upstream billing — set provider-side caps in OpenRouter/Anthropic/OpenAI dashboards
 - If "Unavailable via API" appears, the exact metric is not exposed by the OpenRouter API endpoints
 EOF

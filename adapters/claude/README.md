@@ -91,7 +91,7 @@ To enable: a separate reviewed change wires `ro-guard.py` into the `hooks` block
 
 ## Evidence (sanitised)
 
-Synthetic repositories, Haiku `-p` runs, no GitHub or board mutation, no credentials, no usage credits. Phase 0: about 51 runs, about 2.0M mostly cached tokens, about 0.17 USD list price. Transcripts are held locally and not committed. All rows are **Observed** on Claude Code 2.1.353 (macOS) unless marked Doc.
+Synthetic repositories, Haiku `-p` runs, no GitHub or board mutation, no credentials, no usage credits. Phase 0: about 51 runs, about 2.0M mostly cached tokens; list-price estimate held in private tracking. Transcripts are held locally and not committed. All rows are **Observed** on Claude Code 2.1.353 (macOS) unless marked Doc.
 
 | Probe | Result |
 | --- | --- |

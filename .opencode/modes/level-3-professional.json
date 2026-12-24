@@ -39,7 +39,6 @@
   "_meta": {
     "level": 3,
     "name": "Professional",
-    "description": "Serious commercial contracts and production systems (~$60–$120/month target), enforcing independent model families between builders and reviewers.",
-    "target_monthly_cost_usd": 120
+    "description": "Serious commercial contracts and production systems, enforcing independent model families between builders and reviewers."
   }
 }

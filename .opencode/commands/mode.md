@@ -14,13 +14,13 @@ Switches the active AI cost/quality mode profile. Runs `./scripts/set-mode.sh` w
 
 ## Modes
 
-| Level | Name | Description | Target Cost |
-| :--- | :--- | :--- | :--- |
-| 0 | Free | Zero-cost cloud inference (rate-limited) | $0/mo |
-| 1 | OpenCode Go | Everyday development, portfolio, job hunting | ~$10–12/mo |
-| 2 | Freelance | Personal commercial, freelance, small contracts | ~$20–35/mo |
-| 3 | Professional | Production systems, serious contracts | ~$60–120/mo |
-| 4 | Enterprise | Critical systems, high-value contracts | ~$350–850/mo |
+| Level | Name | Description |
+| :--- | :--- | :--- |
+| 0 | Free | Zero-cost cloud inference (rate-limited) |
+| 1 | OpenCode Go | Everyday development, portfolio, job hunting |
+| 2 | Freelance | Personal commercial, freelance, small contracts |
+| 3 | Professional | Production systems, serious contracts |
+| 4 | Enterprise | Critical systems, high-value contracts |
 
 ## Adaptive Mode
 
