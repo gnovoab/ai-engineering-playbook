@@ -43,7 +43,7 @@ This reconciliation is narrow. It changes only the `ADR-0004` suspension and def
 
 ## Addendum — 2026-12-23: Owner-started BOARD terminal refresh
 
-- **Decision:** the owner-started, foreground `BOARD` iTerm2 tab (`scripts/board-tab.sh`, clearing the screen and reprinting the existing read-only `scripts/board.py` GitHub-derived view every 5 minutes until interrupted or closed) is an interactive display refresh, not a polling watcher, scheduler, daemon, snapshot, hosted page or read model. It starts no persistent background process, stores no local state or cache, adds no board schema/field/label/view or new GitHub read shape, and makes no AI/model call.
+- **Decision:** the owner-started, foreground `BOARD` iTerm2 tab (`scripts/board-tab.sh`, clearing the screen and reprinting the existing read-only `scripts/board.py` GitHub-derived view every 15 minutes until interrupted or closed) is an interactive display refresh, not a polling watcher, scheduler, daemon, snapshot, hosted page or read model. It starts no persistent background process, stores no local state or cache, adds no board schema/field/label/view or new GitHub read shape, and makes no AI/model call.
 - **Boundaries preserved:** existing security, permission, approval and merge boundaries remain unchanged; `#192` Control Centre suspension/gating and all `ADR-0004`/`ADR-0009` protections remain in force.
 
 ## Supersession

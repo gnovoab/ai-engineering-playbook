@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Foreground, owner-started read-only refresh for the BOARD terminal tab.
-# Clears the screen and runs scripts/board.py immediately, then every 300 seconds until
+# Clears the screen and runs scripts/board.py immediately, then every 900 seconds until
 # interrupted or the tab closes. No background process, daemon, scheduler, state, cache,
 # AI coordinator or model call is used.
 set -u
@@ -15,5 +15,5 @@ trap 'exit 129' HUP
 while :; do
   clear 2>/dev/null || printf '\033[2J\033[H'
   python3 -B -I "$HERE/board.py"
-  sleep 300
+  sleep 900
 done
