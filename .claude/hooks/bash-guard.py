@@ -22,6 +22,20 @@ refused for `show`/`log`/`diff`/`ls-tree`/`cat-file`; `git branch` accepts only 
 flags; `git cat-file` allows only `-t`/`-s` object metadata probes. `--body-file` must be an
 existing regular non-symlink file inside the allowed temporary root.
 
+Narrow `gh event listen` allow (owner approval 2026-12-24; subject to independent review and owner
+merge): `project-coordinator` only may run exact `gh event listen` as supervised bounded background
+listening. The call's `tool_input.run_in_background` must be literal boolean true (missing, false,
+strings or numbers are denied), and an allowed call emits only the validated command plus
+`run_in_background: true` in `updatedInput` (never the whole input or extra fields); no other
+command gains `run_in_background` forwarding. It requires `--resource` (pull-request URL on
+`gnovoab/ai-engineering-playbook` or `gnovoab/online-casino` only), required `--event`
+(comma-separated values from the six allowlisted pull-request CloudEvent types), required
+`--timeout` (positive duration up to 2h) and optional `--count 1`; `--follow`, `--subscription`,
+`--jq`, `--template`, other/unknown flags, positional arguments, shell compounds, prefixes and
+every other role remain denied. `gh event subscription` is not allowed, so subscription
+management/cleanup is outside the approved scope; this is supervised bounded background listening
+only, with no permanent unattended scheduling.
+
 Limits (stated, not hidden): this is command-level containment inside one macOS user. It does not
 isolate the credential from other tools of the same user, does not cover roles that are not listed,
 and a role with a file-write tool could still write files the guard never sees. `project-coordinator`
@@ -84,6 +98,24 @@ PR_COMMENT = {("pr", "comment"): {"--body": "free", "--body-file": "path", "-R":
 # Exact-form allow for marking a PR ready for review (visibility only; not approval, not merge).
 # Literal 6-token form, fixed flag spelling, one repo; `--undo` and every other flag fall outside it.
 READY_REPOS_PLAYBOOK = (OWNER + "/ai-engineering-playbook",)
+# Owner approval 2026-12-24 (narrowly scoped; subject to independent review and owner merge):
+# project-coordinator may run exact supervised bounded background `gh event listen` with a PR URL
+# on these two owner repositories, allowlisted pull-request events, and a bounded timeout. The
+# call must set tool_input.run_in_background to literal true, and only the validated command plus
+# run_in_background true is emitted; no other command gains run_in_background forwarding. No
+# --follow, no --subscription, no gh event subscription management/cleanup and no unattended
+# scheduling.
+EVENT_LISTEN_REPOS = (OWNER + "/ai-engineering-playbook", OWNER + "/online-casino")
+EVENT_LISTEN_EVENTS = frozenset({
+    "com.github.pull_request.review.submitted.v1",
+    "com.github.pull_request.comment.created.v1",
+    "com.github.pull_request.state.changed.v1",
+    "com.github.pull_request.head.changed.v1",
+    "com.github.pull_request.merge_conflict.v1",
+    "com.github.pull_request.check_suite.status.changed.v1",
+})
+EVENT_LISTEN_TIMEOUT = re.compile(r"([1-9][0-9]{0,4})([smh]?)")
+EVENT_LISTEN_MAX_TIMEOUT = 7200  # 2h
 BOARD_WRITE = {
     ("issue", "create"): {"--title": "free", "--body": "free", "--body-file": "path", "--label": "free", "--assignee": "tok", "-R": "board_repo", "--repo": "board_repo"},
     ("issue", "edit"): {"--title": "free", "--body": "free", "--body-file": "path", "--add-label": "free", "--remove-label": "free",
@@ -108,7 +140,7 @@ CLAUDE_EXACT = [["claude", "--version"], ["gh", "--version"], ["gh", "auth", "st
                 ["git", "worktree", "list"], ["git", "remote", "-v"]]
 
 POLICY = {
-    "project-coordinator": {"gh": {**READ_GH, **PR_COMMENT}, "git": True, "exact": [], "ready_repos": READY_REPOS_PLAYBOOK},
+    "project-coordinator": {"gh": {**READ_GH, **PR_COMMENT}, "git": True, "exact": [], "ready_repos": READY_REPOS_PLAYBOOK, "event_listen": True},
     "task-coordinator": {"gh": {**BOARD_READ_ONLY_REPO, **BOARD_WRITE}, "git": False, "exact": [], "board_only": True},
     "platform-operator": {"gh": {**READ_GH}, "git": True, "exact": CLAUDE_EXACT},
 }
@@ -488,6 +520,58 @@ def _parse_gh(argv, table, board_only):
     return ("allow", shlex.join(argv))
 
 
+def _event_listen_resource_ok(v):
+    for repo in EVENT_LISTEN_REPOS:
+        prefix = "https://github.com/" + repo + "/pull/"
+        if v.startswith(prefix) and re.fullmatch(r"[1-9][0-9]{0,8}", v[len(prefix):]):
+            return True
+    return False
+
+
+def _event_listen_events_ok(v):
+    parts = v.split(",")
+    if not (0 < len(parts) <= len(EVENT_LISTEN_EVENTS)):
+        return False
+    if len(set(parts)) != len(parts):
+        return False
+    return all(p in EVENT_LISTEN_EVENTS for p in parts)
+
+
+def _event_listen_timeout_ok(v):
+    m = EVENT_LISTEN_TIMEOUT.fullmatch(v)
+    if m is None:
+        return False
+    seconds = int(m.group(1)) * {"": 1, "s": 1, "m": 60, "h": 3600}[m.group(2)]
+    return 0 < seconds <= EVENT_LISTEN_MAX_TIMEOUT
+
+
+def _parse_gh_event_listen(argv):
+    """Exact project-coordinator `gh event listen` with validated resource/events/timeout only."""
+    seen, i = {}, 3
+    while i < len(argv):
+        flag = argv[i]
+        if flag not in ("--resource", "--event", "--timeout", "--count"):
+            return ("deny", "gh event listen: flag not allowlisted: " + flag[:40])
+        if flag in seen:
+            return ("deny", "gh event listen: duplicate flag: " + flag)
+        if i + 1 >= len(argv) or argv[i + 1].startswith("-"):
+            return ("deny", "gh event listen: flag missing or invalid value: " + flag)
+        seen[flag] = argv[i + 1]
+        i += 2
+    for req in ("--resource", "--event", "--timeout"):
+        if req not in seen:
+            return ("deny", "gh event listen: missing required " + req)
+    if not _event_listen_resource_ok(seen["--resource"]):
+        return ("deny", "gh event listen: --resource must be a PR URL on " + " or ".join(EVENT_LISTEN_REPOS))
+    if not _event_listen_events_ok(seen["--event"]):
+        return ("deny", "gh event listen: --event not allowlisted")
+    if not _event_listen_timeout_ok(seen["--timeout"]):
+        return ("deny", "gh event listen: --timeout must be 1s..2h")
+    if "--count" in seen and seen["--count"] != "1":
+        return ("deny", "gh event listen: --count only allows 1")
+    return ("allow", shlex.join(argv))
+
+
 def _parse_git(argv):
     if len(argv) < 2 or argv[1] not in GIT_SUB:
         return ("deny", "git subcommand not allowlisted")
@@ -518,7 +602,7 @@ def _parse_git(argv):
 
 
 def decide(data):
-    """None (not guarded) or ('deny', reason) or ('allow', rewritten_command)."""
+    """None (not guarded), ('deny', reason), or ('allow', rewritten_command[, background_true])."""
     role = data.get("agent_type")
     if data.get("tool_name") != "Bash" or role not in POLICY:
         return None
@@ -549,6 +633,15 @@ def decide(data):
             if (len(argv) == 6 and NUM.fullmatch(argv[3]) and argv[4] == "--repo" and argv[5] in repos):
                 return ("allow", shlex.join(argv))
             return ("deny", "gh pr ready: only 'gh pr ready <number> --repo <allowed repo>' for this role")
+        if argv[1:3] == ["event", "listen"]:
+            if not pol.get("event_listen"):
+                return ("deny", "gh event listen is not allowlisted for this role")
+            verdict = _parse_gh_event_listen(argv)
+            if verdict[0] != "allow":
+                return verdict
+            if ti.get("run_in_background") is not True:
+                return ("deny", "gh event listen requires tool_input.run_in_background literal true (supervised bounded background listening)")
+            return ("allow", verdict[1], True)
         return _parse_gh(argv, pol["gh"], bool(pol.get("board_only")))
     if argv[0] == "git" and pol["git"]:
         return _parse_git(argv)
@@ -573,7 +666,10 @@ def main():
     if verdict[0] == "deny":
         out["permissionDecisionReason"] = verdict[1]
     else:
-        out["updatedInput"] = {"command": verdict[1]}
+        updated = {"command": verdict[1]}
+        if len(verdict) > 2 and verdict[2] is True:
+            updated["run_in_background"] = True
+        out["updatedInput"] = updated
     print(json.dumps({"hookSpecificOutput": out}))
 
 
