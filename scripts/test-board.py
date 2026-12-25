@@ -203,7 +203,11 @@ check(counts["Medium"]["todo"] == 1 and counts["Framework"] == {"todo": 1, "in_p
 check(counts["Unassigned stream"]["todo"] == 2 and counts["CV"] == {"todo": 0, "in_progress": 0, "blocked": 0}, "unassigned row kept: %r" % counts)
 marks = sorted((w["marker"], w["ref"]) for w in m["waiting"])
 check(marks == [("[DECIDE]", "#20"), ("[OWN]", "#22"), ("[REVIEW]", "playbook #11")], "waiting markers %r" % marks)
+check(m["streams"]["UAT"]["active"] == [{"stream": "UAT", "ref": "gnovoab/boardrepo#2", "status": "In Progress",
+                                         "title": "[UAT] deploy", "owner": "architect"}], "active board item model: %r" % m["streams"]["UAT"]["active"])
 lines = out.splitlines()
+check("    In Progress gnovoab/boardrepo#2 [UAT] deploy | owner: architect" in lines, "active board item listed under its stream")
+check("    Blocked gnovoab/boardrepo#4 league | owner: architect" in lines, "blocked board item listed under its stream")
 check(lines[0] == "MERGE NOW: 2 | WAITING ON YOU: 3 | CI main: playbook green, casino green", "top line: %r" % lines[0])
 check(lines[1].startswith("SOURCES: 6/6 ok"), "sources line: %r" % lines[1])
 heads = [ln for ln in lines if ln and not ln.startswith(" ")]
@@ -328,6 +332,46 @@ check(rc == 1 and "board ?" in out and "todo 0" not in out, "failed board read s
 resp = responses([], []); resp["gh run list " + PB] = (0, "not json")
 rc, out, _ = report(resp)
 check(rc == 1 and "CI main: playbook ?" in out, "unreadable CI shows ?")
+# Valid JSON of the wrong shape (or null) must be reported as not ok with an unexpected-shape note,
+# and every affected value must render as ?, never as a zero or an empty result.
+for bad_pr in (None, {"message": "not a list"}, 42, [None], [42]):
+    resp = responses([], []); resp["gh pr list " + PB] = (0, bad_pr)
+    rc, out, _ = report(resp)
+    check(rc == 1 and "playbook PRs unexpected shape" in out and "open PRs 0" not in out,
+          "wrong-shape PR reply is PARTIAL with ? not 0: %r -> %r" % (bad_pr, out.splitlines()[:4]))
+resp = responses([], []); resp["gh pr list " + CA] = (0, None)
+rc, out, _ = report(resp)
+check(rc == 1 and "casino PRs unexpected shape" in out and "open PRs 0" not in out,
+      "null PR reply is PARTIAL with ? not 0: %r" % out.splitlines()[:4])
+for bad_ci in (None, {"message": "not a list"}, 42, [None], [42]):
+    resp = responses([], []); resp["gh run list " + PB] = (0, bad_ci)
+    rc, out, _ = report(resp)
+    check(rc == 1 and "playbook CI unexpected shape" in out and "CI main: playbook ?" in out,
+          "wrong-shape CI reply is PARTIAL with ?: %r -> %r" % (bad_ci, out.splitlines()[:4]))
+for bad_board in (None, {"items": "not-a-list"}, [], {"items": [None]}, {"items": [42]},
+                  {"items": WS, "totalCount": "5"}, {"items": WS, "totalCount": True},
+                  {"items": WS, "totalCount": -1}):
+    resp = responses([], []); resp["gh project item-list 3"] = (0, bad_board)
+    rc, out, _ = report(resp)
+    check(rc == 1 and "board engineering unexpected shape" in out and "board ?" in out and "todo 0" not in out,
+          "wrong-shape board reply is PARTIAL with ? not 0: %r -> %r" % (bad_board, out.splitlines()[:4]))
+resp = responses([], [])
+resp["gh pr list " + PB] = (0, [None])
+resp["gh run list " + CA] = (0, None)
+rc, jbad, _ = report(resp, ("--json",))
+jbad = json.loads(jbad)
+check(rc == 1 and jbad["sources"]["playbook PRs"] == {"ok": False, "note": "unexpected shape"}
+      and jbad["sources"]["casino CI"] == {"ok": False, "note": "unexpected shape"},
+      "wrong-shape sources are not ok in JSON: %r" % jbad["sources"])
+check(jbad["merge_now_complete"] is False and jbad["waiting_complete"] is False,
+      "wrong-shape source marks completeness false in JSON")
+resp = responses([], []); resp["gh project item-list 3"] = (0, {"items": WS, "totalCount": "5"})
+rc, jboard, _ = report(resp, ("--json",))
+jboard = json.loads(jboard)
+check(rc == 1 and jboard["sources"]["board engineering"] == {"ok": False, "note": "unexpected shape"}
+      and jboard["waiting_complete"] is False and jboard["parked_complete"] is False
+      and all(v["board"] is None for v in jboard["streams"].values()),
+      "malformed totalCount is PARTIAL and cannot look complete: %r" % jboard["sources"])
 resp = responses([], []); resp["gh project item-list 4"] = (0, {"items": WS[:1], "totalCount": 500})
 rc, out, _ = report(resp)
 check(rc == 1 and "truncated" in out, "truncated board read is PARTIAL")

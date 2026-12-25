@@ -247,6 +247,11 @@ def item_stream(item, board):
     return "Unassigned stream"
 
 
+def _list_of_dicts(value):
+    """A JSON list whose every element is an object; anything else is an unexpected shape."""
+    return isinstance(value, list) and all(isinstance(v, dict) for v in value)
+
+
 def collect(now=None):
     """Read every source through run(); a failing source is recorded, never silently zeroed."""
     now = time.time() if now is None else now
@@ -262,17 +267,26 @@ def collect(now=None):
             sources[name] = {"ok": False, "note": clean(str(e), 60), "read_at": time.time()}
             return None
 
+    def unexpected(name):
+        if sources[name]["ok"]:
+            sources[name].update(ok=False, note="unexpected shape")
+
     items = []
     board_ok = True
     for board, num in BOARDS.items():
         d = read("board " + board, ["gh", "project", "item-list", num, "--owner", OWNER, "--format", "json",
                                      "--limit", ITEM_LIMIT])
-        if not isinstance(d, dict) or not isinstance(d.get("items"), list):
+        bad_shape = (not isinstance(d, dict) or not isinstance(d.get("items"), list)
+                     or not all(isinstance(it, dict) for it in d["items"]))
+        total = None
+        if not bad_shape and "totalCount" in d:
+            total = d.get("totalCount")
+            if isinstance(total, bool) or not isinstance(total, int) or total < 0:
+                bad_shape = True
+        if bad_shape:
             board_ok = False
-            if d is not None:
-                sources["board " + board].update(ok=False, note="unexpected shape")
+            unexpected("board " + board)
             continue
-        total = d.get("totalCount")
         if (total > len(d["items"])) if isinstance(total, int) else len(d["items"]) >= int(ITEM_LIMIT):
             sources["board " + board].update(ok=False, note="truncated")
             board_ok = False
@@ -281,14 +295,22 @@ def collect(now=None):
     data["items"] = items if board_ok else (items or None)
     data["board_complete"] = board_ok
     for short, repo in REPOS.items():
-        d = read(short + " PRs", ["gh", "pr", "list", "--repo", repo, "--state", "open", "--limit", PR_LIMIT,
-                                  "--json", PR_FIELDS])
-        if isinstance(d, list) and len(d) >= int(PR_LIMIT):
-            sources[short + " PRs"].update(ok=False, note="truncated")
-        data["prs"][short] = d if isinstance(d, list) else None
-        d = read(short + " CI", ["gh", "run", "list", "--repo", repo, "--branch", "main", "--limit", RUN_LIMIT,
-                                 "--json", RUN_FIELDS])
-        data["ci"][short] = d if isinstance(d, list) else None
+        name = short + " PRs"
+        d = read(name, ["gh", "pr", "list", "--repo", repo, "--state", "open", "--limit", PR_LIMIT,
+                        "--json", PR_FIELDS])
+        if not _list_of_dicts(d):
+            unexpected(name)
+            d = None
+        elif len(d) >= int(PR_LIMIT):
+            sources[name].update(ok=False, note="truncated")
+        data["prs"][short] = d
+        name = short + " CI"
+        d = read(name, ["gh", "run", "list", "--repo", repo, "--branch", "main", "--limit", RUN_LIMIT,
+                        "--json", RUN_FIELDS])
+        if not _list_of_dicts(d):
+            unexpected(name)
+            d = None
+        data["ci"][short] = d
     return build(data, sources, now)
 
 
@@ -393,6 +415,12 @@ def build(data, sources, now):
 
     pr_complete = all(sources.get(s + " PRs", {}).get("ok") for s in REPOS)
     board_complete = bool(data.get("board_complete"))
+    active = []
+    if board_complete:
+        for it in sorted(by_num.values(), key=lambda i: (i["status"] != "Blocked", i["repo"], i["num"])):
+            if it["status"] in ("In Progress", "Blocked"):
+                active.append({"stream": it["stream"], "ref": "%s#%s" % (clean(it["repo"], 40), it["num"]),
+                               "status": it["status"], "title": it["title"], "owner": clean(it["owner"], 40)})
     streams = {}
     for s in STREAMS:
         counts = None
@@ -403,7 +431,8 @@ def build(data, sources, now):
                     key = {"Todo": "todo", "In Progress": "in_progress", "Blocked": "blocked"}.get(it["status"])
                     if key:
                         counts[key] += 1
-        streams[s] = {"board": counts, "prs": [p for p in prs if p["stream"] == s]}
+        streams[s] = {"board": counts, "prs": [p for p in prs if p["stream"] == s],
+                      "active": [a for a in active if a["stream"] == s] if board_complete else None}
 
     ci = {}
     for short in REPOS:
@@ -440,8 +469,8 @@ def fit(line):
 
 
 def render(model, stream=None, color=False):
-    caps = ({"top": 25, "wait": 25, "prs": 40, "parked": 25} if stream
-            else {"top": 5, "wait": 6, "prs": 3, "parked": 2})
+    caps = ({"top": 25, "wait": 25, "prs": 40, "parked": 25, "active": 40} if stream
+            else {"top": 5, "wait": 6, "prs": 3, "parked": 2, "active": 2})
     want = (lambda s: s == stream) if stream else (lambda s: True)
     out = []
     flags = [w for w, on in (("PARTIAL", model["partial"]), ("STALE", model["stale"])) if on]
@@ -503,6 +532,11 @@ def render(model, stream=None, color=False):
         bw = "todo %d, doing %d, blocked %d" % (b["todo"], b["in_progress"], b["blocked"]) if b else "board ?"
         pw = count_word(len(st["prs"]), model["merge_now_complete"])
         out.append("  %-17s %s | open PRs %s" % (s, bw, pw))
+        acts = st.get("active") or []
+        for a in acts[: caps["active"]]:
+            out.append("    %s %s %s | owner: %s" % (a["status"], a["ref"], a["title"], a["owner"]))
+        if len(acts) > caps["active"]:
+            out.append("    +%d more active (use --stream)" % (len(acts) - caps["active"]))
         rows = ["%s #%s %s | %s | %s" % (p["repo"], p["number"], p["state"], p["review_word"], p["title"])
                 for p in st["prs"]]
         for r in rows[: caps["prs"]]:

@@ -27,3 +27,62 @@ Recorded 2026-12-20. The target is autonomous execution within approved governan
 | Revocation and recovery | Delete the token, then remove the collaborator and the project role; the account can be disabled by the owner; recovery is a new token | Procedure; to verify |
 
 Residual risk to record: write access to the task-board repository means the account can push to that repository's branches. It holds no board-repository code, but the owner should confirm that is acceptable before classic-token creation is authorised. No setup instructions are issued until the owner confirms feasibility; nothing was created or tested.
+
+## 2026-12-24 security containment and runtime isolation findings
+
+Recorded 2026-12-24 from the completed P0/P1/P2 proof of concept (POC), local lifecycle scripts and an independent read-only Security review and re-validation. Tracker items: #458, #252, #382, #405, #406, plus the #276/#453 App key hold. Evidence labels follow [docs/metrics.md](../metrics.md). This section distinguishes native runtime limitations from Software Factory configuration failures.
+
+### Scope
+
+- POC covered the existing Colima `agents` VM/containers and local lifecycle scripts.
+- Independent read-only Security review and re-validation found no Blocker, Critical or High finding after remediation.
+- Live host lanes remain unverified and uncontained.
+- No active sessions, CASINO repository or repository configuration were changed.
+
+### Native runtime limitations (Verified)
+
+- **OpenCode:** no OS sandbox; filesystem, environment and shell restrictions are application-level rules only.
+- **Claude:** sandboxing is configuration- and workspace-dependent. The host user settings (`~/.claude/settings.json`) hold only partial filesystem sandbox configuration; repository and launcher settings add sandbox flags.
+- **Provider and network:** model-provider processing and outbound provider network egress are inherent, not locally enforced.
+- **Cross-runtime:** there is no native cross-runtime isolation between OpenCode and Claude.
+
+### Software Factory configuration failures (Verified by configuration evidence)
+
+- The host OpenCode/default launch environment inherits unrelated provider API keys and `SSH_AUTH_SOCK`.
+- A broad personal GitHub CLI credential is reachable from same-user processes.
+- Same-user configuration files are writable by the agent process.
+- Platform Operator role definitions contradict each other across the canonical role file, the Claude shim and the OpenCode global configuration: canonical is non-coordinator/no-dispatch; the Claude shim exposes read-only tools plus a restricted Bash guard and no Edit/Agent; the OpenCode global configuration allows implementer/reviewer subagents.
+- Required delegation and communication capabilities are missing.
+- An inactive reviewer guard and unreviewed dirty host bash-guard changes were noted; they were not modified by this work.
+
+### Reversible containment for new launches (Verified at environment/script level)
+
+- Scrubbed launchers drop unnecessary provider keys and `SSH_AUTH_SOCK`; OpenCode retains only the required `OPENROUTER_API_KEY`.
+- The Claude default launch drops Docker/socket environment variables and sanitizes settings to remove the Docker socket allowlist.
+- These changes are interim launch-time containment, not OS boundaries; active host sessions are unchanged.
+
+### Isolated runtime proof of concept (Verified container/technical; independent re-validation)
+
+- Non-root uid/gid 10001, read-only root filesystem, dropped capabilities and no-new-privs, limits of 1 CPU, 1 GiB and 256 pids, and `NSpid`.
+- Only `lo` network; host paths, sockets and credentials are invisible inside the container.
+- Clean workspace archive: 428 files, hash matched.
+- Lifecycle scripts provision/start/status/stop/reset/recover/cleanup/backup/restore/rollback; recovery cleans the workspace by default.
+- The config volume exposes only root-owned policy/probes.
+- Provisioning/install containers use dedicated firewalled networks blocking the host gateway `192.168.5.2` while public package egress works.
+- Offline OpenCode and Claude Linux CLI version checks verified against public npm packages; the host OpenCode macOS 2.6.4 differs.
+
+### CASINO workload validation in VM-local isolation (Verified; independent log review)
+
+- Clean `origin/main` `76ae746894560b0a082204bfa06128bef715ea8a` archive hash matched.
+- Frontend `npm run check`: 23 files, 419 tests pass.
+- Backend `./gradlew check`: 103 suites, 836 tests pass.
+- Backend `./gradlew pitest`: 1347 mutations, 86% >= 80% threshold, test strength 90%, with the documented pre-existing `partial="true"` / 63 RUN_ERROR caveat (#255).
+- Testcontainers containers ran on the VM-local Docker default bridge, so the #406 host-gateway residual remains for containers: only the JVM/tests were blocked via the scoped uid OUTPUT rule; the per-container guard failed.
+- No host mounts, credentials or Docker socket were used.
+
+### Acceptance status
+
+- **Verified:** container isolation and boundaries (not host lanes); lifecycle automation at script level; CASINO local build/test/mutation with the residual above.
+- **Unavailable / blocked pending owner decisions:** live model-driven sessions, scoped model/GitHub credentials, GitHub-enforced owner-only merge restrictions, VM-global gateway firewall/proxy and managed auto-start.
+- #406 remains a Medium residual; sandbox and reviewer limitations above are recorded accurately.
+- Keep the #276/#453 App key hold and do not operate unattended until independently validated.

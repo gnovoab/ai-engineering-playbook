@@ -42,7 +42,7 @@ Measure and improve JVM service performance and operational behavior with eviden
 ### Safe synthetic critical-journey monitoring
 - Consider synthetic monitoring only when existing user, trace, or SLO evidence cannot answer a named critical-journey question. Prefer existing engineering automation and non-production or staging checks first.
 - Cover critical customer journeys first; use synthetic data only; use bounded frequency, rate, and timeout; make checks non-destructive and unable to move real money or alter production business state; include no PII or secrets.
-- Give each check an owner, environment, alerting, and evidence binding (artifact version, timestamp, freshness). Journey catalogue, verification levels, evidence freshness, and monitoring governance live in [Product QA Journey Assurance](../product/product-qa-journey-assurance.md).
+- Give each check an owner, environment, alerting, and evidence binding (artifact version, timestamp, freshness). Verification levels, evidence freshness, and monitoring governance live in [Product QA Journey Assurance](../product/product-qa-journey-assurance.md).
 - No speculative tuning, continuous profiling, destructive probes, real-money probes, or artificial workloads to generate activity.
 
 ### Guardrails
