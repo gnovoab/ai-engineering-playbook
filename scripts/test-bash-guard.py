@@ -427,11 +427,34 @@ with tempfile.TemporaryDirectory(prefix="claude-guardtest-dispatch-") as d:
         os.chmod(wrapper, 0o700)
         wrapper_cmd = g.shlex.join([wrapper])
         wrapper_interp_cmd = g.shlex.join(["/bin/sh", wrapper])
+        compound_cmd = g.shlex.join(["cd", d]) + " && ./" + os.path.basename(wrapper)
+        semicolon_cmd = "true; " + g.shlex.join(["/bin/sh", wrapper])
+        env_cmd = g.shlex.join(["env", "-u", "X", "/bin/sh", wrapper])
+        env_direct_cmd = g.shlex.join(["env", "-u", "X", wrapper])
+        env_chdir_cmd = g.shlex.join(["env", "-C", "/tmp", "/bin/sh", wrapper])
+        env_path_cmd = g.shlex.join(["env", "-P", "/tmp", "/bin/sh", wrapper])
+        timeout_cmd = g.shlex.join(["timeout", "10", "/bin/sh", wrapper])
+        xargs_cmd = g.shlex.join(["xargs", "-n", "1", "/bin/sh", wrapper])
+        find_exec_cmd = "find . -exec " + g.shlex.join(["/bin/sh", wrapper]) + " \\;"
+        bash_c_cmd = g.shlex.join(["bash", "-c", wrapper])
+        bash_c_compound_cmd = g.shlex.join([
+            "bash", "-c", g.shlex.join(["cd", d]) + " && ./" + os.path.basename(wrapper)])
+        env_split_cmd = g.shlex.join(["env", "-S", "/bin/sh " + g.shlex.join([wrapper])])
+        exec_a_cmd = g.shlex.join(["exec", "-a", "job", "/bin/sh", wrapper])
+        parse_fail_cmd = "cat " + g.shlex.join([link]) + " # it's"
         refusal_cases = (
             ("glob", glob_cmd), ("glob character-class", class_cmd),
             ("variable", var_cmd), ("variable split construction", split_cmd),
             ("symlink to helper", symlink_cmd), ("symlink to directory", dir_link_cmd),
             ("wrapper script", wrapper_cmd), ("wrapper via interpreter", wrapper_interp_cmd),
+            ("compound cd wrapper", compound_cmd), ("semicolon shell wrapper", semicolon_cmd),
+            ("env -u shell wrapper", env_cmd), ("env -u direct wrapper", env_direct_cmd),
+            ("env -C shell wrapper", env_chdir_cmd), ("env -P shell wrapper", env_path_cmd),
+            ("env split-string wrapper", env_split_cmd), ("exec -a wrapper", exec_a_cmd),
+            ("timeout wrapper", timeout_cmd), ("xargs wrapper", xargs_cmd),
+            ("find -exec wrapper", find_exec_cmd),
+            ("bash -c wrapper", bash_c_cmd), ("bash -c compound wrapper", bash_c_compound_cmd),
+            ("shlex parse failure symlink", parse_fail_cmd),
         )
         for role in refusal_roles:
             for label, command in refusal_cases:
@@ -449,8 +472,19 @@ with tempfile.TemporaryDirectory(prefix="claude-guardtest-dispatch-") as d:
             false_positive_cmds = (
                 ("gradle check under casino project with status",
                  "cd projects/online-casino && ./gradlew check; echo $?"),
+                ("glob under casino project", "ls projects/online-casino/*.md"),
+                ("git add glob under casino project", "git add projects/online-casino/src/*.ts"),
+                ("find path under casino project", "find . -path '*/online-casino/*'"),
+                ("commit message mentioning casino", 'git commit -m "casino: login/wallet fix [#12]"'),
+                ("gradle dispatch test with status",
+                 "cd projects/online-casino && ./gradlew test --tests DispatchTest; echo $?"),
                 ("backtick with casino word", "echo `pwd` projects/online-casino"),
                 ("dollar with dispatch word only", "echo dispatch $?"),
+                ("single-quoted dollar with casino dispatch", "echo 'casino dispatch $HOME'"),
+                ("special parameter with casino dispatch", 'echo "casino dispatch $?"'),
+                ("all special parameters with casino dispatch",
+                 "cd projects/online-casino && echo $? $# $$ $! $- $@ $* $0 $9 DispatchTest"),
+                ("display identifiers are not helper stems", "echo uat-display casino-display"),
                 ("git add non-executed marker file", g.shlex.join(["git", "add", marker])),
                 ("cat non-executed marker file", g.shlex.join(["cat", marker])),
                 ("grep non-executed marker file", g.shlex.join(["grep", "marker", marker])),
@@ -468,9 +502,39 @@ with tempfile.TemporaryDirectory(prefix="claude-guardtest-dispatch-") as d:
                     if verdict is not None:
                         bad.append("dispatch gate false positive for %s (%r): %r" % (label, role, verdict))
 
+        # Low 2: $HOME/${HOME} expansion and >64 glob matches under ~/.config count as helper touches.
+        with tempfile.TemporaryDirectory(prefix="claude-guardtest-home-") as fake_home:
+            fake_root = os.path.join(fake_home, ".config", g.DISPATCH_MARKERS[1])
+            os.makedirs(os.path.join(fake_root, "bin"))
+            fake_helper = os.path.join(fake_root, "bin", g.DISPATCH_MARKERS[0])
+            with open(fake_helper, "wb") as fh:
+                fh.write(b"#!/bin/sh\n")
+            many = os.path.join(fake_home, ".config", "many")
+            os.makedirs(many)
+            for idx in range(70):
+                with open(os.path.join(many, "f%02d" % idx), "w", encoding="utf-8") as fh:
+                    fh.write("x")
+            saved_home = g._HOME
+            saved_consts = (g.DISPATCH_DIR, g.DISPATCH_HELPER, g.DISPATCH_PIN)
+            try:
+                g._HOME = fake_home
+                g.DISPATCH_DIR, g.DISPATCH_HELPER = fake_root, fake_helper
+                g.DISPATCH_CALLERS = shipped_callers
+                for label, command in (
+                        ("$HOME glob helper", "$HOME/.config/casino-*/bin/u*"),
+                        ("${HOME} glob helper", "${HOME}/.config/casino-*/bin/u*"),
+                        ("more than 64 config glob matches", "$HOME/.config/many/*")):
+                    for role in (None, caller):
+                        gate("home " + label, role, command, "deny")
+            finally:
+                g._HOME = saved_home
+                g.DISPATCH_DIR, g.DISPATCH_HELPER, g.DISPATCH_PIN = saved_consts
+                g.DISPATCH_CALLERS = frozenset({caller})
+
         g.DISPATCH_CALLERS = shipped_callers
         try:
             for role in refusal_roles:
+                gate("disabled canonical ok", role, ok, "deny")
                 for label, command in refusal_cases:
                     gate("disabled refusal " + label, role, command, "deny")
         finally:

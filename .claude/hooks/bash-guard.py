@@ -122,19 +122,25 @@ CLAUDE_EXACT = [["claude", "--version"], ["gh", "--version"], ["gh", "auth", "st
 # Tests patch DISPATCH_CALLERS with a fake caller against temporary files only, to keep the
 # canonical input/pin path covered; re-enabling the capability needs a separate reviewed decision.
 DISPATCH_CALLERS = frozenset()
-_HOME = pwd.getpwuid(os.getuid()).pw_dir
+try:
+    _HOME = pwd.getpwuid(os.getuid()).pw_dir or os.path.expanduser("~")
+except (KeyError, OSError):
+    _HOME = os.path.expanduser("~")
 DISPATCH_DIR = _HOME + "/.config/casino-dispatch"
 DISPATCH_HELPER = DISPATCH_DIR + "/bin/uat-dispatch.sh"
 DISPATCH_PIN = DISPATCH_DIR + "/helper.sha256"
 DISPATCH_MARKERS = ("uat-dispatch.sh", "casino-dispatch")
-# Broad stems catch glob/character-class spellings of the same names (casino-dispat?, uat-disp*).
-DISPATCH_STEMS = ("uat-disp", "casino-disp")
-# Shell expansion/indirection triggers only when BOTH casino and dispat fragments are present,
+# Tightened stems catch glob/character-class spellings of the same names (casino-dispat?, uat-disp*)
+# without matching unrelated identifiers such as uat-display or casino-display.
+DISPATCH_STEM_RE = re.compile(r"(?:uat|casino)[-_]dispa(?:tch)?|(?:uat|casino)[-_]disp(?![a-z])")
+DISPATCH_STEM_BYTES_RE = re.compile(DISPATCH_STEM_RE.pattern.encode("ascii"))
+# Shell expansion/indirection triggers only when BOTH casino and dispa fragments are present,
 # catching variable-expanded and split-variable helper constructions without matching unrelated
-# CASINO work or single-word mentions.
-DISPATCH_FRAGMENTS = ("casino", "dispatch", "dispat", "uat-", "uat_")
-DISPATCH_INDIRECTION_MARKERS = ("casino", "dispat")
+# CASINO work or single-word mentions. Shell special parameters ($?, $#, $$, ...) and POSIX
+# single-quoted spans are inert and ignored.
+DISPATCH_INDIRECTION_MARKERS = ("casino", "dispa")
 DISPATCH_INDIRECTION = re.compile(r"[$`]")
+DISPATCH_SPECIAL_PARAMS = re.compile(r"\$(?:[?#!$@*-]|[0-9](?![0-9])|\{[?#!$@*-]|[0-9]\})")
 DISPATCH_PATH_MAGIC = re.compile(r"[*?\[\]{}]")
 # Content scanning is limited to executed shell scripts (wrapper scripts): the command word when
 # it is a shell script, or a script operand of a shell interpreter/builtin. Non-executing arguments
@@ -142,7 +148,16 @@ DISPATCH_PATH_MAGIC = re.compile(r"[*?\[\]{}]")
 DISPATCH_SCRIPT_LIMIT = 65536
 DISPATCH_SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh", "mksh", "ash", "fish", "csh", "tcsh"})
 DISPATCH_SHELL_BUILTINS = frozenset({"source", "."})
-DISPATCH_COMMAND_PREFIXES = frozenset({"env", "command", "exec", "nohup", "time"})
+DISPATCH_COMMAND_PREFIXES = frozenset({"env", "command", "exec", "nohup", "time", "timeout", "xargs"})
+DISPATCH_PREFIX_OPTION_ARGS = {
+    "env": frozenset({"-u", "-C", "-S", "-P", "--unset", "--chdir", "--split-string"}),
+    "exec": frozenset({"-a"}),
+    "timeout": frozenset({"-s", "-k", "--signal", "--kill-after"}),
+    "xargs": frozenset({"-a", "-d", "-E", "-I", "-L", "-n", "-P", "-s", "-R",
+                        "--arg-file", "--delimiter", "--eof", "--replace", "--max-lines",
+                        "--max-args", "--max-procs", "--max-chars"}),
+}
+DISPATCH_FIND_EXEC = frozenset({"-exec", "-execdir", "-ok", "-okdir"})
 DISPATCH_NON_SHELL_INTERPRETERS = frozenset({
     "python", "python2", "python3", "pypy", "pypy3", "node", "nodejs", "deno", "bun",
     "perl", "ruby", "php", "lua", "tclsh", "osascript", "awk", "gawk", "mawk",
@@ -229,35 +244,70 @@ def _dispatch_script_mentions(path):
     if len(data) > DISPATCH_SCRIPT_LIMIT:
         return False
     low = data.lower()
-    return any(stem.encode("ascii") in low for stem in DISPATCH_STEMS)
+    return DISPATCH_STEM_BYTES_RE.search(low) is not None
 
 
-def _dispatch_script_token_mentions(token):
+def _dispatch_expand_path(token):
+    """Expand $HOME/${HOME} and tilde against the canonical home before path resolution."""
+    expanded = re.sub(r"\$\{HOME\}|\$HOME(?![A-Za-z0-9_])", lambda _m: _HOME, token)
+    if expanded == "~":
+        return _HOME
+    if expanded.startswith("~/"):
+        return _HOME + expanded[1:]
+    return os.path.expanduser(expanded)
+
+
+def _dispatch_under_config(expanded):
+    config = os.path.join(_HOME, ".config")
+    for base in (config, os.path.realpath(config)):
+        if expanded == base or expanded.startswith(base + os.sep):
+            return True
+    return False
+
+
+def _dispatch_resolve(token, limit=64, cwd=None):
+    """Resolve an expanded path token to candidate paths, treating >limit matches under ~/.config as a match."""
+    expanded = _dispatch_expand_path(token)
+    if not expanded:
+        return None, []
+    if cwd and not os.path.isabs(expanded):
+        expanded = os.path.normpath(os.path.join(cwd, expanded))
+    if not glob.has_magic(expanded):
+        return expanded, [expanded]
+    matches = glob.glob(expanded)
+    if len(matches) > limit:
+        if _dispatch_under_config(expanded):
+            return expanded, None
+        matches = matches[:limit]
+    return expanded, matches
+
+
+def _dispatch_script_token_mentions(token, cwd=None):
     """True if a token naming an executed shell script resolves (tilde/glob) to a small file with a helper marker."""
     if not token or token.startswith("-"):
         return False
     try:
-        expanded = os.path.expanduser(token)
-        if not expanded:
-            return False
-        candidates = glob.glob(expanded) if glob.has_magic(expanded) else [expanded]
-        return any(_dispatch_script_mentions(cand) for cand in candidates[:64])
+        _expanded, candidates = _dispatch_resolve(token, cwd=cwd)
+        if candidates is None:
+            return True
+        return any(_dispatch_script_mentions(cand) for cand in candidates)
     except (OSError, ValueError):
         return False
 
 
-def _dispatch_token_touches(token):
+def _dispatch_token_touches(token, helper_real=None, dir_real=None, cwd=None):
     """Resolve a path-like argv token (including symlinks and globs) against the helper and its directory."""
     if not token or token.startswith("-"):
         return False
     try:
-        expanded = os.path.expanduser(token)
-        if not expanded:
-            return False
-        helper_real = os.path.realpath(DISPATCH_HELPER)
-        dir_real = os.path.realpath(DISPATCH_DIR)
-        candidates = glob.glob(expanded) if glob.has_magic(expanded) else [expanded]
-        for cand in candidates[:64]:
+        if helper_real is None:
+            helper_real = os.path.realpath(DISPATCH_HELPER)
+        if dir_real is None:
+            dir_real = os.path.realpath(DISPATCH_DIR)
+        _expanded, candidates = _dispatch_resolve(token, cwd=cwd)
+        if candidates is None:
+            return True
+        for cand in candidates:
             real = os.path.realpath(cand)
             if real == helper_real or real == dir_real or real.startswith(dir_real + os.sep):
                 return True
@@ -266,10 +316,13 @@ def _dispatch_token_touches(token):
     return False
 
 
-def _dispatch_shell_script(path):
+def _dispatch_shell_script(path, cwd=None):
     """True unless path has a shebang naming a known non-shell interpreter (conservative for unreadable/no shebang)."""
     try:
-        with open(path, "rb") as fh:
+        full = path
+        if cwd and not os.path.isabs(full):
+            full = os.path.join(cwd, full)
+        with open(full, "rb") as fh:
             first = fh.readline(256)
     except OSError:
         return False
@@ -286,20 +339,65 @@ def _dispatch_shell_script(path):
 
 
 def _dispatch_effective_argv(argv):
-    """Skip leading environment assignments and env-style command prefixes to the executed command."""
+    """Skip leading environment assignments and command prefixes to the executed command."""
+    argv = list(argv)
     i = 0
-    while i < len(argv):
-        tok = argv[i]
-        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", tok, re.S):
-            i += 1
-            continue
-        if os.path.basename(tok) in DISPATCH_COMMAND_PREFIXES:
-            i += 1
-            while i < len(argv) and (argv[i].startswith("-")
-                                     or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", argv[i], re.S)):
+    for _ in range(8):
+        while i < len(argv):
+            tok = argv[i]
+            if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", tok, re.S):
                 i += 1
-            continue
-        break
+                continue
+            prog = os.path.basename(tok)
+            if prog not in DISPATCH_COMMAND_PREFIXES:
+                return argv[i:]
+            i += 1
+            opts = DISPATCH_PREFIX_OPTION_ARGS.get(prog, frozenset())
+            split_next = False
+            timeout_duration = prog == "timeout"
+            while i < len(argv):
+                arg = argv[i]
+                if arg == "--":
+                    i += 1
+                    break
+                if (arg.startswith("-") and len(arg) > 1
+                        and not (prog == "env"
+                                 and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", arg, re.S))):
+                    i += 1
+                    opt_name, attached = arg, None
+                    if "=" in arg:
+                        opt_name, attached = arg.split("=", 1)
+                    else:
+                        for opt in opts:
+                            if len(opt) == 2 and arg.startswith(opt) and len(arg) > 2:
+                                opt_name, attached = opt, arg[2:]
+                                break
+                    if opt_name in opts:
+                        if attached is None and i < len(argv):
+                            attached = argv[i]
+                            i += 1
+                        if prog == "env" and opt_name in ("-S", "--split-string") and attached:
+                            try:
+                                split_argv = shlex.split(attached, posix=True)
+                            except ValueError:
+                                split_argv = attached.split()
+                            argv = split_argv + argv[i:]
+                            i = 0
+                            split_next = True
+                            break
+                    continue
+                if prog == "env" and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", arg, re.S):
+                    i += 1
+                    continue
+                if timeout_duration:
+                    i += 1
+                    timeout_duration = False
+                    continue
+                break
+            if split_next:
+                continue
+        else:
+            return argv[i:]
     return argv[i:]
 
 
@@ -325,7 +423,7 @@ def _dispatch_shell_script_operands(argv):
     return (argv[i],) if i < len(argv) else ()
 
 
-def _dispatch_executed_scripts(argv):
+def _dispatch_executed_scripts(argv, cwd=None):
     """Tokens naming shell scripts the command would execute (direct script or shell-interpreter operand)."""
     eff = _dispatch_effective_argv(argv)
     if not eff:
@@ -335,32 +433,144 @@ def _dispatch_executed_scripts(argv):
         return _dispatch_shell_script_operands(eff)
     if prog in DISPATCH_SHELL_BUILTINS:
         return (eff[1],) if len(eff) > 1 and not eff[1].startswith("-") else ()
-    return (eff[0],) if _dispatch_shell_script(eff[0]) else ()
+    return (eff[0],) if _dispatch_shell_script(eff[0], cwd) else ()
 
 
-def _dispatch_touches_helper(command):
+def _dispatch_shell_inline_command(argv):
+    """Inline command string of a shell interpreter -c/--command invocation, if any."""
+    i = 1
+    while i < len(argv):
+        a = argv[i]
+        if a == "--":
+            return argv[i + 1] if i + 1 < len(argv) else None
+        if a in ("-c", "--command"):
+            return argv[i + 1] if i + 1 < len(argv) else None
+        if len(a) > 1 and a[0] in "-+" and not a.startswith("--") and "c" in a[1:]:
+            return argv[i + 1] if i + 1 < len(argv) else None
+        if a in ("-s", "--stdin"):
+            return None
+        if a in ("-o", "-O", "+o", "+O"):
+            i += 2
+            continue
+        if a.startswith(("-", "+")):
+            i += 1
+            continue
+        break
+    return None
+
+
+def _dispatch_strip_single_quotes(command):
+    """Remove POSIX single-quoted spans (single quotes inside double quotes stay literal)."""
+    out = []
+    i, n, in_double = 0, len(command), False
+    while i < n:
+        c = command[i]
+        if c == "\\" and i + 1 < n:
+            out.append(command[i:i + 2])
+            i += 2
+            continue
+        if c == '"':
+            in_double = not in_double
+            out.append(c)
+            i += 1
+            continue
+        if c == "'" and not in_double:
+            end = command.find("'", i + 1)
+            if end != -1:
+                i = end + 1
+                continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def _dispatch_argv_segments(command):
+    """Split a command line on shell control operators into simple-command argv lists (quotes respected)."""
+    lex = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    tokens = list(lex)
+    segments, current = [], []
+    for tok in tokens:
+        if tok and all(c in "();<>|&\n\r" for c in tok):
+            if current:
+                segments.append(current)
+                current = []
+        else:
+            current.append(tok)
+    if current:
+        segments.append(current)
+    return segments
+
+
+def _dispatch_find_exec_argvs(argv):
+    """Argv lists following find -exec/-execdir/-ok/-okdir actions within a simple command."""
+    found, i = [], 0
+    while i < len(argv):
+        if argv[i] in DISPATCH_FIND_EXEC:
+            i += 1
+            sub = []
+            while i < len(argv) and argv[i] not in (";", "+"):
+                sub.append(argv[i])
+                i += 1
+            if sub:
+                found.append(sub)
+        else:
+            i += 1
+    return found
+
+
+def _dispatch_glob_token_touches(token):
+    """True for a path-like glob token spelling the helper/dir partially (both fragments, or .config + casino)."""
+    if not token or "://" in token or not DISPATCH_PATH_MAGIC.search(token):
+        return False
+    if not ("/" in token or token.startswith(("~", "."))):
+        return False
+    low = token.lower()
+    if all(frag in low for frag in DISPATCH_INDIRECTION_MARKERS):
+        return True
+    return ".config/" in low and "casino" in low
+
+
+def _dispatch_touches_helper(command, depth=0):
     """True if the command text, a resolved argv path or an executed shell script could reach the helper/directory."""
     low = command.lower()
     flat = re.sub(r"[\s'\"\\]", "", low)
-    if any(stem in low or stem in flat for stem in DISPATCH_STEMS):
+    if DISPATCH_STEM_RE.search(low) or DISPATCH_STEM_RE.search(flat):
         return True
-    if (DISPATCH_INDIRECTION.search(command)
+    unquoted = DISPATCH_SPECIAL_PARAMS.sub("", _dispatch_strip_single_quotes(command))
+    if (DISPATCH_INDIRECTION.search(unquoted)
             and all(any(m in s for s in (low, flat)) for m in DISPATCH_INDIRECTION_MARKERS)):
         return True
     try:
-        argv = shlex.split(command, posix=True)
+        segments = _dispatch_argv_segments(command)
     except ValueError:
-        return False
-    for tok in argv:
-        if _dispatch_token_touches(tok):
-            return True
-        if (DISPATCH_PATH_MAGIC.search(tok) and "://" not in tok
-                and ("/" in tok or tok.startswith(("~", ".")))
-                and any(f in tok.lower() for f in DISPATCH_FRAGMENTS)):
-            return True
-    for tok in _dispatch_executed_scripts(argv):
-        if _dispatch_script_token_mentions(tok):
-            return True
+        segments = [command.split()]
+    helper_real = os.path.realpath(DISPATCH_HELPER)
+    dir_real = os.path.realpath(DISPATCH_DIR)
+    cwd = os.getcwd()
+    for argv in segments:
+        for tok in argv:
+            if _dispatch_token_touches(tok, helper_real, dir_real, cwd):
+                return True
+            if _dispatch_glob_token_touches(tok):
+                return True
+        executed = [_dispatch_executed_scripts(argv, cwd)]
+        executed.extend(_dispatch_executed_scripts(sub, cwd) for sub in _dispatch_find_exec_argvs(argv))
+        for script_tokens in executed:
+            for tok in script_tokens:
+                if _dispatch_script_token_mentions(tok, cwd):
+                    return True
+        if depth < 4:
+            inline = _dispatch_shell_inline_command(_dispatch_effective_argv(argv))
+            if inline and _dispatch_touches_helper(inline, depth + 1):
+                return True
+        if argv and os.path.basename(argv[0]) in ("cd", "pushd") and len(argv) >= 2:
+            target = argv[1]
+            if not target.startswith("-") and "$" not in target and "`" not in target:
+                expanded = _dispatch_expand_path(target)
+                if expanded:
+                    cwd = os.path.normpath(expanded if os.path.isabs(expanded)
+                                           else os.path.join(cwd, expanded))
     return False
 
 
