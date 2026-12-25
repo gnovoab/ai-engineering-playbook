@@ -16,7 +16,7 @@ trap 'rm -rf -- "$F"' EXIT
 F="$(cd "$F" && pwd -P)"
 
 mkfixture() {
-  rm -rf -- "$F/home" "$F/state" "$F/repo" "$F/bin" "$F/db"
+  rm -rf -- "$F/home" "$F/state" "$F/repo" "$F/bin" "$F/db" "$F/db.fail"
   mkdir -p "$F/home" "$F/state" "$F/bin" "$F/repo/scripts" "$F/repo/adapters/claude/iterm2" "$F/repo/.claude"
   cp "$ROOT/scripts/terminal-setup.sh" "$F/repo/scripts/"
   cp "$ROOT/scripts/board.py" "$ROOT/scripts/board-tab.sh" "$F/repo/scripts/"
@@ -34,7 +34,8 @@ case "$1" in
         n="$(wc -l < "$db" | tr -d ' ')"; i=0; echo "("
         while IFS= read -r l; do i=$((i + 1)); if [[ $i -lt $n ]]; then echo "    \"$l\","; else echo "    \"$l\""; fi; done < "$db"
         echo ")" ;;
-  write) shift 3; [[ "$1" == "-array" ]] && shift; printf '%s\n' "$@" > "$db" ;;
+  write) [[ -f "${FIXTURE_DEFAULTS_DB:?}.fail" ]] && exit 1
+         shift 3; [[ "$1" == "-array" ]] && shift; printf '%s\n' "$@" > "$db" ;;
   delete) rm -f "$db" ;;
   *) exit 1 ;;
 esac
@@ -169,6 +170,28 @@ ts revert ORIGINAL >"$F/out" 2>&1 || bad "revert ORIGINAL after update failed: $
   || bad "revert ORIGINAL did not remove the initial-install runtime and profile"
 ok "runtime update backs up and reverts latest"
 
+# 2d. A failed apply after runtime install is recoverable: revert latest restores the previous
+# runtime, profile and toolbelt from the backup taken before apply.
+mkfixture
+mkdir -p "$(dirname "$LIVE")"
+printf '{"Profiles":[{"Name":"previous","Guid":"prev"}]}\n' > "$LIVE"
+printf '%s\n' Profiles Jobs > "$F/db"
+BDR="$F/home/.local/share/gnovoa/board"
+mkdir -p "$BDR"
+printf 'previous board.py\n' > "$BDR/board.py"
+printf 'previous board-tab.sh\n' > "$BDR/board-tab.sh"; chmod 755 "$BDR/board-tab.sh"
+cp "$LIVE" "$F/live.prev"; cp "$F/db" "$F/db.prev"
+cp "$BDR/board.py" "$F/rt-py.prev"; cp "$BDR/board-tab.sh" "$F/rt-tab.prev"
+: > "$F/db.fail"
+if ts apply >"$F/out" 2>&1; then bad "apply succeeded despite failing defaults write"; fi
+rm -f "$F/db.fail"
+ts revert latest >"$F/out" 2>&1 || bad "revert latest after failed apply failed: $(cat "$F/out")"
+cmp -s "$LIVE" "$F/live.prev" || bad "failed-apply revert did not restore previous profile"
+cmp -s "$F/db" "$F/db.prev" || bad "failed-apply revert did not restore previous toolbelt"
+cmp -s "$BDR/board.py" "$F/rt-py.prev" || bad "failed-apply revert did not restore previous board.py"
+cmp -s "$BDR/board-tab.sh" "$F/rt-tab.prev" || bad "failed-apply revert did not restore previous board-tab.sh"
+ok "failed apply reverts previous runtime and profile"
+
 # 3. Reviewed-checkout guard on apply.
 mkfixture
 echo "// local edit" >> "$F/repo/scripts/terminal-setup.sh"
@@ -298,6 +321,12 @@ mkfixture
 printf '\n' >> "$F/repo/scripts/board.py"
 if ts apply >"$F/out" 2>&1; then bad "apply accepted a board.py differing from the HEAD blob"; fi
 grep -q 'differs from the committed blob' "$F/out" || bad "no board.py blob-hash message: $(cat "$F/out")"
+[[ ! -e "$LIVE" ]] || bad "board.py blob mismatch still wrote the profile"
+mkfixture
+printf '\n' >> "$F/repo/scripts/board-tab.sh"
+if ts apply >"$F/out" 2>&1; then bad "apply accepted a board-tab.sh differing from the HEAD blob"; fi
+grep -q 'differs from the committed blob' "$F/out" || bad "no board-tab.sh blob-hash message: $(cat "$F/out")"
+[[ ! -e "$LIVE" ]] || bad "board-tab.sh blob mismatch still wrote the profile"
 ok "reviewed-checkout guard uses blob hashes and refuses GIT_* overrides"
 
 # 8b. A symlinked durable runtime path is refused and writes nothing outside HOME.
@@ -332,6 +361,36 @@ grep -q 'refusing board runtime path' "$F/out" || bad "no symlinked ~/.local mes
 [[ -z "$(ls -A "$F/elsewhere3")" ]] || bad "symlinked ~/.local wrote outside its path"
 [[ ! -e "$LIVE" ]] || bad "symlinked ~/.local still wrote the profile"
 ok "symlinked ~/.local runtime path refused"
+
+# 8e. A symlinked ~/.local/share parent is refused clearly and nothing is written outside HOME.
+mkfixture
+mkdir -p "$F/home/.local" "$F/elsewhere4"
+ln -s "$F/elsewhere4" "$F/home/.local/share"
+if ts apply >"$F/out" 2>&1; then bad "apply accepted a symlinked ~/.local/share"; fi
+grep -q 'refusing board runtime path' "$F/out" || bad "no symlinked ~/.local/share message: $(cat "$F/out")"
+[[ -z "$(ls -A "$F/elsewhere4")" ]] || bad "symlinked ~/.local/share wrote outside its path"
+[[ ! -e "$LIVE" ]] || bad "symlinked ~/.local/share still wrote the profile"
+ok "symlinked ~/.local/share runtime path refused"
+
+# 8f. Symlinked runtime target files (board.py, then board-tab.sh) are refused; the link target
+# stays unchanged and nothing is written to the live profile.
+mkfixture
+BDR="$F/home/.local/share/gnovoa/board"
+mkdir -p "$BDR" "$F/elsewhere5"
+printf 'target board.py\n' > "$F/elsewhere5/board.py"
+ln -s "$F/elsewhere5/board.py" "$BDR/board.py"
+if ts apply >"$F/out" 2>&1; then bad "apply accepted a symlinked board.py target file"; fi
+grep -q 'board runtime file is not a regular file' "$F/out" || bad "no symlinked board.py message: $(cat "$F/out")"
+[[ "$(cat "$F/elsewhere5/board.py")" == "target board.py" ]] || bad "symlinked board.py target was modified"
+[[ ! -e "$LIVE" ]] || bad "symlinked board.py still wrote the profile"
+rm -f "$BDR/board.py"
+printf 'target board-tab.sh\n' > "$F/elsewhere5/board-tab.sh"
+ln -s "$F/elsewhere5/board-tab.sh" "$BDR/board-tab.sh"
+if ts apply >"$F/out" 2>&1; then bad "apply accepted a symlinked board-tab.sh target file"; fi
+grep -q 'board runtime file is not a regular file' "$F/out" || bad "no symlinked board-tab.sh message: $(cat "$F/out")"
+[[ "$(cat "$F/elsewhere5/board-tab.sh")" == "target board-tab.sh" ]] || bad "symlinked board-tab.sh target was modified"
+[[ ! -e "$LIVE" ]] || bad "symlinked board-tab.sh still wrote the profile"
+ok "symlinked runtime target files refused"
 
 # 9. Apply warns (names only) when another DynamicProfiles file reuses a template GUID.
 mkfixture
