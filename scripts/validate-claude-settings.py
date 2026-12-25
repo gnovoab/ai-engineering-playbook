@@ -145,6 +145,26 @@ COLIMA_DENY = [
 ]
 COLIMA_DENYWRITE = ["~/.colima", "~/.docker-agent", "~/.colima-agents-setup", "~/.colima-agents-empty", "~/agents-setup"]
 COLIMA_DENYREAD = ["~/.colima/_lima/_config"]
+PROTECTED_FILES = (
+    "opencode.json", ".git/config",
+    "scripts/set-mode.sh", "scripts/doctor.sh", "scripts/claude-operator.sh",
+    "scripts/claude-settings.sh", "scripts/coordinate.sh",
+    "scripts/validate-claude-settings.py", "scripts/terminal-setup.sh",
+)
+PROTECTED_DIRS = (".opencode", "adapters/claude/iterm2", ".git/hooks")
+RUNTIME_DENIES = (
+    "Edit(~/.local/share/gnovoa/board/**)",
+    "Edit(~/.local/state/gnovoa/terminal-backup/**)",
+    "Edit(~/Library/Application Support/iTerm2/DynamicProfiles/**)",
+)
+RUNTIME_DENYWRITE = (
+    "~/.local/share/gnovoa/board",
+    "~/.local/state/gnovoa/terminal-backup",
+    "~/Library/Application Support/iTerm2/DynamicProfiles",
+)
+RELATIVE_EDIT_ALLOW = {"Edit(/.claude/**)", "Edit(/AGENTS.md)", "Edit(/agents/**)"}
+RELATIVE_EDIT_ALLOW.update("Edit(/%s)" % target for target in PROTECTED_FILES)
+RELATIVE_EDIT_ALLOW.update("Edit(/%s/**)" % target for target in PROTECTED_DIRS)
 
 
 def colima_selected(entries):
@@ -169,6 +189,11 @@ need = ["Agent(general-purpose)", "Agent(Explore)", "Agent(Plan)", "Bash(gh pr m
         "Bash(git push origin main:*)", "Bash(git push origin +main:*)", "Bash(gh api -X PUT:*)", "Bash(gh api --method PUT:*)"]
 for target in (".claude/**", "AGENTS.md", "agents/**"):
     need += ["Edit(/%s)" % target, "Edit(/%s/%s)" % (R, target)]
+for target in PROTECTED_FILES:
+    need += ["Edit(/%s)" % target, "Edit(/%s/%s)" % (R, target)]
+for target in PROTECTED_DIRS:
+    need += ["Edit(/%s/**)" % target, "Edit(/%s/%s/**)" % (R, target)]
+need += list(RUNTIME_DENIES)
 for cred in ("~/.ssh/**", "~/.aws/**", "~/.claude.json", "~/.netrc", "~/.git-credentials", "~/.gnupg/**", "~/.docker/config.json",
              "~/.kube/**", "~/.config/gcloud/**", "~/.azure/**", "~/.npmrc", "~/.pypirc", "~/.local/share/opencode/**",
              "**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
@@ -177,7 +202,7 @@ bad += ["missing deny " + n for n in need if n not in deny]
 bad += ["Read(~/.config/gh/**) deny breaks gh inside the sandbox (observed); keep it out" for d in deny if "config/gh" in d]
 bad += ["Write() rules are not effective; use Edit(): " + d for d in deny if d.startswith("Write(")]
 bad += ["single-slash path is anchored at the settings file directory, not the framework root: " + d for d in deny
-        if d.startswith("Edit(/") and not d.startswith("Edit(/%s/" % R) and d not in ("Edit(/.claude/**)", "Edit(/AGENTS.md)", "Edit(/agents/**)")]
+        if d.startswith("Edit(/") and not d.startswith("Edit(/%s/" % R) and d not in RELATIVE_EDIT_ALLOW]
 if not sb.get("enabled"):
     bad.append("sandbox must be enabled")
 if set(sb) != {"enabled", "failIfUnavailable", "allowUnsandboxedCommands", "enableWeakerNetworkIsolation", "network", "filesystem", "autoAllowBashIfSandboxed"}:
@@ -219,6 +244,13 @@ if sorted(colima_selected(fs.get("denyRead", []))) != sorted(COLIMA_DENYREAD):
 for w in (".claude", "AGENTS.md", "agents", R + "/.claude", R + "/AGENTS.md", R + "/agents"):
     if w not in fs.get("denyWrite", []):
         bad.append("sandbox denyWrite missing " + w)
+for target in PROTECTED_FILES + PROTECTED_DIRS:
+    for w in (target, R + "/" + target):
+        if w not in fs.get("denyWrite", []):
+            bad.append("sandbox denyWrite missing " + w)
+for w in RUNTIME_DENYWRITE:
+    if w not in fs.get("denyWrite", []):
+        bad.append("sandbox denyWrite missing " + w)
 for r in ("~/.ssh", "~/.aws", "~/.claude.json", "~/.netrc", "~/.git-credentials", "~/.gnupg", "~/.docker/config.json", "~/.kube", "~/.config/gcloud", "~/.azure", "~/.npmrc", "~/.pypirc", "~/.local/share/opencode", "**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
     if r not in fs.get("denyRead", []):
         bad.append("sandbox denyRead missing " + r)
@@ -232,6 +264,14 @@ rendered = json.loads(json.dumps(tmpl).replace(R, root))
 if gen != rendered:
     bad.append("generated settings differ structurally from expected template rendering")
 for must in ("Edit(//%s/.claude/**)" % root.lstrip("/"), "Edit(//%s/AGENTS.md)" % root.lstrip("/"), "Edit(//%s/agents/**)" % root.lstrip("/")):
+    if must not in gen["permissions"]["deny"]:
+        bad.append("generated settings missing absolute-anchored " + must)
+for target in PROTECTED_FILES:
+    must = "Edit(//%s/%s)" % (root.lstrip("/"), target)
+    if must not in gen["permissions"]["deny"]:
+        bad.append("generated settings missing absolute-anchored " + must)
+for target in PROTECTED_DIRS:
+    must = "Edit(//%s/%s/**)" % (root.lstrip("/"), target)
     if must not in gen["permissions"]["deny"]:
         bad.append("generated settings missing absolute-anchored " + must)
 g_hooks = gen.get("hooks", {})

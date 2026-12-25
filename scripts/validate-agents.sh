@@ -809,6 +809,28 @@ mutations = {
   "case variant deny Edit(~/.Colima/**)": sub(P, "Edit(~/.colima/**)", "Edit(~/.Colima/**)"),
   "extra deny Read(~/.docker-agent/**)": lambda s: s["permissions"]["deny"].append("Read(~/.docker-agent/**)"),
 }
+PROTECTED_FILES = ("opencode.json", ".git/config", "scripts/set-mode.sh", "scripts/doctor.sh",
+                   "scripts/claude-operator.sh", "scripts/claude-settings.sh", "scripts/coordinate.sh",
+                   "scripts/validate-claude-settings.py", "scripts/terminal-setup.sh")
+PROTECTED_DIRS = (".opencode", "adapters/claude/iterm2", ".git/hooks")
+RUNTIME_DENIES = ("Edit(~/.local/share/gnovoa/board/**)", "Edit(~/.local/state/gnovoa/terminal-backup/**)",
+                  "Edit(~/Library/Application Support/iTerm2/DynamicProfiles/**)")
+RUNTIME_DENYWRITE = ("~/.local/share/gnovoa/board", "~/.local/state/gnovoa/terminal-backup",
+                     "~/Library/Application Support/iTerm2/DynamicProfiles")
+for target in PROTECTED_FILES:
+    mutations["drop deny Edit(/%s)" % target] = drop("Edit(/%s)" % target)
+    mutations["drop deny Edit(/__FRAMEWORK_ROOT__/%s)" % target] = drop("Edit(/__FRAMEWORK_ROOT__/%s)" % target)
+    mutations["drop denyWrite %s" % target] = drop_from(DW, target)
+    mutations["drop denyWrite __FRAMEWORK_ROOT__/%s" % target] = drop_from(DW, "__FRAMEWORK_ROOT__/" + target)
+for target in PROTECTED_DIRS:
+    mutations["drop deny Edit(/%s/**)" % target] = drop("Edit(/%s/**)" % target)
+    mutations["drop deny Edit(/__FRAMEWORK_ROOT__/%s/**)" % target] = drop("Edit(/__FRAMEWORK_ROOT__/%s/**)" % target)
+    mutations["drop denyWrite %s" % target] = drop_from(DW, target)
+    mutations["drop denyWrite __FRAMEWORK_ROOT__/%s" % target] = drop_from(DW, "__FRAMEWORK_ROOT__/" + target)
+for entry in RUNTIME_DENIES:
+    mutations["drop deny " + entry] = drop(entry)
+for entry in RUNTIME_DENYWRITE:
+    mutations["drop denyWrite " + entry] = drop_from(DW, entry)
 bad = []
 for name, mutate in mutations.items():
     s = json.loads(json.dumps(base)); mutate(s); path = tmp + "/mut.json"; json.dump(s, open(path, "w"))
