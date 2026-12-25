@@ -17,10 +17,11 @@ on:
 permissions:
   contents: read
 
-# One live run per ref; a new push cancels the superseded run.
+# One live run per pull request; a new push cancels the superseded run. Pushes to main get a group
+# per commit, so no main run is cancelled or replaced while pending.
 concurrency:
-  group: root-${{ github.ref }}
-  cancel-in-progress: true
+  group: root-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
@@ -38,7 +39,14 @@ jobs:
       - name: Markdown lint
         run: npx --yes markdownlint-cli2@0.24.2 "**/*.md" "#node_modules"
       - name: Shell script syntax check
-        run: bash -n scripts/*.sh
+        # `bash -n a b` parses only `a`, so check one file at a time and report every failure.
+        run: |
+          set -euo pipefail
+          status=0
+          for script in scripts/*.sh; do
+            bash -n "$script" || { echo "::error file=${script}::bash syntax check failed"; status=1; }
+          done
+          exit "$status"
 
       - name: Main-checkout sync tests
         run: ./scripts/test-sync-main.sh
@@ -53,6 +61,14 @@ jobs:
       # Read-only board command: allowlist refusal, parsing and layout tests (no network, no gh).
       - name: Board command tests
         run: python3 -B -I scripts/test-board.py
+      - name: Owner message format tests
+        run: python3 -B -I scripts/test-owner-message.py
+      - name: Doctor tests
+        run: bash scripts/test-doctor.sh
+      - name: Framework validator self-test
+        run: ./scripts/validate-framework.sh --self-test
+      - name: Workflow validator self-test
+        run: ./scripts/validate-workflows.sh --self-test
       # Context-lifecycle suite expands as code slices #70-#74 merge; each slice stays <400 lines.
       - name: Validate context lifecycle tests and syntax
         run: |
@@ -87,7 +103,8 @@ jobs:
         run: |
           set -euo pipefail
           base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
-          curl -sSfLO "${base}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL --retry 3 --retry-delay 2 --retry-all-errors \
+            --connect-timeout 10 --max-time 40 -O "${base}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "${GITLEAKS_SHA256}  gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | sha256sum -c -
           tar -xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
           ./gitleaks git --redact --verbose --no-banner .
