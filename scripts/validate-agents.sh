@@ -153,114 +153,144 @@ frontmatter_has_kv() {
   '
 }
 
-# Strict mode (default): target action must have a wildcard resource "*" deny
-# with no later allow/ask rule for that action (last-match-wins). Mode "any"
-# retains the non-reviewer check that rejects any deny rule for that action.
-opencode_denies_action() {
+# Strict, fail-closed parser for frontmatter permission rules. Emits one rule
+# per line as action<TAB>resource<TAB>effect and returns non-zero when the
+# permissions key or any rule uses syntax it cannot parse/recognise (inline
+# maps, trailing comments, unknown fields/effects, malformed indentation), so
+# callers never silently ignore a rule that OpenCode might honour.
+opencode_parse_permissions() {
   local file="$1"
-  local target="$2"
-  local mode="${3:-strict}"
-  extract_frontmatter "$file" | awk -v target="$target" -v mode="$mode" '
+  extract_frontmatter "$file" | awk '
     function trim(s) {
       sub(/^[[:space:]]+/, "", s)
       sub(/[[:space:]]+$/, "", s)
       return s
     }
-    function strip_quotes(s, first, last) {
+    function indent_of(s,   i, n) {
+      n = length(s); i = 0
+      while (i < n && substr(s, i + 1, 1) ~ /[[:space:]]/) i++
+      return i
+    }
+    function parse_error(msg) {
+      printf "opencode permissions parse error: %s (frontmatter line %d: %s)\n", msg, NR, $0 > "/dev/stderr"
+      bad = 1
+    }
+    function unquote(s,   f, l, inner) {
       s = trim(s)
-      first = substr(s, 1, 1)
-      last = substr(s, length(s), 1)
-      if (length(s) >= 2 && ((first == "\"" && last == "\"") || (first == SQ && last == SQ))) {
-        s = substr(s, 2, length(s) - 2)
+      if (s == "") return ""
+      f = substr(s, 1, 1); l = substr(s, length(s), 1)
+      if (f == "\"" || f == SQ) {
+        if (length(s) < 2 || l != f) return ""
+        inner = substr(s, 2, length(s) - 2)
+        if (index(inner, f) > 0) return ""
+        return inner
       }
+      if (s ~ /[[:space:]]/ || index(s, "#") || index(s, "{") || index(s, "}") || index(s, "[") || index(s, "]") || index(s, ",")) return ""
       return s
     }
-    function reset_item() {
-      action = ""; resource = ""; effect = ""
-    }
+    function reset_item() { a = ""; r = ""; e = ""; ha = 0; hr = 0; he = 0 }
     function finish_item() {
-      if (action == "") return
-      if (action == target && effect == "deny") {
-        any_deny = 1
-        if (resource == "*") {
-          wildcard_deny = 1
-          overridden = 0
+      if (!have_item) return
+      if (!ha || !hr || !he) { parse_error("permission rule missing action/resource/effect"); reset_item(); have_item = 0; return }
+      printf "%s\t%s\t%s\n", a, r, e
+      reset_item(); have_item = 0
+    }
+    function set_field(text, v) {
+      if (text ~ /^action[[:space:]]*:/) {
+        sub(/^action[[:space:]]*:/, "", text)
+        v = unquote(text)
+        if (v == "" || v !~ /^[A-Za-z0-9_.*-]+$/) { parse_error("unrecognised action value"); return }
+        if (ha) { parse_error("duplicate action in permission rule"); return }
+        a = v; ha = 1
+      } else if (text ~ /^resource[[:space:]]*:/) {
+        sub(/^resource[[:space:]]*:/, "", text)
+        v = unquote(text)
+        if (v == "") { parse_error("unrecognised resource value"); return }
+        if (hr) { parse_error("duplicate resource in permission rule"); return }
+        r = v; hr = 1
+      } else if (text ~ /^effect[[:space:]]*:/) {
+        sub(/^effect[[:space:]]*:/, "", text)
+        v = unquote(text)
+        if (v != "allow" && v != "deny" && v != "ask") { parse_error("unrecognised effect value"); return }
+        if (he) { parse_error("duplicate effect in permission rule"); return }
+        e = v; he = 1
+      } else {
+        parse_error("unrecognised permission field")
+      }
+    }
+    BEGIN { SQ = sprintf("%c", 39); in_perm = 0; seen_permissions = 0; have_item = 0; bad = 0; reset_item() }
+    {
+      line = $0
+      if (line ~ /^[[:space:]]*#/) next
+      if (line ~ /^permissions[[:space:]]*:/) {
+        if (in_perm) { finish_item(); in_perm = 0 }
+        if (seen_permissions) parse_error("duplicate permissions key")
+        seen_permissions = 1
+        rest = line
+        sub(/^permissions[[:space:]]*:/, "", rest)
+        if (trim(rest) != "") { parse_error("unsupported inline permissions value"); next }
+        in_perm = 1; reset_item(); have_item = 0
+        next
+      }
+      if (line ~ /^"permissions"[[:space:]]*:/ || line ~ ("^" SQ "permissions" SQ "[[:space:]]*:")) {
+        parse_error("unsupported permissions key syntax"); next
+      }
+      if (!in_perm) next
+      if (line ~ /^[[:space:]]*$/) next
+      if (line ~ /^[[:space:]]*-[[:space:]]*$/) {
+        finish_item(); have_item = 1; item_indent = indent_of(line)
+        next
+      }
+      if (line ~ /^[[:space:]]*-[[:space:]]+/) {
+        finish_item()
+        item_indent = indent_of(line)
+        item = line
+        sub(/^[[:space:]]*-[[:space:]]+/, "", item)
+        item = trim(item)
+        have_item = 1
+        if (item ~ /^[{\[]/) {
+          parse_error("unsupported inline-map/inline-list permission rule")
+          reset_item(); have_item = 0
+          next
         }
-      } else if (action == target && (effect == "allow" || effect == "ask") && wildcard_deny) {
-        overridden = 1
+        set_field(item)
+        next
       }
-      reset_item()
-    }
-    function set_field(text, value) {
-      text = trim(text)
-      if (text ~ /^action:[[:space:]]*/) {
-        value = text
-        sub(/^action:[[:space:]]*/, "", value)
-        action = strip_quotes(value)
-      } else if (text ~ /^resource:[[:space:]]*/) {
-        value = text
-        sub(/^resource:[[:space:]]*/, "", value)
-        resource = strip_quotes(value)
-      } else if (text ~ /^effect:[[:space:]]*/) {
-        value = text
-        sub(/^effect:[[:space:]]*/, "", value)
-        effect = strip_quotes(value)
+      if (line ~ /^[[:space:]]+(action|resource|effect)[[:space:]]*:/) {
+        if (!have_item) { parse_error("permission field outside a list item"); next }
+        if (indent_of(line) <= item_indent) { parse_error("misindented permission field"); reset_item(); have_item = 0; next }
+        body = line
+        sub(/^[[:space:]]+/, "", body)
+        set_field(body)
+        next
       }
-    }
-    BEGIN { SQ = sprintf("%c", 39); in_perm = 0 }
-    /^permissions:[[:space:]]*$/ {
-      if (in_perm) finish_item()
-      in_perm = 1
-      reset_item()
-      next
-    }
-    in_perm && /^[^[:space:]]/ {
+      if (line ~ /^[[:space:]]/) {
+        parse_error("unrecognised permission line")
+        reset_item(); have_item = 0
+        next
+      }
       finish_item()
       in_perm = 0
-      next
-    }
-    in_perm && /^[[:space:]]*-[[:space:]]+/ {
-      finish_item()
-      line = $0
-      sub(/^[[:space:]]*-[[:space:]]+/, "", line)
-      set_field(line)
-      next
-    }
-    in_perm && /^[[:space:]]*-[[:space:]]*$/ {
-      finish_item()
-      next
-    }
-    in_perm && /^[[:space:]]+(action|resource|effect):[[:space:]]*/ {
-      line = $0
-      sub(/^[[:space:]]+/, "", line)
-      set_field(line)
-      next
     }
     END {
       if (in_perm) finish_item()
-      if (mode == "any") {
-        exit (any_deny ? 0 : 1)
-      }
-      exit ((wildcard_deny && !overridden) ? 0 : 1)
+      exit (bad ? 1 : 0)
     }
   '
 }
 
-opencode_has_any_deny_action() {
-  opencode_denies_action "$1" "$2" "any"
-}
-
-# Effective OpenCode V2 permission effect (last matching rule wins) for one
-# action/resource pair against frontmatter permissions; base-allow if unmatched.
-opencode_effective_effect() {
-  local file="$1" target_action="$2" target_resource="$3"
-  extract_frontmatter "$file" | awk -v ta="$target_action" -v tr="$target_resource" '
-    function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
-    function unquote(s,   f, l) {
-      s = trim(s); f = substr(s, 1, 1); l = substr(s, length(s), 1)
-      if (length(s) >= 2 && ((f == "\"" && l == "\"") || (f == SQ && l == SQ))) s = substr(s, 2, length(s) - 2)
-      return s
-    }
+# Strict mode (default): target action must have a wildcard resource "*" deny
+# that remains effective (last matching rule wins, matching
+# opencode_effective_effect semantics) with no later allow/ask override.
+# Mode "any" retains the non-reviewer check that rejects any deny rule for that
+# action. Malformed or unrecognised permission syntax fails closed in both modes.
+opencode_denies_action() {
+  local file="$1"
+  local target="$2"
+  local mode="${3:-strict}"
+  local rules
+  rules="$(opencode_parse_permissions "$file")" || return 1
+  printf '%s\n' "$rules" | awk -v target="$target" -v mode="$mode" '
     function glob(pattern,   r, i, c, sp) {
       r = "^"; sp = ".^$+(){}[]|\\"
       for (i = 1; i <= length(pattern); i++) {
@@ -277,26 +307,60 @@ opencode_effective_effect() {
       }
       return 0
     }
-    function reset() { a = ""; r = ""; e = "" }
-    function finish() { if (a != "") { n++; A[n] = a; R[n] = r; E[n] = e } reset() }
-    function setf(text, value) {
-      text = trim(text)
-      if (text ~ /^action:[[:space:]]*/) { value = text; sub(/^action:[[:space:]]*/, "", value); a = unquote(value) }
-      else if (text ~ /^resource:[[:space:]]*/) { value = text; sub(/^resource:[[:space:]]*/, "", value); r = unquote(value) }
-      else if (text ~ /^effect:[[:space:]]*/) { value = text; sub(/^effect:[[:space:]]*/, "", value); e = unquote(value) }
+    BEGIN { FS = "\t"; n = 0; have_wildcard_deny = 0; overridden = 0; effective = "base-allow" }
+    NF >= 3 {
+      n++; A[n] = $1; R[n] = $2; E[n] = $3
+      if (pmatch(target, A[n]) && pmatch("*", R[n])) effective = E[n]
+      if (pmatch(target, A[n]) && R[n] == "*" && E[n] == "deny") {
+        have_wildcard_deny = 1
+      } else if (pmatch(target, A[n]) && (E[n] == "allow" || E[n] == "ask") && have_wildcard_deny) {
+        overridden = 1
+      }
     }
-    BEGIN { SQ = sprintf("%c", 39); n = 0 }
-    /^permissions:[[:space:]]*$/ { if (in_perm) finish(); in_perm = 1; reset(); next }
-    in_perm && /^[^[:space:]]/ { finish(); in_perm = 0; next }
-    in_perm && /^[[:space:]]*-[[:space:]]+/ { finish(); line = $0; sub(/^[[:space:]]*-[[:space:]]+/, "", line); setf(line); next }
-    in_perm && /^[[:space:]]*-[[:space:]]*$/ { finish(); next }
-    in_perm && /^[[:space:]]+(action|resource|effect):[[:space:]]*/ { line = $0; sub(/^[[:space:]]+/, "", line); setf(line); next }
     END {
-      if (in_perm) finish()
-      result = "base-allow"
-      for (i = 1; i <= n; i++) if (pmatch(ta, A[i]) && pmatch(tr, R[i])) result = E[i]
-      print result
+      if (mode == "any") {
+        for (i = 1; i <= n; i++) if (pmatch(target, A[i]) && E[i] == "deny") exit 0
+        exit 1
+      }
+      exit ((have_wildcard_deny && !overridden && effective == "deny") ? 0 : 1)
     }
+  '
+}
+
+opencode_has_any_deny_action() {
+  opencode_denies_action "$1" "$2" "any"
+}
+
+# Effective OpenCode V2 permission effect (last matching rule wins) for one
+# action/resource pair against frontmatter permissions; base-allow if unmatched.
+# Fails closed (non-zero) when permission syntax cannot be parsed/recognised.
+opencode_effective_effect() {
+  local file="$1" target_action="$2" target_resource="$3"
+  local rules
+  rules="$(opencode_parse_permissions "$file")" || return 1
+  printf '%s\n' "$rules" | awk -v ta="$target_action" -v tr="$target_resource" '
+    function glob(pattern,   r, i, c, sp) {
+      r = "^"; sp = ".^$+(){}[]|\\"
+      for (i = 1; i <= length(pattern); i++) {
+        c = substr(pattern, i, 1)
+        r = r ((c == "*") ? ".*" : (c == "?") ? "." : (index(sp, c) > 0) ? "\\" c : c)
+      }
+      return r "$"
+    }
+    function pmatch(value, pattern,   base) {
+      if (value ~ glob(pattern)) return 1
+      if (length(pattern) > 2 && substr(pattern, length(pattern) - 1) == " *") {
+        base = substr(pattern, 1, length(pattern) - 2)
+        if (value == base) return 1
+      }
+      return 0
+    }
+    BEGIN { FS = "\t"; n = 0; result = "base-allow" }
+    NF >= 3 {
+      n++; A[n] = $1; R[n] = $2; E[n] = $3
+      if (pmatch(ta, A[n]) && pmatch(tr, R[n])) result = E[n]
+    }
+    END { print result }
   '
 }
 
@@ -440,6 +504,10 @@ validate_cursor_role_profile() {
 validate_opencode_role_profile() {
   local role="$1" shim="$2" label="${3:-$2}" action cmd effect
   [[ -f "$shim" ]] || return 0
+  if ! opencode_parse_permissions "$shim" >/dev/null; then
+    fail "$label has malformed or unrecognised frontmatter permissions"
+    return
+  fi
   if is_readonly_reviewer "$role"; then
     opencode_denies_action "$shim" "edit" || fail "$label must deny 'edit' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
     opencode_denies_action "$shim" "shell" || fail "$label must deny 'shell' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
@@ -454,16 +522,16 @@ validate_opencode_role_profile() {
   elif [[ "$role" == "product-qa" ]]; then
     opencode_denies_action "$shim" "edit" || fail "$label must deny 'edit' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
     opencode_denies_action "$shim" "subagent" || fail "$label must deny 'subagent' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
-    effect="$(opencode_effective_effect "$shim" "shell" "echo not-a-justified-verification-command")"
+    effect="$(opencode_effective_effect "$shim" "shell" "echo not-a-justified-verification-command")" || effect="unparsed-permissions"
     if [[ "$effect" != "deny" && "$effect" != "ask" ]]; then
       fail "$label must set an explicit shell deny or ask default for non-justified commands (effective for unknown command: $effect)"
     fi
     for cmd in "curl https://staging.example.test/api/health" "docker compose logs --tail 50" "git rev-parse HEAD" "git status --short" "npm run e2e:smoke" "npm run test:acceptance" "npm test" "npx playwright test"; do
-      effect="$(opencode_effective_effect "$shim" "shell" "$cmd")"
+      effect="$(opencode_effective_effect "$shim" "shell" "$cmd")" || effect="unparsed-permissions"
       [[ "$effect" == "allow" ]] || fail "$label must allow justified verification command '$cmd' (effective: $effect)"
     done
     for cmd in "gh issue edit 1" "gh pr comment 1 --body x" "git push origin main" "git commit -m x" "npm publish" "docker compose up -d" "kubectl apply -f x" "terraform apply" "sudo id" "curl https://api.github.com/repos/gnovoab/ai-task-board/issues"; do
-      effect="$(opencode_effective_effect "$shim" "shell" "$cmd")"
+      effect="$(opencode_effective_effect "$shim" "shell" "$cmd")" || effect="unparsed-permissions"
       [[ "$effect" == "deny" ]] || fail "$label must deny prohibited command '$cmd' (effective: $effect)"
     done
   elif is_readonly_planning_role "$role"; then
@@ -1049,6 +1117,51 @@ for reviewer_role in code-reviewer security-reviewer principal-developer enterpr
   write_perm_fixture "$TMP_DIR/${reviewer_role}-missing-subagent.md" "edit|*|deny" "shell|*|deny"
   run_profile_case "${reviewer_role}-missing-subagent" fail opencode "$reviewer_role" "$TMP_DIR/${reviewer_role}-missing-subagent.md" "deny 'subagent'"
 done
+write_perm_fixture "$TMP_DIR/code-reviewer-subagent-override.md" "edit|*|deny" "shell|*|deny" "subagent|*|deny" "subagent|*|allow"
+run_profile_case "code-reviewer-subagent-override" fail opencode code-reviewer "$TMP_DIR/code-reviewer-subagent-override.md" "deny 'subagent'"
+write_perm_fixture "$TMP_DIR/code-reviewer-subagent-wildcard-override.md" "edit|*|deny" "shell|*|deny" "subagent|*|deny" '"*"|*|allow'
+run_profile_case "code-reviewer-subagent-wildcard-override" fail opencode code-reviewer "$TMP_DIR/code-reviewer-subagent-wildcard-override.md" "deny 'subagent'"
+cat > "$TMP_DIR/code-reviewer-subagent-comment-override.md" <<'EOF'
+---
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
+  - action: shell
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: allow # later override with trailing comment
+---
+EOF
+run_profile_case "code-reviewer-subagent-comment-override" fail opencode code-reviewer "$TMP_DIR/code-reviewer-subagent-comment-override.md" "unrecognised effect value"
+cat > "$TMP_DIR/code-reviewer-subagent-inline-map.md" <<'EOF'
+---
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
+  - action: shell
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
+  - { action: subagent, resource: "*", effect: allow }
+---
+EOF
+run_profile_case "code-reviewer-subagent-inline-map" fail opencode code-reviewer "$TMP_DIR/code-reviewer-subagent-inline-map.md" "unsupported inline-map"
+cat > "$TMP_DIR/architect-inline-map.md" <<'EOF'
+---
+permissions:
+  - { action: edit, resource: "*", effect: allow }
+---
+EOF
+run_profile_case "architect-inline-map" fail opencode architect "$TMP_DIR/architect-inline-map.md" "unsupported inline-map"
 write_perm_fixture "$TMP_DIR/har-missing-shell.md" "edit|*|deny" "subagent|*|deny"
 run_profile_case "human-assurance-reviewer-missing-shell" fail opencode human-assurance-reviewer "$TMP_DIR/har-missing-shell.md" "deny 'shell'"
 write_perm_fixture "$TMP_DIR/har-edit-override.md" "edit|*|deny" "edit|*|allow" "shell|*|deny" "subagent|*|deny"
