@@ -1,7 +1,7 @@
 {
   "_meta": {
     "purpose": "Claude Code operating profiles aligned to the canonical funding Levels 0-4 in .opencode/modes/. Funding bands are NOT changed here; they stay owned by the owner and the Level definitions.",
-    "evidence": "claude-pro-eval is the ACTIVE default profile. claude-max-eval is a manual, time-boxed evaluation profile (Claude Max, owner exception to SF-REQ-13.05, expiry 2027-01-20; status UNVERIFIED, not the active default). The manual_launch_only provider profiles are explicit experimental/evaluation profiles (status UNVERIFIED until independent review/evaluation/activation); placeholders remain UNVERIFIED and are not selectable.",
+    "evidence": "claude-pro-eval is the ACTIVE default profile. claude-max-eval is a manual, time-boxed evaluation profile (Claude Max, owner exception to SF-REQ-13.05, expiry 2027-01-20; status UNVERIFIED, not the active default). The manual_launch_only provider profiles are explicit experimental/evaluation profiles (status UNVERIFIED until independent review/evaluation/activation); placeholders remain UNVERIFIED and are not selectable. Free profiles require an explicit --data-classification and only accept free-safe classes.",
     "paid_fallback": false,
     "billing_note": "Subscription billing (fixed) is distinct from API-equivalent estimates and metered spend. Provider utilisation percentages are not compute units."
   },
@@ -60,13 +60,16 @@
       "model": "z-ai/glm-5.3:free",
       "credential_service": "openrouter-claude-code",
       "free_only": true,
+      "requires_data_classification": true,
+      "allowed_data_classifications": ["public", "synthetic", "non-confidential-internal"],
+      "data_handling": "Free-model prompts may be retained or used for training; only public, synthetic or explicitly approved non-confidential-internal information may be sent. No confidential/restricted, proprietary, client-confidential, PII, security-sensitive material or credentials.",
       "routing": {"default": "model", "subagents": "model (CLAUDE_CODE_SUBAGENT_MODEL)"},
       "max_concurrent_sessions": 1,
       "recommended_active_sessions": 1,
       "paid_fallback": false,
       "manual_launch_only": true,
       "status": "UNVERIFIED",
-      "note": "Explicit manual launch only via scripts/claude-provider.sh --profile openrouter-free; launcher verifies exact ':free' model with zero published prompt/completion pricing before launch; Keychain credential openrouter-claude-code; no automatic fallback."
+      "note": "Explicit manual launch only via scripts/claude-provider.sh --profile openrouter-free --data-classification public|synthetic|non-confidential-internal; launcher requires a free-safe classification, verifies exact vendor/model:free with zero published prompt/completion pricing before launch, rejects aliases/overrides, and refuses confidential/restricted classes; Keychain credential openrouter-claude-code; no automatic fallback; UNVERIFIED/not activated pending independent assurance and separate owner activation."
     }
   }
 }

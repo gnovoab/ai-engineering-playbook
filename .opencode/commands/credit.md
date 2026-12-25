@@ -20,8 +20,8 @@ Displays a concise Markdown table with:
 | :--- | :--- |
 | Active Mode | Current cost/quality level (0–4) |
 | Adaptive Mode | On/Off |
-| OpenRouter Free Requests | Used / 1,000 (or "Unavailable via API") |
-| OpenRouter Remaining Credit | USD credit balance |
+| OpenRouter Free Requests (free daily limit) | Used / limit / remaining from `data.free_model_daily_requests` (or "Unavailable") |
+| OpenRouter Credit Balance (provider-reported) | Provider-reported credit balance (not actual spend) |
 | Daily Reset | Time remaining until 00:00 UTC |
 | OpenCode Go Status | Active/Inactive |
 | Go Usage | Refer to `/usage` in OpenCode TUI for live 5-hour, weekly, monthly meters |
@@ -30,14 +30,12 @@ Displays a concise Markdown table with:
 
 ## Implementation
 
-This command queries:
+This command uses the protected shared helper `.claude/hooks/provider-quota.sh` (`scripts/provider-quota.sh` is a compatibility delegate) and queries:
 
-- `https://openrouter.ai/api/v1/key` — for free tier usage (requests used today)
-- `https://openrouter.ai/api/v1/credits` — for remaining USD credit balance
+- `https://openrouter.ai/api/v1/key` — for free daily requests (`data.free_model_daily_requests`: used, limit, remaining)
+- `https://openrouter.ai/api/v1/credits` — for the provider-reported credit balance
 
-Using `OPENROUTER_API_KEY` from environment or `.env` file. The API key is **never printed or logged**.
-
-If exact free request consumption (1,000/day) is not returned by `/api/v1/key`, displays "Unavailable via API".
+Credentials come only from the fixed macOS Keychain item `openrouter-claude-code` via fixed `/usr/bin/security`; `.env` and plaintext or environment keys are not read. The helper passes the token to `/usr/bin/curl` through stdin config, never argv, and the token is **never printed or logged**. If the credential is absent or the API does not return the expected fields, displays "Unavailable" (exit 0).
 
 OpenCode Go status is checked via CLI if available; for live usage meters, use `/usage` in the OpenCode TUI.
 

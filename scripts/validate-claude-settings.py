@@ -2,6 +2,8 @@
 """Policy check for .claude/settings.json (run by validate-agents.sh). Usage: template generated root."""
 import copy
 import json
+import os
+import re
 import sys
 
 
@@ -274,6 +276,26 @@ if gen != rendered:
 for must in ("Edit(//%s/.claude/**)" % root.lstrip("/"), "Edit(//%s/AGENTS.md)" % root.lstrip("/"), "Edit(//%s/agents/**)" % root.lstrip("/")):
     if must not in gen["permissions"]["deny"]:
         bad.append("generated settings missing absolute-anchored " + must)
+# Every protected hook/status-line executable must live under the denyWrite-protected .claude/hooks/.
+hook_cmds = []
+for ev, entries in (hk or {}).items():
+    if isinstance(entries, list):
+        for entry in entries:
+            if isinstance(entry, dict) and isinstance(entry.get("hooks"), list):
+                for h in entry["hooks"]:
+                    if isinstance(h, dict) and isinstance(h.get("command"), str):
+                        hook_cmds.append(h["command"])
+if isinstance(tmpl.get("statusLine"), dict) and isinstance(tmpl["statusLine"].get("command"), str):
+    hook_cmds.append(tmpl["statusLine"]["command"])
+for cmd in hook_cmds:
+    for ref in re.findall(r"[^\s'\"]+\.(?:sh|py)\b", cmd):
+        if "/.claude/hooks/" not in ref:
+            bad.append("protected hook command references a file outside .claude/hooks/: " + ref)
+check_root = root if os.path.isabs(root) else os.path.abspath(root)
+for rel in (".claude/hooks/claude-statusline.sh", ".claude/hooks/provider-quota.sh"):
+    p = os.path.join(check_root, rel)
+    if not (os.path.isfile(p) and os.access(p, os.X_OK)):
+        bad.append("protected executable missing or not executable: " + rel)
 for target in PROTECTED_FILES:
     must = "Edit(//%s/%s)" % (root.lstrip("/"), target)
     if must not in gen["permissions"]["deny"]:
