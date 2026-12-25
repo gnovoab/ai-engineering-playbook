@@ -145,11 +145,19 @@ COLIMA_DENY = [
 ]
 COLIMA_DENYWRITE = ["~/.colima", "~/.docker-agent", "~/.colima-agents-setup", "~/.colima-agents-empty", "~/agents-setup"]
 COLIMA_DENYREAD = ["~/.colima/_lima/_config"]
+# Keep these four tuples equal to the copies in scripts/validate-agents.sh
+# (its self-test asserts equality so the mutation tests cannot drift).
+# The runtime paths, including the path with a space in Application Support,
+# are validator-enforced, static-only policy pending a live probe.
 PROTECTED_FILES = (
     "opencode.json", ".git/config",
     "scripts/set-mode.sh", "scripts/doctor.sh", "scripts/claude-operator.sh",
     "scripts/claude-settings.sh", "scripts/coordinate.sh",
     "scripts/validate-claude-settings.py", "scripts/terminal-setup.sh",
+    "scripts/claude-notify.sh", "scripts/sync-main.sh", "scripts/validate-project.sh",
+    "scripts/claude-provider.sh", "scripts/validate-agents.sh",
+    "scripts/claude-statusline.sh", "scripts/claude-profile.sh",
+    "scripts/validate-framework.sh", "scripts/validate-workflows.sh",
 )
 PROTECTED_DIRS = (".opencode", "adapters/claude/iterm2", ".git/hooks")
 RUNTIME_DENIES = (
