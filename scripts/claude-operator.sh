@@ -42,6 +42,30 @@ case "$NAME" in
     [[ "$(cat "$ROOT/.claude/activation" 2>/dev/null)" == "coordinator=enabled" ]] || { echo "Error: coordinator activation is disabled (.claude/activation); not launching FRAMEWORK." >&2; exit 1; } ;;
 esac
 
+# Data-classification context passed by scripts/claude-provider.sh. Free-provider sessions must carry a
+# validated free-safe classification and receive an appended system-prompt restriction.
+CLASSIFICATION="${CLAUDE_DATA_CLASSIFICATION:-}"
+FREE_PROVIDER="${CLAUDE_FREE_PROVIDER:-0}"
+APPEND_PROMPT=""
+if [[ -n "$CLASSIFICATION" ]]; then
+  case "$CLASSIFICATION" in
+    public|synthetic|non-confidential-internal|confidential|restricted) ;;
+    *) echo "Error: unsupported CLAUDE_DATA_CLASSIFICATION value; refusing launch." >&2; exit 1 ;;
+  esac
+fi
+if [[ "$FREE_PROVIDER" != "0" && "$FREE_PROVIDER" != "1" ]]; then
+  echo "Error: unsupported CLAUDE_FREE_PROVIDER value; refusing launch." >&2; exit 1
+fi
+if [[ "$FREE_PROVIDER" == "1" ]]; then
+  case "$CLASSIFICATION" in
+    public|synthetic|non-confidential-internal) ;;
+    *) echo "Error: free-provider session requires a free-safe data classification; refusing launch." >&2; exit 1 ;;
+  esac
+  APPEND_PROMPT="Free-provider data-handling restriction: this session uses a free third-party model provider that may retain or train on prompts. Data classification for this session is $CLASSIFICATION; send only public, synthetic or explicitly approved non-confidential-internal information consistent with that declared non-confidential class. Never send confidential, restricted, proprietary, client-confidential, personal, security-sensitive material or credentials."
+elif [[ -n "$CLASSIFICATION" ]]; then
+  APPEND_PROMPT="Data classification for this session is $CLASSIFICATION. Do not send material above the declared classification to providers without suitable data-handling guarantees; never send credentials."
+fi
+
 SL_CMD="r='$ROOT'; case \"\$r\" in /*) exec /bin/bash --norc --noprofile '$ROOT/.claude/hooks/claude-statusline.sh';; *) exec /bin/bash --norc --noprofile \"\${CLAUDE_PROJECT_DIR:?}/.claude/hooks/claude-statusline.sh\";; esac"
 NT_CMD="$(printf '%q' "$ROOT/scripts/claude-notify.sh")"
 # Waiting-state writer: same silent wrapper form as the settings state hooks, state "waiting".
@@ -94,7 +118,7 @@ if ! "$JQ" -e --argjson b "$BASE_JSON" --argjson o "$OVERLAY" --arg sl "$SL_CMD"
 fi
 
 if [[ $DRY -eq 1 ]]; then
-  "$JQ" -c '{model,statusLine,hooks:(.hooks|keys),pre_tool_use:(.hooks.PreToolUse[0] // null),pre_tool_use_len:(.hooks.PreToolUse|length),user_prompt_submit:(.hooks.UserPromptSubmit != null),stop:(.hooks.Stop != null),notification:(.hooks.Notification[0] // null),notification_commands:[.hooks.Notification[0].hooks[]?.command],deny_count:(.permissions.deny|length),default_mode:.permissions.defaultMode,allow_count:(.permissions.allow|length),auto_allow:.sandbox.autoAllowBashIfSandboxed}' "$TMP"
+  "$JQ" -c --arg dc "$CLASSIFICATION" --arg fp "$FREE_PROVIDER" '{model,statusLine,hooks:(.hooks|keys),pre_tool_use:(.hooks.PreToolUse[0] // null),pre_tool_use_len:(.hooks.PreToolUse|length),user_prompt_submit:(.hooks.UserPromptSubmit != null),stop:(.hooks.Stop != null),notification:(.hooks.Notification[0] // null),notification_commands:[.hooks.Notification[0].hooks[]?.command],deny_count:(.permissions.deny|length),default_mode:.permissions.defaultMode,allow_count:(.permissions.allow|length),auto_allow:.sandbox.autoAllowBashIfSandboxed,data_classification:$dc,free_provider:$fp}' "$TMP"
   echo "would run: claude --agent $AGENT --name $NAME --settings <tmp> --add-dir $ROOT"
   exit 0
 fi
@@ -106,4 +130,8 @@ done
 [[ -n "$CLAUDE_BIN" ]] || { echo "Error: Claude CLI not found in fixed candidate paths." >&2; exit 1; }
 cd "$ROOT"
 printf '\033]0;%s (Claude)\007' "$NAME"
-"$CLAUDE_BIN" --agent "$AGENT" --name "$NAME" --settings "$TMP" --add-dir "$ROOT"
+if [[ -n "$APPEND_PROMPT" ]]; then
+  "$CLAUDE_BIN" --agent "$AGENT" --name "$NAME" --settings "$TMP" --add-dir "$ROOT" --append-system-prompt "$APPEND_PROMPT"
+else
+  "$CLAUDE_BIN" --agent "$AGENT" --name "$NAME" --settings "$TMP" --add-dir "$ROOT"
+fi

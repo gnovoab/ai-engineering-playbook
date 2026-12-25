@@ -33,12 +33,12 @@ This document records what existing evidence can answer today, how reliable each
 
 Status as of 2026-12-17, based on code inspection only. No balances, account or key IDs, API keys, raw API responses, or live values are recorded in this repository.
 
-- **Endpoints used:** `/api/v1/key` and `/api/v1/credits` on OpenRouter with the `OPENROUTER_API_KEY` from the environment or a local untracked `.env` file.
-- **Parsing is heuristic:** the script checks a small set of top-level candidate fields and otherwise prints `"Unavailable via API"`. Nested or unknown response shapes may be misparsed or may cause a raw value or object to be printed.
-- **Runtime verification is not claimed:** field-level runtime behavior requires authorized local access and was not executed or verified for this document. Treat displayed values as heuristic until verified locally by the owner.
+- **Endpoints used:** `/api/v1/key` and `/api/v1/credits` on OpenRouter through the shared `scripts/provider-quota.sh` helper with the fixed macOS Keychain item `openrouter-claude-code` via fixed `/usr/bin/security` and fixed `/usr/bin/curl` (credential on stdin config; never argv, `.env`, output or files).
+- **Parsing is schema-checked:** the helper reads `data.free_model_daily_requests` (`used`/`limit`/`remaining`) and safe numeric credit fields, and otherwise returns a fixed `unavailable` status; raw provider responses and tokens are never printed.
+- **Runtime verification is not claimed:** field-level runtime behavior was exercised offline with stubs only and not against a live account for this document; treat displayed values as account/key-level provider data until verified locally by the owner.
 - **`api_budget_consumed` is not tracked locally:** the output is a placeholder (`Not tracked locally`). Provider-side spending caps remain the only hard enforcement layer.
 - **OpenCode Go status is not usage:** the script checks whether `opencode-go/` models are listed; it does not report subscription usage. Use `/usage` in the OpenCode TUI for live meters.
-- **Not modified in Phase 4:** `scripts/check-credit.sh` is unchanged.
+- **S2 update:** `scripts/check-credit.sh` was updated for the `data.free_model_daily_requests` fields and Keychain-only credential access; labels distinguish free daily limit, provider-reported credit, actual billing and local API-equivalent estimates.
 
 ## Read-only query recipes
 
@@ -145,7 +145,7 @@ Where the usage/cost labels above apply, a direct read-only source is a measured
 Keep these ledgers separate; never sum or net them, infer one from another, or claim precise attribution across overlapping sessions:
 
 - **AI subscription ledger:** OpenCode Go `/usage` 5-hour, weekly, and monthly meters (manual).
-- **Provider quota/credit ledger:** provider-reported quota and OpenRouter key/credit API results via `scripts/check-credit.sh` (heuristic, account/key-level).
+- **Provider quota/credit ledger:** provider-reported quota and OpenRouter key/credit API results via `scripts/provider-quota.sh` / `scripts/check-credit.sh` (schema-checked, Keychain-only, account/key-level; free daily limit vs provider-reported credit vs actual billing vs API-equivalent labels kept separate).
 - **Metered model usage ledger:** manual `opencode stats` project/day aggregate and provider-reported usage; label cache, output, reasoning, and specialist/recovery usage separately where the source reports them.
 - **Infrastructure ledger:** only from actual authorized provider or infrastructure billing evidence; otherwise Unavailable. Do not estimate.
 

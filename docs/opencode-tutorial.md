@@ -246,15 +246,15 @@ Runs `./scripts/check-credit.sh` and displays a Markdown table:
 | :--- | :--- |
 | Active Mode | Level 1 — OpenCode Go |
 | Adaptive Mode | OFF |
-| OpenRouter Free Requests | 247 / 1,000 (or "Unavailable via API") |
-| OpenRouter Remaining Credit | $12.34 (or "Unavailable via API") |
+| OpenRouter Free Requests (free daily limit) | 247 / 1,000 used (753 remaining; or "Unavailable") |
+| OpenRouter Credit Balance (provider-reported) | $12.34 provider-reported credit (not spend) |
 | Daily Reset (00:00 UTC) | 14h 32m |
 | OpenCode Go Status | Active (models available) |
 | Go Usage (live) | Run `/usage` in OpenCode TUI |
 | Monthly API Budget | $40 (warning at $30, hard limit $50) |
 | API Budget Consumed | Not tracked locally (set provider-side caps) |
 
-**Measured vs. Unavailable**: If the OpenRouter API doesn't expose the exact free-request count or credit balance, the output shows `"Unavailable via API"` rather than guessing. The API key is read from `OPENROUTER_API_KEY` (env or `.env`) and **never printed or logged**.
+**Measured vs. Unavailable**: The helper reads `data.free_model_daily_requests` (`used`/`limit`/`remaining`) from `/api/v1/key`; if the credential is absent, the request fails, or the fields are missing/schema-invalid, it shows a fixed Unavailable label and exits 0 rather than guessing. The credential comes only from the fixed macOS Keychain item `openrouter-claude-code` (through `scripts/provider-quota.sh` and fixed `/usr/bin/security`), never `.env`, argv, output or files; the token is **never printed or logged**. Labels separate free daily limit, provider-reported credit, actual billing and local API-equivalent estimates.
 
 #### `/usage` — OpenCode Go Live Meters
 

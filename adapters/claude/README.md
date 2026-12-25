@@ -50,6 +50,16 @@ The Claude runtime is **not delegated** any merge authority, and no delegated me
 
 Side effect for humans: the deny rules apply to every Claude Code session opened in this repository, including yours (deny rules apply without workspace trust and cannot be overridden by a local allow). Edit `AGENTS.md`, `agents/**` and `.claude/**` with OpenCode or an editor. A future owner-approved framework-editing profile is separate work.
 
+## Free OpenRouter manual profile and data classification
+
+`scripts/claude-provider.sh --profile openrouter-free --data-classification <class> [--dry-run] TOOLING` is an explicit manual-launch-only, zero-cost evaluation profile. It remains `UNVERIFIED` and **not activated**; the active default profile (`claude-pro-eval`) is unchanged. No credential is provisioned by the repository; free-profile launch needs the owner-created Keychain item `openrouter-claude-code` (setup command in [`OPERATIONS.md`](OPERATIONS.md)).
+
+- **Required classification:** free profiles require `--data-classification`; the vocabulary is `public`, `synthetic`, `non-confidential-internal`, `confidential`, `restricted`. Only `public`, `synthetic` or `non-confidential-internal` are accepted for free models; missing, unknown, `confidential` or `restricted` declarations are refused before credential/network access. Non-free profiles accept the option as optional and record it.
+- **Provider restriction:** free OpenRouter prompts may be retained or used for training. The classification is passed as `CLAUDE_DATA_CLASSIFICATION`/`CLAUDE_FREE_PROVIDER` and appended as a system-prompt restriction in `scripts/claude-operator.sh`. Never send confidential, restricted, proprietary, client-confidential, PII, security-sensitive material or credentials to a free provider; routine tasks are not assumed eligible.
+- **Not eligible:** independent reviewers/gate decisions, security/credential decisions, high-risk architecture, release/merge authority, restricted/confidential data. Escalate manually to the approved paid path (`opencode-go-via-claude-code` or the active profile) with the reason recorded; no automatic fallback, paid OpenRouter route or extra spend.
+- **Hardening:** explicit pinned `vendor/model:free` only; zero published pricing preflight; refusal of non-`:free`, aliases/wildcards (`openrouter/free`, `~...`), fallback/plugin metadata, model/settings/permission/bypass overrides and route/model env overrides; scrubbed child env and fixed Keychain/curl binaries. The canonical status line shows provider/profile/model/context/elapsed/tokens and cached provider quota/reset windows; `scripts/check-credit.sh` is Keychain-only (no `.env` plaintext path) with honest free-limit vs provider-reported vs billing labels.
+- **Activation:** independent Security and financial assurance plus separate owner activation decision (D2) are required; this adapter change performs no live routing, credential or subscription change.
+
 ## Launch and verify
 
 Launch from the framework root with `./scripts/coordinate.sh <project> --cli claude` so relative shim pointers resolve. The launcher passes generated settings and `--add-dir` because Claude Code reads project settings and discovers agents only from the working directory's own repository, so a session started inside a nested `projects/*` repository gets neither (Phase 0 P3, P4).

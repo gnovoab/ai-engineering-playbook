@@ -19,9 +19,55 @@ log_info() { echo -e "${BLUE}[INFO]${NC} $*"; }
 log_warn() { echo -e "${YELLOW}[WARN]${NC} $*"; }
 log_error() { echo -e "${RED}[ERROR]${NC} $*" >&2; }
 
-# Load OPENROUTER_API_KEY from .env if not in environment
-if [[ -z "${OPENROUTER_API_KEY:-}" && -f "$ROOT_DIR/.env" ]]; then
-  export OPENROUTER_API_KEY=$(grep -E '^OPENROUTER_API_KEY=' "$ROOT_DIR/.env" | cut -d'=' -f2- | tr -d '"'"'")
+# Shared provider quota helper: Keychain credential only, fixed binaries, no .env/plaintext
+# credential loading, no token in argv/output. See adapters/claude/OPERATIONS.md setup.
+quota_fields=""
+if [[ -x "$SCRIPT_DIR/provider-quota.sh" ]]; then
+  quota_raw="$("$SCRIPT_DIR/provider-quota.sh" openrouter-free 2>/dev/null || true)"
+  quota_fields="$(printf '%s' "$quota_raw" | python3 -c '
+import json, sys
+SAFE_REASONS = {"credential_absent", "request_failed", "schema_mismatch", "invalid_credential",
+                "missing_binary", "missing_user", "invalid_response", "parse_failed"}
+try:
+    d = json.load(sys.stdin)
+    if not isinstance(d, dict): d = {}
+except Exception:
+    d = {}
+status = d.get("status") if d.get("status") in ("ok", "unavailable") else "unavailable"
+reason = d.get("reason") if isinstance(d.get("reason"), str) and d.get("reason") in SAFE_REASONS else ""
+free = d.get("free_daily") if isinstance(d.get("free_daily"), dict) else {}
+def num(v):
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+used, limit, remaining = num(free.get("used")), num(free.get("limit")), num(free.get("remaining"))
+if status == "ok" and used is not None and limit is not None and remaining is not None:
+    free_display = "{} / {:,.0f} used ({:,.0f} remaining; free daily limit, resets 00:00 UTC)".format(
+        int(used), limit, remaining)
+else:
+    free_display = "Unavailable"
+    if reason == "credential_absent":
+        free_display = "Unavailable (Keychain credential openrouter-claude-code not found)"
+    elif reason:
+        free_display = "Unavailable (" + reason + ")"
+credit = num(d.get("credit_usd"))
+credit_display = "${:,.2f} (provider-reported credit; not spend)".format(credit) if credit is not None else "Unavailable"
+no_cred = "1" if status == "unavailable" and reason == "credential_absent" else "0"
+print(status)
+print(free_display)
+print(credit_display)
+print(no_cred)
+' 2>/dev/null || printf 'unavailable\nUnavailable\nUnavailable\n0\n')"
+else
+  quota_fields="$(printf 'unavailable\nUnavailable\nUnavailable\n0\n')"
+fi
+quota_status="unavailable"; openrouter_free_used="Unavailable"; openrouter_credit="Unavailable"; quota_no_credential="0"
+{
+  IFS= read -r quota_status || true
+  IFS= read -r openrouter_free_used || true
+  IFS= read -r openrouter_credit || true
+  IFS= read -r quota_no_credential || true
+} <<< "$quota_fields"
+if [[ "$quota_no_credential" == "1" ]]; then
+  log_warn "OpenRouter Keychain credential 'openrouter-claude-code' not found — OpenRouter queries skipped (see adapters/claude/OPERATIONS.md)."
 fi
 
 # Read mode state
@@ -34,62 +80,6 @@ fi
 
 mode_names=("Free" "OpenCode Go" "Freelance" "Professional" "Enterprise")
 adaptive_str=$([[ "$adaptive_enabled" == "True" ]] && echo "ON" || echo "OFF")
-
-# Query OpenRouter API
-openrouter_free_used="Unavailable via API"
-openrouter_credit="Unavailable via API"
-
-if [[ -n "${OPENROUTER_API_KEY:-}" ]]; then
-  # Get key info (includes usage)
-  key_response=$(curl -sS -H "Authorization: Bearer $OPENROUTER_API_KEY" \
-    "https://openrouter.ai/api/v1/key" 2>/dev/null || echo '{}')
-
-  # Get credits
-  credit_response=$(curl -sS -H "Authorization: Bearer $OPENROUTER_API_KEY" \
-    "https://openrouter.ai/api/v1/credits" 2>/dev/null || echo '{}')
-
-  # Parse free usage (data.usage or similar)
-  free_used=$(echo "$key_response" | python3 -c "
-import sys, json
-try:
-    data = json.load(sys.stdin)
-    # Try various possible fields
-    for field in ['usage', 'daily_usage', 'requests_used', 'free_requests_used']:
-        if field in data:
-            print(data[field])
-            break
-    else:
-        print('Unavailable via API')
-except:
-    print('Unavailable via API')
-" 2>/dev/null || echo "Unavailable via API")
-  openrouter_free_used="$free_used"
-
-  # Parse credit balance
-  credit=$(echo "$credit_response" | python3 -c "
-import sys, json
-try:
-    data = json.load(sys.stdin)
-    # Try various possible fields
-    for field in ['credits', 'balance', 'total_credits', 'remaining_credits', 'data']:
-        if field in data:
-            val = data[field]
-            if isinstance(val, dict) and 'credits' in val:
-                print(f\"\${val['credits']:.2f}\")
-            elif isinstance(val, (int, float)):
-                print(f\"\${val:.2f}\")
-            else:
-                print(val)
-            break
-    else:
-        print('Unavailable via API')
-except:
-    print('Unavailable via API')
-" 2>/dev/null || echo "Unavailable via API")
-  openrouter_credit="$credit"
-else
-  log_warn "OPENROUTER_API_KEY not set — OpenRouter queries skipped"
-fi
 
 # Daily reset time (00:00 UTC)
 now_utc=$(date -u +"%s")
@@ -133,8 +123,8 @@ cat <<EOF
 |-------|-------|
 | **Active Mode** | Level $active_mode — ${mode_names[$active_mode]} |
 | **Adaptive Mode** | $adaptive_str |
-| **OpenRouter Free Requests** | $openrouter_free_used / 1,000 |
-| **OpenRouter Remaining Credit** | $openrouter_credit |
+| **OpenRouter Free Requests (free daily limit)** | $openrouter_free_used |
+| **OpenRouter Credit Balance (provider-reported)** | $openrouter_credit |
 | **Daily Reset (00:00 UTC)** | $daily_reset |
 | **OpenCode Go Status** | $opencode_go_status |
 | **Go Usage (live)** | Run \`/usage\` in OpenCode TUI for 5-hour, weekly, monthly meters |
@@ -144,8 +134,9 @@ cat <<EOF
 ---
 
 **Notes:**
-- Free tier: 1,000 requests/day reset at 00:00 UTC
-- OpenCode Go subscription (~\$10–12/mo) tracked separately from pay-as-you-go API spend
+- Free tier: 1,000 requests/day free limit (not billing) reset at 00:00 UTC
+- Labels: free daily limit / provider-reported credit vs actual billing vs local API-equivalent estimates are distinct; this command prints only the first two
+- OpenCode Go subscription tracked separately from pay-as-you-go API spend
 - Local config cannot hard-block upstream billing — set provider-side caps in OpenRouter/Anthropic/OpenAI dashboards
-- If "Unavailable via API" appears, the exact metric is not exposed by the OpenRouter API endpoints
+- OpenRouter credentials come only from the fixed Keychain item \`openrouter-claude-code\` (never .env, argv or files); "Unavailable" means the credential is absent, the request failed, or the provider did not return the expected free-request fields
 EOF
