@@ -1,0 +1,56 @@
+# Exact-head release verdict gate for this framework repository.
+# Publishes commit status `release-verdicts` (pending then success/failure) via
+# scripts/check_release_verdicts.py. Needs unedited owner-account
+# `Code Reviewer: APPROVED @ <head SHA>` (latest verdict per role wins; Request Changes
+# blocks even if edited), plus `Security Reviewer: APPROVED @ <head SHA>` on protected
+# paths (AGENTS.md, agents/**, .claude/**, .opencode/**, .github/workflows/**,
+# root scripts/*.sh, scripts/context-lifecycle/launcher/**, gate script/test). Trusted
+# default-branch code only; statuses: write; procedural brake, not a security boundary.
+name: release-verdicts
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  issue_comment:
+    types: [created, edited, deleted]
+# Least privilege: read base branch, read PR files/comments, publish one commit status.
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+jobs:
+  verdicts:
+    name: release-verdicts-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    # Owner-only PR issue_comment events (including deletion) need the event comment login;
+    # non-owner or login-less events are skipped before the job and its job-level concurrency group, so they never join/cancel evaluation. Owner deletion still re-evaluates.
+    if: >
+      github.event_name == 'pull_request_target' ||
+      (github.event.issue.pull_request != null &&
+       github.event.comment.user.login == github.repository_owner)
+    # Job-level serialized per repository+PR; skipped jobs never join; older runs finish
+    # before the next starts, so an older canceled run cannot become last writer.
+    concurrency:
+      group: release-verdicts-${{ github.repository }}-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Evaluate exact-head verdicts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          FALLBACK_HEAD_SHA: ${{ github.event.pull_request.head.sha || '' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 -B -I scripts/check_release_verdicts.py \
+            --repo "$REPO" \
+            --owner "$OWNER" \
+            --pr "$PR_NUMBER" \
+            --fallback-head-sha "$FALLBACK_HEAD_SHA" \
+            --run-url "$RUN_URL"
