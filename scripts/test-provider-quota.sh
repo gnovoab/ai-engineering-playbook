@@ -132,6 +132,15 @@ reset_stubs or-ok
 if env HOME="$T/home" USER="testuser" TMPDIR="$T" "$R/scripts/provider-quota.sh" openrouter-free >"$T/stdout" 2>"$T/stderr"; then
   "$JQ" -e '.status=="ok" and .free_daily.remaining==998' "$T/stdout" >/dev/null || bad "scripts/provider-quota.sh delegate did not delegate"
 else bad "scripts/provider-quota.sh delegate failed"; fi
+# Unexpected second argument (not --no-credits) is refused before any credential/network access.
+reset_stubs or-ok
+if helper openrouter-free --bogus; then bad "helper accepted unexpected second argument"; fi
+grep -q 'Usage:' "$T/stderr" || bad "helper unexpected second argument did not print usage"
+[[ ! -s "$T/security-calls" && ! -s "$T/curl-calls" ]] || bad "helper unexpected second argument accessed security/curl"
+reset_stubs or-ok
+if helper openrouter-free --no-credits extra; then bad "helper accepted extra argument"; fi
+grep -q 'Usage:' "$T/stderr" || bad "helper extra argument did not print usage"
+[[ ! -s "$T/security-calls" && ! -s "$T/curl-calls" ]] || bad "helper extra argument accessed security/curl"
 
 # 2. Credential absence/malformation and schema/request failures fail safe (exit 0, fixed labels).
 expect_helper_status unavailable credential_absent or-missing-key openrouter-free
@@ -308,7 +317,7 @@ else bad "statusline default path failed: $(cat "$T/stderr")"; fi
 make_minbin() {
   local dir="$1"; rm -rf "$dir"; mkdir -p "$dir"
   local c p
-  for c in bash cat date git basename tr head python3 mkdir mv rm chmod stat sleep dirname env; do
+  for c in bash cat date git basename tr sed head python3 mkdir mv rm chmod stat sleep dirname env; do
     p="$(command -v "$c" 2>/dev/null || true)"; [[ -n "$p" ]] && ln -sf "$p" "$dir/$c"
   done
 }
@@ -321,10 +330,12 @@ reset_stubs or-ok
 rm -rf "$T/state/gnovoa/quota"
 run_status "$status_payload" PATH="$T/minbin2" ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_PROFILE_STATE="$T/profile" /bin/bash "$R/scripts/claude-statusline.sh" || bad "statusline timeout-selection run failed"
 grep -q '^timeout ' "$T/timeout-calls" 2>/dev/null || bad "statusline did not prefer timeout when available"
+[[ "$(cat "$T/stdout")" == *"OR free daily 998/1000 left"* ]] || bad "statusline timeout run did not render quota output: $(cat "$T/stdout")"
 # gtimeout is used only when timeout is absent.
 rm -f "$T/minbin2/timeout" "$T/gtimeout-calls"; rm -rf "$T/state/gnovoa/quota"
 run_status "$status_payload" PATH="$T/minbin2" ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_PROFILE_STATE="$T/profile" /bin/bash "$R/scripts/claude-statusline.sh" || bad "statusline gtimeout run failed"
 grep -q '^gtimeout ' "$T/gtimeout-calls" 2>/dev/null || bad "statusline did not use gtimeout when timeout absent"
+[[ "$(cat "$T/stdout")" == *"OR free daily 998/1000 left"* ]] || bad "statusline gtimeout run did not render quota output: $(cat "$T/stdout")"
 # Neither wrapper: slow helper is bounded and killed; status line still exits 0 quickly.
 rm -f "$T/minbin2/gtimeout"; rm -rf "$T/state/gnovoa/quota"
 cp "$R/.claude/hooks/provider-quota.sh" "$T/helper.real"
@@ -344,12 +355,23 @@ start, end = float(sys.argv[1]), float(sys.argv[2])
 s = end - start
 sys.exit(0 if s <= 6.0 else 1)
 PY
-[[ "$(cat "$T/stdout")" == *"OR free daily n/a"* ]] || bad "statusline fallback did not render unavailable quota"
+[[ "$(cat "$T/stdout")" == *"OR free daily n/a"* ]] || bad "statusline fallback did not render unavailable quota: $(cat "$T/stdout")"
 
 # 8. Static hardening contracts (implementation lives only under protected .claude/hooks/).
 ! grep -q 'ROOT_DIR/\.env\|if.*\.env\|OPENROUTER_API_KEY' "$ROOT/scripts/check-credit.sh" || bad "check-credit still references plaintext .env/OPENROUTER_API_KEY"
 grep -q '.claude/hooks/provider-quota.sh' "$ROOT/scripts/check-credit.sh" || bad "check-credit does not use protected quota helper"
 grep -q 'SECURITY=/usr/bin/security' "$ROOT/.claude/hooks/provider-quota.sh" || bad "quota helper security path not fixed"
+grep -Fq 'Usage: $0 openrouter-free|opencode-go [--no-credits]' "$ROOT/.claude/hooks/provider-quota.sh" || bad "quota helper usage guard missing"
+# check-credit.sh python invocations must be isolated (-B -I).
+python3 - "$ROOT/scripts/check-credit.sh" <<'PY'
+import re, sys
+s = open(sys.argv[1], encoding="utf-8").read()
+for m in re.finditer(r"\bpython3\b[^\n]*", s):
+    if "-B -I" not in m.group(0):
+        print("unhardened python3 invocation: " + m.group(0), file=sys.stderr)
+        sys.exit(1)
+PY
+if [[ $? -ne 0 ]]; then bad "check-credit python3 invocations must use -B -I"; fi
 grep -q 'CURL=/usr/bin/curl' "$ROOT/.claude/hooks/provider-quota.sh" || bad "quota helper curl path not fixed"
 grep -q -- '-K -' "$ROOT/.claude/hooks/provider-quota.sh" || bad "quota helper stdin config missing"
 ! grep -q 'SECURITY=/usr/bin/security' "$ROOT/scripts/provider-quota.sh" || bad "scripts/provider-quota.sh still contains implementation"

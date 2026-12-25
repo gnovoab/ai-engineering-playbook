@@ -9,8 +9,8 @@
 set -u
 MODE="${1:-}"
 NO_CREDITS=0
-if [[ "${2:-}" == "--no-credits" && $# -eq 2 ]]; then NO_CREDITS=1
-elif [[ $# -gt 2 ]]; then echo "Usage: $0 openrouter-free|opencode-go [--no-credits]" >&2; exit 2; fi
+if [[ $# -eq 2 && "${2:-}" == "--no-credits" ]]; then NO_CREDITS=1
+elif [[ $# -ne 1 ]]; then echo "Usage: $0 openrouter-free|opencode-go [--no-credits]" >&2; exit 2; fi
 JQ=""
 for candidate in /usr/bin/jq /usr/local/bin/jq /opt/homebrew/bin/jq; do
   [[ -x "$candidate" ]] && { JQ="$candidate"; break; }

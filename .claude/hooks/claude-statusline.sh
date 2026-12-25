@@ -232,18 +232,27 @@ sys.exit(rc if isinstance(rc, int) else 0)
 ' "$secs" "$@"
 }
 
+file_mtime() {
+  # GNU stat uses -c; BSD/macOS stat uses -f. Try GNU first so GNU stat -f
+  # (filesystem status, which succeeds with non-numeric output) is never misread.
+  local v=""
+  v="$(stat -c %Y "$1" 2>/dev/null)" || v="$(stat -f %m "$1" 2>/dev/null)" || v=""
+  case "$v" in ''|*[!0-9]*) v=0 ;; esac
+  printf '%s' "$v"
+}
+
 quota_text() {
   local provider="$1" dir="$STATE/quota" cache="$STATE/quota/$1.txt" failmark="$STATE/quota/$1.fail" now="" mtime="" raw="" parsed="" status="" text="" tmp="" fmtime="" skip_query=0
   now="$(date +%s 2>/dev/null || echo 0)"
   if [ -f "$cache" ] && [ ! -L "$cache" ]; then
-    mtime="$(stat -f %m "$cache" 2>/dev/null || stat -c %Y "$cache" 2>/dev/null || echo 0)"
+    mtime="$(file_mtime "$cache")"
     if [ "$now" -gt 0 ] 2>/dev/null && [ "$mtime" -gt 0 ] 2>/dev/null && [ $((now - mtime)) -le 300 ]; then
       text="$(head -c 200 "$cache" 2>/dev/null | LC_ALL=C tr -d '\000-\037\177' 2>/dev/null || true)"
       if [ -n "$text" ]; then printf '%s' "$text"; return; fi
     fi
   fi
   if [ -f "$failmark" ] && [ ! -L "$failmark" ]; then
-    fmtime="$(stat -f %m "$failmark" 2>/dev/null || stat -c %Y "$failmark" 2>/dev/null || echo 0)"
+    fmtime="$(file_mtime "$failmark")"
     if [ "$now" -gt 0 ] 2>/dev/null && [ "$fmtime" -gt 0 ] 2>/dev/null && [ $((now - fmtime)) -le "$FAIL_BACKOFF" ]; then
       skip_query=1
     fi
@@ -340,7 +349,7 @@ sys.stdout.write(status + "\n" + clean(text, 160))
     fi
   fi
   if [ -f "$cache" ] && [ ! -L "$cache" ]; then
-    mtime="$(stat -f %m "$cache" 2>/dev/null || stat -c %Y "$cache" 2>/dev/null || echo 0)"
+    mtime="$(file_mtime "$cache")"
     if [ "$now" -gt 0 ] 2>/dev/null && [ "$mtime" -gt 0 ] 2>/dev/null && [ $((now - mtime)) -le 900 ]; then
       text="$(head -c 200 "$cache" 2>/dev/null | LC_ALL=C tr -d '\000-\037\177' 2>/dev/null || true)"
       [ -n "$text" ] && { printf '~ %s' "$text"; return; }

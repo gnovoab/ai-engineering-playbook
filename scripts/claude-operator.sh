@@ -47,7 +47,6 @@ esac
 CLASSIFICATION="${CLAUDE_DATA_CLASSIFICATION:-}"
 FREE_PROVIDER="${CLAUDE_FREE_PROVIDER:-0}"
 BASE_URL="${ANTHROPIC_BASE_URL:-}"
-FREE_BASE_URL="https://openrouter.ai/api"
 APPEND_PROMPT=""
 if [[ -n "$CLASSIFICATION" ]]; then
   case "$CLASSIFICATION" in
@@ -59,12 +58,39 @@ if [[ "$FREE_PROVIDER" != "0" && "$FREE_PROVIDER" != "1" ]]; then
   echo "Error: unsupported CLAUDE_FREE_PROVIDER value; refusing launch." >&2; exit 1
 fi
 # Direct operator invocation must not bypass the provider launcher's free-profile contract.
-if [[ "$BASE_URL" == "$FREE_BASE_URL" && "$FREE_PROVIDER" != "1" ]]; then
+# Parse/normalize scheme, host, default port and trailing slash instead of raw string equality
+# so case/port/trailing-slash variants of the free host cannot skip the guard.
+BASE_KIND="$("$PY" -B -I -c '
+import sys
+from urllib.parse import urlsplit
+raw = sys.argv[1].strip()
+try:
+    u = urlsplit(raw)
+    scheme = (u.scheme or "").lower()
+    host = (u.hostname or "").lower().rstrip(".")
+    userinfo = u.username is not None or u.password is not None
+    path = u.path.rstrip("/")
+    query_or_fragment = bool(u.query or u.fragment)
+    try:
+        port = u.port
+    except ValueError:
+        port = "invalid"
+except Exception:
+    print("other")
+    sys.exit(0)
+if host == "openrouter.ai":
+    pinned = (scheme == "https" and port in (None, 443) and path == "/api"
+              and not userinfo and not query_or_fragment)
+    print("free-pinned" if pinned else "free-host")
+else:
+    print("other")
+' "$BASE_URL" 2>/dev/null || echo invalid)"
+if [[ ( "$BASE_KIND" == "free-host" || "$BASE_KIND" == "free-pinned" ) && "$FREE_PROVIDER" != "1" ]]; then
   echo "Error: OpenRouter free base URL requires CLAUDE_FREE_PROVIDER=1; refusing direct launch." >&2
   exit 1
 fi
 if [[ "$FREE_PROVIDER" == "1" ]]; then
-  if [[ "$BASE_URL" != "$FREE_BASE_URL" ]]; then
+  if [[ "$BASE_KIND" != "free-pinned" ]]; then
     echo "Error: CLAUDE_FREE_PROVIDER=1 requires the pinned OpenRouter free base URL; refusing launch." >&2
     exit 1
   fi
@@ -72,6 +98,30 @@ if [[ "$FREE_PROVIDER" == "1" ]]; then
     public|synthetic|non-confidential-internal) ;;
     *) echo "Error: free-provider session requires a free-safe data classification; refusing launch." >&2; exit 1 ;;
   esac
+  # Direct free-provider invocation must keep the provider launcher's isolation: no auto-memory
+  # and an existing non-symlink CLAUDE_CONFIG_DIR outside the repository and user config.
+  if [[ "${CLAUDE_CODE_DISABLE_AUTO_MEMORY:-}" != "1" ]]; then
+    echo "Error: free-provider session requires CLAUDE_CODE_DISABLE_AUTO_MEMORY=1; refusing launch." >&2
+    exit 1
+  fi
+  FREE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-}"
+  if [[ -z "$FREE_CONFIG_DIR" || "$FREE_CONFIG_DIR" != /* || -L "$FREE_CONFIG_DIR" || ! -d "$FREE_CONFIG_DIR" ]]; then
+    echo "Error: free-provider session requires an existing isolated CLAUDE_CONFIG_DIR directory outside the repository; refusing launch." >&2
+    exit 1
+  fi
+  FREE_CONFIG_REAL="$(cd "$FREE_CONFIG_DIR" 2>/dev/null && pwd -P)" || {
+    echo "Error: free-provider CLAUDE_CONFIG_DIR could not be resolved; refusing launch." >&2
+    exit 1
+  }
+  ROOT_REAL="$(cd "$ROOT" && pwd -P)"
+  case "$FREE_CONFIG_REAL/" in
+    "$ROOT_REAL/"*) echo "Error: free-provider CLAUDE_CONFIG_DIR must be outside the repository; refusing launch." >&2; exit 1 ;;
+  esac
+  HOME_REAL="$(cd "${HOME:-/nonexistent}" 2>/dev/null && pwd -P || printf '%s' "${HOME:-}")"
+  if [[ -n "$HOME_REAL" && "$FREE_CONFIG_REAL" == "$HOME_REAL/.claude" ]]; then
+    echo "Error: free-provider CLAUDE_CONFIG_DIR must not be the user Claude config directory; refusing launch." >&2
+    exit 1
+  fi
   APPEND_PROMPT="Free-provider data-handling restriction: this session uses a free third-party model provider that may retain or train on prompts. Data classification for this session is $CLASSIFICATION; send only public, synthetic or explicitly approved non-confidential-internal information consistent with that declared non-confidential class. Never send confidential, restricted, proprietary, client-confidential, personal, security-sensitive material or credentials."
 elif [[ -n "$CLASSIFICATION" ]]; then
   APPEND_PROMPT="Data classification for this session is $CLASSIFICATION. Do not send material above the declared classification to providers without suitable data-handling guarantees; never send credentials."

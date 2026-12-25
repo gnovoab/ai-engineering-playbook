@@ -25,7 +25,7 @@ quota_fields=""
 QUOTA_HELPER="$ROOT_DIR/.claude/hooks/provider-quota.sh"
 if [[ -x "$QUOTA_HELPER" ]]; then
   quota_raw="$("$QUOTA_HELPER" openrouter-free 2>/dev/null || true)"
-  quota_fields="$(printf '%s' "$quota_raw" | python3 -c '
+  quota_fields="$(printf '%s' "$quota_raw" | python3 -B -I -c '
 import json, sys
 SAFE_REASONS = {"credential_absent", "request_failed", "schema_mismatch", "invalid_credential",
                 "missing_binary", "missing_user", "invalid_response", "parse_failed"}
@@ -75,8 +75,8 @@ fi
 active_mode=1
 adaptive_enabled=false
 if [[ -f "$ROOT_DIR/.opencode/mode-state.json" ]]; then
-  active_mode=$(python3 -c "import json; print(json.load(open('$ROOT_DIR/.opencode/mode-state.json')).get('active_mode', 1))" 2>/dev/null || echo 1)
-  adaptive_enabled=$(python3 -c "import json; print(json.load(open('$ROOT_DIR/.opencode/mode-state.json')).get('adaptive_mode', {}).get('enabled', False))" 2>/dev/null || echo false)
+  active_mode=$(python3 -B -I -c "import json; print(json.load(open('$ROOT_DIR/.opencode/mode-state.json')).get('active_mode', 1))" 2>/dev/null || echo 1)
+  adaptive_enabled=$(python3 -B -I -c "import json; print(json.load(open('$ROOT_DIR/.opencode/mode-state.json')).get('adaptive_mode', {}).get('enabled', False))" 2>/dev/null || echo false)
 fi
 
 mode_names=("Free" "OpenCode Go" "Freelance" "Professional" "Enterprise")
@@ -108,9 +108,9 @@ monthly_budget=40
 warning_threshold=30
 hard_limit=50
 if [[ -f "$ROOT_DIR/.opencode/budget.json" ]]; then
-  monthly_budget=$(python3 -c "import json; print(json.load(open('$ROOT_DIR/.opencode/budget.json')).get('monthly_api_budget_usd', 40))" 2>/dev/null || echo 40)
-  warning_threshold=$(python3 -c "import json; print(json.load(open('$ROOT_DIR/.opencode/budget.json')).get('warning_threshold_usd', 30))" 2>/dev/null || echo 30)
-  hard_limit=$(python3 -c "import json; print(json.load(open('$ROOT_DIR/.opencode/budget.json')).get('hard_api_budget_usd', 50))" 2>/dev/null || echo 50)
+  monthly_budget=$(python3 -B -I -c "import json; print(json.load(open('$ROOT_DIR/.opencode/budget.json')).get('monthly_api_budget_usd', 40))" 2>/dev/null || echo 40)
+  warning_threshold=$(python3 -B -I -c "import json; print(json.load(open('$ROOT_DIR/.opencode/budget.json')).get('warning_threshold_usd', 30))" 2>/dev/null || echo 30)
+  hard_limit=$(python3 -B -I -c "import json; print(json.load(open('$ROOT_DIR/.opencode/budget.json')).get('hard_api_budget_usd', 50))" 2>/dev/null || echo 50)
 fi
 
 # API budget consumed (placeholder - would need provider-side tracking)

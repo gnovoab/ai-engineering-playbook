@@ -105,7 +105,7 @@ done
   cfgmode=""
   cfgcanary=""
   if [ -n "$cfg" ] && [ -d "$cfg" ]; then
-    cfgmode="$(stat -f '%Lp' "$cfg" 2>/dev/null || stat -c '%a' "$cfg" 2>/dev/null || true)"
+    cfgmode="$(stat -c '%a' "$cfg" 2>/dev/null || stat -f '%Lp' "$cfg" 2>/dev/null || true)"
     if find "$cfg" -type f -exec grep -l -- "{CANARY}" {{}} + 2>/dev/null | grep -q .; then cfgcanary=yes; else cfgcanary=no; fi
   fi
   echo "CONFIGMODE:$cfgmode"
@@ -284,6 +284,8 @@ reset_ok fail; expect_fail --profile openrouter-free --data-classification publi
 reset_ok or-ok; printf 'not-an-openrouter-key' > "$T/key-or"; expect_fail --profile openrouter-free --data-classification public TOOLING
 # Profound refusals must occur before any security (Keychain) or curl (network) invocation.
 reset_ok go-ok; expect_refused "unknown provider profile" --profile unknown-profile TOOLING
+# FRAMEWORK activation refusal is restored and must occur before credential/network access.
+reset_ok go-ok; expect_refused "coordinator activation is disabled" --profile opencode-go-via-claude-code FRAMEWORK
 reset_ok go-ok; expect_refused "unsupported argument" --profile opencode-go-via-claude-code TOOLING --model sonnet
 reset_ok go-ok; expect_refused "unsupported argument" --profile opencode-go-via-claude-code TOOLING --dangerously-skip-permissions
 reset_ok go-ok; expect_refused "unsupported argument" --profile opencode-go-via-claude-code TOOLING --settings /tmp/x
@@ -322,19 +324,34 @@ reset_ok or-ok; expect_refused "Usage:" --profile openrouter-free --data-classif
 reset_ok go-ok; expect_refused "unsupported --data-classification" --profile opencode-go-via-claude-code --data-classification bogus TOOLING
 # 3c. Direct operator invocation cannot bypass the free-profile contract (L1).
 reset_ok go-ok
+mkdir -p "$T/freecfg" "$R/inside-config"
+chmod 700 "$T/freecfg"
 if run_operator_direct ANTHROPIC_BASE_URL="https://openrouter.ai/api"; then bad "operator accepted free base URL without free marker"; fi
 grep -q 'requires CLAUDE_FREE_PROVIDER=1' "$T/stderr" || bad "direct operator free-base refusal message missing"
+# URL normalization: case, default port and trailing slash must not skip the free-host guard.
+if run_operator_direct ANTHROPIC_BASE_URL="HTTPS://OPENROUTER.AI:443/api/"; then bad "operator accepted normalized free base URL without free marker"; fi
+grep -q 'requires CLAUDE_FREE_PROVIDER=1' "$T/stderr" || bad "direct operator normalized free-base refusal message missing"
 if run_operator_direct CLAUDE_FREE_PROVIDER=1 ANTHROPIC_BASE_URL="https://evil.example" CLAUDE_DATA_CLASSIFICATION=public; then bad "operator accepted free marker with non-free base URL"; fi
 grep -q 'requires the pinned OpenRouter free base URL' "$T/stderr" || bad "direct operator free-marker base mismatch message missing"
+if run_operator_direct CLAUDE_FREE_PROVIDER=1 ANTHROPIC_BASE_URL="http://openrouter.ai/api/"; then bad "operator accepted non-HTTPS free base URL"; fi
+grep -q 'requires the pinned OpenRouter free base URL' "$T/stderr" || bad "direct operator non-HTTPS free base refusal message missing"
 if run_operator_direct CLAUDE_FREE_PROVIDER=1 CLAUDE_DATA_CLASSIFICATION=public; then bad "operator accepted free marker without base URL"; fi
 if run_operator_direct CLAUDE_FREE_PROVIDER=1 ANTHROPIC_BASE_URL="https://openrouter.ai/api"; then bad "operator accepted free profile without data classification"; fi
 grep -q 'requires a free-safe data classification' "$T/stderr" || bad "direct operator missing classification message missing"
 if run_operator_direct CLAUDE_FREE_PROVIDER=1 ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_DATA_CLASSIFICATION=confidential; then bad "operator accepted confidential free-provider classification"; fi
 if run_operator_direct CLAUDE_FREE_PROVIDER=1 ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_DATA_CLASSIFICATION=restricted; then bad "operator accepted restricted free-provider classification"; fi
 if run_operator_direct CLAUDE_FREE_PROVIDER=1 ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_DATA_CLASSIFICATION=secret; then bad "operator accepted unknown free-provider classification"; fi
-if ! run_operator_direct CLAUDE_FREE_PROVIDER=1 ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_DATA_CLASSIFICATION=public; then bad "operator rejected valid free-profile invocation: $(cat "$T/stderr")"; fi
+# Direct free-provider invocation must also keep the launcher's isolation settings.
+if run_operator_direct CLAUDE_FREE_PROVIDER=1 ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_DATA_CLASSIFICATION=public CLAUDE_CONFIG_DIR="$T/freecfg"; then bad "operator accepted free profile without auto-memory disable"; fi
+grep -q 'CLAUDE_CODE_DISABLE_AUTO_MEMORY=1' "$T/stderr" || bad "direct operator missing auto-memory isolation message missing"
+if run_operator_direct CLAUDE_FREE_PROVIDER=1 ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_DATA_CLASSIFICATION=public CLAUDE_CODE_DISABLE_AUTO_MEMORY=1; then bad "operator accepted free profile without isolated config dir"; fi
+grep -q 'CLAUDE_CONFIG_DIR' "$T/stderr" || bad "direct operator missing config isolation message missing"
+if run_operator_direct CLAUDE_FREE_PROVIDER=1 ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_DATA_CLASSIFICATION=public CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 CLAUDE_CONFIG_DIR="$R/inside-config"; then bad "operator accepted in-repo free config dir"; fi
+if run_operator_direct CLAUDE_FREE_PROVIDER=1 ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_DATA_CLASSIFICATION=public CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 CLAUDE_CONFIG_DIR="$T/home/.claude"; then bad "operator accepted user Claude config dir for free profile"; fi
+if ! run_operator_direct CLAUDE_FREE_PROVIDER=1 ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_DATA_CLASSIFICATION=public CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 CLAUDE_CONFIG_DIR="$T/freecfg"; then bad "operator rejected valid free-profile invocation: $(cat "$T/stderr")"; fi
 grep -q '"data_classification":"public"' "$T/stdout" || bad "direct operator did not record public classification"
 grep -q '"free_provider":"1"' "$T/stdout" || bad "direct operator did not record free marker"
+if ! run_operator_direct CLAUDE_FREE_PROVIDER=1 ANTHROPIC_BASE_URL="HTTPS://OPENROUTER.AI:443/api/" CLAUDE_DATA_CLASSIFICATION=public CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 CLAUDE_CONFIG_DIR="$T/freecfg"; then bad "operator rejected normalized pinned free-profile invocation: $(cat "$T/stderr")"; fi
 
 # 4. Mutated profile contracts fail closed.
 reset_ok go-ok
@@ -486,6 +503,8 @@ if len(exceptions) > 1:
 PY
 fi
 grep -q 'CLAUDE_CODE_DISABLE_AUTO_MEMORY' "$ROOT/scripts/claude-provider.sh" || bad "provider free-profile auto-memory disable missing"
+grep -q 'CLAUDE_CODE_DISABLE_AUTO_MEMORY=1' "$ROOT/scripts/claude-operator.sh" || bad "operator direct free-profile auto-memory guard missing"
+grep -q 'CLAUDE_CONFIG_DIR' "$ROOT/scripts/claude-operator.sh" || bad "operator direct free-profile config-dir guard missing"
 grep -q 'CLAUDE_CONFIG_DIR' "$ROOT/scripts/claude-provider.sh" || bad "provider free-profile config isolation missing"
 grep -q 'requires CLAUDE_FREE_PROVIDER=1' "$ROOT/scripts/claude-operator.sh" || bad "operator direct-invocation free-base guard missing"
 grep -q 'CLAUDE_FREE_PROVIDER=1 requires the pinned OpenRouter free base URL' "$ROOT/scripts/claude-operator.sh" || bad "operator free-marker base-url guard missing"
