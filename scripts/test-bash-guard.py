@@ -5,7 +5,7 @@ Checks every fixture verdict through decide() AND through main() (the JSON contr
 allowed rewrite is shell-inert by running it with the program replaced by printf in a throwaway
 directory, and fails closed on malformed input.
 """
-import importlib.util, json, os, subprocess, sys, tempfile
+import contextlib, hashlib, importlib.util, io, json, os, subprocess, sys, tempfile
 guard, cases = sys.argv[1], sys.argv[2]
 spec = importlib.util.spec_from_file_location("g", guard); g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
 bad, seen = [], {"allow": 0, "deny": 0, "passthru": 0}
@@ -244,6 +244,163 @@ with tempfile.TemporaryDirectory(prefix="claude-bash-guard-logcase-") as d:
             bad.append("unexpected default would-deny log path: %r" % default_log)
     finally:
         if saved is not None: os.environ["CLAUDE_BASH_GUARD_DENY_LOG"] = saved
+
+# --- Dispatch gate (ai-task-board#276) ---------------------------------------------------------
+# The gate runs before the role check. These tests only ever touch fake files in a temporary
+# directory: every module constant that names a real path is patched before the first call.
+shipped_callers = g.DISPATCH_CALLERS
+if shipped_callers != frozenset():
+    bad.append("dispatch capability must be disabled: DISPATCH_CALLERS must be empty, got %r" % sorted(shipped_callers))
+
+# Tracked settings must deny the helper directory to the file tools and to the sandbox.
+_dispatch_home = "~/.config/" + g.DISPATCH_MARKERS[1]
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".claude", "settings.json"), encoding="utf-8") as fh:
+    _settings = json.load(fh)
+for _keys, _want in ((("permissions", "deny"), "Read(%s/**)" % _dispatch_home),
+                     (("permissions", "deny"), "Edit(%s/**)" % _dispatch_home),
+                     (("sandbox", "filesystem", "denyRead"), _dispatch_home),
+                     (("sandbox", "filesystem", "denyWrite"), _dispatch_home)):
+    _node = _settings
+    for _key in _keys: _node = _node.get(_key, {})
+    if _want not in _node: bad.append(".claude/settings.json %s lacks %r" % (".".join(_keys), _want))
+
+def main_in_process(payload):
+    """g.main() with the patched constants (a subprocess would load the unpatched module)."""
+    saved, out = sys.stdin, io.StringIO()
+    sys.stdin = io.StringIO(json.dumps(payload))
+    try:
+        with contextlib.redirect_stdout(out): g.main()
+    finally:
+        sys.stdin = saved
+    return json.loads(out.getvalue())["hookSpecificOutput"] if out.getvalue().strip() else None
+
+def gate(label, role, command, want):
+    payload = {"tool_name": "Bash", "tool_input": {"command": command}}
+    if role is not None: payload["agent_type"] = role
+    v = g.decide(payload)
+    got = "passthru" if v is None else v[0]
+    res = main_in_process(payload)
+    got_main = "passthru" if res is None else res.get("permissionDecision")
+    if got != want or got_main != want:
+        bad.append("dispatch %s (%r): want %s, decide %s, main %s %r" % (label, role, want, got, got_main, v))
+    elif want == "deny" and "updatedInput" in res:
+        bad.append("dispatch %s: deny leaked updatedInput" % label)
+    elif want == "allow" and (res.get("updatedInput", {}).get("command") != command or v[1] != command or not inert(command)):
+        bad.append("dispatch %s: allowed rewrite must be the inert canonical command: %r" % (label, v))
+
+_patched = ("DISPATCH_CALLERS", "DISPATCH_DIR", "DISPATCH_HELPER", "DISPATCH_PIN")
+_saved = {n: getattr(g, n) for n in _patched}
+with tempfile.TemporaryDirectory(prefix="claude-guardtest-dispatch-") as d:
+    try:
+        root = os.path.join(os.path.realpath(d), g.DISPATCH_MARKERS[1])
+        os.makedirs(os.path.join(root, "bin"))
+        helper = os.path.join(root, "bin", g.DISPATCH_MARKERS[0])
+        pin = os.path.join(root, "helper.sha256")
+        body = b"#!/bin/sh\nexit 0\n"
+        good_pin = hashlib.sha256(body).hexdigest() + "\n"
+
+        def put(path, data, mode):
+            if os.path.lexists(path): os.remove(path)
+            with open(path, "wb") as fh: fh.write(data)
+            os.chmod(path, mode)
+
+        def reset():
+            put(helper, body, 0o500)
+            put(pin, good_pin.encode(), 0o400)
+
+        g.DISPATCH_DIR, g.DISPATCH_HELPER, g.DISPATCH_PIN = root, helper, pin
+        reset()
+        digest = "sha256:" + "a" * 64
+        url = "base_url=https://casino-uat-frontend.onrender.com"
+        smoke = [helper, "uat-smoke.yml", "main", url, "dry_run=true"]
+        journeys = [helper, "uat-journeys.yml", "main", url, "dry_run=false", "backend_digest=" + digest,
+                    "frontend_digest=" + digest, "digest_provenance=run 1"]
+        ok = g.shlex.join(smoke)
+        caller = "devops-cicd"
+
+        # As shipped (callers not patched): the intended caller is refused when the set is empty.
+        if not shipped_callers: gate("disabled capability", caller, ok, "deny")
+
+        g.DISPATCH_CALLERS = frozenset({caller})
+        gate("valid smoke", caller, ok, "allow")
+        gate("valid smoke with probe", caller, g.shlex.join(smoke + ["run_ip_probe=false"]), "allow")
+        gate("valid journeys", caller, g.shlex.join(journeys), "allow")
+
+        mentions = (ok, "cat " + helper, "ls " + root, "cat " + pin)
+        for role in (None, "", "project-coordinator", "task-coordinator", "platform-operator",
+                     "backend-developer", "security-reviewer", "unknown-role-xyz"):
+            for command in mentions:
+                gate("other role " + command[:12], role, command, "deny")
+        # A command that does not mention the helper or its directory is unaffected.
+        gate("unrelated, no agent_type", None, "ls", "passthru")
+        gate("unrelated, caller", caller, "ls", "passthru")
+
+        for label, command in (
+                ("semicolon", ok + "; ls"), ("and", ok + " && ls"), ("pipe", ok + " | cat"),
+                ("redirect", ok + " > out"), ("substitution", ok + " $(ls)"), ("env prefix", "X=1 " + ok),
+                ("interpreter", "bash " + ok), ("quoted program", "'%s' %s" % (helper, g.shlex.join(smoke[1:]))),
+                ("double space", ok.replace(" main ", "  main ")), ("newline", ok + "\nls"),
+                ("unterminated quote", ok + " '"), ("too long", ok + " " + "a" * g.MAX_COMMAND),
+                ("read helper", "cat " + helper), ("list directory", "ls " + root),
+                ("non-canonical path", g.shlex.join([root + "/bin/../bin/" + g.DISPATCH_MARKERS[0]] + smoke[1:]))):
+            gate(label, caller, command, "deny")
+
+        for label, argv in (
+                ("no arguments", smoke[:1]), ("no inputs", smoke[:3]),
+                ("wrong workflow", [helper, "deploy.yml"] + smoke[2:]),
+                ("wrong ref", smoke[:2] + ["feature/x"] + smoke[3:]),
+                ("unknown input", smoke + ["force_rotate=true"]),
+                ("input of other workflow", smoke + ["backend_digest=" + digest]),
+                ("input without =", smoke + ["run_ip_probe"]),
+                ("bad url", smoke[:3] + ["base_url=https://example.com", "dry_run=true"]),
+                ("bad boolean", smoke[:4] + ["dry_run=yes"]),
+                ("bad digest", journeys[:5] + ["backend_digest=latest"] + journeys[6:]),
+                ("duplicate input", smoke + ["dry_run=false"])):
+            gate(label, caller, g.shlex.join(argv), "deny")
+        for argv, first_required in ((smoke, 3), (journeys, 3)):
+            for i in range(first_required, len(argv)):
+                gate("missing " + argv[i].split("=")[0], caller, g.shlex.join(argv[:i] + argv[i + 1:]), "deny")
+
+        def broken(label, mutate):
+            reset()
+            mutate()
+            gate(label, caller, ok, "deny")
+            reset()
+
+        def symlink_to_copy(path, data):
+            target = os.path.join(d, "target-" + os.path.basename(path))
+            put(target, data, 0o400)
+            os.remove(path)
+            os.symlink(target, path)
+
+        def as_directory(path):
+            os.remove(path)
+            os.mkdir(path, 0o500)
+
+        broken("symlink helper", lambda: symlink_to_copy(helper, body))
+        broken("symlink pin", lambda: symlink_to_copy(pin, good_pin.encode()))
+        broken("writable helper", lambda: os.chmod(helper, 0o700))
+        broken("group-writable helper", lambda: os.chmod(helper, 0o520))
+        broken("writable pin", lambda: os.chmod(pin, 0o600))
+        broken("missing helper", lambda: os.remove(helper))
+        broken("missing pin", lambda: os.remove(pin))
+        broken("pin mismatch", lambda: put(pin, b"0" * 64 + b"\n", 0o400))
+        broken("malformed pin", lambda: put(pin, b"not-a-digest\n", 0o400))
+        broken("non-ascii pin", lambda: put(pin, b"\xff\n", 0o400))
+        broken("changed helper", lambda: put(helper, body + b"# changed\n", 0o500))
+        as_directory(helper)
+        gate("helper is a directory", caller, ok, "deny")
+        os.rmdir(helper)
+        reset()
+        real_getuid = os.getuid
+        os.getuid = lambda: real_getuid() + 1
+        try:
+            gate("wrong owner", caller, ok, "deny")
+        finally:
+            os.getuid = real_getuid
+        gate("valid again after negatives", caller, ok, "allow")
+    finally:
+        for _name, _value in _saved.items(): setattr(g, _name, _value)
 
 if not g.GIT_BRANCH_RO_FLAGS <= g.GIT_FLAGS: bad.append("GIT_BRANCH_RO_FLAGS must be a subset of GIT_FLAGS (no dead flags)")
 if min(seen.values()) == 0 or sum(seen.values()) < 100: bad.append("fixture too small or lacks a category: %r" % seen)
