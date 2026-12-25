@@ -87,6 +87,8 @@
       "Read(~/.npmrc)",
       "Read(~/.pypirc)",
       "Read(~/.local/share/opencode/**)",
+      "Read(~/.config/casino-dispatch/**)",
+      "Edit(~/.config/casino-dispatch/**)",
       "Read(**/.env)",
       "Read(**/.env.local)",
       "Read(**/*.pem)",
@@ -127,6 +129,7 @@
     },
     "filesystem": {
       "denyWrite": [
+        "~/.config/casino-dispatch",
         "~/.colima",
         "~/.docker-agent",
         "~/.colima-agents-setup",
@@ -140,6 +143,7 @@
         "__FRAMEWORK_ROOT__/agents"
       ],
       "denyRead": [
+        "~/.config/casino-dispatch",
         "~/.colima/_lima/_config",
         "~/.ssh",
         "~/.aws",

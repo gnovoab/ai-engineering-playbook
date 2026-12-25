@@ -399,6 +399,50 @@ with tempfile.TemporaryDirectory(prefix="claude-guardtest-dispatch-") as d:
         finally:
             os.getuid = real_getuid
         gate("valid again after negatives", caller, ok, "allow")
+
+        # H1 refusal coverage: glob/character-class, variable-expanded (including split-variable),
+        # symlink and wrapper-script forms are refused for every role and for no agent_type.
+        refusal_roles = (None, "", caller, "project-coordinator", "task-coordinator",
+                         "platform-operator", "backend-developer", "security-reviewer", "unknown-role-xyz")
+        parent = os.path.dirname(root)
+        glob_cmd = g.shlex.join([os.path.join(parent, "casino-dispat?", "bin", "uat-dispatch.s?"),
+                                 "uat-smoke.yml", "main", url, "dry_run=true"])
+        class_cmd = g.shlex.join([os.path.join(parent, "casino-dispat[h]", "bin", "uat-dispatch.s[h]"),
+                                  "uat-smoke.yml", "main", url, "dry_run=true"])
+        var_cmd = 'H=%s; "$H/bin/uat-dispatch.sh" uat-smoke.yml main %s dry_run=true' % (root, url)
+        with tempfile.TemporaryDirectory(prefix="claude-guardtest-neutral-") as neutral:
+            split_cmd = ('p=%s; a=casino-; b=dispatch; c=uat-; d=dispatch.sh; '
+                         '"$p/${a}${b}/bin/${c}${d}" uat-smoke.yml main %s dry_run=true' % (neutral, url))
+        link = os.path.join(d, "run-helper-link")
+        if os.path.lexists(link): os.remove(link)
+        os.symlink(helper, link)
+        symlink_cmd = g.shlex.join([link, "uat-smoke.yml", "main", url, "dry_run=true"])
+        dir_link = os.path.join(d, "helper-dir-link")
+        if os.path.lexists(dir_link): os.remove(dir_link)
+        os.symlink(root, dir_link)
+        dir_link_cmd = g.shlex.join(["ls", dir_link])
+        wrapper = os.path.join(d, "wrapper-run.sh")
+        with open(wrapper, "w", encoding="utf-8") as fh:
+            fh.write("#!/bin/sh\nexec '%s' uat-smoke.yml main %s dry_run=true\n" % (helper, url))
+        os.chmod(wrapper, 0o700)
+        wrapper_cmd = g.shlex.join([wrapper])
+        wrapper_interp_cmd = g.shlex.join(["/bin/sh", wrapper])
+        refusal_cases = (
+            ("glob", glob_cmd), ("glob character-class", class_cmd),
+            ("variable", var_cmd), ("variable split construction", split_cmd),
+            ("symlink to helper", symlink_cmd), ("symlink to directory", dir_link_cmd),
+            ("wrapper script", wrapper_cmd), ("wrapper via interpreter", wrapper_interp_cmd),
+        )
+        for role in refusal_roles:
+            for label, command in refusal_cases:
+                gate("refusal " + label, role, command, "deny")
+        g.DISPATCH_CALLERS = shipped_callers
+        try:
+            for role in refusal_roles:
+                for label, command in refusal_cases:
+                    gate("disabled refusal " + label, role, command, "deny")
+        finally:
+            g.DISPATCH_CALLERS = frozenset({caller})
     finally:
         for _name, _value in _saved.items(): setattr(g, _name, _value)
 

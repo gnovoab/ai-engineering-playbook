@@ -30,7 +30,12 @@ gnovoab/ai-task-board#227 follow-up); the git hardening rewrite and nested-sessi
 not complete containment. Secret-path basenames are filtered statically, not resolved: arbitrary
 blob-hash or history content discovery (`git show <blob-hash>`, history diffs/logs by object) is
 not fully filterable and remains a residual limit; `--body-file` has a same-user check-to-open
-TOCTOU between the hook lstat and the later open.
+TOCTOU between the hook lstat and the later open. The UAT dispatch helper is disabled for every
+role (ai-task-board#276): the dispatch gate scans command text, path-token realpaths and small
+existing regular-file token contents, but static scanning cannot catch arbitrary obfuscation
+(fully split variables or encoded/dynamically computed paths); it is defence in depth, not a
+sandbox boundary. Same-user replacement of the helper after the hook checks it and before the
+executed command runs is also outside the hook.
 
 Log-only would-be-deny mode (PR A, proposal section B, 2026-12-21): main() also evaluates each
 Bash call against the proposed B1 settings deny patterns and the proposed B2 role
@@ -44,7 +49,7 @@ telemetry. A call with no agent_type stays passthrough for B2 role policy (wheth
 only the global B1 pattern simulation can match it. The summary never logs raw secrets:
 sensitive flag values, secret-looking tokens and KEY=value assignments are redacted.
 """
-import hashlib, json, os, pwd, re, shlex, stat, sys, time
+import glob, hashlib, json, os, pwd, re, shlex, stat, sys, time
 
 OWNER = "gnovoab"
 BOARD = OWNER + "/ai-task-board"
@@ -107,16 +112,30 @@ BOARD_READ_ONLY_REPO = {k: _board(v) for k, v in READ_GH.items() if k[0] == "iss
 CLAUDE_EXACT = [["claude", "--version"], ["gh", "--version"], ["gh", "auth", "status"],
                 ["git", "worktree", "list"], ["git", "remote", "-v"]]
 
-# ai-task-board#276 (revision 3): the single privileged dispatch helper (runs outside the sandbox through one excludedCommands entry).
-# Because that entry sits outside the sandbox, the check runs in decide() BEFORE the role-not-in-POLICY early return, for every role and
-# for sessions with no agent_type. Caller set is held in code; no other role (and no unlabelled session) may mention the helper or its
-# directory at all. devops-cicd is NOT in POLICY: its other commands stay unguarded exactly as today.
-DISPATCH_CALLERS = frozenset({"devops-cicd"})
+# ai-task-board#276 (owner directive 2026-12-25): the privileged dispatch helper (which would run
+# outside the sandbox through an excludedCommands entry) is disabled for every role. Because that
+# entry sits outside the sandbox, the gate runs in decide() BEFORE the role-not-in-POLICY early
+# return, for every role and for sessions with no agent_type. DISPATCH_CALLERS is intentionally
+# empty, so no role (and no unlabelled session) may mention or reach the helper or its directory.
+# .claude/settings.json also denies the directory to Read/Edit and in the sandbox denyRead/denyWrite.
+# Tests patch DISPATCH_CALLERS with a fake caller against temporary files only, to keep the
+# canonical input/pin path covered; re-enabling the capability needs a separate reviewed decision.
+DISPATCH_CALLERS = frozenset()
 _HOME = pwd.getpwuid(os.getuid()).pw_dir
 DISPATCH_DIR = _HOME + "/.config/casino-dispatch"
 DISPATCH_HELPER = DISPATCH_DIR + "/bin/uat-dispatch.sh"
 DISPATCH_PIN = DISPATCH_DIR + "/helper.sha256"
 DISPATCH_MARKERS = ("uat-dispatch.sh", "casino-dispatch")
+# Broad stems catch glob/character-class spellings of the same names (casino-dispat?, uat-disp*).
+DISPATCH_STEMS = ("uat-disp", "casino-disp")
+# Fragments trigger only together with shell expansion/indirection syntax (or glob/brace magic on a
+# path-like token), catching variable-expanded and split-variable constructions without matching
+# unrelated literal commands.
+DISPATCH_FRAGMENTS = ("casino", "dispatch", "dispat", "uat-", "uat_")
+DISPATCH_INDIRECTION = re.compile(r"[$`]")
+DISPATCH_PATH_MAGIC = re.compile(r"[*?\[\]{}]")
+# Small existing regular files named as command tokens are inspected for helper markers (wrapper scripts).
+DISPATCH_SCRIPT_LIMIT = 65536
 # Mirrors the helper's own allow-list exactly (same names, same value patterns, per workflow). force_rotate and every other workflow are denied.
 DISPATCH_DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 DISPATCH_INPUTS = {
@@ -134,10 +153,32 @@ DISPATCH_WORKFLOWS = {  # workflow -> (allowed input names, required input names
 }
 
 
-def _owner_file_ok(path, forbidden_bits):
-    """Regular, non-symlink file owned by the current user with none of forbidden_bits set (0o222: no write bit at all)."""
-    st = os.lstat(path)
-    return stat.S_ISREG(st.st_mode) and st.st_uid == os.getuid() and (st.st_mode & forbidden_bits) == 0
+def _read_owner_file(path, forbidden_bits, limit=1024 * 1024):
+    """Read a regular non-symlink file owned by the current user with none of forbidden_bits set.
+
+    Opens once with O_NOFOLLOW and checks the fstat of that same descriptor before reading, so there
+    is no check-to-read TOCTOU inside the hook; a same-user replacement after the hook and before
+    the executed command runs is outside the hook's control.
+    """
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or (st.st_mode & forbidden_bits):
+            raise OSError("owner/type/mode check failed")
+        chunks, remaining = [], limit + 1
+        while remaining > 0:
+            chunk = os.read(fd, min(65536, remaining))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        data = b"".join(chunks)
+        if len(data) > limit:
+            raise OSError("file too large")
+        return data
+    finally:
+        os.close(fd)
 
 
 def _dispatch_decision(argv):
@@ -154,27 +195,92 @@ def _dispatch_decision(argv):
     if any(r not in seen for r in required):
         return ("deny", "dispatch helper: required inputs missing for " + argv[1])
     try:
-        if not _owner_file_ok(DISPATCH_HELPER, 0o222) or not _owner_file_ok(DISPATCH_PIN, 0o222):
-            return ("deny", "dispatch helper or pin file has the wrong type, owner or mode")
-        with open(DISPATCH_HELPER, "rb") as fh:
-            digest = hashlib.sha256(fh.read()).hexdigest()
-        with open(DISPATCH_PIN, "r", encoding="ascii") as fh:
-            pin = fh.read().strip()
+        helper_data = _read_owner_file(DISPATCH_HELPER, 0o222)
+        pin = _read_owner_file(DISPATCH_PIN, 0o222).decode("ascii").strip()
     except (OSError, UnicodeDecodeError):
-        return ("deny", "dispatch helper or pin file unreadable (fail closed)")
+        return ("deny", "dispatch helper or pin file has the wrong type, owner or mode, or is unreadable (fail closed)")
+    digest = hashlib.sha256(helper_data).hexdigest()
     if re.fullmatch(r"[0-9a-f]{64}", pin) is None or digest != pin:
         return ("deny", "dispatch helper sha256 does not match the pin (fail closed)")
     return ("allow", shlex.join(argv))
 
 
-def _dispatch_gate(role, command):
-    """None when the command does not mention the helper or its directory; otherwise a final verdict (any role, any session)."""
+def _dispatch_script_mentions(path):
+    """True if a small existing regular file's contents mention a dispatch helper marker stem."""
+    try:
+        st = os.stat(path)
+        if not stat.S_ISREG(st.st_mode) or st.st_size == 0 or st.st_size > DISPATCH_SCRIPT_LIMIT:
+            return False
+        with open(path, "rb") as fh:
+            data = fh.read(DISPATCH_SCRIPT_LIMIT + 1)
+    except OSError:
+        return False
+    if len(data) > DISPATCH_SCRIPT_LIMIT:
+        return False
+    low = data.lower()
+    return any(stem.encode("ascii") in low for stem in DISPATCH_STEMS)
+
+
+def _dispatch_token_touches(token):
+    """Resolve a path-like argv token (including symlinks and globs) and scan small regular-file tokens."""
+    if not token or token.startswith("-"):
+        return False
+    try:
+        expanded = os.path.expanduser(token)
+        if not expanded:
+            return False
+        helper_real = os.path.realpath(DISPATCH_HELPER)
+        dir_real = os.path.realpath(DISPATCH_DIR)
+        candidates = glob.glob(expanded) if glob.has_magic(expanded) else [expanded]
+        for cand in candidates[:64]:
+            real = os.path.realpath(cand)
+            if real == helper_real or real == dir_real or real.startswith(dir_real + os.sep):
+                return True
+            if _dispatch_script_mentions(cand):
+                return True
+    except (OSError, ValueError):
+        return False
+    return False
+
+
+def _dispatch_touches_helper(command):
+    """True if the command text, a resolved argv path or a referenced small file could reach the helper/directory."""
     low = command.lower()
     flat = re.sub(r"[\s'\"\\]", "", low)
-    if not any(m in low or m in flat for m in DISPATCH_MARKERS):
+    if any(stem in low or stem in flat for stem in DISPATCH_STEMS):
+        return True
+    if DISPATCH_INDIRECTION.search(command) and any(f in low or f in flat for f in DISPATCH_FRAGMENTS):
+        return True
+    try:
+        argv = shlex.split(command, posix=True)
+    except ValueError:
+        return False
+    for tok in argv:
+        if _dispatch_token_touches(tok):
+            return True
+        if (DISPATCH_PATH_MAGIC.search(tok) and "://" not in tok
+                and ("/" in tok or tok.startswith(("~", ".")))
+                and any(f in tok.lower() for f in DISPATCH_FRAGMENTS)):
+            return True
+    return False
+
+
+def _dispatch_gate(role, command):
+    """None when the command cannot touch the helper or its directory; otherwise a final verdict (any role, any session).
+
+    Applies to every role and to sessions with no agent_type. DISPATCH_CALLERS is empty, so every
+    match is refused; with a test-patched fake caller only the canonical exact-helper argv path
+    can be allowed. Glob/character-class, variable-expanded/split-variable, symlink and
+    wrapper-script forms are detected and refused rather than passed through.
+    """
+    try:
+        touches = _dispatch_touches_helper(command)
+    except Exception:
+        return ("deny", "dispatch helper scan failed (fail closed)")
+    if not touches:
         return None
     if role not in DISPATCH_CALLERS:
-        return ("deny", "dispatch helper and its directory are reserved to the devops-cicd role")
+        return ("deny", "dispatch helper and its directory are disabled for every role (no caller is allowlisted)")
     if len(command) > MAX_COMMAND or CONTROL.search(command):
         return ("deny", "command too long or contains control characters")
     try:
