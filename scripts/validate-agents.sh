@@ -863,7 +863,7 @@ else
   python3 -B -I scripts/validate-claude-settings.py ".claude/settings.json" "$TMP_DIR/claude-settings.generated.json" "$ROOT_DIR" || fail ".claude/settings.json violates the Claude runtime policy"
   # Committed negative self-tests: each mutated copy of the settings must be rejected.
   python3 -B -I - "$TMP_DIR" "$ROOT_DIR" <<'PY' || fail "Claude settings negative self-tests failed"
-import json, subprocess, sys
+import ast, json, re, subprocess, sys
 tmp, root = sys.argv[1], sys.argv[2]
 base = json.load(open(".claude/settings.json"))
 def drop(d): return lambda s: s["permissions"].__setitem__("deny", [x for x in s["permissions"]["deny"] if x != d])
@@ -953,7 +953,52 @@ mutations = {
   "case variant deny Edit(~/.Colima/**)": sub(P, "Edit(~/.colima/**)", "Edit(~/.Colima/**)"),
   "extra deny Read(~/.docker-agent/**)": lambda s: s["permissions"]["deny"].append("Read(~/.docker-agent/**)"),
 }
+# Keep these four tuples equal to the copies in scripts/validate-claude-settings.py;
+# the self-test below asserts equality so the generated mutation tests cannot drift.
+PROTECTED_FILES = ("opencode.json", ".git/config", "scripts/set-mode.sh", "scripts/doctor.sh",
+                   "scripts/claude-operator.sh", "scripts/claude-settings.sh", "scripts/coordinate.sh",
+                   "scripts/validate-claude-settings.py", "scripts/terminal-setup.sh",
+                   "scripts/claude-notify.sh", "scripts/sync-main.sh", "scripts/validate-project.sh",
+                   "scripts/claude-provider.sh", "scripts/validate-agents.sh",
+                   "scripts/claude-statusline.sh", "scripts/claude-profile.sh",
+                   "scripts/validate-framework.sh", "scripts/validate-workflows.sh")
+PROTECTED_DIRS = (".opencode", "adapters/claude/iterm2", ".git/hooks")
+RUNTIME_DENIES = ("Edit(~/.local/share/gnovoa/board/**)", "Edit(~/.local/state/gnovoa/terminal-backup/**)",
+                  "Edit(~/Library/Application Support/iTerm2/DynamicProfiles/**)")
+RUNTIME_DENYWRITE = ("~/.local/share/gnovoa/board", "~/.local/state/gnovoa/terminal-backup",
+                     "~/Library/Application Support/iTerm2/DynamicProfiles")
+for target in PROTECTED_FILES:
+    mutations["drop deny Edit(/%s)" % target] = drop("Edit(/%s)" % target)
+    mutations["drop deny Edit(/__FRAMEWORK_ROOT__/%s)" % target] = drop("Edit(/__FRAMEWORK_ROOT__/%s)" % target)
+    mutations["drop denyWrite %s" % target] = drop_from(DW, target)
+    mutations["drop denyWrite __FRAMEWORK_ROOT__/%s" % target] = drop_from(DW, "__FRAMEWORK_ROOT__/" + target)
+for target in PROTECTED_DIRS:
+    mutations["drop deny Edit(/%s/**)" % target] = drop("Edit(/%s/**)" % target)
+    mutations["drop deny Edit(/__FRAMEWORK_ROOT__/%s/**)" % target] = drop("Edit(/__FRAMEWORK_ROOT__/%s/**)" % target)
+    mutations["drop denyWrite %s" % target] = drop_from(DW, target)
+    mutations["drop denyWrite __FRAMEWORK_ROOT__/%s" % target] = drop_from(DW, "__FRAMEWORK_ROOT__/" + target)
+for entry in RUNTIME_DENIES:
+    mutations["drop deny " + entry] = drop(entry)
+for entry in RUNTIME_DENYWRITE:
+    mutations["drop denyWrite " + entry] = drop_from(DW, entry)
 bad = []
+# The protected-path lists live in this script (to generate mutations) and in
+# validate-claude-settings.py (to require entries). Fail on any drift.
+const_names = ("PROTECTED_FILES", "PROTECTED_DIRS", "RUNTIME_DENIES", "RUNTIME_DENYWRITE")
+def py_constants(path):
+    found = {}
+    for node in ast.parse(open(path, encoding="utf-8").read()).body:
+        if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name) and node.targets[0].id in const_names):
+            found[node.targets[0].id] = ast.literal_eval(node.value)
+    return found
+py_constants_map = py_constants("scripts/validate-claude-settings.py")
+bash_source = open("scripts/validate-agents.sh", encoding="utf-8").read()
+for const_name in const_names:
+    match = re.search(r"(?ms)^%s = (\(.*?\))[ \t]*$" % const_name, bash_source)
+    bash_value = ast.literal_eval(match.group(1)) if match else None
+    if match is None or py_constants_map.get(const_name) != bash_value:
+        bad.append("protected-path constants drift between validate-claude-settings.py and validate-agents.sh: " + const_name)
 for name, mutate in mutations.items():
     s = json.loads(json.dumps(base)); mutate(s); path = tmp + "/mut.json"; json.dump(s, open(path, "w"))
     r = subprocess.run([sys.executable, "-B", "-I", "scripts/validate-claude-settings.py", path, path, root], capture_output=True)
