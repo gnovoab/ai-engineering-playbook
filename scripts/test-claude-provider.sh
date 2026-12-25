@@ -13,18 +13,24 @@ FAIL=0
 bad() { echo "  - $1" >&2; FAIL=1; }
 SECRET_GO="$(printf '%s' go-test-dummy-value)"
 SECRET_OR="sk-or-$(printf '%s' dummy-test-value)"
+CANARY="PRIVATE_MEMORY_CANARY_$(printf '%s' 7f3a9c1d)"
 
 R="$T/repo"
-rm -rf "$R"; mkdir -p "$R/scripts" "$R/adapters/claude" "$R/.claude" "$T/bin" "$T/home/.local/bin" "$T/tmp"
-cp "$ROOT/scripts/claude-operator.sh" "$ROOT/scripts/claude-settings.sh" "$ROOT/scripts/claude-statusline.sh" "$ROOT/scripts/claude-notify.sh" "$ROOT/scripts/validate-claude-settings.py" "$R/scripts/"
+rm -rf "$R"; mkdir -p "$R/scripts" "$R/adapters/claude" "$R/.claude/hooks" "$T/bin" "$T/home/.local/bin" "$T/tmp"
+cp "$ROOT/scripts/claude-operator.sh" "$ROOT/scripts/claude-settings.sh" "$ROOT/scripts/claude-statusline.sh" "$ROOT/scripts/claude-notify.sh" "$ROOT/scripts/provider-quota.sh" "$ROOT/scripts/validate-claude-settings.py" "$R/scripts/"
+cp "$ROOT/.claude/hooks/"* "$R/.claude/hooks/"
 cp "$ROOT/adapters/claude/operating-profiles.json" "$R/adapters/claude/operating-profiles.json"
 cp "$ROOT/.claude/settings.json" "$R/.claude/settings.json"
 printf 'coordinator=disabled\n' > "$R/.claude/activation"
-chmod +x "$R/scripts/claude-operator.sh" "$R/scripts/claude-settings.sh"
+chmod +x "$R/scripts/claude-operator.sh" "$R/scripts/claude-settings.sh" "$R/.claude/hooks/"*
+# Planted user-level and project-level memory/config canaries; free launches must not see them.
+mkdir -p "$T/home/.claude/projects/test/memory" "$R/.claude/memory"
+printf 'owner private memory canary %s\n' "$CANARY" > "$T/home/.claude/CLAUDE.md"
+printf 'project memory canary %s\n' "$CANARY" > "$R/.claude/memory/MEMORY.md"
 
-python3 - "$T" "$R" "$ROOT" <<'PY'
+python3 - "$T" "$R" "$ROOT" "$CANARY" <<'PY'
 import os, pathlib, stat, sys
-T, R, ROOT = sys.argv[1:4]
+T, R, ROOT, CANARY = sys.argv[1:5]
 T = pathlib.Path(T); R = pathlib.Path(R); ROOT = pathlib.Path(ROOT)
 # Patch only the temporary copy's fixed binary paths to offline stubs; source remains fixed.
 src = (ROOT / "scripts/claude-provider.sh").read_text()
@@ -37,6 +43,7 @@ def write(path, text):
     os.chmod(path, 0o755)
 
 write(T / "bin/security", f'''#!/bin/sh
+printf '%s\\n' "$*" >> "{T}/security-calls"
 case "$*" in
   *opencode-go-claude-code*) cat "{T}/key-go" 2>/dev/null || exit 44 ;;
   *openrouter-claude-code*) cat "{T}/key-or" 2>/dev/null || exit 44 ;;
@@ -92,14 +99,26 @@ done
   echo "PROFILE:$(cat "${{CLAUDE_PROFILE_STATE:-/nonexistent}}" 2>/dev/null || true)"
   echo "CLASS:${{CLAUDE_DATA_CLASSIFICATION:-}}"
   echo "FREEPROV:${{CLAUDE_FREE_PROVIDER:-}}"
+  echo "AUTOMEM:${{CLAUDE_CODE_DISABLE_AUTO_MEMORY:-}}"
+  echo "CONFIGDIR:${{CLAUDE_CONFIG_DIR:-}}"
+  cfg="${{CLAUDE_CONFIG_DIR:-}}"
+  cfgmode=""
+  cfgcanary=""
+  if [ -n "$cfg" ] && [ -d "$cfg" ]; then
+    cfgmode="$(stat -f '%Lp' "$cfg" 2>/dev/null || stat -c '%a' "$cfg" 2>/dev/null || true)"
+    if find "$cfg" -type f -exec grep -l -- "{CANARY}" {{}} + 2>/dev/null | grep -q .; then cfgcanary=yes; else cfgcanary=no; fi
+  fi
+  echo "CONFIGMODE:$cfgmode"
+  echo "CONFIGCANARY:$cfgcanary"
   echo "PWD:$PWD"
 }} > "{T}/out"
+env | sort > "{T}/claude-env"
 ''')
 PY
 chmod +x "$T/bin/security" "$T/bin/curl" "$T/bin/env" "$T/home/.local/bin/claude" "$R/scripts/claude-provider.sh"
 
 reset_ok() {
-  rm -f "$T/out" "$T/settings.json" "$T/claude-token" "$T/stdout" "$T/stderr" "$T/curl-calls" "$T/curl-env" "$T/env-calls"
+  rm -f "$T/out" "$T/settings.json" "$T/claude-token" "$T/stdout" "$T/stderr" "$T/curl-calls" "$T/curl-env" "$T/env-calls" "$T/security-calls" "$T/claude-env"
   printf '%s' "$SECRET_GO" > "$T/key-go"; chmod 600 "$T/key-go"
   printf '%s' "$SECRET_OR" > "$T/key-or"; chmod 600 "$T/key-or"
   printf '%s' "${1:-go-ok}" > "$T/curl-mode"
@@ -117,6 +136,21 @@ expect_fail() {
   rm -f "$T/out" "$T/settings.json" "$T/claude-token"
   if run_provider "$@"; then bad "should have failed: $*"; fi
   [[ ! -f "$T/out" ]] || bad "claude started despite failure: $*"
+}
+# Refusal must occur before any Keychain (`security`) or preflight (`curl`) access and explain why.
+expect_refused() {
+  local pattern="$1"; shift
+  rm -f "$T/out" "$T/settings.json" "$T/claude-token" "$T/security-calls" "$T/curl-calls"
+  if run_provider "$@"; then bad "should have failed: $*"; fi
+  [[ ! -f "$T/out" ]] || bad "claude started despite refusal: $*"
+  if [[ -s "$T/security-calls" ]]; then bad "refusal '$pattern' invoked security: $(cat "$T/security-calls")"; fi
+  if [[ -s "$T/curl-calls" ]]; then bad "refusal '$pattern' invoked curl: $(cat "$T/curl-calls")"; fi
+  grep -q -- "$pattern" "$T/stderr" || bad "refusal '$pattern' missing expected error: $(cat "$T/stderr")"
+}
+run_operator_direct() {
+  rm -f "$T/stdout" "$T/stderr"
+  env -i HOME="$T/home" USER="testuser" LOGNAME="testuser" TMPDIR="$T/tmp" PATH="/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/homebrew/bin:$T/bin" TERM=xterm LANG=C "$@" \
+    "$R/scripts/claude-operator.sh" --dry-run TOOLING >"$T/stdout" 2>"$T/stderr"
 }
 R_REAL="$(cd "$T" 2>/dev/null && pwd || printf '%s' "$T")/repo"
 EXPECTED_SL="r='$R_REAL'; case \"\$r\" in /*) exec /bin/bash --norc --noprofile '$R_REAL/.claude/hooks/claude-statusline.sh';; *) exec /bin/bash --norc --noprofile \"\${CLAUDE_PROJECT_DIR:?}/.claude/hooks/claude-statusline.sh\";; esac"
@@ -192,6 +226,8 @@ if run_provider --profile opencode-go-via-claude-code TOOLING; then
   grep -q '^NONESS:1$' "$T/out" || bad "nonessential traffic not disabled"
   grep -q '^PROFILE:opencode-go-via-claude-code$' "$T/out" || bad "profile state not isolated"
   grep -q -- '--agent platform-operator --name TOOLING --settings' "$T/out" || bad "operator role/args wrong"
+  grep -q '^AUTOMEM:$' "$T/out" || bad "non-free profile unexpectedly set CLAUDE_CODE_DISABLE_AUTO_MEMORY"
+  grep -q '^CONFIGDIR:$' "$T/out" || bad "non-free profile unexpectedly set CLAUDE_CONFIG_DIR"
   check_common_settings
   check_no_secret_leak "$SECRET_GO"
 else bad "Go happy path failed: $(cat "$T/stderr")"; fi
@@ -209,6 +245,15 @@ if run_provider --profile openrouter-free --data-classification public TOOLING; 
   grep -q '^FREEPROV:1$' "$T/out" || bad "OpenRouter free-provider marker missing"
   grep -q -- '--append-system-prompt Free-provider data-handling restriction' "$T/out" || bad "OpenRouter appended free-provider system-prompt instruction missing"
   grep -q 'Never send confidential, restricted, proprietary' "$T/out" || bad "OpenRouter instruction does not forbid confidential/restricted material"
+  grep -q '^AUTOMEM:1$' "$T/out" || bad "free profile did not disable auto-memory"
+  cfgd="$(sed -n 's/^CONFIGDIR://p' "$T/out")"
+  [[ -n "$cfgd" ]] || bad "free profile did not set CLAUDE_CONFIG_DIR"
+  [[ "$cfgd" != "$T/home/.claude" && "$cfgd" != "$R" && "$cfgd" != "$R"/* ]] || bad "free CLAUDE_CONFIG_DIR is not isolated outside user config/repo: $cfgd"
+  grep -q '^CONFIGMODE:700$' "$T/out" || bad "free CLAUDE_CONFIG_DIR mode is not 0700"
+  grep -q '^CONFIGCANARY:no$' "$T/out" || bad "planted memory canary visible in isolated config dir"
+  if grep -Rq -- "$CANARY" "$T/out" "$T/claude-env" "$T/settings.json" "$T/stdout" "$T/stderr" 2>/dev/null; then bad "planted memory canary leaked into free child environment/args/settings"; fi
+  [[ ! -e "$cfgd" ]] || bad "free CLAUDE_CONFIG_DIR was not removed on exit: $cfgd"
+  if find "$T/tmp" -maxdepth 1 -name 'claude-free-config.*' -print 2>/dev/null | grep -q .; then bad "isolated free config directory persisted"; fi
   check_common_settings
   check_no_secret_leak "$SECRET_OR"
 else bad "OpenRouter happy path failed: $(cat "$T/stderr")"; fi
@@ -237,40 +282,59 @@ reset_ok or-paid; expect_fail --profile openrouter-free --data-classification pu
 reset_ok or-missing; expect_fail --profile openrouter-free --data-classification public TOOLING
 reset_ok fail; expect_fail --profile openrouter-free --data-classification public TOOLING
 reset_ok or-ok; printf 'not-an-openrouter-key' > "$T/key-or"; expect_fail --profile openrouter-free --data-classification public TOOLING
-reset_ok go-ok; expect_fail --profile unknown-profile TOOLING
-reset_ok go-ok; expect_fail --profile opencode-go-via-claude-code FRAMEWORK
-reset_ok go-ok; expect_fail --profile opencode-go-via-claude-code TOOLING --model sonnet
-reset_ok go-ok; expect_fail --profile opencode-go-via-claude-code TOOLING --dangerously-skip-permissions
-reset_ok go-ok; expect_fail --profile opencode-go-via-claude-code --profile openrouter-free TOOLING
-reset_ok go-ok; expect_fail --profile opencode-go-via-claude-code TOOLING TOOLING
+# Profound refusals must occur before any security (Keychain) or curl (network) invocation.
+reset_ok go-ok; expect_refused "unknown provider profile" --profile unknown-profile TOOLING
+reset_ok go-ok; expect_refused "unsupported argument" --profile opencode-go-via-claude-code TOOLING --model sonnet
+reset_ok go-ok; expect_refused "unsupported argument" --profile opencode-go-via-claude-code TOOLING --dangerously-skip-permissions
+reset_ok go-ok; expect_refused "unsupported argument" --profile opencode-go-via-claude-code TOOLING --settings /tmp/x
+reset_ok go-ok; expect_refused "unsupported argument" --profile opencode-go-via-claude-code TOOLING --fallback model
+reset_ok go-ok; expect_refused "unsupported argument" --profile opencode-go-via-claude-code TOOLING --provider openrouter-free
+reset_ok go-ok; expect_refused "unsupported argument" --profile opencode-go-via-claude-code TOOLING --permission-mode bypassPermissions
+reset_ok go-ok; expect_refused "unsupported argument" --profile opencode-go-via-claude-code TOOLING --allow-dangerously-skip-permissions
+reset_ok or-ok; expect_refused "requires --data-classification" --profile openrouter-free TOOLING
+reset_ok or-ok; expect_refused "not permitted" --profile openrouter-free --data-classification confidential TOOLING
+reset_ok or-ok; expect_refused "unsupported --data-classification" --profile openrouter-free --data-classification secret TOOLING
+reset_ok go-ok; expect_refused "unsupported --data-classification" --profile opencode-go-via-claude-code --data-classification bogus TOOLING
+reset_ok go-ok; expect_refused "unsupported argument" --profile opencode-go-via-claude-code --data-classification confidential TOOLING --model sonnet
+reset_ok or-ok; expect_refused "unsupported argument" --profile openrouter-free --data-classification public TOOLING --model z-ai/glm-5.3:free
+# Environment route/model override refusals also happen before any credential/network access.
 reset_ok go-ok
+rm -f "$T/security-calls" "$T/curl-calls"
 if env HOME="$T/home" USER="testuser" TMPDIR="$T/tmp" CLAUDE_CODE_USE_BEDROCK=1 "$R/scripts/claude-provider.sh" --profile opencode-go-via-claude-code TOOLING >"$T/stdout" 2>"$T/stderr"; then bad "route env override should fail"; fi
 [[ ! -f "$T/out" ]] || bad "route env override started claude"
-# 3b. Classification gate and free-only/alias/override hardening (fail closed).
-reset_ok or-ok; expect_fail --profile openrouter-free TOOLING
-reset_ok or-ok; expect_fail --profile openrouter-free --data-classification confidential TOOLING
-reset_ok or-ok; expect_fail --profile openrouter-free --data-classification restricted TOOLING
-reset_ok or-ok; expect_fail --profile openrouter-free --data-classification secret TOOLING
-reset_ok or-ok; expect_fail --profile openrouter-free --data-classification public --data-classification synthetic TOOLING
-reset_ok go-ok; expect_fail --profile opencode-go-via-claude-code --data-classification bogus TOOLING
-reset_ok go-ok; expect_fail --profile opencode-go-via-claude-code --data-classification confidential TOOLING --model sonnet
-reset_ok go-ok; expect_fail --profile opencode-go-via-claude-code TOOLING --settings /tmp/x
-reset_ok go-ok; expect_fail --profile opencode-go-via-claude-code TOOLING --fallback model
-reset_ok go-ok; expect_fail --profile opencode-go-via-claude-code TOOLING --provider openrouter-free
-reset_ok go-ok; expect_fail --profile opencode-go-via-claude-code TOOLING --permission-mode bypassPermissions
-reset_ok go-ok; expect_fail --profile opencode-go-via-claude-code TOOLING --allow-dangerously-skip-permissions
-reset_ok or-ok; expect_fail --profile openrouter-free --data-classification public TOOLING --model z-ai/glm-5.3:free
+[[ ! -s "$T/security-calls" && ! -s "$T/curl-calls" ]] || bad "route env override accessed security/curl before refusal"
 reset_ok go-ok
 if env HOME="$T/home" USER="testuser" TMPDIR="$T/tmp" ANTHROPIC_BASE_URL="https://evil.example" "$R/scripts/claude-provider.sh" --profile openrouter-free --data-classification public TOOLING >"$T/stdout" 2>"$T/stderr"; then bad "base-url env override should fail"; fi
 [[ ! -f "$T/out" ]] || bad "base-url env override started claude"
-reset_ok go-ok
+[[ ! -s "$T/security-calls" && ! -s "$T/curl-calls" ]] || bad "base-url env override accessed security/curl before refusal"
 if env HOME="$T/home" USER="testuser" TMPDIR="$T/tmp" ANTHROPIC_MODEL="paid-model" "$R/scripts/claude-provider.sh" --profile opencode-go-via-claude-code TOOLING >"$T/stdout" 2>"$T/stderr"; then bad "model env override should fail"; fi
 [[ ! -f "$T/out" ]] || bad "model env override started claude"
-reset_ok go-ok
+[[ ! -s "$T/security-calls" && ! -s "$T/curl-calls" ]] || bad "model env override accessed security/curl before refusal"
 if env HOME="$T/home" USER="testuser" TMPDIR="$T/tmp" CLAUDE_CODE_USE_VERTEX=1 "$R/scripts/claude-provider.sh" --profile openrouter-free --data-classification public TOOLING >"$T/stdout" 2>"$T/stderr"; then bad "vertex route env override should fail"; fi
 [[ ! -f "$T/out" ]] || bad "vertex route env override started claude"
+[[ ! -s "$T/security-calls" && ! -s "$T/curl-calls" ]] || bad "vertex route env override accessed security/curl before refusal"
+# 3b. Classification gate and free-only/alias/override hardening (fail closed before access).
+reset_ok or-ok; expect_refused "requires --data-classification" --profile openrouter-free TOOLING
+reset_ok or-ok; expect_refused "not permitted" --profile openrouter-free --data-classification confidential TOOLING
+reset_ok or-ok; expect_refused "not permitted" --profile openrouter-free --data-classification restricted TOOLING
+reset_ok or-ok; expect_refused "unsupported --data-classification" --profile openrouter-free --data-classification secret TOOLING
+reset_ok or-ok; expect_refused "Usage:" --profile openrouter-free --data-classification public --data-classification synthetic TOOLING
+reset_ok go-ok; expect_refused "unsupported --data-classification" --profile opencode-go-via-claude-code --data-classification bogus TOOLING
+# 3c. Direct operator invocation cannot bypass the free-profile contract (L1).
 reset_ok go-ok
-if env HOME="$T/home" USER="testuser" TMPDIR="$T/tmp" CLAUDE_FREE_PROVIDER=1 CLAUDE_DATA_CLASSIFICATION=confidential "$R/scripts/claude-operator.sh" --dry-run TOOLING >"$T/stdout" 2>"$T/stderr"; then bad "operator accepted confidential free-provider classification"; fi
+if run_operator_direct ANTHROPIC_BASE_URL="https://openrouter.ai/api"; then bad "operator accepted free base URL without free marker"; fi
+grep -q 'requires CLAUDE_FREE_PROVIDER=1' "$T/stderr" || bad "direct operator free-base refusal message missing"
+if run_operator_direct CLAUDE_FREE_PROVIDER=1 ANTHROPIC_BASE_URL="https://evil.example" CLAUDE_DATA_CLASSIFICATION=public; then bad "operator accepted free marker with non-free base URL"; fi
+grep -q 'requires the pinned OpenRouter free base URL' "$T/stderr" || bad "direct operator free-marker base mismatch message missing"
+if run_operator_direct CLAUDE_FREE_PROVIDER=1 CLAUDE_DATA_CLASSIFICATION=public; then bad "operator accepted free marker without base URL"; fi
+if run_operator_direct CLAUDE_FREE_PROVIDER=1 ANTHROPIC_BASE_URL="https://openrouter.ai/api"; then bad "operator accepted free profile without data classification"; fi
+grep -q 'requires a free-safe data classification' "$T/stderr" || bad "direct operator missing classification message missing"
+if run_operator_direct CLAUDE_FREE_PROVIDER=1 ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_DATA_CLASSIFICATION=confidential; then bad "operator accepted confidential free-provider classification"; fi
+if run_operator_direct CLAUDE_FREE_PROVIDER=1 ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_DATA_CLASSIFICATION=restricted; then bad "operator accepted restricted free-provider classification"; fi
+if run_operator_direct CLAUDE_FREE_PROVIDER=1 ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_DATA_CLASSIFICATION=secret; then bad "operator accepted unknown free-provider classification"; fi
+if ! run_operator_direct CLAUDE_FREE_PROVIDER=1 ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_DATA_CLASSIFICATION=public; then bad "operator rejected valid free-profile invocation: $(cat "$T/stderr")"; fi
+grep -q '"data_classification":"public"' "$T/stdout" || bad "direct operator did not record public classification"
+grep -q '"free_provider":"1"' "$T/stdout" || bad "direct operator did not record free marker"
 
 # 4. Mutated profile contracts fail closed.
 reset_ok go-ok
@@ -303,6 +367,22 @@ for mutation in \
   "$JQ" "$mutation" "$ROOT/adapters/claude/operating-profiles.json" > "$R/adapters/claude/operating-profiles.json"
   if [[ "$mutation" == *'opencode-go'* ]]; then expect_fail --profile opencode-go-via-claude-code TOOLING; else expect_fail --profile openrouter-free --data-classification public TOOLING; fi
 done
+# Hoisted data-classification enforcement applies outside the free provider case.
+reset_ok go-ok
+"$JQ" '.profiles["opencode-go-via-claude-code"].requires_data_classification = true | .profiles["opencode-go-via-claude-code"].allowed_data_classifications = ["public"]' "$ROOT/adapters/claude/operating-profiles.json" > "$R/adapters/claude/operating-profiles.json"
+expect_refused "requires --data-classification" --profile opencode-go-via-claude-code TOOLING
+reset_ok go-ok
+"$JQ" '.profiles["opencode-go-via-claude-code"].allowed_data_classifications = ["public"]' "$ROOT/adapters/claude/operating-profiles.json" > "$R/adapters/claude/operating-profiles.json"
+expect_refused "not permitted" --profile opencode-go-via-claude-code --data-classification confidential TOOLING
+reset_ok go-ok
+"$JQ" '.profiles["opencode-go-via-claude-code"].allowed_data_classifications = ["bogus"]' "$ROOT/adapters/claude/operating-profiles.json" > "$R/adapters/claude/operating-profiles.json"
+expect_refused "unknown allowed data classification" --profile opencode-go-via-claude-code TOOLING
+reset_ok go-ok
+"$JQ" '.profiles["opencode-go-via-claude-code"].allowed_data_classifications = ["public"]' "$ROOT/adapters/claude/operating-profiles.json" > "$R/adapters/claude/operating-profiles.json"
+if ! run_provider --profile opencode-go-via-claude-code --data-classification public TOOLING; then bad "non-free profile with allowed classification rejected valid class: $(cat "$T/stderr")"; fi
+reset_ok or-ok
+"$JQ" '.profiles["openrouter-free"].model = "openrouter/free"' "$ROOT/adapters/claude/operating-profiles.json" > "$R/adapters/claude/operating-profiles.json"
+expect_refused "unsafe model id alias/wildcard" --profile openrouter-free --data-classification public TOOLING
 
 # 5. Operator settings validation preserves the wired Bash-guard hook and rejects weakened settings.
 reset_ok go-ok
@@ -330,7 +410,85 @@ if run_provider --profile opencode-go-via-claude-code --dry-run TOOLING; then
   grep -q 'would run: claude --agent platform-operator' "$T/stdout" || bad "dry-run summary missing"
   check_no_secret_leak "$SECRET_GO"
 else bad "dry-run path failed: $(cat "$T/stderr")"; fi
-# 6. Static hardening contracts in the actual source.
+# 6. Protected hook paths and static hardening contracts in the actual source.
+python3 - "$ROOT" <<'PY'
+import json, pathlib, re, sys
+root = pathlib.Path(sys.argv[1])
+problems = []
+def refs_outside(cmd):
+    return [m.group(0) for m in re.finditer(r"[^\s'\"]+\.(?:sh|py)\b", cmd) if "/.claude/hooks/" not in m.group(0)]
+# Canonical settings: every hook/status-line executable lives in the protected .claude/hooks/ directory.
+tmpl = json.loads((root / ".claude/settings.json").read_text())
+cmds = [tmpl.get("statusLine", {}).get("command", "")]
+for entries in tmpl.get("hooks", {}).values():
+    for entry in entries:
+        for h in entry.get("hooks", []):
+            if isinstance(h.get("command"), str):
+                cmds.append(h["command"])
+for cmd in cmds:
+    for ref in refs_outside(cmd):
+        problems.append("settings hook references non-protected path: " + ref)
+# Hook/helper implementations: no non-comment executable reference outside .claude/hooks/.
+for p in sorted((root / ".claude/hooks").iterdir()):
+    if p.suffix not in (".sh", ".py") or not p.is_file():
+        continue
+    for n, line in enumerate(p.read_text().splitlines(), 1):
+        if line.lstrip().startswith("#"):
+            continue
+        if re.search(r"(?<![A-Za-z0-9_.-])scripts/[A-Za-z0-9_.-]+\.(?:sh|py)", line):
+            problems.append("%s:%d references an unprotected scripts/ file" % (p.name, n))
+# Operator overlay: all protected hook commands must be under .claude/hooks/ except the documented
+# pre-existing scripts/claude-notify.sh dependency protected on PR #164's branch.
+op = (root / "scripts/claude-operator.sh").read_text()
+if ".claude/hooks/claude-statusline.sh" not in op or ".claude/hooks/terminal-state.py" not in op:
+    problems.append("operator overlay does not point at protected hook paths")
+if re.search(r'NT_CMD=.*\.claude/hooks/', op):
+    problems.append("unexpected operator Notification rewrite")
+if "scripts/claude-notify.sh" in op and "PR #164" not in (root / "adapters/claude/OPERATIONS.md").read_text():
+    problems.append("unprotected claude-notify.sh hook dependency is not documented")
+# Delegates must stay thin.
+for name in ("claude-statusline.sh", "provider-quota.sh"):
+    stub = (root / "scripts" / name).read_text()
+    if "exec /bin/bash --norc --noprofile" not in stub:
+        problems.append("scripts/%s is not a thin delegate" % name)
+    if "http" in stub or "security" in stub.lower():
+        problems.append("scripts/%s still contains implementation logic" % name)
+for x in problems:
+    print("bad:" + x)
+sys.exit(1 if problems else 0)
+PY
+[[ $? -eq 0 ]] || bad "protected hook path invariant failed"
+# Merged operator settings use protected paths except the documented claude-notify.sh dependency.
+if [[ -f "$T/settings.json" ]]; then
+  python3 - "$T/settings.json" <<'PY' || bad "operator-merged settings contain a non-protected hook executable"
+import json, re, sys
+s = json.load(open(sys.argv[1]))
+cmds = [s.get("statusLine", {}).get("command", "")]
+for entries in s.get("hooks", {}).values():
+    for entry in entries:
+        for h in entry.get("hooks", []):
+            if isinstance(h.get("command"), str):
+                cmds.append(h["command"])
+exceptions = []
+for cmd in cmds:
+    for m in re.finditer(r"[^\s'\"]+\.(?:sh|py)\b", cmd):
+        ref = m.group(0)
+        if "/.claude/hooks/" in ref:
+            continue
+        if ref.endswith("/scripts/claude-notify.sh"):
+            exceptions.append(ref)
+            continue
+        print("unexpected non-protected hook path: " + ref, file=sys.stderr)
+        sys.exit(1)
+if len(exceptions) > 1:
+    print("duplicate notification exception", file=sys.stderr)
+    sys.exit(1)
+PY
+fi
+grep -q 'CLAUDE_CODE_DISABLE_AUTO_MEMORY' "$ROOT/scripts/claude-provider.sh" || bad "provider free-profile auto-memory disable missing"
+grep -q 'CLAUDE_CONFIG_DIR' "$ROOT/scripts/claude-provider.sh" || bad "provider free-profile config isolation missing"
+grep -q 'requires CLAUDE_FREE_PROVIDER=1' "$ROOT/scripts/claude-operator.sh" || bad "operator direct-invocation free-base guard missing"
+grep -q 'CLAUDE_FREE_PROVIDER=1 requires the pinned OpenRouter free base URL' "$ROOT/scripts/claude-operator.sh" || bad "operator free-marker base-url guard missing"
 grep -q 'SECURITY=/usr/bin/security' "$ROOT/scripts/claude-provider.sh" || bad "provider security path not fixed"
 grep -q 'CURL=/usr/bin/curl' "$ROOT/scripts/claude-provider.sh" || bad "provider curl path not fixed"
 ! grep -qE 'GO_SECURITY_BIN|GO_CURL_BIN|GO_KEYCHAIN' "$ROOT/scripts/claude-provider.sh" || bad "provider still has env binary override"
@@ -344,10 +502,11 @@ grep -q 'allowed_data_classifications' "$ROOT/scripts/claude-provider.sh" "$ROOT
 grep -q -- '--append-system-prompt' "$ROOT/scripts/claude-operator.sh" || bad "appended system-prompt classification restriction missing"
 grep -q 'ANTHROPIC_BASE_URL' "$ROOT/scripts/claude-provider.sh" || bad "route env override refusal missing"
 ! grep -q 'ROOT_DIR/\.env\|if.*\.env\|OPENROUTER_API_KEY' "$ROOT/scripts/check-credit.sh" || bad "check-credit still references .env/plaintext key path"
-grep -q 'SECURITY=/usr/bin/security' "$ROOT/scripts/provider-quota.sh" || bad "quota helper security path not fixed"
-grep -q 'CURL=/usr/bin/curl' "$ROOT/scripts/provider-quota.sh" || bad "quota helper curl path not fixed"
-grep -q -- '-K -' "$ROOT/scripts/provider-quota.sh" || bad "quota helper does not pass token via stdin config"
-! grep -qE 'Authorization: Bearer \$KEY.*curl|curl.*Bearer \$KEY' "$ROOT/scripts/provider-quota.sh" || bad "quota helper passes token in argv"
-grep -q 'gtimeout' "$ROOT/scripts/claude-statusline.sh" && grep -q 'command -v timeout' "$ROOT/scripts/claude-statusline.sh" || bad "statusline portable timeout fallback missing"
+grep -q 'SECURITY=/usr/bin/security' "$ROOT/.claude/hooks/provider-quota.sh" || bad "quota helper security path not fixed"
+grep -q 'CURL=/usr/bin/curl' "$ROOT/.claude/hooks/provider-quota.sh" || bad "quota helper curl path not fixed"
+grep -q -- '-K -' "$ROOT/.claude/hooks/provider-quota.sh" || bad "quota helper does not pass token via stdin config"
+! grep -qE 'Authorization: Bearer \$KEY.*curl|curl.*Bearer \$KEY' "$ROOT/.claude/hooks/provider-quota.sh" || bad "quota helper passes token in argv"
+grep -q 'gtimeout' "$ROOT/.claude/hooks/claude-statusline.sh" && grep -q 'command -v timeout' "$ROOT/.claude/hooks/claude-statusline.sh" || bad "statusline portable timeout fallback missing"
+grep -q '.claude/hooks/provider-quota.sh' "$ROOT/scripts/check-credit.sh" || bad "check-credit does not use protected quota helper"
 
 if [[ "$FAIL" -eq 0 ]]; then echo "claude-provider: all behavioural tests passed"; else exit 1; fi

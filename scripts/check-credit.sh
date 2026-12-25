@@ -19,11 +19,12 @@ log_info() { echo -e "${BLUE}[INFO]${NC} $*"; }
 log_warn() { echo -e "${YELLOW}[WARN]${NC} $*"; }
 log_error() { echo -e "${RED}[ERROR]${NC} $*" >&2; }
 
-# Shared provider quota helper: Keychain credential only, fixed binaries, no .env/plaintext
-# credential loading, no token in argv/output. See adapters/claude/OPERATIONS.md setup.
+# Protected shared provider quota helper: Keychain credential only, fixed binaries, no
+# plaintext credential loading, no token in argv/output. See adapters/claude/OPERATIONS.md.
 quota_fields=""
-if [[ -x "$SCRIPT_DIR/provider-quota.sh" ]]; then
-  quota_raw="$("$SCRIPT_DIR/provider-quota.sh" openrouter-free 2>/dev/null || true)"
+QUOTA_HELPER="$ROOT_DIR/.claude/hooks/provider-quota.sh"
+if [[ -x "$QUOTA_HELPER" ]]; then
+  quota_raw="$("$QUOTA_HELPER" openrouter-free 2>/dev/null || true)"
   quota_fields="$(printf '%s' "$quota_raw" | python3 -c '
 import json, sys
 SAFE_REASONS = {"credential_absent", "request_failed", "schema_mismatch", "invalid_credential",

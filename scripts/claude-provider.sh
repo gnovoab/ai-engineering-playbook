@@ -96,6 +96,31 @@ esac
   echo "Error: profile '$PROFILE' contains unsupported fallback, alias, plugin or model-array metadata." >&2; exit 1;
 }
 
+# Data-classification metadata is enforced for every profile that declares it, not only free ones.
+if [[ -n "$REQUIRES_CLASS" && "$REQUIRES_CLASS" != "true" && "$REQUIRES_CLASS" != "false" ]]; then
+  echo "Error: profile '$PROFILE' has an invalid requires_data_classification value; refusing." >&2; exit 1;
+fi
+if [[ -n "$ALLOWED_CLASSES" ]]; then
+  for allowed_class in ${ALLOWED_CLASSES//,/ }; do
+    is_valid_classification "$allowed_class" || {
+      echo "Error: profile '$PROFILE' declares unknown allowed data classification '$allowed_class'." >&2; exit 1;
+    }
+  done
+fi
+if [[ "$REQUIRES_CLASS" == "true" ]]; then
+  [[ -n "$ALLOWED_CLASSES" ]] || {
+    echo "Error: profile '$PROFILE' requires data classification but declares no allowed_data_classifications." >&2; exit 1;
+  }
+  [[ -n "$CLASSIFICATION" ]] || {
+    echo "Error: profile '$PROFILE' requires --data-classification (allowed: $ALLOWED_CLASSES)." >&2; exit 2;
+  }
+fi
+if [[ -n "$ALLOWED_CLASSES" && -n "$CLASSIFICATION" ]]; then
+  case ",$ALLOWED_CLASSES," in *",$CLASSIFICATION,"*) ;; *)
+    echo "Error: data classification '$CLASSIFICATION' is not permitted for profile '$PROFILE' (allowed: $ALLOWED_CLASSES); refusing." >&2; exit 1 ;;
+  esac
+fi
+
 case "$PROVIDER" in
   opencode-go)
     BASE="https://opencode.ai/inference/go/anthropic"
@@ -165,7 +190,12 @@ else
 fi
 
 STATE=""
-cleanup_state() { [[ -n "$STATE" ]] && rm -f "$STATE"; }
+CONFIG_DIR=""
+cleanup_state() {
+  if [[ -n "$STATE" ]]; then rm -f "$STATE"; fi
+  if [[ -n "$CONFIG_DIR" ]]; then rm -rf "$CONFIG_DIR"; fi
+  return 0
+}
 trap cleanup_state EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -174,6 +204,20 @@ trap 'exit 131' QUIT
 STATE="$(mktemp "${TMPDIR:-/tmp}/claude-provider-profile.XXXXXX")"
 chmod 600 "$STATE"
 printf '%s\n' "$PROFILE" > "$STATE"
+
+# Free profiles isolate Claude Code user config and auto-memory per launch: a fresh 0700
+# CLAUDE_CONFIG_DIR outside the repository, removed on exit, with auto-memory disabled.
+if [[ "$FREE_ONLY" == "true" ]]; then
+  CONFIG_DIR="$(mktemp -d "${TMPDIR:-/tmp}/claude-free-config.XXXXXX")" || {
+    echo "Error: could not create isolated free-profile config directory." >&2; exit 1;
+  }
+  chmod 700 "$CONFIG_DIR"
+  ROOT_REAL="$(cd "$ROOT" && pwd -P)"
+  CONFIG_REAL="$(cd "$CONFIG_DIR" && pwd -P)"
+  case "$CONFIG_REAL/" in
+    "$ROOT_REAL"/*) echo "Error: isolated free-profile config directory must be outside the repository." >&2; exit 1 ;;
+  esac
+fi
 
 SANITIZED_PATH="/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/homebrew/bin:$HOME/.local/bin"
 OP_ARGS=()
@@ -189,6 +233,9 @@ CHILD_ENV=(
   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1" "CLAUDE_PROFILE_STATE=$STATE"
   "CLAUDE_FREE_PROVIDER=$([[ "$FREE_ONLY" == "true" ]] && echo 1 || echo 0)"
 )
+if [[ "$FREE_ONLY" == "true" ]]; then
+  CHILD_ENV+=("CLAUDE_CODE_DISABLE_AUTO_MEMORY=1" "CLAUDE_CONFIG_DIR=$CONFIG_DIR")
+fi
 if [[ -n "$CLASSIFICATION" ]]; then
   CHILD_ENV+=("CLAUDE_DATA_CLASSIFICATION=$CLASSIFICATION")
 fi

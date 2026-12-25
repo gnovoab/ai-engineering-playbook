@@ -643,6 +643,7 @@ case "$activation_state" in
     ;;
 esac
 [[ -x .claude/hooks/ro-guard.py ]] || fail ".claude/hooks/ro-guard.py must be executable"
+[[ -x .claude/hooks/claude-statusline.sh && -x .claude/hooks/provider-quota.sh ]] || fail ".claude/hooks/claude-statusline.sh and .claude/hooks/provider-quota.sh must be executable protected hook/helper paths"
 [[ -x .claude/hooks/bash-guard.py && -x scripts/test-bash-guard.py ]] || fail ".claude/hooks/bash-guard.py and scripts/test-bash-guard.py must be executable"
 for need in scripts/claude-settings.sh scripts/claude-provider.sh scripts/test-claude-provider.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
 run_nested_test ./scripts/test-claude-provider.sh || fail "scripts/test-claude-provider.sh failed (provider launcher, canonical settings/permissions, Bash-guard hook preservation, credential scrub or fail-closed tests)"

@@ -46,6 +46,8 @@ esac
 # validated free-safe classification and receive an appended system-prompt restriction.
 CLASSIFICATION="${CLAUDE_DATA_CLASSIFICATION:-}"
 FREE_PROVIDER="${CLAUDE_FREE_PROVIDER:-0}"
+BASE_URL="${ANTHROPIC_BASE_URL:-}"
+FREE_BASE_URL="https://openrouter.ai/api"
 APPEND_PROMPT=""
 if [[ -n "$CLASSIFICATION" ]]; then
   case "$CLASSIFICATION" in
@@ -56,7 +58,16 @@ fi
 if [[ "$FREE_PROVIDER" != "0" && "$FREE_PROVIDER" != "1" ]]; then
   echo "Error: unsupported CLAUDE_FREE_PROVIDER value; refusing launch." >&2; exit 1
 fi
+# Direct operator invocation must not bypass the provider launcher's free-profile contract.
+if [[ "$BASE_URL" == "$FREE_BASE_URL" && "$FREE_PROVIDER" != "1" ]]; then
+  echo "Error: OpenRouter free base URL requires CLAUDE_FREE_PROVIDER=1; refusing direct launch." >&2
+  exit 1
+fi
 if [[ "$FREE_PROVIDER" == "1" ]]; then
+  if [[ "$BASE_URL" != "$FREE_BASE_URL" ]]; then
+    echo "Error: CLAUDE_FREE_PROVIDER=1 requires the pinned OpenRouter free base URL; refusing launch." >&2
+    exit 1
+  fi
   case "$CLASSIFICATION" in
     public|synthetic|non-confidential-internal) ;;
     *) echo "Error: free-provider session requires a free-safe data classification; refusing launch." >&2; exit 1 ;;

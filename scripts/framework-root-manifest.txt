@@ -84,6 +84,7 @@ exact .claude/agents/upgrade-advisor.md
 exact .claude/hooks/ro-guard.py
 exact .claude/hooks/bash-guard.py
 exact .claude/hooks/claude-statusline.sh
+exact .claude/hooks/provider-quota.sh
 exact .claude/hooks/terminal-state.py
 exact .claude/settings.json
 

@@ -30,7 +30,7 @@ Displays a concise Markdown table with:
 
 ## Implementation
 
-This command uses the shared helper `scripts/provider-quota.sh` and queries:
+This command uses the protected shared helper `.claude/hooks/provider-quota.sh` (`scripts/provider-quota.sh` is a compatibility delegate) and queries:
 
 - `https://openrouter.ai/api/v1/key` — for free daily requests (`data.free_model_daily_requests`: used, limit, remaining)
 - `https://openrouter.ai/api/v1/credits` — for the provider-reported credit balance

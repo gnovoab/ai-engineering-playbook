@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Offline tests for scripts/provider-quota.sh, scripts/check-credit.sh and the canonical
-# scripts/claude-statusline.sh (plus its protected hook delegate). Fixed binaries are replaced
-# only in a temporary copy; no real Keychain, network, credential or provider call is made.
+# Offline tests for the protected .claude/hooks/provider-quota.sh helper, scripts/check-credit.sh
+# and the protected .claude/hooks/claude-statusline.sh implementation (plus the thin scripts/
+# compatibility delegates). Fixed binaries are replaced only in a temporary copy; no real
+# Keychain, network, credential or provider call is made.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 T="$(mktemp -d "${TMPDIR:-/tmp}/test-provider-quota.XXXXXX")"
@@ -12,23 +13,22 @@ FAIL=0
 bad() { echo "  - $1" >&2; FAIL=1; }
 SECRET_OR="sk-or-$(printf '%s' dummy-test-value)"
 SECRET_GO="go-$(printf '%s' dummy-test-value)"
-BASE_PATH="$PATH"
 
 R="$T/repo"
 mkdir -p "$R/scripts" "$R/.claude/hooks" "$R/.opencode" "$T/bin" "$T/home" "$T/state"
 cp "$ROOT/scripts/provider-quota.sh" "$ROOT/scripts/check-credit.sh" "$ROOT/scripts/claude-statusline.sh" "$R/scripts/"
-cp "$ROOT/.claude/hooks/claude-statusline.sh" "$R/.claude/hooks/claude-statusline.sh"
+cp "$ROOT/.claude/hooks/claude-statusline.sh" "$ROOT/.claude/hooks/provider-quota.sh" "$R/.claude/hooks/"
 [[ -f "$ROOT/.opencode/mode-state.json" ]] && cp "$ROOT/.opencode/mode-state.json" "$R/.opencode/"
 [[ -f "$ROOT/.opencode/budget.json" ]] && cp "$ROOT/.opencode/budget.json" "$R/.opencode/"
-chmod +x "$R/scripts/provider-quota.sh" "$R/scripts/check-credit.sh" "$R/scripts/claude-statusline.sh" "$R/.claude/hooks/claude-statusline.sh"
+chmod +x "$R/scripts/provider-quota.sh" "$R/scripts/check-credit.sh" "$R/scripts/claude-statusline.sh" "$R/.claude/hooks/claude-statusline.sh" "$R/.claude/hooks/provider-quota.sh"
 
 python3 - "$T" "$R" "$ROOT" <<'PY'
 import pathlib, sys
 T, R, ROOT = (pathlib.Path(x) for x in sys.argv[1:4])
-p = R / "scripts/provider-quota.sh"
+p = R / ".claude/hooks/provider-quota.sh"
 s = p.read_text().replace("/usr/bin/security", str(T / "bin/security")).replace("/usr/bin/curl", str(T / "bin/curl")).replace("ENV_BIN=/usr/bin/env", "ENV_BIN=" + str(T / "bin/env"))
 p.write_text(s)
-p = R / "scripts/claude-statusline.sh"
+p = R / ".claude/hooks/claude-statusline.sh"
 p.write_text(p.read_text().replace("BOUND_SECS=5", "BOUND_SECS=1", 1))
 write = lambda path, text: (path.write_text(text), path.chmod(0o755))
 write(T / "bin/security", f'''#!/bin/sh
@@ -84,7 +84,7 @@ reset_stubs() {
   printf '%s' "${1:-or-ok}" > "$T/curl-mode"
 }
 helper() {
-  env HOME="$T/home" USER="testuser" TMPDIR="$T" OPENROUTER_API_KEY="leak-env" ANTHROPIC_AUTH_TOKEN="leak-env" "$R/scripts/provider-quota.sh" "$@" >"$T/stdout" 2>"$T/stderr"
+  env HOME="$T/home" USER="testuser" TMPDIR="$T" OPENROUTER_API_KEY="leak-env" ANTHROPIC_AUTH_TOKEN="leak-env" "$R/.claude/hooks/provider-quota.sh" "$@" >"$T/stdout" 2>"$T/stderr"
 }
 expect_helper_status() {
   local status="$1" reason="$2" mode="$3" provider="$4"
@@ -120,6 +120,18 @@ if helper openrouter-free; then
   if grep -q -- "$SECRET_OR" "$T/curl-calls"; then bad "credential present in curl argv"; fi
   check_no_secret
 else bad "openrouter helper failed: $(cat "$T/stderr")"; fi
+
+# 1b. --no-credits (status-line mode) skips /api/v1/credits; scripts/ delegates are thin.
+reset_stubs or-ok
+if helper openrouter-free --no-credits; then
+  "$JQ" -e '.status=="ok" and .free_daily.remaining==998 and .credit_usd==null' "$T/stdout" >/dev/null || bad "openrouter --no-credits parse wrong: $(cat "$T/stdout")"
+  grep -q '/api/v1/key' "$T/curl-calls" || bad "--no-credits did not query key endpoint"
+  if grep -q '/api/v1/credits' "$T/curl-calls"; then bad "--no-credits still queried /credits"; fi
+else bad "openrouter --no-credits failed: $(cat "$T/stderr")"; fi
+reset_stubs or-ok
+if env HOME="$T/home" USER="testuser" TMPDIR="$T" "$R/scripts/provider-quota.sh" openrouter-free >"$T/stdout" 2>"$T/stderr"; then
+  "$JQ" -e '.status=="ok" and .free_daily.remaining==998' "$T/stdout" >/dev/null || bad "scripts/provider-quota.sh delegate did not delegate"
+else bad "scripts/provider-quota.sh delegate failed"; fi
 
 # 2. Credential absence/malformation and schema/request failures fail safe (exit 0, fixed labels).
 expect_helper_status unavailable credential_absent or-missing-key openrouter-free
@@ -199,6 +211,7 @@ p = sys.argv[1]
 m = stat.S_IMODE(os.stat(p).st_mode)
 sys.exit(0 if m == 0o600 else 1)
 PY
+  if grep -q '/api/v1/credits' "$T/curl-calls"; then bad "statusline queried /credits (must be skipped)"; fi
   before="$(wc -l < "$T/curl-calls" 2>/dev/null | tr -d ' ')"
   run_status "$status_payload" ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_PROFILE_STATE="$T/profile" /bin/bash "$R/scripts/claude-statusline.sh" || bad "statusline second run failed"
   after="$(wc -l < "$T/curl-calls" 2>/dev/null | tr -d ' ')"
@@ -207,9 +220,70 @@ PY
 else bad "statusline openrouter path failed: $(cat "$T/stderr")"; fi
 check_no_secret
 
-# Wrapper hook path delegates to the single implementation.
-run_status "$status_payload" ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_PROFILE_STATE="$T/profile" /bin/bash "$R/.claude/hooks/claude-statusline.sh" || bad "statusline hook wrapper failed"
-[[ "$(cat "$T/stdout")" == *"prov=openrouter-free"* ]] || bad "statusline hook wrapper did not delegate"
+# Wrapper hook path delegates to the protected implementation; scripts/ is a thin delegate.
+run_status "$status_payload" ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_PROFILE_STATE="$T/profile" /bin/bash "$R/.claude/hooks/claude-statusline.sh" || bad "statusline protected hook failed"
+[[ "$(cat "$T/stdout")" == *"prov=openrouter-free"* ]] || bad "statusline protected hook did not render"
+run_status "$status_payload" ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_PROFILE_STATE="$T/profile" /bin/bash "$R/scripts/claude-statusline.sh" || bad "statusline compatibility delegate failed"
+[[ "$(cat "$T/stdout")" == *"prov=openrouter-free"* ]] || bad "statusline compatibility delegate did not delegate"
+
+# 5b. Cache only ok results; failure backoff; stale ~ fallback within 15 minutes only.
+cache="$T/state/gnovoa/quota/openrouter-free.txt"
+failmark="$T/state/gnovoa/quota/openrouter-free.fail"
+reset_stubs or-fail
+rm -rf "$T/state/gnovoa/quota"
+run_status "$status_payload" ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_PROFILE_STATE="$T/profile" /bin/bash "$R/scripts/claude-statusline.sh" || bad "statusline failure path crashed"
+[[ "$(cat "$T/stdout")" == *"OR free daily n/a"* ]] || bad "statusline failure without cache did not show n/a"
+[[ ! -f "$cache" ]] || bad "statusline cached an unavailable result"
+[[ -f "$failmark" ]] || bad "statusline did not record failure backoff"
+# Failure backoff skips a second provider call within the backoff window.
+cp "$T/curl-calls" "$T/curl-before" 2>/dev/null || : > "$T/curl-before"
+run_status "$status_payload" ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_PROFILE_STATE="$T/profile" /bin/bash "$R/.claude/hooks/claude-statusline.sh" || bad "statusline backoff path crashed"
+[[ "$(cat "$T/curl-calls")" == "$(cat "$T/curl-before")" ]] || bad "statusline failure backoff did not skip provider query"
+# Seed a last-good cache, then fail and verify it is not overwritten and shows ~ within 15 min.
+reset_stubs or-ok
+rm -rf "$T/state/gnovoa/quota"
+run_status "$status_payload" ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_PROFILE_STATE="$T/profile" /bin/bash "$R/.claude/hooks/claude-statusline.sh" || bad "statusline seed cache run failed"
+saved="$(cat "$cache")"
+reset_stubs or-fail
+python3 - "$cache" <<'PY'
+import os, sys, time
+p = sys.argv[1]
+t = time.time() - 600
+os.utime(p, (t, t))
+PY
+rm -f "$failmark"
+run_status "$status_payload" ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_PROFILE_STATE="$T/profile" /bin/bash "$R/.claude/hooks/claude-statusline.sh" || bad "statusline stale-failure run crashed"
+[[ "$(cat "$T/stdout")" == *"~ OR free daily 998/1000 left"* ]] || bad "statusline did not show stale '~ ' fallback within 15 min: $(cat "$T/stdout")"
+[[ "$(cat "$cache")" == "$saved" ]] || bad "statusline overwrote last-good cache with unavailable result"
+# Older than 15 minutes: stale fallback is suppressed.
+python3 - "$cache" <<'PY'
+import os, sys, time
+p = sys.argv[1]
+t = time.time() - 1000
+os.utime(p, (t, t))
+PY
+rm -f "$failmark"
+run_status "$status_payload" ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_PROFILE_STATE="$T/profile" /bin/bash "$R/.claude/hooks/claude-statusline.sh" || bad "statusline expired-stale run crashed"
+[[ "$(cat "$T/stdout")" != *"~ OR free daily"* ]] || bad "statusline showed stale fallback beyond 15 min"
+[[ "$(cat "$T/stdout")" == *"OR free daily n/a"* ]] || bad "statusline beyond 15 min did not show n/a"
+# Exact URL provider detection (no substring matching).
+rm -rf "$T/state/gnovoa/quota"
+for pair in \
+  "https://openrouter.ai/api|openrouter-free" \
+  "https://openrouter.ai.evil/api|other" \
+  "https://evil-openrouter.ai/api|other" \
+  "https://opencode.ai/inference/go/anthropic|opencode-go" \
+  "https://api.anthropic.com|claude" \
+  "https://api.anthropic.com.evil|other"; do
+  url="${pair%%|*}"; want="${pair##*|}"
+  reset_stubs or-ok
+  run_status "$status_payload" ANTHROPIC_BASE_URL="$url" CLAUDE_PROFILE_STATE="$T/profile" /bin/bash "$R/.claude/hooks/claude-statusline.sh" || bad "statusline exact-host test crashed for $url"
+  [[ "$(cat "$T/stdout")" == *"prov=$want "* ]] || bad "statusline provider detection wrong for $url: $(cat "$T/stdout")"
+done
+# Empty base URL is claude even when profile state says openrouter-free.
+reset_stubs or-ok
+run_status "$status_payload" CLAUDE_PROFILE_STATE="$T/profile" /bin/bash "$R/.claude/hooks/claude-statusline.sh" || bad "statusline empty-base test crashed"
+[[ "$(cat "$T/stdout")" == *"prov=claude "* ]] || bad "statusline empty base URL not detected as claude: $(cat "$T/stdout")"
 
 # 6. Status line: Go quota windows and default Anthropic rate limits.
 reset_stubs go-ok
@@ -253,26 +327,48 @@ run_status "$status_payload" PATH="$T/minbin2" ANTHROPIC_BASE_URL="https://openr
 grep -q '^gtimeout ' "$T/gtimeout-calls" 2>/dev/null || bad "statusline did not use gtimeout when timeout absent"
 # Neither wrapper: slow helper is bounded and killed; status line still exits 0 quickly.
 rm -f "$T/minbin2/gtimeout"; rm -rf "$T/state/gnovoa/quota"
-cp "$R/scripts/provider-quota.sh" "$T/helper.real"
-cat > "$R/scripts/provider-quota.sh" <<'EOF'
+cp "$R/.claude/hooks/provider-quota.sh" "$T/helper.real"
+cat > "$R/.claude/hooks/provider-quota.sh" <<'EOF'
 #!/bin/sh
-sleep 5
+sleep 10
 printf '%s' '{"provider":"openrouter-free","status":"ok","free_daily":{"used":1,"limit":10,"remaining":9}}'
 EOF
-chmod +x "$R/scripts/provider-quota.sh"
-start="$(date +%s)"
-run_status "$status_payload" PATH="$T/minbin2" ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_PROFILE_STATE="$T/profile" /bin/bash "$R/scripts/claude-statusline.sh" || bad "statusline fallback-bounded run failed"
-end="$(date +%s)"
-mv "$T/helper.real" "$R/scripts/provider-quota.sh"
-[[ $((end - start)) -le 3 ]] || bad "statusline fallback did not bound slow helper (elapsed $((end - start))s)"
+chmod +x "$R/.claude/hooks/provider-quota.sh"
+start="$(python3 -c 'import time; print(time.monotonic())')"
+run_status "$status_payload" PATH="$T/minbin2" ANTHROPIC_BASE_URL="https://openrouter.ai/api" CLAUDE_PROFILE_STATE="$T/profile" /bin/bash "$R/.claude/hooks/claude-statusline.sh" || bad "statusline fallback-bounded run failed"
+end="$(python3 -c 'import time; print(time.monotonic())')"
+mv "$T/helper.real" "$R/.claude/hooks/provider-quota.sh"
+python3 - "$start" "$end" <<'PY' || bad "statusline fallback did not bound slow helper"
+import sys
+start, end = float(sys.argv[1]), float(sys.argv[2])
+s = end - start
+sys.exit(0 if s <= 6.0 else 1)
+PY
 [[ "$(cat "$T/stdout")" == *"OR free daily n/a"* ]] || bad "statusline fallback did not render unavailable quota"
 
-# 8. Static hardening contracts.
+# 8. Static hardening contracts (implementation lives only under protected .claude/hooks/).
 ! grep -q 'ROOT_DIR/\.env\|if.*\.env\|OPENROUTER_API_KEY' "$ROOT/scripts/check-credit.sh" || bad "check-credit still references plaintext .env/OPENROUTER_API_KEY"
-grep -q 'SECURITY=/usr/bin/security' "$ROOT/scripts/provider-quota.sh" || bad "quota helper security path not fixed"
-grep -q 'CURL=/usr/bin/curl' "$ROOT/scripts/provider-quota.sh" || bad "quota helper curl path not fixed"
-grep -q -- '-K -' "$ROOT/scripts/provider-quota.sh" || bad "quota helper stdin config missing"
+grep -q '.claude/hooks/provider-quota.sh' "$ROOT/scripts/check-credit.sh" || bad "check-credit does not use protected quota helper"
+grep -q 'SECURITY=/usr/bin/security' "$ROOT/.claude/hooks/provider-quota.sh" || bad "quota helper security path not fixed"
+grep -q 'CURL=/usr/bin/curl' "$ROOT/.claude/hooks/provider-quota.sh" || bad "quota helper curl path not fixed"
+grep -q -- '-K -' "$ROOT/.claude/hooks/provider-quota.sh" || bad "quota helper stdin config missing"
+! grep -q 'SECURITY=/usr/bin/security' "$ROOT/scripts/provider-quota.sh" || bad "scripts/provider-quota.sh still contains implementation"
+! grep -q 'quota_text()' "$ROOT/scripts/claude-statusline.sh" || bad "scripts/claude-statusline.sh still contains implementation"
 grep -q 'append-system-prompt' "$ROOT/scripts/claude-operator.sh" || bad "operator appended classification instruction missing"
-grep -q 'gtimeout' "$ROOT/scripts/claude-statusline.sh" && grep -q 'command -v timeout' "$ROOT/scripts/claude-statusline.sh" || bad "statusline portable timeout chain missing"
+grep -q 'gtimeout' "$ROOT/.claude/hooks/claude-statusline.sh" && grep -q 'command -v timeout' "$ROOT/.claude/hooks/claude-statusline.sh" || bad "statusline portable timeout chain missing"
+# No protected hook/helper executes a file outside .claude/hooks/ in non-comment code.
+python3 - "$ROOT" <<'PY' || bad "protected hook references a path outside .claude/hooks/"
+import pathlib, re, sys
+root = pathlib.Path(sys.argv[1])
+for p in sorted((root / ".claude/hooks").iterdir()):
+    if p.suffix not in (".sh", ".py") or not p.is_file():
+        continue
+    for n, line in enumerate(p.read_text().splitlines(), 1):
+        if line.lstrip().startswith("#"):
+            continue
+        if re.search(r"(?<![A-Za-z0-9_.-])scripts/[A-Za-z0-9_.-]+\.(?:sh|py)", line):
+            print("%s:%d references unprotected scripts/" % (p.name, n), file=sys.stderr)
+            sys.exit(1)
+PY
 
 if [[ "$FAIL" -eq 0 ]]; then echo "provider-quota: all behavioural tests passed"; else exit 1; fi

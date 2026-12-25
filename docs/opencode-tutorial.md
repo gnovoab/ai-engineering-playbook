@@ -254,7 +254,7 @@ Runs `./scripts/check-credit.sh` and displays a Markdown table:
 | Monthly API Budget | $40 (warning at $30, hard limit $50) |
 | API Budget Consumed | Not tracked locally (set provider-side caps) |
 
-**Measured vs. Unavailable**: The helper reads `data.free_model_daily_requests` (`used`/`limit`/`remaining`) from `/api/v1/key`; if the credential is absent, the request fails, or the fields are missing/schema-invalid, it shows a fixed Unavailable label and exits 0 rather than guessing. The credential comes only from the fixed macOS Keychain item `openrouter-claude-code` (through `scripts/provider-quota.sh` and fixed `/usr/bin/security`), never `.env`, argv, output or files; the token is **never printed or logged**. Labels separate free daily limit, provider-reported credit, actual billing and local API-equivalent estimates.
+**Measured vs. Unavailable**: The helper reads `data.free_model_daily_requests` (`used`/`limit`/`remaining`) from `/api/v1/key`; if the credential is absent, the request fails, or the fields are missing/schema-invalid, it shows a fixed Unavailable label and exits 0 rather than guessing. The credential comes only from the fixed macOS Keychain item `openrouter-claude-code` (through the protected `.claude/hooks/provider-quota.sh` helper and fixed `/usr/bin/security`), never `.env`, argv, output or files; the token is **never printed or logged**. Labels separate free daily limit, provider-reported credit, actual billing and local API-equivalent estimates.
 
 #### `/usage` — OpenCode Go Live Meters
 
