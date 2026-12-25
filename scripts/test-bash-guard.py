@@ -436,6 +436,38 @@ with tempfile.TemporaryDirectory(prefix="claude-guardtest-dispatch-") as d:
         for role in refusal_roles:
             for label, command in refusal_cases:
                 gate("refusal " + label, role, command, "deny")
+
+        # False-positive regression coverage (Security Reviewer Medium on PR #162):
+        # - ordinary commands under projects/online-casino with $/backtick are not helper-related
+        # - non-executed marker-file arguments to git/cat/grep are not read as wrapper scripts
+        # - running the guard behavioural test itself is passthrough
+        with tempfile.TemporaryDirectory(prefix="claude-guardtest-neutral-") as neutral:
+            marker = os.path.join(neutral, "notes.txt")
+            with open(marker, "w", encoding="utf-8") as fh:
+                fh.write("casino-dispatch uat-dispatch.sh\n")
+            os.chmod(marker, 0o600)
+            false_positive_cmds = (
+                ("gradle check under casino project with status",
+                 "cd projects/online-casino && ./gradlew check; echo $?"),
+                ("backtick with casino word", "echo `pwd` projects/online-casino"),
+                ("dollar with dispatch word only", "echo dispatch $?"),
+                ("git add non-executed marker file", g.shlex.join(["git", "add", marker])),
+                ("cat non-executed marker file", g.shlex.join(["cat", marker])),
+                ("grep non-executed marker file", g.shlex.join(["grep", "marker", marker])),
+                ("run guard test via python3",
+                 "python3 scripts/test-bash-guard.py .claude/hooks/bash-guard.py scripts/fixtures/claude-guard/bash-cases.txt"),
+                ("run guard test directly",
+                 "./scripts/test-bash-guard.py .claude/hooks/bash-guard.py scripts/fixtures/claude-guard/bash-cases.txt"),
+            )
+            for role in (None, caller, "backend-developer"):
+                for label, command in false_positive_cmds:
+                    gate("false-positive passthrough " + label, role, command, "passthru")
+            for role in refusal_roles:
+                for label, command in false_positive_cmds:
+                    verdict = g._dispatch_gate(role, command)
+                    if verdict is not None:
+                        bad.append("dispatch gate false positive for %s (%r): %r" % (label, role, verdict))
+
         g.DISPATCH_CALLERS = shipped_callers
         try:
             for role in refusal_roles:

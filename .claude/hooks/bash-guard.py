@@ -32,8 +32,9 @@ blob-hash or history content discovery (`git show <blob-hash>`, history diffs/lo
 not fully filterable and remains a residual limit; `--body-file` has a same-user check-to-open
 TOCTOU between the hook lstat and the later open. The UAT dispatch helper is disabled for every
 role (ai-task-board#276): the dispatch gate scans command text, path-token realpaths and small
-existing regular-file token contents, but static scanning cannot catch arbitrary obfuscation
-(fully split variables or encoded/dynamically computed paths); it is defence in depth, not a
+existing executed shell-script contents, but static scanning cannot catch arbitrary obfuscation
+(fully split variables or encoded/dynamically computed paths), and non-executed arguments (for
+example git/cat/grep file operands) are not content-scanned; it is defence in depth, not a
 sandbox boundary. Same-user replacement of the helper after the hook checks it and before the
 executed command runs is also outside the hook.
 
@@ -128,14 +129,24 @@ DISPATCH_PIN = DISPATCH_DIR + "/helper.sha256"
 DISPATCH_MARKERS = ("uat-dispatch.sh", "casino-dispatch")
 # Broad stems catch glob/character-class spellings of the same names (casino-dispat?, uat-disp*).
 DISPATCH_STEMS = ("uat-disp", "casino-disp")
-# Fragments trigger only together with shell expansion/indirection syntax (or glob/brace magic on a
-# path-like token), catching variable-expanded and split-variable constructions without matching
-# unrelated literal commands.
+# Shell expansion/indirection triggers only when BOTH casino and dispat fragments are present,
+# catching variable-expanded and split-variable helper constructions without matching unrelated
+# CASINO work or single-word mentions.
 DISPATCH_FRAGMENTS = ("casino", "dispatch", "dispat", "uat-", "uat_")
+DISPATCH_INDIRECTION_MARKERS = ("casino", "dispat")
 DISPATCH_INDIRECTION = re.compile(r"[$`]")
 DISPATCH_PATH_MAGIC = re.compile(r"[*?\[\]{}]")
-# Small existing regular files named as command tokens are inspected for helper markers (wrapper scripts).
+# Content scanning is limited to executed shell scripts (wrapper scripts): the command word when
+# it is a shell script, or a script operand of a shell interpreter/builtin. Non-executing arguments
+# (git add, cat, grep, ...) and non-shell interpreter scripts are never read.
 DISPATCH_SCRIPT_LIMIT = 65536
+DISPATCH_SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh", "mksh", "ash", "fish", "csh", "tcsh"})
+DISPATCH_SHELL_BUILTINS = frozenset({"source", "."})
+DISPATCH_COMMAND_PREFIXES = frozenset({"env", "command", "exec", "nohup", "time"})
+DISPATCH_NON_SHELL_INTERPRETERS = frozenset({
+    "python", "python2", "python3", "pypy", "pypy3", "node", "nodejs", "deno", "bun",
+    "perl", "ruby", "php", "lua", "tclsh", "osascript", "awk", "gawk", "mawk",
+})
 # Mirrors the helper's own allow-list exactly (same names, same value patterns, per workflow). force_rotate and every other workflow are denied.
 DISPATCH_DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 DISPATCH_INPUTS = {
@@ -221,8 +232,22 @@ def _dispatch_script_mentions(path):
     return any(stem.encode("ascii") in low for stem in DISPATCH_STEMS)
 
 
+def _dispatch_script_token_mentions(token):
+    """True if a token naming an executed shell script resolves (tilde/glob) to a small file with a helper marker."""
+    if not token or token.startswith("-"):
+        return False
+    try:
+        expanded = os.path.expanduser(token)
+        if not expanded:
+            return False
+        candidates = glob.glob(expanded) if glob.has_magic(expanded) else [expanded]
+        return any(_dispatch_script_mentions(cand) for cand in candidates[:64])
+    except (OSError, ValueError):
+        return False
+
+
 def _dispatch_token_touches(token):
-    """Resolve a path-like argv token (including symlinks and globs) and scan small regular-file tokens."""
+    """Resolve a path-like argv token (including symlinks and globs) against the helper and its directory."""
     if not token or token.startswith("-"):
         return False
     try:
@@ -236,20 +261,91 @@ def _dispatch_token_touches(token):
             real = os.path.realpath(cand)
             if real == helper_real or real == dir_real or real.startswith(dir_real + os.sep):
                 return True
-            if _dispatch_script_mentions(cand):
-                return True
     except (OSError, ValueError):
         return False
     return False
 
 
+def _dispatch_shell_script(path):
+    """True unless path has a shebang naming a known non-shell interpreter (conservative for unreadable/no shebang)."""
+    try:
+        with open(path, "rb") as fh:
+            first = fh.readline(256)
+    except OSError:
+        return False
+    if not first.startswith(b"#!"):
+        return True
+    words = first[2:].decode("ascii", "ignore").split()
+    if not words:
+        return True
+    interp = os.path.basename(words[0])
+    if interp == "env":
+        operands = [w for w in words[1:] if not w.startswith("-")]
+        interp = os.path.basename(operands[0]) if operands else ""
+    return interp not in DISPATCH_NON_SHELL_INTERPRETERS
+
+
+def _dispatch_effective_argv(argv):
+    """Skip leading environment assignments and env-style command prefixes to the executed command."""
+    i = 0
+    while i < len(argv):
+        tok = argv[i]
+        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", tok, re.S):
+            i += 1
+            continue
+        if os.path.basename(tok) in DISPATCH_COMMAND_PREFIXES:
+            i += 1
+            while i < len(argv) and (argv[i].startswith("-")
+                                     or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", argv[i], re.S)):
+                i += 1
+            continue
+        break
+    return argv[i:]
+
+
+def _dispatch_shell_script_operands(argv):
+    """Script operand of a shell interpreter invocation (none for inline -c or stdin)."""
+    i = 1
+    while i < len(argv):
+        a = argv[i]
+        if a == "--":
+            i += 1
+            break
+        if a in ("-c", "--command") or (len(a) > 1 and a[0] in "-+" and not a.startswith("--") and "c" in a[1:]):
+            return ()
+        if a in ("-s", "--stdin"):
+            return ()
+        if a in ("-o", "-O", "+o", "+O"):
+            i += 2
+            continue
+        if a.startswith(("-", "+")):
+            i += 1
+            continue
+        break
+    return (argv[i],) if i < len(argv) else ()
+
+
+def _dispatch_executed_scripts(argv):
+    """Tokens naming shell scripts the command would execute (direct script or shell-interpreter operand)."""
+    eff = _dispatch_effective_argv(argv)
+    if not eff:
+        return ()
+    prog = os.path.basename(eff[0])
+    if prog in DISPATCH_SHELLS:
+        return _dispatch_shell_script_operands(eff)
+    if prog in DISPATCH_SHELL_BUILTINS:
+        return (eff[1],) if len(eff) > 1 and not eff[1].startswith("-") else ()
+    return (eff[0],) if _dispatch_shell_script(eff[0]) else ()
+
+
 def _dispatch_touches_helper(command):
-    """True if the command text, a resolved argv path or a referenced small file could reach the helper/directory."""
+    """True if the command text, a resolved argv path or an executed shell script could reach the helper/directory."""
     low = command.lower()
     flat = re.sub(r"[\s'\"\\]", "", low)
     if any(stem in low or stem in flat for stem in DISPATCH_STEMS):
         return True
-    if DISPATCH_INDIRECTION.search(command) and any(f in low or f in flat for f in DISPATCH_FRAGMENTS):
+    if (DISPATCH_INDIRECTION.search(command)
+            and all(any(m in s for s in (low, flat)) for m in DISPATCH_INDIRECTION_MARKERS)):
         return True
     try:
         argv = shlex.split(command, posix=True)
@@ -261,6 +357,9 @@ def _dispatch_touches_helper(command):
         if (DISPATCH_PATH_MAGIC.search(tok) and "://" not in tok
                 and ("/" in tok or tok.startswith(("~", ".")))
                 and any(f in tok.lower() for f in DISPATCH_FRAGMENTS)):
+            return True
+    for tok in _dispatch_executed_scripts(argv):
+        if _dispatch_script_token_mentions(tok):
             return True
     return False
 
