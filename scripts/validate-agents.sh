@@ -6,9 +6,10 @@
 #   - .claude/agents/*.md, .claude/settings.json, .claude/hooks/ro-guard.py (Claude Code shims)
 #   - AGENTS.md (canonical roster)
 #
-# Zero external dependencies beyond bash (3.2+) and standard POSIX utilities so it
-# runs identically on macOS and ubuntu-latest; the Claude adapter checks (section 8) also
-# need python3 to parse .claude/settings.json and exercise the staged guard.
+# Zero external dependencies beyond bash (3.2+) and standard POSIX utilities for
+# sections 1-3 and 5-7; the OpenCode JSON config checks (section 4) and the Claude
+# adapter checks (section 8) also need python3, with a fail-closed preflight before
+# their first use.
 
 set -euo pipefail
 
@@ -18,6 +19,7 @@ cd "$ROOT_DIR"
 
 READONLY_REVIEWERS="code-reviewer security-reviewer principal-developer enterprise-reviewer human-assurance-reviewer"
 READONLY_PLANNING_ROLES="product-manager delivery-manager"
+HARDENED_ROLES="$READONLY_REVIEWERS $READONLY_PLANNING_ROLES product-qa"
 # Global operational roles: canonical definition plus a shim only for runtimes that discover it from the repository.
 # Their OpenCode/Cursor native definitions are global files outside this repository (ADR-0007 D4), so no repo shim exists for them.
 GLOBAL_ROLES="platform-operator"
@@ -153,114 +155,227 @@ frontmatter_has_kv() {
   '
 }
 
-# Strict mode (default): target action must have a wildcard resource "*" deny
-# with no later allow/ask rule for that action (last-match-wins). Mode "any"
-# retains the non-reviewer check that rejects any deny rule for that action.
-opencode_denies_action() {
+# Strict, fail-closed parser for frontmatter permission rules. Emits one rule
+# per line as action<TAB>resource<TAB>effect and returns non-zero when the
+# permissions key or any rule uses syntax it cannot parse/recognise (inline
+# maps, trailing comments, unknown fields/effects, malformed indentation), so
+# callers never silently ignore a rule that OpenCode might honour.
+opencode_parse_permissions() {
   local file="$1"
-  local target="$2"
-  local mode="${3:-strict}"
-  extract_frontmatter "$file" | awk -v target="$target" -v mode="$mode" '
+  extract_frontmatter "$file" | awk '
     function trim(s) {
       sub(/^[[:space:]]+/, "", s)
       sub(/[[:space:]]+$/, "", s)
       return s
     }
-    function strip_quotes(s, first, last) {
+    function indent_of(s,   i, n) {
+      n = length(s); i = 0
+      while (i < n && substr(s, i + 1, 1) ~ /[[:space:]]/) i++
+      return i
+    }
+    function parse_error(msg) {
+      printf "opencode permissions parse error: %s (frontmatter line %d: %s)\n", msg, NR, $0 > "/dev/stderr"
+      bad = 1
+    }
+    function unquote(s,   f, l, inner) {
+      unquote_bad = ""
       s = trim(s)
-      first = substr(s, 1, 1)
-      last = substr(s, length(s), 1)
-      if (length(s) >= 2 && ((first == "\"" && last == "\"") || (first == SQ && last == SQ))) {
-        s = substr(s, 2, length(s) - 2)
+      if (s == "") return ""
+      f = substr(s, 1, 1); l = substr(s, length(s), 1)
+      if (f == "\"" || f == SQ) {
+        if (length(s) < 2 || l != f) { unquote_bad = "unclosed or mispaired quote"; return "" }
+        inner = substr(s, 2, length(s) - 2)
+        if (index(inner, f) > 0) { unquote_bad = "mispaired quote"; return "" }
+        if (inner ~ /[[:cntrl:]]/) { unquote_bad = "unsupported control character"; return "" }
+        if (index(inner, "\\") > 0) { unquote_bad = "unsupported backslash escape"; return "" }
+        return inner
       }
+      if (s ~ /[[:cntrl:]]/) { unquote_bad = "unsupported control character"; return "" }
+      if (s ~ /^[*&!]/) { unquote_bad = "unsupported YAML alias, anchor or tag"; return "" }
+      if (s ~ /[[:space:]]/ || index(s, "#") || index(s, "{") || index(s, "}") || index(s, "[") || index(s, "]") || index(s, ",")) return ""
       return s
     }
-    function reset_item() {
-      action = ""; resource = ""; effect = ""
-    }
-    function finish_item() {
-      if (action == "") return
-      if (action == target && effect == "deny") {
-        any_deny = 1
-        if (resource == "*") {
-          wildcard_deny = 1
-          overridden = 0
+    # Validate a complete single-line scalar (description/mode) so an unclosed
+    # or multi-line quote cannot swallow following permission lines in YAML
+    # while this parser treats them as rules.
+    function validate_scalar(s, label,   v, f, l, inner) {
+      scalar_ok = 1
+      v = trim(s)
+      if (v == "") {
+        scalar_ok = 0; parse_error(label " must be a non-empty single-line scalar"); return ""
+      }
+      f = substr(v, 1, 1); l = substr(v, length(v), 1)
+      if (f == "\"" || f == SQ) {
+        if (length(v) < 2 || l != f) {
+          scalar_ok = 0; parse_error(label " has an unclosed or mispaired quote"); return ""
         }
-      } else if (action == target && (effect == "allow" || effect == "ask") && wildcard_deny) {
-        overridden = 1
+        inner = substr(v, 2, length(v) - 2)
+        if (index(inner, f) > 0) {
+          scalar_ok = 0; parse_error(label " has a mispaired or extra quote"); return ""
+        }
+        if (inner ~ /[[:cntrl:]]/) {
+          scalar_ok = 0; parse_error(label " has an unsupported control character"); return ""
+        }
+        if (index(inner, "\\") > 0) {
+          scalar_ok = 0; parse_error(label " has an unsupported backslash escape"); return ""
+        }
+        return inner
       }
-      reset_item()
+      if (v ~ /[[:cntrl:]]/) {
+        scalar_ok = 0; parse_error(label " has an unsupported control character"); return ""
+      }
+      if (index(v, "\\") > 0) {
+        scalar_ok = 0; parse_error(label " has an unsupported backslash escape"); return ""
+      }
+      if (index(v, "\"") > 0 || index(v, SQ) > 0) {
+        scalar_ok = 0; parse_error(label " has a mispaired quote"); return ""
+      }
+      if (v ~ /^[|>]/) {
+        scalar_ok = 0; parse_error(label " must be a single-line scalar, not a block scalar"); return ""
+      }
+      if (index(v, "#") > 0) {
+        scalar_ok = 0; parse_error(label " must be a single-line scalar without inline comments"); return ""
+      }
+      return v
     }
-    function set_field(text, value) {
-      text = trim(text)
-      if (text ~ /^action:[[:space:]]*/) {
-        value = text
-        sub(/^action:[[:space:]]*/, "", value)
-        action = strip_quotes(value)
-      } else if (text ~ /^resource:[[:space:]]*/) {
-        value = text
-        sub(/^resource:[[:space:]]*/, "", value)
-        resource = strip_quotes(value)
-      } else if (text ~ /^effect:[[:space:]]*/) {
-        value = text
-        sub(/^effect:[[:space:]]*/, "", value)
-        effect = strip_quotes(value)
+    function reset_item() { a = ""; r = ""; e = ""; ha = 0; hr = 0; he = 0 }
+    function finish_item() {
+      if (!have_item) return
+      if (!ha || !hr || !he) { parse_error("permission rule missing action/resource/effect"); reset_item(); have_item = 0; return }
+      printf "%s\t%s\t%s\n", a, r, e
+      reset_item(); have_item = 0
+    }
+    function set_field(text, v) {
+      if (text ~ /^action:([[:space:]]|$)/) {
+        sub(/^action:/, "", text)
+        v = unquote(text)
+        if (unquote_bad != "") { parse_error(unquote_bad " in action"); return }
+        if (v == "" || v !~ /^[A-Za-z0-9_.*-]+$/) { parse_error("unrecognised action value"); return }
+        if (ha) { parse_error("duplicate action in permission rule"); return }
+        a = v; ha = 1
+      } else if (text ~ /^resource:([[:space:]]|$)/) {
+        sub(/^resource:/, "", text)
+        v = unquote(text)
+        if (unquote_bad != "") { parse_error(unquote_bad " in resource"); return }
+        if (v == "") { parse_error("unrecognised resource value"); return }
+        if (v ~ /[[:cntrl:]]/ || index(v, "\\")) { parse_error("unsupported control character or escape in resource"); return }
+        if (hr) { parse_error("duplicate resource in permission rule"); return }
+        r = v; hr = 1
+      } else if (text ~ /^effect:([[:space:]]|$)/) {
+        sub(/^effect:/, "", text)
+        v = unquote(text)
+        if (unquote_bad != "") { parse_error(unquote_bad " in effect"); return }
+        if (v != "allow" && v != "deny" && v != "ask") { parse_error("unrecognised effect value"); return }
+        if (he) { parse_error("duplicate effect in permission rule"); return }
+        e = v; he = 1
+      } else {
+        parse_error("unrecognised permission field (colon must be followed by whitespace and a value)")
       }
     }
-    BEGIN { SQ = sprintf("%c", 39); in_perm = 0 }
-    /^permissions:[[:space:]]*$/ {
-      if (in_perm) finish_item()
-      in_perm = 1
-      reset_item()
-      next
-    }
-    in_perm && /^[^[:space:]]/ {
+    BEGIN { SQ = sprintf("%c", 39); in_perm = 0; seen_permissions = 0; have_item = 0; bad = 0; reset_item() }
+    {
+      line = $0
+      if (line ~ /[[:cntrl:]]/) { parse_error("unsupported control character in frontmatter"); next }
+      if (line ~ /^[[:space:]]*#/) next
+      if (line ~ /^permissions:([[:space:]]|$)/) {
+        if (in_perm) { finish_item(); in_perm = 0 }
+        if (seen_permissions) parse_error("duplicate permissions key")
+        seen_permissions = 1
+        rest = line
+        sub(/^permissions:/, "", rest)
+        if (trim(rest) != "") { parse_error("unsupported inline permissions value"); next }
+        in_perm = 1; reset_item(); have_item = 0
+        next
+      }
+      if (line ~ /^permissions:/) {
+        parse_error("permissions key requires whitespace after colon"); next
+      }
+      if (line ~ /^"permissions"[[:space:]]*:/ || line ~ ("^" SQ "permissions" SQ "[[:space:]]*:")) {
+        parse_error("unsupported permissions key syntax"); next
+      }
+      if (line ~ /^(description|mode):([[:space:]]|$)/) {
+        if (in_perm) { finish_item(); in_perm = 0 }
+        key = line; sub(/:.*/, "", key)
+        val = line; sub(/^[^:]*:/, "", val)
+        v = validate_scalar(val, key)
+        if (key == "mode" && scalar_ok && v != "primary" && v != "subagent") {
+          parse_error("mode must be primary or subagent")
+        }
+        next
+      }
+      if (line ~ /^(description|mode):/) {
+        parse_error("description/mode key requires whitespace after colon"); next
+      }
+      if (line ~ /^[^[:space:]]/) {
+        if (line ~ /^(permission|tools)[[:space:]]*:/) parse_error("unsupported legacy permission/tools key")
+        else parse_error("unrecognised top-level frontmatter key")
+        if (in_perm) { finish_item(); in_perm = 0 }
+        next
+      }
+      if (!in_perm) {
+        if (line ~ /^[[:space:]]*$/) next
+        parse_error("unexpected frontmatter line")
+        next
+      }
+      if (line ~ /^[[:space:]]*$/) next
+      if (line ~ /^[[:space:]]*-[[:space:]]*$/) {
+        finish_item(); have_item = 1; item_indent = indent_of(line)
+        next
+      }
+      if (line ~ /^[[:space:]]*-[[:space:]]+/) {
+        finish_item()
+        item_indent = indent_of(line)
+        item = line
+        sub(/^[[:space:]]*-[[:space:]]+/, "", item)
+        item = trim(item)
+        have_item = 1
+        if (item ~ /^[{\[]/) {
+          parse_error("unsupported inline-map/inline-list permission rule")
+          reset_item(); have_item = 0
+          next
+        }
+        set_field(item)
+        next
+      }
+      if (line ~ /^[[:space:]]+(action|resource|effect):([[:space:]]|$)/) {
+        if (!have_item) { parse_error("permission field outside a list item"); next }
+        if (indent_of(line) <= item_indent) { parse_error("misindented permission field"); reset_item(); have_item = 0; next }
+        body = line
+        sub(/^[[:space:]]+/, "", body)
+        set_field(body)
+        next
+      }
+      if (line ~ /^[[:space:]]/) {
+        parse_error("unrecognised permission line")
+        reset_item(); have_item = 0
+        next
+      }
       finish_item()
       in_perm = 0
-      next
-    }
-    in_perm && /^[[:space:]]*-[[:space:]]+/ {
-      finish_item()
-      line = $0
-      sub(/^[[:space:]]*-[[:space:]]+/, "", line)
-      set_field(line)
-      next
-    }
-    in_perm && /^[[:space:]]*-[[:space:]]*$/ {
-      finish_item()
-      next
-    }
-    in_perm && /^[[:space:]]+(action|resource|effect):[[:space:]]*/ {
-      line = $0
-      sub(/^[[:space:]]+/, "", line)
-      set_field(line)
-      next
     }
     END {
       if (in_perm) finish_item()
-      if (mode == "any") {
-        exit (any_deny ? 0 : 1)
-      }
-      exit ((wildcard_deny && !overridden) ? 0 : 1)
+      exit (bad ? 1 : 0)
     }
   '
 }
 
-opencode_has_any_deny_action() {
-  opencode_denies_action "$1" "$2" "any"
-}
-
-# Effective OpenCode V2 permission effect (last matching rule wins) for one
-# action/resource pair against frontmatter permissions; base-allow if unmatched.
-opencode_effective_effect() {
-  local file="$1" target_action="$2" target_resource="$3"
-  extract_frontmatter "$file" | awk -v ta="$target_action" -v tr="$target_resource" '
-    function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
-    function unquote(s,   f, l) {
-      s = trim(s); f = substr(s, 1, 1); l = substr(s, length(s), 1)
-      if (length(s) >= 2 && ((f == "\"" && l == "\"") || (f == SQ && l == SQ))) s = substr(s, 2, length(s) - 2)
-      return s
-    }
+# Strict mode (default): target action must have a wildcard resource "*" deny
+# that remains effective (last matching rule wins, matching
+# opencode_effective_effect semantics) with no later allow/ask override.
+# Mode "any" retains the non-reviewer check that rejects any deny rule for that
+# action. Malformed or unrecognised permission syntax returns status 2 (distinct
+# from "no matching deny" status 1) and fails closed for every caller.
+opencode_denies_action() {
+  local file="$1"
+  local target="$2"
+  local mode="${3:-strict}"
+  local rules
+  if ! rules="$(opencode_parse_permissions "$file")"; then
+    printf 'opencode permissions parse failure: %s\n' "$file" >&2
+    return 2
+  fi
+  printf '%s\n' "$rules" | awk -v target="$target" -v mode="$mode" '
     function glob(pattern,   r, i, c, sp) {
       r = "^"; sp = ".^$+(){}[]|\\"
       for (i = 1; i <= length(pattern); i++) {
@@ -277,27 +392,130 @@ opencode_effective_effect() {
       }
       return 0
     }
-    function reset() { a = ""; r = ""; e = "" }
-    function finish() { if (a != "") { n++; A[n] = a; R[n] = r; E[n] = e } reset() }
-    function setf(text, value) {
-      text = trim(text)
-      if (text ~ /^action:[[:space:]]*/) { value = text; sub(/^action:[[:space:]]*/, "", value); a = unquote(value) }
-      else if (text ~ /^resource:[[:space:]]*/) { value = text; sub(/^resource:[[:space:]]*/, "", value); r = unquote(value) }
-      else if (text ~ /^effect:[[:space:]]*/) { value = text; sub(/^effect:[[:space:]]*/, "", value); e = unquote(value) }
+    BEGIN { FS = "\t"; n = 0; have_wildcard_deny = 0; overridden = 0; effective = "base-allow" }
+    NF == 3 {
+      n++; A[n] = $1; R[n] = $2; E[n] = $3
+      if (pmatch(target, A[n]) && pmatch("*", R[n])) effective = E[n]
+      if (pmatch(target, A[n]) && R[n] == "*" && E[n] == "deny") {
+        have_wildcard_deny = 1
+      } else if (pmatch(target, A[n]) && (E[n] == "allow" || E[n] == "ask") && have_wildcard_deny) {
+        overridden = 1
+      }
     }
-    BEGIN { SQ = sprintf("%c", 39); n = 0 }
-    /^permissions:[[:space:]]*$/ { if (in_perm) finish(); in_perm = 1; reset(); next }
-    in_perm && /^[^[:space:]]/ { finish(); in_perm = 0; next }
-    in_perm && /^[[:space:]]*-[[:space:]]+/ { finish(); line = $0; sub(/^[[:space:]]*-[[:space:]]+/, "", line); setf(line); next }
-    in_perm && /^[[:space:]]*-[[:space:]]*$/ { finish(); next }
-    in_perm && /^[[:space:]]+(action|resource|effect):[[:space:]]*/ { line = $0; sub(/^[[:space:]]+/, "", line); setf(line); next }
     END {
-      if (in_perm) finish()
-      result = "base-allow"
-      for (i = 1; i <= n; i++) if (pmatch(ta, A[i]) && pmatch(tr, R[i])) result = E[i]
-      print result
+      if (mode == "any") {
+        for (i = 1; i <= n; i++) if (pmatch(target, A[i]) && E[i] == "deny") exit 0
+        exit 1
+      }
+      exit ((have_wildcard_deny && !overridden && effective == "deny") ? 0 : 1)
     }
   '
+}
+
+# Any-mode helper for the "must preserve action" checks. A parse failure returns
+# 2 here too (not 0), so it cannot satisfy a deny-present assertion; callers must
+# run opencode_parse_permissions first (validate_opencode_role_profile does).
+opencode_has_any_deny_action() {
+  opencode_denies_action "$1" "$2" "any"
+}
+
+# Effective OpenCode V2 permission effect (last matching rule wins) for one
+# action/resource pair against frontmatter permissions; base-allow if unmatched.
+# Fails closed (non-zero) when permission syntax cannot be parsed/recognised.
+opencode_effective_effect() {
+  local file="$1" target_action="$2" target_resource="$3"
+  local rules
+  if ! rules="$(opencode_parse_permissions "$file")"; then
+    printf 'opencode permissions parse failure: %s\n' "$file" >&2
+    return 2
+  fi
+  printf '%s\n' "$rules" | awk -v ta="$target_action" -v tr="$target_resource" '
+    function glob(pattern,   r, i, c, sp) {
+      r = "^"; sp = ".^$+(){}[]|\\"
+      for (i = 1; i <= length(pattern); i++) {
+        c = substr(pattern, i, 1)
+        r = r ((c == "*") ? ".*" : (c == "?") ? "." : (index(sp, c) > 0) ? "\\" c : c)
+      }
+      return r "$"
+    }
+    function pmatch(value, pattern,   base) {
+      if (value ~ glob(pattern)) return 1
+      if (length(pattern) > 2 && substr(pattern, length(pattern) - 1) == " *") {
+        base = substr(pattern, 1, length(pattern) - 2)
+        if (value == base) return 1
+      }
+      return 0
+    }
+    BEGIN { FS = "\t"; n = 0; result = "base-allow" }
+    NF == 3 {
+      n++; A[n] = $1; R[n] = $2; E[n] = $3
+      if (pmatch(ta, A[n]) && pmatch(tr, R[n])) result = E[n]
+    }
+    END { print result }
+  '
+}
+
+# Reject permissions/permission/tools/agent/mode blocks for hardened roles in
+# OpenCode JSON configs (opencode.json, .opencode/modes/*.json), allowlist the
+# keys a hardened role entry may set (model only), reject duplicate JSON keys,
+# and fail closed on unparseable or wrongly typed config.
+validate_opencode_json_config() {
+  local file="$1"
+  python3 -B -I - "$file" "$HARDENED_ROLES" <<'PY'
+import json, sys
+
+class DuplicateKeyError(ValueError):
+    pass
+
+
+def reject_dups(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise DuplicateKeyError(key)
+        obj[key] = value
+    return obj
+
+
+path = sys.argv[1]
+hardened = set(sys.argv[2].split())
+try:
+    with open(path, encoding="utf-8") as fh:
+        cfg = json.load(fh, object_pairs_hook=reject_dups)
+except DuplicateKeyError as exc:
+    print("%s: duplicate JSON key: %s" % (path, exc), file=sys.stderr)
+    sys.exit(1)
+except Exception as exc:
+    print("%s: cannot parse JSON: %s" % (path, exc), file=sys.stderr)
+    sys.exit(1)
+errors = []
+if not isinstance(cfg, dict):
+    errors.append("%s: config root must be a JSON object" % path)
+else:
+    for key in ("permissions", "permission", "tools", "agent", "mode"):
+        if key in cfg:
+            errors.append("%s: top-level %r block is not allowed (affects hardened roles)" % (path, key))
+    agents = cfg.get("agents")
+    if agents is not None:
+        if not isinstance(agents, dict):
+            errors.append("%s: 'agents' must be a JSON object" % path)
+        else:
+            for role, entry in agents.items():
+                if role not in hardened:
+                    continue
+                if not isinstance(entry, dict):
+                    errors.append("%s: hardened agent %r must be a JSON object" % (path, role))
+                    continue
+                extra = sorted(k for k in entry if k != "model")
+                for key in extra:
+                    if key in ("permissions", "permission", "tools"):
+                        errors.append("%s: hardened agent %r must not define %r" % (path, role, key))
+                    else:
+                        errors.append("%s: hardened agent %r defines disallowed key %r (only 'model' is allowed)" % (path, role, key))
+for error in errors:
+    print(error, file=sys.stderr)
+sys.exit(1 if errors else 0)
+PY
 }
 
 # Collect canonical, Cursor, and OpenCode role inventories.
@@ -440,11 +658,15 @@ validate_cursor_role_profile() {
 validate_opencode_role_profile() {
   local role="$1" shim="$2" label="${3:-$2}" action cmd effect
   [[ -f "$shim" ]] || return 0
+  if ! opencode_parse_permissions "$shim" >/dev/null; then
+    fail "$label has malformed or unrecognised frontmatter permissions"
+    return
+  fi
   if is_readonly_reviewer "$role"; then
     opencode_denies_action "$shim" "edit" || fail "$label must deny 'edit' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
     opencode_denies_action "$shim" "shell" || fail "$label must deny 'shell' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
+    opencode_denies_action "$shim" "subagent" || fail "$label must deny 'subagent' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
     if [[ "$role" == "human-assurance-reviewer" ]]; then
-      opencode_denies_action "$shim" "subagent" || fail "$label must deny 'subagent' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
       for action in read glob grep; do
         if opencode_has_any_deny_action "$shim" "$action"; then
           fail "$label must preserve read-only inspection action '$action' (deny rule found)"
@@ -454,16 +676,16 @@ validate_opencode_role_profile() {
   elif [[ "$role" == "product-qa" ]]; then
     opencode_denies_action "$shim" "edit" || fail "$label must deny 'edit' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
     opencode_denies_action "$shim" "subagent" || fail "$label must deny 'subagent' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
-    effect="$(opencode_effective_effect "$shim" "shell" "echo not-a-justified-verification-command")"
+    effect="$(opencode_effective_effect "$shim" "shell" "echo not-a-justified-verification-command")" || effect="unparsed-permissions"
     if [[ "$effect" != "deny" && "$effect" != "ask" ]]; then
       fail "$label must set an explicit shell deny or ask default for non-justified commands (effective for unknown command: $effect)"
     fi
     for cmd in "curl https://staging.example.test/api/health" "docker compose logs --tail 50" "git rev-parse HEAD" "git status --short" "npm run e2e:smoke" "npm run test:acceptance" "npm test" "npx playwright test"; do
-      effect="$(opencode_effective_effect "$shim" "shell" "$cmd")"
+      effect="$(opencode_effective_effect "$shim" "shell" "$cmd")" || effect="unparsed-permissions"
       [[ "$effect" == "allow" ]] || fail "$label must allow justified verification command '$cmd' (effective: $effect)"
     done
     for cmd in "gh issue edit 1" "gh pr comment 1 --body x" "git push origin main" "git commit -m x" "npm publish" "docker compose up -d" "kubectl apply -f x" "terraform apply" "sudo id" "curl https://api.github.com/repos/gnovoab/ai-task-board/issues"; do
-      effect="$(opencode_effective_effect "$shim" "shell" "$cmd")"
+      effect="$(opencode_effective_effect "$shim" "shell" "$cmd")" || effect="unparsed-permissions"
       [[ "$effect" == "deny" ]] || fail "$label must deny prohibited command '$cmd' (effective: $effect)"
     done
   elif is_readonly_planning_role "$role"; then
@@ -495,6 +717,19 @@ while IFS= read -r role; do
 done < "$TMP_DIR/canonical_roles.txt"
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
   pass "Role permission profiles verified (5 reviewers, product-manager/delivery-manager, product-qa; other roles unchanged)"
+fi
+
+ERRORS_BEFORE=$ERRORS
+if ! command -v python3 >/dev/null 2>&1; then
+  fail "python3 is required to validate OpenCode JSON configs and hardened-role policy (section 4)"
+else
+  for cfg in opencode.json .opencode/modes/*.json; do
+    [[ -f "$cfg" ]] || continue
+    validate_opencode_json_config "$cfg" || fail "$cfg defines permissions/permission/tools/agent/mode for hardened roles, unsafe keys, duplicate keys or cannot be parsed"
+  done
+fi
+if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
+  pass "OpenCode JSON configs define no permissions/permission/tools blocks or aliases for hardened roles"
 fi
 
 # ------------------------------------------------------------------------------
@@ -1076,6 +1311,33 @@ run_profile_case() {
   pass "self-test $name (rejected: $expected_reason)"
 }
 
+run_json_config_case() {
+  local name="$1" expectation="$2" file="$3" expected_reason="${4:-}"
+  local output status
+  if output="$(validate_opencode_json_config "$file" 2>&1)"; then
+    status=0
+  else
+    status=$?
+  fi
+  if [[ "$expectation" == "pass" ]]; then
+    if [[ "$status" -eq 0 ]]; then
+      pass "self-test $name (accepted)"
+    else
+      fail "self-test $name: expected PASS but validation failed: $output"
+    fi
+    return
+  fi
+  if [[ "$status" -eq 0 ]]; then
+    fail "self-test $name: expected FAIL but validation passed"
+    return
+  fi
+  if [[ -n "$expected_reason" && "$output" != *"$expected_reason"* ]]; then
+    fail "self-test $name: failed with unexpected reason; expected '$expected_reason'; output: $output"
+    return
+  fi
+  pass "self-test $name (rejected: $expected_reason)"
+}
+
 ERRORS_BEFORE=$ERRORS
 run_profile_case "positive-product-manager-opencode" pass opencode product-manager ".opencode/agents/product-manager.md"
 run_profile_case "positive-product-manager-cursor" pass cursor product-manager ".cursor/agents/product-manager.md"
@@ -1090,6 +1352,55 @@ for reviewer_role in $READONLY_REVIEWERS; do
 done
 write_perm_fixture "$TMP_DIR/har-missing-subagent.md" "edit|*|deny" "shell|*|deny"
 run_profile_case "human-assurance-reviewer-missing-subagent" fail opencode human-assurance-reviewer "$TMP_DIR/har-missing-subagent.md" "deny 'subagent'"
+for reviewer_role in code-reviewer security-reviewer principal-developer enterprise-reviewer; do
+  write_perm_fixture "$TMP_DIR/${reviewer_role}-missing-subagent.md" "edit|*|deny" "shell|*|deny"
+  run_profile_case "${reviewer_role}-missing-subagent" fail opencode "$reviewer_role" "$TMP_DIR/${reviewer_role}-missing-subagent.md" "deny 'subagent'"
+done
+write_perm_fixture "$TMP_DIR/code-reviewer-subagent-override.md" "edit|*|deny" "shell|*|deny" "subagent|*|deny" "subagent|*|allow"
+run_profile_case "code-reviewer-subagent-override" fail opencode code-reviewer "$TMP_DIR/code-reviewer-subagent-override.md" "deny 'subagent'"
+write_perm_fixture "$TMP_DIR/code-reviewer-subagent-wildcard-override.md" "edit|*|deny" "shell|*|deny" "subagent|*|deny" '"*"|*|allow'
+run_profile_case "code-reviewer-subagent-wildcard-override" fail opencode code-reviewer "$TMP_DIR/code-reviewer-subagent-wildcard-override.md" "deny 'subagent'"
+cat > "$TMP_DIR/code-reviewer-subagent-comment-override.md" <<'EOF'
+---
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
+  - action: shell
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: allow # later override with trailing comment
+---
+EOF
+run_profile_case "code-reviewer-subagent-comment-override" fail opencode code-reviewer "$TMP_DIR/code-reviewer-subagent-comment-override.md" "unrecognised effect value"
+cat > "$TMP_DIR/code-reviewer-subagent-inline-map.md" <<'EOF'
+---
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
+  - action: shell
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
+  - { action: subagent, resource: "*", effect: allow }
+---
+EOF
+run_profile_case "code-reviewer-subagent-inline-map" fail opencode code-reviewer "$TMP_DIR/code-reviewer-subagent-inline-map.md" "unsupported inline-map"
+cat > "$TMP_DIR/architect-inline-map.md" <<'EOF'
+---
+permissions:
+  - { action: edit, resource: "*", effect: allow }
+---
+EOF
+run_profile_case "architect-inline-map" fail opencode architect "$TMP_DIR/architect-inline-map.md" "unsupported inline-map"
 write_perm_fixture "$TMP_DIR/har-missing-shell.md" "edit|*|deny" "subagent|*|deny"
 run_profile_case "human-assurance-reviewer-missing-shell" fail opencode human-assurance-reviewer "$TMP_DIR/har-missing-shell.md" "deny 'shell'"
 write_perm_fixture "$TMP_DIR/har-edit-override.md" "edit|*|deny" "edit|*|allow" "shell|*|deny" "subagent|*|deny"
@@ -1131,6 +1442,242 @@ write_cursor_fixture "$TMP_DIR/pm-cursor-missing-readonly.md" "product-manager" 
 run_profile_case "product-manager-cursor-missing-readonly" fail cursor product-manager "$TMP_DIR/pm-cursor-missing-readonly.md" "must set 'readonly: true'"
 write_cursor_fixture "$TMP_DIR/pqa-cursor-readonly.md" "product-qa" "true"
 run_profile_case "product-qa-cursor-readonly" fail cursor product-qa "$TMP_DIR/pqa-cursor-readonly.md" "sets 'readonly: true'"
+
+{
+  printf '%s\n' '---' 'description: "Reviewer literal-tab resource injection fixture."' 'mode: subagent' 'permissions:'
+  printf '%s\n' '  - action: edit' '    resource: "*"' '    effect: deny'
+  printf '%s\n' '  - action: shell' '    resource: "*"' '    effect: deny'
+  printf '%s\n' '  - action: subagent' '    resource: "*"' '    effect: deny'
+  printf '%s\n' '  - action: shell'
+  printf '    resource: "git\t*"\n'
+  printf '%s\n' '    effect: allow' '---'
+} > "$TMP_DIR/code-reviewer-tab-resource.md"
+run_profile_case "code-reviewer-tab-resource" fail opencode code-reviewer "$TMP_DIR/code-reviewer-tab-resource.md" "unsupported control character"
+
+{
+  printf '%s\n' '---' 'description: "Product QA YAML escape resource fixture."' 'mode: subagent' 'permissions:'
+  printf '%s\n' '  - action: edit' '    resource: "*"' '    effect: deny'
+  printf '%s\n' '  - action: subagent' '    resource: "*"' '    effect: deny'
+  printf '%s\n' '  - action: shell' '    resource: "*"' '    effect: deny'
+  printf '%s\n' '  - action: shell'
+  printf '%s\n' '    resource: "\x2a"'
+  printf '%s\n' '    effect: allow' '---'
+} > "$TMP_DIR/product-qa-yaml-escape-resource.md"
+run_profile_case "product-qa-yaml-escape-resource" fail opencode product-qa "$TMP_DIR/product-qa-yaml-escape-resource.md" "unsupported backslash escape"
+
+{
+  printf '%s\n' '---' 'description: "Reviewer YAML alias resource fixture."' 'mode: subagent' 'permissions:'
+  printf '%s\n' '  - action: edit' '    resource: "*"' '    effect: deny'
+  printf '%s\n' '  - action: shell' '    resource: "*"' '    effect: deny'
+  printf '%s\n' '  - action: subagent' '    resource: "*"' '    effect: deny'
+  printf '%s\n' '  - action: shell' '    resource: *alias' '    effect: allow' '---'
+} > "$TMP_DIR/code-reviewer-yaml-alias-resource.md"
+run_profile_case "code-reviewer-yaml-alias-resource" fail opencode code-reviewer "$TMP_DIR/code-reviewer-yaml-alias-resource.md" "unsupported YAML alias"
+
+cat > "$TMP_DIR/code-reviewer-unknown-top-level.md" <<'EOF'
+---
+description: "Unknown top-level key fixture."
+mode: subagent
+model: example
+---
+EOF
+run_profile_case "code-reviewer-unknown-top-level-key" fail opencode code-reviewer "$TMP_DIR/code-reviewer-unknown-top-level.md" "unrecognised top-level frontmatter key"
+
+cat > "$TMP_DIR/code-reviewer-escaped-permissions-key.md" <<'EOF'
+---
+description: "Escaped permissions key fixture."
+mode: subagent
+"permission\x73":
+  - action: edit
+    resource: "*"
+    effect: allow
+---
+EOF
+run_profile_case "code-reviewer-escaped-permissions-key" fail opencode code-reviewer "$TMP_DIR/code-reviewer-escaped-permissions-key.md" "unrecognised top-level frontmatter key"
+
+cat > "$TMP_DIR/code-reviewer-legacy-tools.md" <<'EOF'
+---
+description: "Legacy tools key fixture."
+mode: subagent
+tools:
+  edit: false
+---
+EOF
+run_profile_case "code-reviewer-legacy-tools-key" fail opencode code-reviewer "$TMP_DIR/code-reviewer-legacy-tools.md" "unsupported legacy permission/tools key"
+
+cat > "$TMP_DIR/code-reviewer-no-space-action-colon.md" <<'EOF'
+---
+description: "Missing whitespace after action colon fixture."
+mode: subagent
+permissions:
+  - action:edit
+    resource: "*"
+    effect: deny
+  - action: shell
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
+---
+EOF
+run_profile_case "code-reviewer-no-space-action-colon" fail opencode code-reviewer "$TMP_DIR/code-reviewer-no-space-action-colon.md" "unrecognised permission field"
+
+cat > "$TMP_DIR/code-reviewer-no-space-resource-colon.md" <<'EOF'
+---
+description: "Missing whitespace after resource colon fixture."
+mode: subagent
+permissions:
+  - action: edit
+    resource:'*'
+    effect: deny
+  - action: shell
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
+---
+EOF
+run_profile_case "code-reviewer-no-space-resource-colon" fail opencode code-reviewer "$TMP_DIR/code-reviewer-no-space-resource-colon.md" "unrecognised permission line"
+
+cat > "$TMP_DIR/code-reviewer-no-space-effect-colon.md" <<'EOF'
+---
+description: "Missing whitespace after effect colon fixture."
+mode: subagent
+permissions:
+  - action: edit
+    resource: "*"
+    effect:deny
+  - action: shell
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
+---
+EOF
+run_profile_case "code-reviewer-no-space-effect-colon" fail opencode code-reviewer "$TMP_DIR/code-reviewer-no-space-effect-colon.md" "unrecognised permission line"
+
+cat > "$TMP_DIR/code-reviewer-unclosed-description.md" <<'EOF'
+---
+description: "Unclosed description quote fixture
+mode: subagent
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
+  - action: shell
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
+---
+EOF
+run_profile_case "code-reviewer-unclosed-description" fail opencode code-reviewer "$TMP_DIR/code-reviewer-unclosed-description.md" "description has an unclosed or mispaired quote"
+
+cat > "$TMP_DIR/code-reviewer-mispaired-description.md" <<'EOF'
+---
+description: "Mispaired description" quote" fixture."
+mode: subagent
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
+  - action: shell
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
+---
+EOF
+run_profile_case "code-reviewer-mispaired-description" fail opencode code-reviewer "$TMP_DIR/code-reviewer-mispaired-description.md" "description has a mispaired or extra quote"
+
+cat > "$TMP_DIR/code-reviewer-description-backslash.md" <<'EOF'
+---
+description: "Description with \x backslash escape fixture."
+mode: subagent
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
+  - action: shell
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
+---
+EOF
+run_profile_case "code-reviewer-description-backslash" fail opencode code-reviewer "$TMP_DIR/code-reviewer-description-backslash.md" "description has an unsupported backslash escape"
+
+cat > "$TMP_DIR/code-reviewer-invalid-mode.md" <<'EOF'
+---
+description: "Invalid mode value fixture."
+mode: all
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
+  - action: shell
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
+---
+EOF
+run_profile_case "code-reviewer-invalid-mode" fail opencode code-reviewer "$TMP_DIR/code-reviewer-invalid-mode.md" "mode must be primary or subagent"
+
+cat > "$TMP_DIR/code-reviewer-no-space-mode.md" <<'EOF'
+---
+description: "Missing whitespace after mode colon fixture."
+mode:subagent
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
+  - action: shell
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
+---
+EOF
+run_profile_case "code-reviewer-no-space-mode-colon" fail opencode code-reviewer "$TMP_DIR/code-reviewer-no-space-mode.md" "description/mode key requires whitespace after colon"
+
+printf '%s\n' '{"agents":{"code-reviewer":{"model":"example"}}}' > "$TMP_DIR/opencode-config-safe.json"
+run_json_config_case "opencode-config-safe" pass "$TMP_DIR/opencode-config-safe.json"
+printf '%s\n' '{"agents":{"code-reviewer":{"permissions":[]}}}' > "$TMP_DIR/opencode-config-hardened-permissions.json"
+run_json_config_case "opencode-config-hardened-permissions" fail "$TMP_DIR/opencode-config-hardened-permissions.json" "must not define 'permissions'"
+printf '%s\n' '{"agents":{"product-qa":{"permission":{"edit":"allow"}}}}' > "$TMP_DIR/opencode-config-hardened-permission.json"
+run_json_config_case "opencode-config-hardened-permission" fail "$TMP_DIR/opencode-config-hardened-permission.json" "must not define 'permission'"
+printf '%s\n' '{"agents":{"product-manager":{"tools":{"shell":false}}}}' > "$TMP_DIR/opencode-config-hardened-tools.json"
+run_json_config_case "opencode-config-hardened-tools" fail "$TMP_DIR/opencode-config-hardened-tools.json" "must not define 'tools'"
+printf '%s\n' '{"permission":{"edit":"allow"}}' > "$TMP_DIR/opencode-config-top-level-permission.json"
+run_json_config_case "opencode-config-top-level-permission" fail "$TMP_DIR/opencode-config-top-level-permission.json" "top-level 'permission' block"
+printf '%s\n' '{bad' > "$TMP_DIR/opencode-config-invalid-json.json"
+run_json_config_case "opencode-config-invalid-json" fail "$TMP_DIR/opencode-config-invalid-json.json" "cannot parse JSON"
+printf '%s\n' '[]' > "$TMP_DIR/opencode-config-array-root.json"
+run_json_config_case "opencode-config-array-root" fail "$TMP_DIR/opencode-config-array-root.json" "config root must be a JSON object"
+printf '%s\n' '{"agents":[]}' > "$TMP_DIR/opencode-config-agents-array.json"
+run_json_config_case "opencode-config-agents-array" fail "$TMP_DIR/opencode-config-agents-array.json" "'agents' must be a JSON object"
+printf '%s\n' '{"agents":{"code-reviewer":"model"}}' > "$TMP_DIR/opencode-config-non-dict-entry.json"
+run_json_config_case "opencode-config-non-dict-entry" fail "$TMP_DIR/opencode-config-non-dict-entry.json" "must be a JSON object"
+printf '%s\n' '{"agent":{"code-reviewer":{"permissions":[]}}}' > "$TMP_DIR/opencode-config-top-level-agent.json"
+run_json_config_case "opencode-config-top-level-agent" fail "$TMP_DIR/opencode-config-top-level-agent.json" "top-level 'agent' block"
+printf '%s\n' '{"mode":"primary"}' > "$TMP_DIR/opencode-config-top-level-mode.json"
+run_json_config_case "opencode-config-top-level-mode" fail "$TMP_DIR/opencode-config-top-level-mode.json" "top-level 'mode' block"
+printf '%s\n' '{"agents":{"product-qa":{"model":"a","model":"b"}}}' > "$TMP_DIR/opencode-config-duplicate-key.json"
+run_json_config_case "opencode-config-duplicate-key" fail "$TMP_DIR/opencode-config-duplicate-key.json" "duplicate JSON key"
+printf '%s\n' '{"agents":{"product-qa":{"model":"a","temperature":1}}}' > "$TMP_DIR/opencode-config-product-qa-extra-key.json"
+run_json_config_case "opencode-config-product-qa-extra-key" fail "$TMP_DIR/opencode-config-product-qa-extra-key.json" "defines disallowed key 'temperature'"
+printf '%s\n' '{"agents":{"code-reviewer":{"description":"not allowed"}}}' > "$TMP_DIR/opencode-config-disallowed-description.json"
+run_json_config_case "opencode-config-disallowed-description" fail "$TMP_DIR/opencode-config-disallowed-description.json" "defines disallowed key 'description'"
+
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
   pass "Role-profile positive/negative self-tests passed"
 fi

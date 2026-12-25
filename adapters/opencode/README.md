@@ -17,6 +17,9 @@ permissions:
   - action: shell
     resource: "*"
     effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
 ---
 
 You are the **Code Reviewer**.
@@ -31,13 +34,12 @@ Frontmatter carries only what OpenCode needs to route the subagent (`description
 
 | Agent | `edit` | `shell` | `subagent` |
 | --- | --- | --- | --- |
-| `code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer` | deny | deny | unset (base policy: allow) |
-| `human-assurance-reviewer` | deny | deny | deny |
+| `code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer`, `human-assurance-reviewer` | deny | deny | deny |
 | `product-manager`, `delivery-manager` | deny | deny | deny |
 | `product-qa` | deny | scoped approval profile (default deny; narrow verification allows; explicit high-risk denies) | deny |
 | all other roles | unset (default base policy: allow) | unset (default base policy: allow) | unset (default base policy: allow) |
 
-OpenCode V2 subagents use their own permissions/base policy and do not inherit parent permissions; unset entries therefore follow the default base policy (allow). `product-manager` and `delivery-manager` retain read-only file and web discovery (`read`, `glob`, `grep`, `webfetch`, `websearch` follow base allow) for product/delivery planning; `edit`, `shell`, and `subagent` are denied. `human-assurance-reviewer` denies `edit`, `shell`, and `subagent` while preserving read-only `read`/`grep`/`glob` discovery. `product-qa` keeps shell for controlled non-production browser/API/journey verification: its ordered rules deny unjustified commands by default, allow a narrow verification allowlist (`curl`, Playwright, existing test/e2e scripts, git inspection, non-production log reads), and explicitly deny board/GitHub, publication, deployment, and admin commands. OpenCode shell patterns are static defense-in-depth, not a secure sandbox: alternative tools/commands, URLs, and credentials can bypass text matching, so true non-production isolation requires environment, least-privilege credential, and access-control boundaries. Repository edits do not change shared-runtime configuration; effective-config/runtime verification and rollback remain a separate post-merge gate.
+OpenCode V2 subagents use their own permissions/base policy and do not inherit parent permissions; unset entries therefore follow the default base policy (allow). All five read-only reviewers deny `edit`, `shell`, and `subagent` with resource `"*"` and no later allow/ask override; `human-assurance-reviewer` preserves read-only `read`/`grep`/`glob` discovery. `scripts/validate-agents.sh` enforces this reviewer profile with a fail-closed parser: malformed or unrecognised permission rules, YAML mappings without whitespace after the key colon (`action:edit`, `resource:'*'`, `effect:deny`), control characters or backslash escapes in permission values, unclosed or mispaired quotes/backslashes/inline comments in `description`, any `mode` other than `primary`/`subagent`, unexpected/legacy top-level frontmatter keys, and `permissions`/`permission`/`tools` blocks, `agent`/`mode` aliases, duplicate JSON keys, or hardened-role keys other than `model` in `opencode.json` or `.opencode/modes/*.json` are rejected. `product-manager` and `delivery-manager` retain read-only file and web discovery (`read`, `glob`, `grep`, `webfetch`, `websearch` follow base allow) for product/delivery planning; `edit`, `shell`, and `subagent` are denied. `product-qa` keeps shell for controlled non-production browser/API/journey verification: its ordered rules deny unjustified commands by default, allow a narrow verification allowlist (`curl`, Playwright, existing test/e2e scripts, git inspection, non-production log reads), and explicitly deny board/GitHub, publication, deployment, and admin commands. OpenCode shell patterns are static defense-in-depth, not a secure sandbox: alternative tools/commands, URLs, and credentials can bypass text matching, so true non-production isolation requires environment, least-privilege credential, and access-control boundaries. Repository edits do not change shared-runtime configuration; effective-config/runtime verification and rollback remain a separate post-merge gate.
 
 Agent IDs are the file basenames, written kebab-case to mirror `agents/<stage>/<role>.md`.
 
@@ -67,7 +69,7 @@ The 23 specialist shims use `mode: subagent`, so the primary agent launches them
 
 1. Add or edit the role in `agents/<stage>/<role>.md` (core, tool-agnostic).
 2. Add or edit the matching shim in `.opencode/agents/<role>.md` — frontmatter plus a one-line pointer. Never restate the role's mission in the shim.
-3. If the role is a reviewer, deny `edit` and `shell`; `human-assurance-reviewer` also denies `subagent` and preserves `read`/`grep`/`glob`. For hardened planning and Product QA roles follow the permission matrix above.
+3. If the role is one of the five read-only reviewers, deny `edit`, `shell`, and `subagent` with resource `"*"` and no later allow/ask override (enforced by `scripts/validate-agents.sh`); `human-assurance-reviewer` also preserves `read`/`grep`/`glob`. For hardened planning and Product QA roles follow the permission matrix above.
 
 ## Optional Notification-State Adapter
 
@@ -96,6 +98,6 @@ Counting the shim body marker rather than `"mode": "subagent"` keeps built-in ag
 opencode debug agents | grep -q '"id": "code-reviewer"'
 ```
 
-Inspect `opencode debug agents` to confirm `project-coordinator` (`mode: primary`), `task-coordinator` (`mode: subagent`), and `code-reviewer` (`mode: subagent`, edit deny, shell deny); static file checks do not prove runtime discovery.
+Inspect `opencode debug agents` to confirm `project-coordinator` (`mode: primary`), `task-coordinator` (`mode: subagent`), and `code-reviewer` (`mode: subagent`, edit deny, shell deny, subagent deny); static file checks do not prove runtime discovery.
 
 If a new shim is not picked up, run `/reload` in the TUI. No restart is needed.
