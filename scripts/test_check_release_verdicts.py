@@ -19,11 +19,12 @@ SPEC = importlib.util.spec_from_file_location("g", os.path.join(HERE, "check_rel
 g = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(g)
 
-H1, H2 = "a" * 40, "b" * 40
+H1, H2, H3 = "a" * 40, "b" * 40, "c" * 40
 REPO = "gnovoab/ai-engineering-playbook"
 OWNER = "gnovoab"
 BAD = []
 CHECKS = 0
+_NEXT_ID = [0]
 ORIG_SLEEP = g.time.sleep
 g.time.sleep = lambda _: None
 
@@ -35,13 +36,18 @@ def check(cond, msg):
         BAD.append(msg)
 
 
-def comment(body, login=OWNER, created="2026-12-23T15:00:00Z", updated=None):
-    return {"user": {"login": login}, "body": body,
+def comment(body, login=OWNER, created="2026-12-23T15:00:00Z", updated=None, cid=None):
+    _NEXT_ID[0] += 1
+    return {"id": _NEXT_ID[0] if cid is None else cid, "user": {"login": login}, "body": body,
             "created_at": created, "updated_at": created if updated is None else updated}
 
 
 def approve(role, sha=H1):
     return "%s: APPROVED @ %s" % (role, sha)
+
+
+def reject(role, sha=H1):
+    return "%s: Request Changes @ %s" % (role, sha)
 
 
 def fake_gh(pr_sha=H1, state="open", base_ref="main", files=None, comments=None,
@@ -111,6 +117,7 @@ def invoke(fake, extra=()):
     finally:
         g.run_gh = old
         g._DEADLINE = None
+        g._TERMINAL = False
 
 
 def evaluate(files, comments, head=H1):
@@ -168,8 +175,23 @@ check(evaluate([{"filename": "README.md"}], [comment(nested_closed)])["ok"],
 unknown_tag = "<custom-widget>\n" + approve("Code Reviewer") + "\n</custom-widget>"
 check(not evaluate([{"filename": "README.md"}], [comment(unknown_tag)])["ok"],
       "approval inside other single-line HTML tag block fails closed")
+details_inline = "<details><summary>note</summary>\n" + approve("Code Reviewer") + "\n</details>"
+check(not evaluate([{"filename": "README.md"}], [comment(details_inline)])["ok"],
+      "approval inside details block opened with trailing content fails")
+inline_closed_tag = "<div></div>\n" + approve("Code Reviewer")
+check(evaluate([{"filename": "README.md"}], [comment(inline_closed_tag)])["ok"],
+      "approval after same-line closed HTML tag block is accepted")
+split_comment = "Code" + "<!-- note -->" + " Reviewer: APPROVED @ " + H1
+check(not evaluate([{"filename": "README.md"}], [comment(split_comment)])["ok"],
+      "closed inline HTML comment splits an approval line and does not match")
+trailing_comment = approve("Code Reviewer") + "<!-- note -->"
+check(not evaluate([{"filename": "README.md"}], [comment(trailing_comment)])["ok"],
+      "closed inline HTML comment after approval leaves a non-matching marker")
+multiline_trailing_comment = approve("Code Reviewer") + "<!--\nnote -->"
+check(not evaluate([{"filename": "README.md"}], [comment(multiline_trailing_comment)])["ok"],
+      "closed multiline HTML comment after approval leaves a non-matching marker")
 try:
-    g.approval_lines(9)
+    g.verdict_lines(9)
     check(False, "non-text comment body should fail closed")
 except g.GateError:
     check(True, "non-text comment body failed closed")
@@ -182,6 +204,64 @@ check(not evaluate([{"filename": "README.md"}], [])["ok"],
 check(not evaluate([{"filename": "README.md"}],
                    [comment(approve("Code Reviewer"), login="other", updated="2026-12-23T15:00:01Z")])["ok"],
       "edited non-owner approval cannot satisfy verdicts")
+
+# Request Changes verdicts and latest-per-role ordering (M1).
+res = evaluate([{"filename": "README.md"}], [
+    comment(approve("Code Reviewer"), created="2026-12-23T15:00:00Z", cid=1),
+    comment(reject("Code Reviewer"), created="2026-12-23T15:01:00Z", cid=2)])
+check(not res["ok"] and res["rejected"] == ["Code Reviewer"]
+      and res["missing"] == ["Code Reviewer"] and res["approved"] == [],
+      "approve then later Request Changes revokes approval")
+res = evaluate([{"filename": "README.md"}], [
+    comment(reject("Code Reviewer"), created="2026-12-23T15:00:00Z", cid=1),
+    comment(approve("Code Reviewer"), created="2026-12-23T15:01:00Z", cid=2)])
+check(res["ok"] and res["approved"] == ["Code Reviewer"] and res["rejected"] == [],
+      "Request Changes then later approval succeeds")
+res = evaluate([{"filename": "README.md"}], [
+    comment(approve("Code Reviewer"), created="2026-12-23T15:00:00Z", cid=5),
+    comment(reject("Code Reviewer"), created="2026-12-23T15:00:00Z", cid=7)])
+check(not res["ok"] and res["rejected"] == ["Code Reviewer"],
+      "same-second verdicts use higher comment id as latest")
+res = evaluate([{"filename": "README.md"}], [
+    comment(reject("Code Reviewer"), created="2026-12-23T15:00:00Z", cid=5),
+    comment(approve("Code Reviewer"), created="2026-12-23T15:00:00Z", cid=7)])
+check(res["ok"] and res["approved"] == ["Code Reviewer"],
+      "same-second higher-id approval overrides earlier-id Request Changes")
+res = evaluate([{"filename": "README.md"}], [
+    comment(reject("Code Reviewer", H2), created="2026-12-23T15:01:00Z", cid=2),
+    comment(approve("Code Reviewer", H1), created="2026-12-23T15:00:00Z", cid=1)])
+check(res["ok"] and res["rejected"] == [],
+      "Request Changes bound to another head SHA does not block this head")
+res = evaluate([{"filename": "README.md"}], [
+    comment(reject("Code Reviewer"), login="other", created="2026-12-23T15:01:00Z", cid=2),
+    comment(approve("Code Reviewer"), created="2026-12-23T15:00:00Z", cid=1)])
+check(res["ok"], "non-owner Request Changes cannot block approval")
+res = evaluate([{"filename": "README.md"}], [
+    comment(reject("Code Reviewer"), created="2026-12-23T15:00:00Z", updated="2026-12-23T15:05:00Z", cid=1)])
+check(not res["ok"] and res["rejected"] == ["Code Reviewer"],
+      "edited owner Request Changes still blocks approval")
+res = evaluate([{"filename": "README.md"}], [
+    comment(reject("Code Reviewer"), created="2026-12-23T15:00:00Z", updated="2026-12-23T15:05:00Z", cid=1),
+    comment(approve("Code Reviewer"), created="2026-12-23T15:01:00Z", cid=2)])
+check(res["ok"], "edited Request Changes keeps created_at ordering; later unedited approval wins")
+res = evaluate([{"filename": "README.md"}], [
+    comment(approve("Code Reviewer"), created="2026-12-23T15:00:00Z", cid=1),
+    comment(reject("Code Reviewer"), created="2026-12-23T15:01:00Z", updated="2026-12-23T15:02:00Z", cid=2)])
+check(not res["ok"] and res["rejected"] == ["Code Reviewer"],
+      "later edited owner Request Changes blocks approval")
+res = evaluate([{"filename": "AGENTS.md"}], [
+    comment(approve("Code Reviewer"), created="2026-12-23T15:00:00Z", cid=1),
+    comment(approve("Security Reviewer"), created="2026-12-23T15:00:00Z", cid=2),
+    comment(reject("Security Reviewer"), created="2026-12-23T15:01:00Z", cid=3)])
+check(not res["ok"] and res["rejected"] == ["Security Reviewer"]
+      and res["missing"] == ["Security Reviewer"]
+      and res["approved"] == ["Code Reviewer"],
+      "Security Reviewer Request Changes blocks a protected path")
+res = evaluate([{"filename": "README.md"}], [
+    comment("Code Reviewer: APPROVED @ " + H1 + "\nCode Reviewer: Request Changes @ " + H1,
+            created="2026-12-23T15:00:00Z", cid=1)])
+check(not res["ok"] and res["rejected"] == ["Code Reviewer"],
+      "conflicting verdicts in one comment fail closed to Request Changes")
 
 # --- 2. protected paths including gate self-protection -------------------------------------------
 protected = ["AGENTS.md", "agents/04-verify/code-reviewer.md", ".claude/hooks/bash-guard.py",
@@ -198,6 +278,22 @@ for path in protected:
     check(g.is_protected_path(path), "expected protected: " + path)
 for path in unprotected:
     check(not g.is_protected_path(path), "expected unprotected: " + path)
+case_insensitive_protected = [
+    "AGENTS.MD", "Agents/04-verify/code-reviewer.md", ".Claude/hooks/bash-guard.py",
+    ".OpenCode/agents/x.md", "SCRIPTS/Coordinate.SH", "Scripts/claude-operator.sh",
+    "Scripts/Context-Lifecycle/Launcher/resolve-session.mjs",
+    ".GITHUB/WORKFLOWS/release-verdicts.yml", "scripts/CHECK_RELEASE_VERDICTS.PY",
+    "SCRIPTS/TEST_CHECK_RELEASE_VERDICTS.PY"]
+for path in case_insensitive_protected:
+    check(g.is_protected_path(path), "expected case-insensitive protected: " + path)
+check(not g.is_protected_path("README.MD"), "case-insensitive comparison does not protect README.MD")
+check(not evaluate([{"filename": ".Claude/hooks/bash-guard.py"}],
+                   [comment(approve("Code Reviewer"))])["ok"],
+      "case variant of protected path still needs Security Reviewer")
+res = evaluate([{"filename": "Agents/04-verify/code-reviewer.md"}],
+               [comment(approve("Code Reviewer")), comment(approve("Security Reviewer"))])
+check(res["ok"] and res["protected_paths"] == ["Agents/04-verify/code-reviewer.md"],
+      "case variant protected path passes with both exact-head approvals")
 check(not evaluate([{"filename": "AGENTS.md"}], [comment(approve("Code Reviewer"))])["ok"],
       "protected path with only Code Reviewer stays red")
 check(not evaluate([{"filename": "AGENTS.md"}], [comment(approve("Code Reviewer")),
@@ -302,6 +398,15 @@ check(all(endpoint == "repos/%s/statuses/%s" % (REPO, H2) for endpoint in status
       "fallback head SHA used for pending and failure status")
 check("pull ref fallback failed" in f.posts[-1]["description"], "both lookup failures recorded")
 
+f = fake_gh(pr_error="HTTP 502", ref_sha=H3)
+rc, out, err = invoke(f, ("--fallback-head-sha", H2))
+check(rc == 1 and [p["state"] for p in f.posts] == ["pending", "failure", "failure"],
+      "fallback head differing from resolved ref supersedes fallback")
+check([endpoint.rsplit("/", 1)[-1] for endpoint in status_endpoints(f)] == [H2, H3, H2],
+      "fetch failure posts failure on resolved head and supersedes fallback head")
+check("Superseded" in f.posts[-1]["description"] and H3 in f.posts[-1]["description"],
+      "fallback failure explains supersede by resolved head")
+
 # --- 4b. pending-first ordering on pull_request_target and bounded retries/deadline ---------------
 f = fake_gh(comments=[comment(approve("Code Reviewer"))])
 rc, out, err = invoke(f, ("--fallback-head-sha", H1))
@@ -315,9 +420,11 @@ check(rc == 0 and [p["state"] for p in f.posts] == ["pending", "success"],
 
 f = fake_gh(comments=[comment(approve("Code Reviewer"))])
 rc, out, err = invoke(f, ("--fallback-head-sha", H2))
-check(rc == 0 and [p["state"] for p in f.posts] == ["pending", "pending", "success"]
-      and any(endpoint == "repos/%s/statuses/%s" % (REPO, H2) for endpoint in status_endpoints(f)),
-      "live head differing from event head gets pending before evaluation then success")
+check(rc == 0 and [p["state"] for p in f.posts] == ["pending", "pending", "failure", "success"],
+      "live head differing from event head gets pending then fallback supersede then success")
+check([endpoint.rsplit("/", 1)[-1] for endpoint in status_endpoints(f)] == [H2, H1, H2, H1]
+      and f.posts[2]["state"] == "failure" and "Superseded" in f.posts[2]["description"],
+      "event fallback head is superseded with failure when live head differs")
 
 f = fake_gh(pr_error="HTTP 404 not found", ref_sha=H2)
 rc, out, err = invoke(f)
@@ -363,6 +470,29 @@ try:
         check("deadline" in str(exc), "expired overall deadline fails closed")
 finally:
     g._DEADLINE = None
+
+g._DEADLINE = g.time.monotonic() + 10
+try:
+    try:
+        g.run_gh(["api", "x"])
+        check(False, "non-final call inside reserved window should fail closed")
+    except g.GateError as exc:
+        check("deadline" in str(exc), "non-final call stops before reserved final failure post window")
+finally:
+    g._DEADLINE = None
+
+reserve_fake = fake_gh()
+old_run_gh = g.run_gh
+g.run_gh = reserve_fake
+g._DEADLINE = g.time.monotonic() + 10
+try:
+    ok = g._post_failure(REPO, H1, "reserved failure post", "")
+    check(ok and [p["state"] for p in reserve_fake.posts] == ["failure"],
+          "final failure post can still publish inside reserved time")
+finally:
+    g.run_gh = old_run_gh
+    g._DEADLINE = None
+    g._TERMINAL = False
 
 f = fake_gh(pr_error="HTTP 502", ref_error="HTTP 500")
 rc, out, err = invoke(f)
@@ -548,6 +678,10 @@ for token_text in ("pull_request_target:", "issue_comment:", "types: [created, e
 check("github.event.action == 'deleted'" not in release,
       "deleted comments use the same owner-login filter, not an unconditional deletion path")
 check("checks: write" not in release, "release workflow must not request checks: write")
+check("ref: ${{ github.event.repository.default_branch }}" in release,
+      "release workflow checks out default branch for both triggers")
+check("pull_request.base.sha" not in release,
+      "release workflow does not check out potentially stale PR base SHA")
 check("Release verdict gate tests" not in release, "no pre-gate test step can skip superseding")
 check("pull_request:\n" not in release and "\n  pull_request:" not in release,
       "no PR-code pull_request trigger")

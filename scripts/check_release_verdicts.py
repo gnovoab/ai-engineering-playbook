@@ -5,15 +5,23 @@ Publishes status ``release-verdicts`` on the live PR head SHA: pending once know
 unedited owner-account ``Code Reviewer: APPROVED @ <40-hex head>``; protected paths
 (AGENTS.md, agents/, .claude/, .opencode/, .github/workflows/, root scripts/*.sh,
 scripts/context-lifecycle/launcher/, this script/test) also need ``Security Reviewer``.
-Errors/malformed payloads/closed/retargeted PRs/truncation/live state changes fail closed;
-retries are bounded (15s/call, 150s overall) transient-only. Limits: 1s edit granularity;
-same-repo statuses:write workflows can spoof statuses; clean-merge carry-over not
-implemented (fails closed); owner comments not independent; fence/HTML best-effort; failed/canceled pending/failure publication may leave prior status.
+Parses ``Code Reviewer|Security Reviewer: APPROVED|Request Changes @ <40-hex head>``;
+the latest verdict per role for this exact head wins by created_at then id, so a later
+Request Changes revokes approval and an owner Request Changes blocks even when edited;
+edited approvals never count. Paths compare case-insensitively (casefold). Errors,
+malformed payloads, closed/retargeted PRs, truncation and live state changes fail closed;
+retries are bounded (15s/call, 120s evaluation + 30s reserved final failure post).
+Limits: one-second timestamp/edit granularity is an accepted risk (same-second edits may
+not be detected); same-repo statuses:write workflows can spoof statuses; clean-merge
+carry-over not implemented (fails closed); owner comments not independent; fence/HTML
+best-effort; failed/canceled pending/failure publication may leave prior status; event
+fallback-head pending is superseded with failure when the resolved/live head differs.
 """
 import argparse, json, os, re, subprocess, sys, time, unicodedata
 CONTEXT = "release-verdicts"
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
-ROLE_LINE_RE = re.compile(r"^(Code Reviewer|Security Reviewer): APPROVED @ ([0-9a-f]{40})$")
+ROLE_LINE_RE = re.compile(
+    r"^(Code Reviewer|Security Reviewer): (APPROVED|Request Changes) @ ([0-9a-f]{40})$")
 FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 FENCE_CLOSE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
 REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -21,12 +29,16 @@ OWNER_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
 COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
 CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 TOKEN_RE = re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,})\b")
-HTML_TAG_RE = re.compile(r"^ {0,3}<([A-Za-z][A-Za-z0-9-]*)(?:\s[^>]*)?>\s*$")
+COMMENT_MARKER = "\x00"
+HTML_TAG_RE = re.compile(r"^ {0,3}<([A-Za-z][A-Za-z0-9-]*)(?:\s[^>]*)?>")
 TRANSIENT_RE = re.compile(r"\bHTTP (?:429|5\d\d)\b|rate limit|timed out|timeout|connection (?:reset|refused)|temporary failure", re.I)
 PROTECTED_FILES = frozenset(("AGENTS.md", "scripts/check_release_verdicts.py", "scripts/test_check_release_verdicts.py"))
 PROTECTED_PREFIXES = ("agents/", ".claude/", ".opencode/", ".github/workflows/", "scripts/context-lifecycle/launcher/")
-MAX_FILES, MAX_COMMENTS, CALL_TIMEOUT, TOTAL_BUDGET = 3000, 2000, 15.0, 150.0
+_PROTECTED_FILES_FOLD = frozenset(path.casefold() for path in PROTECTED_FILES)
+_PROTECTED_PREFIXES_FOLD = tuple(prefix.casefold() for prefix in PROTECTED_PREFIXES)
+MAX_FILES, MAX_COMMENTS, CALL_TIMEOUT, TOTAL_BUDGET, FINAL_RESERVE = 3000, 2000, 15.0, 150.0, 30.0
 _DEADLINE = None
+_TERMINAL = False
 def _is_transient(message):
     return bool(TRANSIENT_RE.search(str(message)))
 class GateError(Exception):
@@ -36,7 +48,8 @@ class GateError(Exception):
 def _remaining():
     if _DEADLINE is None:
         return CALL_TIMEOUT
-    rem = _DEADLINE - time.monotonic()
+    limit = _DEADLINE if _TERMINAL else _DEADLINE - FINAL_RESERVE
+    rem = limit - time.monotonic()
     if rem <= 0:
         raise GateError("overall deadline exceeded", transient=False)
     return min(CALL_TIMEOUT, rem)
@@ -49,14 +62,15 @@ def is_protected_path(path):
         raise GateError("malformed changed path")
     if any(part in ("", ".", "..") for part in path.split("/")):
         raise GateError("malformed changed path")
-    if path in PROTECTED_FILES or path.startswith(PROTECTED_PREFIXES):
+    folded = path.casefold()
+    if folded in _PROTECTED_FILES_FOLD or folded.startswith(_PROTECTED_PREFIXES_FOLD):
         return True
-    return bool(re.fullmatch(r"scripts/[^/]+\.sh", path))
-def approval_lines(body):
-    """Return exact (role, sha) approval lines outside fences, HTML comments, and HTML blocks."""
+    return bool(re.fullmatch(r"scripts/[^/]+\.sh", folded))
+def verdict_lines(body):
+    """Return exact (role, verdict, sha) lines outside fences, HTML comments, and HTML blocks."""
     if not isinstance(body, str):
         raise GateError("comment body is not text")
-    body = COMMENT_RE.sub(lambda m: "\n" * m.group(0).count("\n"), body)
+    body = COMMENT_RE.sub(lambda m: COMMENT_MARKER + "\n" * m.group(0).count("\n"), body)
     if "<!--" in body:
         body = body.split("<!--", 1)[0]
     found, fence, html, depth = set(), None, None, 0
@@ -79,24 +93,33 @@ def approval_lines(body):
             continue
         tag = HTML_TAG_RE.match(line)
         if tag:
-            html, depth = tag.group(1).lower(), 1
+            name = tag.group(1).lower()
+            depth = 0
+            for found_tag in re.finditer(r"</?%s(?:\s[^>]*)?/?>" % re.escape(name), line, re.I):
+                depth += -1 if found_tag.group(0).startswith("</") else 1
+            if depth > 0:
+                html = name
             continue
         match = ROLE_LINE_RE.match(line)
         if match:
-            found.add((match.group(1), match.group(2)))
+            found.add((match.group(1), match.group(2), match.group(3)))
     return found
+approval_lines = verdict_lines
 def _valid_comment(comment):
     if not isinstance(comment, dict):
         raise GateError("comment entry is not an object")
     body, user = comment.get("body"), comment.get("user")
     created, updated = comment.get("created_at"), comment.get("updated_at")
+    cid = comment.get("id")
     if not isinstance(body, str):
         raise GateError("comment body missing or not text")
     if not isinstance(user, dict) or not isinstance(user.get("login"), str) or not user["login"]:
         raise GateError("comment author missing")
     if not isinstance(created, str) or not isinstance(updated, str) or not created or not updated:
         raise GateError("comment timestamps missing")
-    return body, user["login"], created, updated
+    if not isinstance(cid, int) or isinstance(cid, bool) or cid < 1:
+        raise GateError("comment id missing or malformed")
+    return body, user["login"], created, updated, cid
 def _changed_names(files):
     if not isinstance(files, list):
         raise GateError("changed-file list is not a list")
@@ -129,18 +152,27 @@ def evaluate_pr(head_sha, files, comments, owner):
         raise GateError("comment list is not a list")
     protected_paths = sorted({name for name in _changed_names(files) if is_protected_path(name)})
     required = ["Code Reviewer", "Security Reviewer"] if protected_paths else ["Code Reviewer"]
-    approved = set()
+    latest = {}
     for comment in comments:
-        body, login, created, updated = _valid_comment(comment)
-        if login != owner or created != updated:
-            continue  # non-owner or edited comments cannot carry a verdict
-        for role, sha in approval_lines(body):
-            if sha == head_sha and role in required:
-                approved.add(role)
+        body, login, created, updated, cid = _valid_comment(comment)
+        if login != owner:
+            continue  # non-owner comments cannot carry a verdict
+        edited = created != updated
+        for role, verdict, sha in verdict_lines(body):
+            if sha != head_sha or role not in required:
+                continue
+            if verdict == "APPROVED" and edited:
+                continue  # edited approvals cannot carry a verdict
+            # Latest per role by created_at then id; conflicting verdicts in one comment fail closed.
+            key = (created, cid, 1 if verdict == "Request Changes" else 0)
+            if role not in latest or key > latest[role][0]:
+                latest[role] = (key, verdict)
+    approved = sorted(role for role in required if role in latest and latest[role][1] == "APPROVED")
+    rejected = sorted(role for role in required if role in latest and latest[role][1] == "Request Changes")
     missing = [role for role in required if role not in approved]
     return {"ok": not missing, "head": head_sha, "protected": bool(protected_paths),
             "protected_paths": protected_paths, "required": required,
-            "approved": sorted(approved), "missing": missing}
+            "approved": approved, "rejected": rejected, "missing": missing}
 def run_gh(argv, stdin=None):
     """Run one internal gh command safely (no shell) and parse its JSON output."""
     env = dict(os.environ)
@@ -232,11 +264,15 @@ def publish_status(repo, head_sha, state, description, run_url):
     if not isinstance(data, dict) or data.get("context") != CONTEXT or data.get("state") != state:
         raise GateError("unexpected commit status response")
 def _post_failure(repo, head_sha, description, run_url):
+    global _TERMINAL
+    previous, _TERMINAL = _TERMINAL, True
     try:
         publish_status(repo, head_sha, "failure", description, run_url)
     except GateError as exc:
         print("ERROR: could not publish failure status: %s" % exc, file=sys.stderr)
         return False
+    finally:
+        _TERMINAL = previous
     return True
 def _post_pending(repo, head_sha, run_url):
     try:
@@ -284,10 +320,14 @@ def main(argv=None):
             head = fallback
         if head:
             _post_failure(args.repo, head, reason, args.run_url)
+            if fallback and fallback != head:
+                _post_failure(args.repo, fallback, "Superseded; PR head is %s" % head, args.run_url)
         print("FAIL: %s" % reason)
         return 1
     if head_sha != fallback:
         _post_pending(args.repo, head_sha, args.run_url)
+        if fallback:
+            _post_failure(args.repo, fallback, "Superseded; live head is %s" % head_sha, args.run_url)
     try:
         validate_pr(state, base_ref)
         result = _snapshot(args.repo, args.pr, head_sha, args.owner)
@@ -299,11 +339,15 @@ def main(argv=None):
     paths = ", ".join(_clean(p, 80) for p in result["protected_paths"][:10]) or "none"
     if not result["ok"]:
         missing = ", ".join(result["missing"])
-        summary = ("head=%s; protected=%s; protected_paths=%s; required=%s; approved=%s; missing=%s. "
-                   "Verdict comments must be unedited repository-owner comment lines naming this exact head SHA."
+        rejected = ", ".join(result["rejected"])
+        summary = ("head=%s; protected=%s; protected_paths=%s; required=%s; approved=%s; rejected=%s; missing=%s. "
+                   "Verdict comments must be repository-owner comment lines naming this exact head SHA "
+                   "(APPROVED unedited; Request Changes blocks even if edited)."
                    % (head_sha, str(result["protected"]).lower(), paths, ", ".join(result["required"]),
-                      ", ".join(result["approved"]) or "none", missing))
+                      ", ".join(result["approved"]) or "none", rejected or "none", missing))
         description = "Missing exact-head verdict: %s" % missing
+        if result["rejected"]:
+            description = "Request Changes blocks: %s" % rejected
         if result["protected"]:
             description += " (protected: %s)" % paths
         if not _post_failure(args.repo, head_sha, description, args.run_url):

@@ -1,10 +1,11 @@
 # Exact-head release verdict gate for this framework repository.
 # Publishes commit status `release-verdicts` (pending then success/failure) via
 # scripts/check_release_verdicts.py. Needs unedited owner-account
-# `Code Reviewer: APPROVED @ <head SHA>`, plus `Security Reviewer: APPROVED @ <head SHA>` on
-# protected paths (AGENTS.md, agents/**, .claude/**, .opencode/**, .github/workflows/**,
+# `Code Reviewer: APPROVED @ <head SHA>` (latest verdict per role wins; Request Changes
+# blocks even if edited), plus `Security Reviewer: APPROVED @ <head SHA>` on protected
+# paths (AGENTS.md, agents/**, .claude/**, .opencode/**, .github/workflows/**,
 # root scripts/*.sh, scripts/context-lifecycle/launcher/**, gate script/test). Trusted
-# base/default-branch code only; statuses: write; procedural brake, not a security boundary.
+# default-branch code only; statuses: write; procedural brake, not a security boundary.
 name: release-verdicts
 on:
   pull_request_target:
@@ -36,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - name: Evaluate exact-head verdicts
         env:
