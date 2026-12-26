@@ -142,6 +142,18 @@ COLIMA_DENY = [
 ]
 COLIMA_DENYWRITE = ["~/.colima", "~/.docker-agent", "~/.colima-agents-setup", "~/.colima-agents-empty", "~/agents-setup"]
 COLIMA_DENYREAD = ["~/.colima/_lima/_config"]
+REQUIRED_DENY = [
+    "Agent(general-purpose)", "Bash(gh pr merge:*)", "Bash(git push --force:*)", "Bash(git push -f:*)",
+    "Bash(git push origin main:*)", "Bash(git push origin +main:*)", "Bash(gh api -X PUT:*)", "Bash(gh api --method PUT:*)",
+    "Edit(/.git/hooks/**)", "Edit(/__FRAMEWORK_ROOT__/.git/hooks/**)", "Edit(/.git/config)", "Edit(/__FRAMEWORK_ROOT__/.git/config)",
+]
+RELATIVE_GIT_EDIT_ALLOW = {
+    "Edit(/.git/hooks/**)", "Edit(/__FRAMEWORK_ROOT__/.git/hooks/**)",
+    "Edit(/.git/config)", "Edit(/__FRAMEWORK_ROOT__/.git/config)",
+}
+GIT_DENYWRITE = (".git/hooks", "__FRAMEWORK_ROOT__/.git/hooks", ".git/config", "__FRAMEWORK_ROOT__/.git/config")
+ROOT_SETTINGS_DENY = ("Edit(~/.claude/settings.json)",)
+ROOT_SETTINGS_DENYWRITE = ("~/.claude/settings.json",)
 RUNTIME_DENIES = (
     "Edit(~/.local/share/gnovoa/board/**)",
     "Edit(~/.local/state/gnovoa/terminal-backup/**)",
@@ -175,10 +187,10 @@ if tmpl.get("env") != {"CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1"}:
     bad.append("env must only cap spawn depth at 1")
 if p.get("disableBypassPermissionsMode") != "disable":
     bad.append("bypass permissions mode must be disabled")
-need = ["Agent(general-purpose)", "Bash(gh pr merge:*)", "Bash(git push --force:*)", "Bash(git push -f:*)",
-        "Bash(git push origin main:*)", "Bash(git push origin +main:*)", "Bash(gh api -X PUT:*)", "Bash(gh api --method PUT:*)"]
+need = list(REQUIRED_DENY)
 need += list(CASINO_DISPATCH_DENY)
 need += list(RUNTIME_DENIES)
+need += list(ROOT_SETTINGS_DENY)
 for cred in ("~/.ssh/**", "~/.aws/**", "~/.claude.json", "~/.netrc", "~/.git-credentials", "~/.gnupg/**", "~/.docker/config.json",
              "~/.kube/**", "~/.config/gcloud/**", "~/.azure/**", "~/.npmrc", "~/.pypirc", "~/.local/share/opencode/**",
              "**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
@@ -188,7 +200,7 @@ bad += ["removed agent deny must stay absent: " + a for a in ("Agent(Explore)", 
 bad += ["Read(~/.config/gh/**) deny breaks gh inside the sandbox (observed); keep it out" for d in deny if "config/gh" in d]
 bad += ["Write() rules are not effective; use Edit(): " + d for d in deny if d.startswith("Write(")]
 for d in deny:
-    if d.startswith("Edit(/") and not d.startswith("Edit(//"):
+    if d.startswith("Edit(/") and not d.startswith("Edit(//") and d not in RELATIVE_GIT_EDIT_ALLOW:
         bad.append("relative/placeholder control-file Edit deny blocks copies outside the running folder: " + d)
 if not sb.get("enabled"):
     bad.append("sandbox must be enabled")
@@ -213,8 +225,11 @@ if not isinstance(fs.get("denyWrite"), list) or any(not isinstance(x, str) for x
     bad.append("filesystem.denyWrite must be an array of strings")
 else:
     for w in fs.get("denyWrite", []):
-        if not w.startswith("~/"):
-            bad.append("sandbox.filesystem.denyWrite may only hold home-relative runtime paths; control files are protected by absolute machine-wide rules: " + w)
+        if not w.startswith("~/") and w not in GIT_DENYWRITE and w not in ROOT_SETTINGS_DENYWRITE:
+            bad.append("sandbox.filesystem.denyWrite may hold only home-relative/runtime paths, the restored .git rules, or ~/.claude/settings.json: " + w)
+    for w in GIT_DENYWRITE + ROOT_SETTINGS_DENYWRITE:
+        if w not in fs.get("denyWrite", []):
+            bad.append("sandbox denyWrite missing " + w)
 if not isinstance(fs.get("denyRead"), list) or any(not isinstance(x, str) for x in fs.get("denyRead", [])):
     bad.append("filesystem.denyRead must be an array of strings")
 for entry in COLIMA_DENY:

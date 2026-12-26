@@ -28,7 +28,7 @@ Short operational checklist to avoid merge churn, stale approvals, and branch co
 
 ## Override: merging with an open `Request Changes` verdict
 
-- Override merges are human-only: the code owner merges, and agents never merge (the former delegated merge pilot is retired). Before the merge, the coordinator records on the PR: head SHA vs latest approval comments (`gh pr view <PR> --json headRefOid --jq .headRefOid`), the open Blocker/Critical/High finding IDs, the business reason, the follow-up board issue filed before the merge and linked on the PR, the fix owner and target date, and the QA/security status. See [workflows/pr-review-loop.md](../workflows/pr-review-loop.md).
+- Override merges are human-only: the code owner merges, and agents never merge (the former delegated merge pilot is retired). Before the merge, the coordinator requests the owner (or owner-designated shell-capable session) record on the PR (relayed, not tamper-proof): head SHA vs latest approval comments (`gh pr view <PR> --json headRefOid --jq .headRefOid`), the open Blocker/Critical/High finding IDs, the business reason, the follow-up board issue filed before the merge and linked on the PR, the fix owner and target date, and the QA/security status. See [workflows/pr-review-loop.md](../workflows/pr-review-loop.md).
 - After the merge, the fix PR is an urgent follow-up; its Tier-1 re-review on the new SHA is still required, and the original `Request Changes` verdict stays on record.
 
 ## After each merge

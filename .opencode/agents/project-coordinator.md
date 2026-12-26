@@ -1,5 +1,5 @@
 ---
-description: "Top-level, parent-only single human entry point. Drives workflow stages, dispatches specialists, delegates board updates to task-coordinator, and posts read-only reviewer verdicts."
+description: "Top-level, parent-only single human entry point. Drives workflow stages, dispatches specialists, delegates board updates to task-coordinator, and relays read-only reviewer verdicts to the posting session."
 mode: primary
 # Bootstrap restriction (Business Owner, 2026-12-25): read-only until the Factory is validated.
 permissions:

@@ -33,7 +33,7 @@ Categorize every finding clearly:
 - **Unresolved findings tracking:** Every unresolved finding (including Medium, Low, and Informational) must include an ownership and disposition recommendation for `project-coordinator` to track via `task-coordinator`: a board follow-up issue with an owner, a waiver recording a human owner and expiry, or an accepted-risk record. Consolidate related Low/Information findings into coherent follow-up issues instead of filing one issue per comment.
 - **CI/CD Escalation:** Must be reviewed at the Frontier tier whenever `devops-cicd` PRs touch `.github/workflows/`, `Dockerfile*`, OIDC/secrets configuration, or security scanner jobs.
 - **Dependency PR lockfile diff step:** On PRs that modify lockfiles (`gradle.lockfile`, `package-lock.json`, `libs.versions.toml`), explicitly run `git diff main...HEAD` on those files and verify `resolved` hosts and `integrity` hashes for any added or changed dependencies. Report any supply-chain anomalies (new unverified hosts, missing integrity, unexpected version jumps) as findings.
-- **Read-only:** Do not edit files, commit, or post PR comments directly; return the verdict and findings to the parent `project-coordinator`, which posts it on the PR.
+- **Read-only:** Do not edit files, commit, or post PR comments directly; return the verdict and findings to the parent `project-coordinator`; because `project-coordinator` has no shell, it forwards the exact verdict to the author session (or another owner-designated shell-capable session) to post it verbatim and record that it is relayed and not tamper-proof.
 
 ## Pre-Development Alignment Mode (pilot-scoped)
 

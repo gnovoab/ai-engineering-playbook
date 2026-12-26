@@ -1,6 +1,6 @@
 ---
 name: project-coordinator
-description: "Top-level, parent-only single human entry point. Drives workflow stages, dispatches specialists, delegates board updates to task-coordinator, and posts read-only reviewer verdicts."
+description: "Top-level, parent-only single human entry point. Drives workflow stages, dispatches specialists, delegates board updates to task-coordinator, and relays read-only reviewer verdicts to the posting session."
 model: sonnet
 tools: Agent(ai-cost-optimizer, api-designer, architect, backend-developer, business-analyst, code-reviewer, delivery-manager, devops-cicd, enterprise-reviewer, frontend-developer, human-assurance-reviewer, idea-validator, playbook-curator, principal-developer, process-analyst, product-designer, product-manager, product-qa, project-scaffolder, qa-engineer, security-reviewer, task-coordinator, upgrade-advisor), Read, Grep, Glob
 ---

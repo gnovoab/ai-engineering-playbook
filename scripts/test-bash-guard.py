@@ -74,16 +74,20 @@ for line in open(cases):
             continue
         if not inert(new):
             bad.append("rewritten command is not shell-inert: " + new)
-        if new.startswith("git ") and not new.startswith("git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat "):
-            bad.append("git not hardened: " + new)
-        if new.startswith("git ") and g.shlex.split(new)[7] in ("diff", "show", "log") and ("--no-textconv" not in new or "--no-ext-diff" not in new):
-            bad.append("textconv/ext-diff not disabled: " + new)
-        if g.shlex.split(new)[0] not in ("gh", "git", "claude"):
+        new_tokens = g.shlex.split(new)
+        if new.startswith("git ") and new not in ("git worktree list", "git remote -v"):
+            if not new.startswith("git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat "):
+                bad.append("git not hardened: " + new)
+            elif len(new_tokens) >= 8 and new_tokens[7] in ("diff", "show", "log") and ("--no-textconv" not in new or "--no-ext-diff" not in new):
+                bad.append("textconv/ext-diff not disabled: " + new)
+        if new_tokens[0] not in ("gh", "git", "claude"):
             bad.append("rewrite starts with another program: " + new)
 
-# project-coordinator has no Bash tool; it is deliberately not in POLICY.
-if g.decide({"tool_name": "Bash", "agent_type": "project-coordinator", "tool_input": {"command": "git status"}}) is not None:
-    bad.append("project-coordinator must not be guarded (it has no Bash tool)")
+# project-coordinator keeps a deny-all guard entry even though its shim has no Bash tool.
+for cmd in ("git status", "gh pr view 1 --repo gnovoab/x", "claude --version", "ls /"):
+    v = g.decide({"tool_name": "Bash", "agent_type": "project-coordinator", "tool_input": {"command": cmd}})
+    if not v or v[0] != "deny":
+        bad.append("project-coordinator must be denied by its deny-all guard entry: %r -> %r" % (cmd, v))
 
 # hostile free text is allowed only in canonical shlex.join form, and both raw and rewrite are inert
 hostile_text = 'x; touch PWNED $(touch PWNED2) `touch PWNED3` > PWNED4'
@@ -98,12 +102,31 @@ if not v or v[0] != "deny":
 # canonical equality strips only ASCII spaces; Unicode whitespace is not silently stripped
 if g.decide({"tool_name": "Bash", "agent_type": "platform-operator", "tool_input": {"command": "git status\u00a0"}})[0] != "deny":
     bad.append("unicode whitespace at command edge must be denied")
-# --body-file requires an existing regular non-symlink file in the allowed temp root; symlinks, symlinked
-# directories and missing paths are denied (the /tmp requirement fails the test, it is not skipped)
-if not os.path.isdir("/tmp"):
-    bad.append("/tmp is required for --body-file tests")
+# --body-file requires an existing regular non-symlink file in the allowed temp root; symlinks,
+# symlinked directories and missing paths are denied. Prefer TMPDIR so a sandboxed Claude session
+# can run the tests; fall back to a system allowed temp root only outside that sandbox.
+def guard_tempdir():
+    candidates = []
+    if os.environ.get("TMPDIR"):
+        candidates.append(os.environ["TMPDIR"].rstrip("/"))
+    candidates.extend(["/tmp", "/private/tmp"])
+    for base in candidates:
+        if not base or not os.path.isdir(base):
+            continue
+        real = os.path.realpath(base)
+        if real == "/private/tmp" or real.startswith("/private/tmp/claude-"):
+            try:
+                return tempfile.TemporaryDirectory(prefix="claude-guardtest-", dir=base)
+            except OSError:
+                continue
+    return None
+
+
+td = guard_tempdir()
+if td is None:
+    bad.append("a writable allowed temp root (TMPDIR, /tmp or /private/tmp) is required for --body-file tests")
 else:
-    with tempfile.TemporaryDirectory(prefix="claude-guardtest-", dir="/tmp") as d:
+    with td as d:
         real = os.path.join(d, "body.md")
         with open(real, "w") as fh:
             fh.write("ok")
@@ -119,20 +142,18 @@ else:
             got = "allow" if v and v[0] == "allow" else "deny"
             if got != want:
                 bad.append("--body-file %s: want %s got %s %s" % (p, want, got, v))
-# /private/tmp path form (macOS real temp root) is accepted when it exists
-if os.path.isdir("/private/tmp"):
-    with tempfile.TemporaryDirectory(prefix="claude-guardtest-", dir="/private/tmp") as d:
-        real = os.path.join(d, "body.md")
-        with open(real, "w") as fh:
-            fh.write("ok")
-        cmd = "gh issue comment 1 -R gnovoab/ai-task-board --body-file " + real
-        v = g.decide({"tool_name": "Bash", "agent_type": "task-coordinator", "tool_input": {"command": cmd}})
-        if not v or v[0] != "allow":
-            bad.append("--body-file /private/tmp path should be allowed: %s" % (v,))
+        # macOS real temp-root path form is accepted when it exists
+        real_d = os.path.realpath(d)
+        if real_d.startswith("/private/tmp/claude-"):
+            real_path = os.path.join(real_d, "body.md")
+            cmd = "gh issue comment 1 -R gnovoab/ai-task-board --body-file " + real_path
+            v = g.decide({"tool_name": "Bash", "agent_type": "task-coordinator", "tool_input": {"command": cmd}})
+            if not v or v[0] != "allow":
+                bad.append("--body-file /private/tmp path should be allowed: %s" % (v,))
 
 if not g.GIT_BRANCH_RO_FLAGS <= g.GIT_FLAGS:
     bad.append("GIT_BRANCH_RO_FLAGS must be a subset of GIT_FLAGS (no dead flags)")
-if min(seen.values()) == 0 or sum(seen.values()) < 40:
+if min(seen.values()) == 0 or sum(seen.values()) < 100:
     bad.append("fixture too small or lacks a category: %r" % seen)
 for raw in ("not json", "[]", json.dumps({"tool_name": "Bash", "agent_type": "task-coordinator", "tool_input": None}),
             json.dumps({"tool_name": "Bash", "agent_type": "task-coordinator", "tool_input": {"command": 7}}),

@@ -87,7 +87,7 @@ Also include:
 ## Boundaries
 - **Propose only — never edit files.** Do not create, modify, or delete any file in the repository (framework files, rules, adapters, or application code under `projects/`). Produce proposals only; the user decides what to adopt and passes approved actions to `project-coordinator` for implementation.
 - **Do not** remove or weaken a protected control (see Non-Negotiable Quality Controls) in a proposal without the label `Requires Owner Decision`.
-- **Do not** post PR comments, submit reviews, or post verdicts. Reviewer verdicts belong to the reviewers and the `project-coordinator`.
+- **Do not** post PR comments, submit reviews, or post verdicts. Reviewer verdicts belong to the reviewers; `project-coordinator` relays them to the parent/owner-designated shell-capable poster (relayed, not tamper-proof).
 - **Do not** duplicate the work of other agents. Process quality belongs to `process-analyst`, dependency and runtime currency to `upgrade-advisor`, and tracking to `task-coordinator`.
 - **Do not** record secrets, tokens, credentials, billing account identifiers, or personal data in any report.
 

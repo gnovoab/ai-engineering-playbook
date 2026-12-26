@@ -92,9 +92,14 @@
       "Edit(~/.colima-agents-setup/**)",
       "Edit(~/.colima-agents-empty/**)",
       "Edit(~/agents-setup/**)",
+      "Edit(/.git/hooks/**)",
+      "Edit(/__FRAMEWORK_ROOT__/.git/hooks/**)",
+      "Edit(/.git/config)",
+      "Edit(/__FRAMEWORK_ROOT__/.git/config)",
       "Edit(~/.local/share/gnovoa/board/**)",
       "Edit(~/.local/state/gnovoa/terminal-backup/**)",
-      "Edit(~/Library/Application Support/iTerm2/DynamicProfiles/**)"
+      "Edit(~/Library/Application Support/iTerm2/DynamicProfiles/**)",
+      "Edit(~/.claude/settings.json)"
     ],
     "defaultMode": "acceptEdits",
     "allow": [
@@ -132,7 +137,12 @@
         "~/agents-setup",
         "~/.local/share/gnovoa/board",
         "~/.local/state/gnovoa/terminal-backup",
-        "~/Library/Application Support/iTerm2/DynamicProfiles"
+        "~/Library/Application Support/iTerm2/DynamicProfiles",
+        ".git/hooks",
+        "__FRAMEWORK_ROOT__/.git/hooks",
+        ".git/config",
+        "__FRAMEWORK_ROOT__/.git/config",
+        "~/.claude/settings.json"
       ],
       "denyRead": [
         "~/.config/casino-dispatch",
