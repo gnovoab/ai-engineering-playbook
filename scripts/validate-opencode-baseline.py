@@ -14,12 +14,14 @@ Checks:
 Run: scripts/validate-opencode-baseline.py [ROOT]
      scripts/validate-opencode-baseline.py --self-test
 """
+import fnmatch
 import json
 import os
 import re
 import shutil
 import sys
 import tempfile
+import unicodedata
 
 ALLOWED_FRONTMATTER_KEYS = {"description", "mode", "model", "color", "permissions"}
 PERMISSION_FIELDS = {"action", "resource", "effect"}
@@ -126,7 +128,89 @@ def parse_scalar(raw, where):
     raise ValueError("%s: unsupported scalar syntax" % where)
 
 
+def reject_control_characters(text, label):
+    for char in text:
+        if char == "\n":
+            continue
+        if unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp"):
+            raise ValueError(
+                "%s: control or line-separator character U+%04X is not allowed" % (label, ord(char))
+            )
+
+
+def glob_tokens(pattern):
+    tokens = []
+    index = 0
+    length = len(pattern)
+    while index < length:
+        char = pattern[index]
+        if char == "*":
+            if not tokens or tokens[-1] != ("star",):
+                tokens.append(("star",))
+            index += 1
+        elif char == "?":
+            tokens.append(("any",))
+            index += 1
+        elif char == "[":
+            end = index + 1
+            if end < length and pattern[end] in ("!", "^"):
+                end += 1
+            if end < length and pattern[end] == "]":
+                end += 1
+            while end < length and pattern[end] != "]":
+                end += 1
+            if end >= length:
+                tokens.append(("literal", "["))
+                index += 1
+            else:
+                tokens.append(("class", pattern[index:end + 1]))
+                index = end + 1
+        else:
+            tokens.append(("literal", char))
+            index += 1
+    return tokens
+
+
+def pattern_can_match_jira_tool(pattern):
+    """Return True if a glob action pattern can match any tool name starting jira-."""
+    tokens = glob_tokens(pattern)
+
+    def closure(states):
+        result = set(states)
+        pending = list(states)
+        while pending:
+            index = pending.pop()
+            if index < len(tokens) and tokens[index] == ("star",):
+                following = index + 1
+                if following not in result:
+                    result.add(following)
+                    pending.append(following)
+        return result
+
+    states = closure({0})
+    for char in "jira-":
+        following_states = set()
+        for index in states:
+            if index >= len(tokens):
+                continue
+            token = tokens[index]
+            if token == ("star",):
+                following_states.add(index)
+            elif token == ("any",):
+                following_states.add(index + 1)
+            elif token[0] == "literal":
+                if token[1] == char:
+                    following_states.add(index + 1)
+            elif token[0] == "class" and fnmatch.fnmatchcase(char, token[1]):
+                following_states.add(index + 1)
+        states = closure(following_states)
+        if not states:
+            return False
+    return bool(states)
+
+
 def parse_frontmatter(text, label):
+    reject_control_characters(text, label)
     lines = text.split("\n")
     if not lines or lines[0] != "---":
         raise ValueError("%s: opening frontmatter delimiter must be exactly --- at column 0" % label)
@@ -253,8 +337,10 @@ def validate_agents(root):
                 )
         elif isinstance(meta.get("permissions"), list):
             for action, _resource, effect in meta["permissions"]:
-                if action.lower().startswith("jira") and effect.lower() == "allow":
-                    errors.append("%s: other agent shims must not allow jira permissions" % rel)
+                if effect.lower() in ("allow", "ask") and pattern_can_match_jira_tool(action):
+                    errors.append(
+                        "%s: other agent shims must not allow or ask jira permissions" % rel
+                    )
         for ref in sorted(set(re.findall(r"(?<![A-Za-z0-9_./-])workflows/[A-Za-z0-9][A-Za-z0-9._/-]*\.md", body))):
             if ".." in ref.split("/") or not os.path.isfile(os.path.join(root, *ref.split("/"))):
                 errors.append("%s: referenced workflow does not exist: %s" % (rel, ref))
@@ -500,6 +586,19 @@ def self_test(root):
                 handle.write(text.replace("\n", "\r\n"))
         return mutate
 
+    def lone_cr_in_comment(rel):
+        def mutate(tmp):
+            path = os.path.join(tmp, rel)
+            with open(path, encoding="utf-8", newline="") as handle:
+                text = handle.read()
+            needle = "# Bootstrap restriction"
+            if needle not in text:
+                raise AssertionError("fixture comment missing in %s" % rel)
+            text = text.replace(needle, "# lone CR\rinside comment " + needle, 1)
+            with open(path, "w", encoding="utf-8", newline="") as handle:
+                handle.write(text)
+        return mutate
+
     def edit_json(mutate):
         def change(tmp):
             path = os.path.join(tmp, "opencode.json")
@@ -555,12 +654,17 @@ def self_test(root):
     reject(
         "crlf-frontmatter-delimiters",
         crlf_file(coordinator),
-        "opening frontmatter delimiter must be exactly --- at column 0",
+        "control or line-separator character U+000D",
     )
     reject(
         "indented-closing-delimiter-with-flow-rule",
         replace_closing_with_indented_delimiter(coordinator),
         "frontmatter delimiter must be exactly --- at column 0",
+    )
+    reject(
+        "lone-cr-in-comment",
+        lone_cr_in_comment(coordinator),
+        "control or line-separator character U+000D",
     )
 
     modes_dir = os.path.join(root, ".opencode", "modes")
@@ -668,7 +772,22 @@ def self_test(root):
     reject(
         "other-agent-jira-allow",
         insert_before_close(".opencode/agents/code-reviewer.md", '  - action: "jira-requirements_*"\n    resource: "*"\n    effect: allow'),
-        "other agent shims must not allow jira permissions",
+        "other agent shims must not allow or ask jira permissions",
+    )
+    reject(
+        "other-agent-jira-wildcard-allow",
+        insert_before_close(".opencode/agents/code-reviewer.md", '  - action: "*"\n    resource: "*"\n    effect: allow'),
+        "other agent shims must not allow or ask jira permissions",
+    )
+    reject(
+        "other-agent-jira-partial-wildcard-allow",
+        insert_before_close(".opencode/agents/code-reviewer.md", '  - action: "j*"\n    resource: "*"\n    effect: allow'),
+        "other agent shims must not allow or ask jira permissions",
+    )
+    reject(
+        "other-agent-jira-ask",
+        insert_before_close(".opencode/agents/code-reviewer.md", '  - action: "jira-coordinator_*"\n    resource: "*"\n    effect: ask'),
+        "other agent shims must not allow or ask jira permissions",
     )
     reject(
         "json-extra-agent",
