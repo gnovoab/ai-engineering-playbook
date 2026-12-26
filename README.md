@@ -1,5 +1,7 @@
 # AI Engineering Playbook
 
+> **The previous operating model was shut down on 25 December 2026.** Do not start its coordinators, follow the launch instructions below, or treat other documents here as the entry point. For what is current, read the [Software Factory Operating Guide](SOFTWARE-FACTORY-GUIDE.md). The rest of this page is reference.
+
 Tool-agnostic definitions of specialist AI roles, repeatable procedures, and delivery workflows for building and reviewing **Java / Spring Boot / Gradle** software — plus frontend, API, and DevOps work around it.
 
 The point is reproducibility. Instead of re-inventing prompts in every session, each task maps to a role, a written procedure, and a set of gates. Everything here is plain Markdown, so the same playbook works whether you drive it from Cursor, Grok, Claude Code, OpenAI Codex, or OpenCode.

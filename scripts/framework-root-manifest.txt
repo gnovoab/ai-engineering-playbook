@@ -15,6 +15,7 @@ exact .gitignore
 exact .markdownlint-cli2.jsonc
 exact AGENTS.md
 exact README.md
+exact SOFTWARE-FACTORY-GUIDE.md
 exact opencode.json
 
 # Approved framework-owned directories (prefix rules)
