@@ -1,6 +1,6 @@
 # Human Handbook
 
-> **Superseded 25 December 2026.** The operating model described on this page was shut down. It is kept as history. Start at the [Software Factory Operating Guide](../../SOFTWARE-FACTORY-GUIDE.md).
+> **Superseded 25 December 2026.** The operating model described on this page was shut down. It is kept as history and is no longer the entry point. Start at the [Software Factory Operating Guide](../../SOFTWARE-FACTORY-GUIDE.md).
 
 Canonical human entry point for operating `gnovoa-ai-space` / `ai-engineering-playbook`. This handbook summarizes authority, workspace layout, coordinator identity, communication, context and lifecycle, recovery, and security boundaries; the detailed architecture contract is [ADR-0007](../decisions/0007-consolidated-platform-architecture.md). Use placeholders such as `<session-id>`, `<issue-number>`, and `<head-sha>` in examples; never paste secrets, credentials, PII, private board content, or real session IDs into tracked docs or chats.
 

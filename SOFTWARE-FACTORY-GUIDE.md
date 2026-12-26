@@ -13,8 +13,8 @@ This guide explains. The rules are in the [operating instructions](workflows/sof
 - The Business Owner defines **what** and **why**.
 - The Software Factory determines **how**, **who** and **when**.
 - The Business Owner keeps strategic priorities, material decisions and approvals. Silence is not approval.
-- Ask the owner as little as possible: group questions, recommend an answer, never ask twice.
-- Whoever builds something does not accept it. Finish work before starting more.
+- Ask the owner as little as possible: group questions and recommend an answer.
+- Whoever builds something does not accept it.
 
 ## 2. BACKLOG and KANBAN
 
@@ -35,8 +35,8 @@ KANBAN                                       Ready → In Progress → Acceptanc
 | Stage | Purpose | Accountable | Entry | Exit | Business Owner |
 | --- | --- | --- | --- | --- | --- |
 | Candidate | Record the need | REQUIREMENTS | Request captured in your words, checked for duplicates | Taken up as next work | Submit it |
-| Selected | Queue for refinement | REQUIREMENTS | Chosen as next, within the admission limit | A Refinement place is free | Set priority |
-| Refinement | Make it buildable | REQUIREMENTS, with the independent reviewer | Scope and value proposed | Definition of Ready met | Answer questions; approve scope and value |
+| Selected | Queue for refinement | REQUIREMENTS | Chosen as next | A Refinement place is free | Set priority |
+| Refinement | Make it buildable | REQUIREMENTS, with the independent reviewer | Scope and value proposed | Definition of Ready met | Answer questions; approve scope and value (this admits it) |
 | Ready | Fit to be delivered | Owning coordinator | Review passed and your approval record entered | Delivery authorised and started | Enter the approval record; authorise delivery |
 | In delivery | Build and prove it | Owning coordinator | First story started | Definition of Done met | Only material decisions, merge and acceptance |
 | Done | Outcome accepted | Business Owner | You merged or accepted exactly what was verified | None | Accept; judge the value |
@@ -45,7 +45,7 @@ KANBAN                                       Ready → In Progress → Acceptanc
 
 | Stage | What happens | Moves on when |
 | --- | --- | --- |
-| Ready | Story is eligible, waiting for a slot | The coordinator starts it |
+| Ready | Story is eligible, waiting for a slot | Delivery is authorised and the coordinator starts it |
 | In Progress | Design, build and test | Work and checks are complete |
 | Acceptance | Independent check of the exact version | Evidence passes |
 | Awaiting Merge | Waiting for the owner | The owner merges or accepts |
@@ -72,7 +72,9 @@ Both apply. Blocked work counts. Coordinators check both before moving an item.
 
 ## 4. How to interact
 
-**Open the FRAMEWORK coordinator session** in OpenCode or Claude Code. Give one requirement to one of them, not both.
+**Open the FRAMEWORK coordinator session** (the coordinator for the Factory itself) in OpenCode or Claude Code. Give one requirement to one of them, not both.
+
+The session setup is not yet published: the agent files in this repository belong to the previous model, so these steps work only on the owner's machine.
 
 **Submit** in a single message:
 
@@ -116,7 +118,7 @@ As of 26 December 2026. "Working" means demonstrated on the owner's machine; the
 | Capability | State |
 | --- | --- |
 | Capture, refinement and independent requirements review | Working on OpenCode; accepted for supervised use on Claude Code |
-| Jira connection with limited rights | Working; independent acceptance of the whole integration is outstanding |
+| Jira connection with limited rights | In supervised use; independent acceptance of the whole integration is outstanding |
 | BACKLOG view of work packages | Accepted by the owner, with limitations: no standalone story or non-FRAMEWORK package has been shown |
 | KANBAN view of stories | Set up; empty, not yet used |
 | Coordinator selection and ownership | **Not implemented** |
@@ -125,7 +127,7 @@ As of 26 December 2026. "Working" means demonstrated on the owner's machine; the
 
 ## Where the records are
 
-- Requirements and their state: the BACKLOG, and until migration the GitHub boards.
+- Requirements and their state: the GitHub boards until migration is approved; the BACKLOG shows the Jira copy in use.
 - Rules, Definition of Ready and Definition of Done: [operating instructions](workflows/software-factory.md).
 - Longer background and history: [earlier handbook](docs/human/README.md).
 

@@ -1,6 +1,6 @@
 # AI Engineering Playbook
 
-> **The previous operating model was shut down on 25 December 2026.** Do not start its coordinators or follow the launch instructions below. For what is current, read the [Software Factory Operating Guide](SOFTWARE-FACTORY-GUIDE.md). The rest of this page is reference.
+> **The previous operating model was shut down on 25 December 2026.** Do not start its coordinators, follow the launch instructions below, or treat other documents here as the entry point. For what is current, read the [Software Factory Operating Guide](SOFTWARE-FACTORY-GUIDE.md). The rest of this page is reference.
 
 Tool-agnostic definitions of specialist AI roles, repeatable procedures, and delivery workflows for building and reviewing **Java / Spring Boot / Gradle** software — plus frontend, API, and DevOps work around it.
 

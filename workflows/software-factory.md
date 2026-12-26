@@ -28,7 +28,7 @@ The owner decides what and why: requirements, epic priorities, scope and value a
 ## Permission boundaries
 
 - Each role has only what its responsibility needs. A runtime enforces this where it can; anything else is recorded as procedural.
-- REQUIREMENTS reads and writes only its records and cannot write review verdicts. The reviewer writes only verdicts. Neither runs commands or uses the network. REQUIREMENTS' one connected service is the Jira connector below; the reviewer has none.
+- REQUIREMENTS reads and writes only its records and cannot write review verdicts. The reviewer writes only verdicts. Neither runs commands. REQUIREMENTS' only network access is the Jira connector below; the reviewer has none.
 - The Coordinator is read-only during bootstrap.
 - Records are private and are kept outside version control, at `stations/requirements/`. Never include credentials, secrets or restricted information.
 - Never work around a refusal. Ask the owner for reserved decisions; silence is not approval.
@@ -46,8 +46,12 @@ The owner decides what and why: requirements, epic priorities, scope and value a
 ## Lifecycle and limits
 
 Theme → work package → User Story → Technical Task; **BAU** for maintenance and standalone improvements. A **work package** is a business requirement held as an Epic with User Stories, or as a standalone User Story when the need is simple. A coordinator owns the whole package; selecting an Epic does not start all its stories.
-Candidate → Selected → Refinement → Ready → In Progress → Acceptance → Awaiting Merge → Done, or Cancelled. Blocked and Needs Owner are flags.
-Work-package limits (admission and ownership): 4 admitted unfinished, 2 in Refinement, 2 Ready, 1 In Progress, 1 in Acceptance. Story execution limits, shown on the KANBAN board, apply separately: 2 Ready, 1 In Progress, 1 in Acceptance.
+
+Candidate → Selected → Refinement → Ready → In Progress → Acceptance → Awaiting Merge → Done, or Cancelled. Blocked and Needs Owner are flags. On the BACKLOG board, "In delivery" covers In Progress, Acceptance and Awaiting Merge.
+
+Work-package limits (admission and ownership): 4 admitted unfinished, 2 in Refinement, 2 Ready, 1 In Progress, 1 in Acceptance. Story execution limits, shown on the KANBAN board, apply separately: 2 Ready, 1 In Progress, 1 in Acceptance. Blocked work counts.
+
+**Four separate decisions; none implies the next:** requirements readiness (independent review and owner approval record), coordinator selection (one coordinator owns the package), delivery authorisation (the Business Owner only) and final acceptance (the Business Owner only). Ready does not authorise delivery: nothing moves to In Progress without that authorisation.
 
 ## Definition of Ready
 
@@ -55,7 +59,7 @@ All must be true:
 
 1. Owner's words, business objective and expected value are recorded.
 2. Acceptance criteria are testable, each pass or fail.
-3. One epic and accountable role are named, with the hierarchy link.
+3. The work package (an Epic, or a standalone User Story) and accountable role are named, with the hierarchy link.
 4. Priority is set; dependencies and blockers are linked; none unmet.
 5. Independent review by someone other than the drafter is recorded.
 6. Small enough for one work-in-progress slot and one acceptance cycle.
@@ -91,10 +95,10 @@ The Jira connector (not yet published in this repository) is the only agent rout
 | REQUIREMENTS | Create, edit, comment, link; move to Candidate, Selected, Refinement, Ready | Delete, administer, mark Done or Cancelled, write the owner approval record |
 | Every other role | Nothing | |
 
-Some limits are procedural: follow the table even where nothing enforces it.
+This table is binding on every agent, whether or not a tool also enforces it.
 
-- A Requirement is a Jira Epic, a user story a Story, a technical task a Sub-task. The six themes are a field.
-- The Business Owner writes the "Owner approval record" in Jira. Jira refuses Ready while it is empty. Agents never write it.
+- A Requirement is a Jira Epic (or a standalone Story when the need is simple), a user story a Story, a technical task a Sub-task. The six themes are a field.
+- The Business Owner writes the "Owner approval record" in Jira. Jira is configured to refuse Ready while it is empty. Agents never write it.
 - Agents check WIP limits and "blocked by" links before moving an item.
 - Keys are never placed in a chat or a file.
 - A refusal is final. Never look for another route to Jira or to the key.
@@ -110,13 +114,15 @@ Some limits are procedural: follow the table even where nothing enforces it.
 
 | Runtime | Status |
 | --- | --- |
-| OpenCode 2.6.7 | **First demonstrated runtime** (25 December 2026): default Coordinator, `@requirements`, capture, refinement and reviewer capability tests. See [`adapters/opencode/`](../adapters/opencode/README.md) |
+| OpenCode 2.6.7 | **First demonstrated runtime** (25 December 2026): default Coordinator, `@requirements`, capture, refinement and reviewer capability tests. Its setup is not yet published |
 | Claude Code | Accepted 26 December 2026 for supervised requirements work. Its setup is not yet published |
 | Cursor | Unvalidated |
+
+The setup demonstrated above is not yet published in this repository; the agent files checked in here belong to the previous operating model.
 
 Each further runtime is a separate story with its own restriction tests.
 
 ## Known gaps
 
-- Coordinator and REQUIREMENTS have no canonical role files under `agents/`. Their detailed instructions currently live in the OpenCode agent files.
-- `AGENTS.md` does not yet index this document and still describes the previous operating model.
+- Coordinator and REQUIREMENTS have no canonical role files under `agents/`. Their detailed instructions are in runtime setup files that are not yet published here.
+- `AGENTS.md` does not yet index this document and still describes the previous operating model. Where it conflicts, this document governs; this does not relax its branch, review or merge rules.
