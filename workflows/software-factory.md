@@ -4,7 +4,7 @@ Runtime-independent instructions for every agent in the new Software Factory, ap
 
 **Status:** bootstrap. No engineering implementation, autonomous work pick-up, new credential, permission or spend is authorised. Backlog delivery is paused until the minimum viable Factory is validated on synthetic work.
 
-Where this document conflicts with material written for the previous operating model (`AGENTS.md`, `agents/`, the other files in `workflows/`, previous boards), this document governs. That material still supplies reusable roles, skills and quality checks.
+Existing security, permission, branch protection, independent review and merge requirements remain authoritative. Material inconsistencies must be resolved through the established governance process rather than silently overridden. Material written for the previous operating model (`AGENTS.md`, `agents/`, the other files in `workflows/`, previous boards) still supplies reusable roles, skills and quality checks.
 
 ## Responsibilities
 
@@ -125,4 +125,4 @@ Each further runtime is a separate story with its own restriction tests.
 ## Known gaps
 
 - Coordinator and REQUIREMENTS have no canonical role files under `agents/`. Their detailed instructions are in runtime setup files that are not yet published here.
-- `AGENTS.md` does not yet index this document and still describes the previous operating model. Where it conflicts, this document governs; this does not relax its branch, review or merge rules.
+- `AGENTS.md` does not yet index this document and still describes the previous operating model. Material inconsistencies must be resolved through the established governance process rather than silently overridden.
