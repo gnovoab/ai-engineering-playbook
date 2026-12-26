@@ -1,6 +1,6 @@
 # Skill: OpenAPI, Auth, and State
 
-**Owners:** Frontend Developer (implementation), API Designer (OpenAPI 3.1 contract), Principal Developer (auth/concurrency/bridge audit), Security Reviewer (token & CSRF checks)
+**Owners:** Frontend Developer (implementation), Architect (OpenAPI 3.1 contract), Principal Developer (auth/concurrency/bridge audit), Security Reviewer (token & CSRF checks)
 
 ## Purpose
 

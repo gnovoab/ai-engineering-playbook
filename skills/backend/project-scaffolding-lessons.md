@@ -1,6 +1,6 @@
 # Skill: Project Scaffolding Lessons
 
-**Owners:** Project Scaffolder (walking skeleton setup), DevOps / CI-CD (Docker, CI, repository wiring), Backend Developer (IDE & local run paths)
+**Owners:** Backend Developer (walking skeleton setup), DevOps / CI-CD (Docker, CI, repository wiring), Backend Developer (IDE & local run paths)
 
 ## Purpose
 Capture reusable, project-agnostic lessons for standing up a Spring Boot + Gradle walking skeleton so new projects avoid recurring build, container, IDE, and repository pitfalls.
@@ -42,6 +42,6 @@ Capture reusable, project-agnostic lessons for standing up a Spring Boot + Gradl
 - **Branch & merge hygiene:** Never push directly to `main`. Use `chore/<name>` or `feature/<name>`, ensure `main` exists on the remote before opening a PR, verify remote state with `git ls-remote origin` and `git status -sb`, configure branch protection to require the CI job names (`backend`, `frontend`, `security`), and record Code Reviewer and QA Engineer pre-review findings in the PR description.
 
 ## Definition of Done
-- [ ] All Pre-Handoff Verification Gate steps in `agents/03-build/project-scaffolder.md` pass on a clean checkout.
+- [ ] All Pre-Handoff Verification Gate steps in `skills/backend/project-scaffolding.md` pass on a clean checkout.
 - [ ] Any temporary skeleton settings (such as Pitest `failWhenNoMutations` or vacuous coverage/ArchUnit gates) are documented in the handoff.
 - [ ] `gradlew` and shell scripts have `100755` mode, CI sits at the project repo root, and the backend README documents the IDE `dev` profile setup.

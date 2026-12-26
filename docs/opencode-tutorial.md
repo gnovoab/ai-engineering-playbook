@@ -29,28 +29,28 @@ Application code lives under `projects/<project>/`. Point the agent there when i
 Each role is a subagent named after its file. Ask the primary agent for one by name:
 
 ```text
-Use the business-analyst subagent to turn my endpoint idea into an SDD plan with Given-When-Then criteria. Do not write code yet.
+Use the requirements-analyst subagent to turn my endpoint idea into an SDD plan with Given-When-Then criteria. Do not write code yet.
 ```
 
 ```text
-Use the api-designer subagent to write the OpenAPI 3.1 contract for that plan.
+Use the architect subagent to write the OpenAPI 3.1 contract for that plan.
 ```
 
 ```text
 Use the backend-developer subagent to implement the first acceptance criterion with unit and integration tests.
 ```
 
-The 24 agents (23 subagents plus 1 parent-only primary `project-coordinator`), by stage:
+The 24 agents (23 subagents plus 1 parent-only primary `delivery-lead`), by stage:
 
 | Stage | Agents |
 | --- | --- |
-| 01 Discovery | `idea-validator`, `business-analyst`, `product-manager` |
-| 02 Design | `architect`, `api-designer`, `product-designer` |
-| 03 Build | `project-scaffolder`, `backend-developer`, `frontend-developer`, `devops-cicd` |
-| 04 Verify | `qa-engineer`, `product-qa`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer`, `human-assurance-reviewer` |
-| Meta | `project-coordinator` (`mode: primary`), `delivery-manager`, `process-analyst`, `ai-cost-optimizer`, `upgrade-advisor`, `playbook-curator`, `task-coordinator` |
+| 01 Discovery | `idea-validator`, `requirements-analyst`, `product-manager` |
+| 02 Design | `architect`, `architect`, `product-designer` |
+| 03 Build | `backend-developer`, `backend-developer`, `frontend-developer`, `devops-cicd` |
+| 04 Verify | `qa-engineer`, `product-qa`, `security-reviewer`, `code-reviewer`, `principal-developer`, `engineering-assurance-lead`, `engineering-assurance-lead` |
+| Meta | `delivery-lead` (`mode: primary`), `delivery-lead`, `process-analyst`, `ai-cost-optimizer`, `architect`, `playbook-curator`, `delivery-lead` |
 
-Subagents run in their own child session with fresh context, so give each one the files and constraints it needs. Specialist shims (`mode: subagent`) cannot be selected as your primary agent, whereas `project-coordinator` uses `mode: primary` as the top-level coordinator; `agent.list` (`<leader>a`) shows what is configured.
+Subagents run in their own child session with fresh context, so give each one the files and constraints it needs. Specialist shims (`mode: subagent`) cannot be selected as your primary agent, whereas `delivery-lead` uses `mode: primary` as the top-level coordinator; `agent.list` (`<leader>a`) shows what is configured.
 
 ## Step 4: Follow a Workflow
 
@@ -88,9 +88,9 @@ This works well in scripts and pre-commit hooks. Non-interactive runs still hono
 
 ## Permissions
 
-All five read-only reviewer shims (`code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer`, and `human-assurance-reviewer`) deny both the `edit` and `shell` tools; `human-assurance-reviewer` also denies `subagent` and preserves `read`/`grep`/`glob` discovery. `product-manager` and `delivery-manager` additionally deny `subagent` while retaining read-only file/web discovery; `product-qa` denies `edit` and `subagent` and keeps shell only through an ordered default-deny allowlist with explicit high-risk denies for controlled non-production verification. These read-only and scoped behaviours are permission-enforced where the host supports them, and "agents never merge" is likewise a workflow policy, not a permission guarantee. Static shell patterns are defense-in-depth, not a secure sandbox: alternative tools/commands, URLs, or credentials can bypass text matching, so true non-production isolation requires environment, least-privilege credential, and access-control boundaries. Repository edits do not change shared-runtime configuration; effective-config/runtime verification and rollback remain a separate post-merge gate. Read-only inspection uses the supplied context and evidence; if shell or diff access is unavailable, state that limitation instead of trying to work around it.
+All five read-only reviewer shims (`code-reviewer`, `security-reviewer`, `principal-developer`, `engineering-assurance-lead`, and `engineering-assurance-lead`) deny both the `edit` and `shell` tools; `engineering-assurance-lead` also denies `subagent` and preserves `read`/`grep`/`glob` discovery. `product-manager` and `delivery-lead` additionally deny `subagent` while retaining read-only file/web discovery; `product-qa` denies `edit` and `subagent` and keeps shell only through an ordered default-deny allowlist with explicit high-risk denies for controlled non-production verification. These read-only and scoped behaviours are permission-enforced where the host supports them, and "agents never merge" is likewise a workflow policy, not a permission guarantee. Static shell patterns are defense-in-depth, not a secure sandbox: alternative tools/commands, URLs, or credentials can bypass text matching, so true non-production isolation requires environment, least-privilege credential, and access-control boundaries. Repository edits do not change shared-runtime configuration; effective-config/runtime verification and rollback remain a separate post-merge gate. Read-only inspection uses the supplied context and evidence; if shell or diff access is unavailable, state that limitation instead of trying to work around it.
 
-`human-assurance-reviewer` is Frontier-tier in Cursor adapter metadata and uses only existing configured OpenCode capacity; when risk and quota justify premium or different-model-family routing, use the server's existing per-task model selection and disclose the actual model/provider/session in its evidence record. No new subscription, provider, or config activation is implied.
+`engineering-assurance-lead` is Frontier-tier in Cursor adapter metadata and uses only existing configured OpenCode capacity; when risk and quota justify premium or different-model-family routing, use the server's existing per-task model selection and disclose the actual model/provider/session in its evidence record. No new subscription, provider, or config activation is implied.
 
 The full matrix is documented in [`adapters/opencode/README.md`](../adapters/opencode/README.md). Change a permission in `.opencode/agents/<role>.md`, never in the core role file.
 
@@ -127,7 +127,7 @@ This framework ships with a switchable AI cost/quality configuration system. Fiv
 | **qa-engineer** | `openrouter/nvidia/nemotron-3.5-lightning:free` | `opencode-go/deepseek-v4.1-flash` | `opencode-go/deepseek-v4.1-flash` | `opencode-go/glm-5.3` | `openrouter/anthropic/claude-sonnet-5.5` |
 | **security-reviewer** | `openrouter/z-ai/glm-5.3:free` | `opencode-go/deepseek-v4.1-flash` | `openrouter/anthropic/claude-sonnet-5.5` | `openrouter/anthropic/claude-opus-5.5` | `openrouter/openai/gpt-6.3-astra` |
 | **code-reviewer** | `openrouter/nvidia/nemotron-3.5-lightning:free` | `opencode-go/deepseek-v4.1-flash` | `opencode-go/deepseek-v4.1-flash` | `openrouter/openai/gpt-6.2-sol` | `openrouter/openai/gpt-6.2-sol` |
-| **enterprise-reviewer** | `openrouter/z-ai/glm-5.3:free` | `opencode-go/deepseek-v4.1-flash` | `openrouter/anthropic/claude-sonnet-5.5` | `openrouter/openai/gpt-6.2-sol` | `openrouter/anthropic/claude-fable-5.2` |
+| **engineering-assurance-lead** | `openrouter/z-ai/glm-5.3:free` | `opencode-go/deepseek-v4.1-flash` | `openrouter/anthropic/claude-sonnet-5.5` | `openrouter/openai/gpt-6.2-sol` | `openrouter/anthropic/claude-fable-5.2` |
 | **title / summary / compaction** (background) | `openrouter/nvidia/nemotron-3.5-lightning:free` | `openrouter/nvidia/nemotron-3.5-lightning:free` | `openrouter/nvidia/nemotron-3.5-lightning:free` | `openrouter/nvidia/nemotron-3.5-lightning:free` | `openrouter/anthropic/claude-haiku-5.5` |
 
 > **Verification status**: Level 1 model IDs (`opencode-go/deepseek-v4.1-flash`, `opencode-go/glm-5.3`) are verified present in `opencode models`. OpenRouter free models (`nemotron-3-ultra:free`, `nemotron-3.5-lightning:free`, `glm-5.3:free`) are verified present in `opencode models` and in `.opencode/budget.json` catalog. Levels 2–4 OpenRouter/Anthropic/OpenAI model IDs are **configured but not locally verified** — they appear in `opencode models` output but have not been smoke-tested. Substitute with verified equivalents if unavailable.
@@ -217,7 +217,7 @@ When any of these conditions arise, consider escalating the specific agent/model
 3. **Complex architectural trade-offs** — decisions with long-term impact
 4. **Security-sensitive functionality introduced/modified** — auth, crypto, secrets handling
 5. **Auth, authorisation, payment, encryption, or data-protection logic** — compliance-critical paths
-6. **Significant unresolved concerns from independent review** — code-reviewer/principal-developer/enterprise-reviewer findings
+6. **Significant unresolved concerns from independent review** — code-reviewer/principal-developer/engineering-assurance-lead findings
 7. **High business or operational impact** — revenue-critical or user-facing risk
 
 #### How Escalation Works (Manual, Not Automatic)

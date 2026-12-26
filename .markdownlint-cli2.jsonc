@@ -20,7 +20,7 @@
     "MD031": false, //   2 findings: blanks-around-fences (workflows/pr-review-loop.md)
 
     // Bold lead-ins ("**Note:** ...") and unlabelled fences are intentional in the templates.
-    "MD036": false, //   5 findings: no-emphasis-as-heading (agents/03-build/project-scaffolder.md)
+    "MD036": false, //   5 findings: no-emphasis-as-heading (skills/backend/project-scaffolding.md)
     "MD040": false, //   1 finding: fenced-code-language (workflows/pr-review-loop.md)
 
     // The 40 adapter shim docs open with front matter plus "You are the **<Role>**." and

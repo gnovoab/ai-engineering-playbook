@@ -36,7 +36,7 @@ Techniques to choose from, not a required test set for ordinary behaviour. `## Q
 
 ## Steps
 Apply the steps the chosen level needs.
-1. **Identify the behavior** from the acceptance scenarios and contract (API Designer).
+1. **Identify the behavior** from the acceptance scenarios and contract (Architect).
 2. **Write unit tests** for business rules, edge cases, and error paths.
 3. **Write slice tests** for controller mapping, validation, and error responses (`ProblemDetail`). Cover a malformed body and a constraint violation, each returning 400 `ProblemDetail` without leaking internal class or parser text.
 4. **Write integration tests** for the full request path:

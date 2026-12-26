@@ -45,7 +45,7 @@ Application code lives under `projects/<project>/` (for example `projects/jobber
 Switch to Plan mode with `Shift+Tab` until it is active. Grok then edits only Markdown until you approve.
 
 ```text
-Act as the Business Analyst in agents/01-discovery/business-analyst.md.
+Act as the Requirements Analyst in agents/01-discovery/requirements-analyst.md.
 I want to add a "GET /v1/greetings/{name}" endpoint.
 Produce a short SDD plan with Given-When-Then acceptance criteria. Do not write code yet.
 ```
@@ -53,7 +53,7 @@ Produce a short SDD plan with Given-When-Then acceptance criteria. Do not write 
 ## Step 4: Design the Contract
 
 ```text
-Act as the API Designer in agents/02-design/api-designer.md.
+Act as the Architect in skills/backend/api-design.md.
 Write the OpenAPI 3.1 contract for the plan above, following the naming and error rules.
 ```
 
@@ -113,7 +113,7 @@ Add `--output-format streaming-json` when a script needs structured output.
 
 1. Ask the **Architect** for an ADR on one design choice in this repository.
 2. Ask the **QA Engineer** to list test gaps in `projects/<project>/src/test/java/`.
-3. Ask the **Upgrade Advisor** to check the Spring Boot 4.2 deprecations in `projects/<project>/build.gradle`.
+3. Ask the **Architect** to check the Spring Boot 4.2 deprecations in `projects/<project>/build.gradle`.
 
 ## Common Mistakes
 

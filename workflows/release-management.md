@@ -12,11 +12,11 @@ A scheduled release window, or a set of accepted changes ready to ship.
 - **Security Reviewer:** Owns the security sign-off and vulnerability status.
 - **Code Reviewer:** Confirms all included changes were reviewed.
 - **Architect:** Confirms no unapproved architectural or contract-breaking changes are included.
-- **API Designer:** Confirms API changes are backward compatible or versioned, with deprecation notices in place.
-- **Business Analyst:** Confirms included features meet acceptance criteria and writes release notes for stakeholders.
+- **Architect:** Confirms API changes are backward compatible or versioned, with deprecation notices in place.
+- **Requirements Analyst:** Confirms included features meet acceptance criteria and writes release notes for stakeholders.
 - **Product Manager:** Provides release opportunity, outcome, and human product-experience evaluation criteria; non-coordinating, with human release authority.
 - **Product QA:** Provides independent product acceptance evidence; controlled non-production execution only; never replaces QA Engineer regression or Security/Code review.
-- **Delivery Manager:** Integrates delivery readiness, dependencies, handover, and end-to-end outcome verification; non-coordinating, without dispatch or board writes.
+- **Delivery Lead:** Integrates delivery readiness, dependencies, handover, and end-to-end outcome verification; non-coordinating, without dispatch or board writes.
 - **Backend Developer / Frontend Developer:** Resolve blockers and provide change summaries.
 
 ## Release Types
@@ -25,15 +25,15 @@ A scheduled release window, or a set of accepted changes ready to ship.
 
 ## Stages
 
-### 1. Scope Freeze (Business Analyst, DevOps / CI-CD)
+### 1. Scope Freeze (Requirements Analyst, DevOps / CI-CD)
 - Freeze the list of included features and fixes.
 - Confirm each item has accepted acceptance criteria or a fixed bug report.
 - Name the UAT candidate: one frozen SHA (see `## Quality standard` in `workflows/engineering-lifecycle.md`).
 - **Gate:** Scope frozen. Items not ready are moved to the next release.
 
-### 2. Change Review (Architect, API Designer, Code Reviewer)
+### 2. Change Review (Architect, Code Reviewer)
 - Architect confirms no unapproved architecture changes.
-- API Designer confirms API compatibility, versioning, and deprecation status.
+- Architect confirms API compatibility, versioning, and deprecation status.
 - Code Reviewer confirms all changes are reviewed and merged.
 - **Gate:** No unapproved breaking changes. All changes reviewed.
 
@@ -56,13 +56,13 @@ A scheduled release window, or a set of accepted changes ready to ship.
 - Generate the SBOM and publish the immutable artifact or image.
 - **Gate:** Artifact built, tagged, and signed off by the pipeline. Quality gate green.
 
-### 6. Release Notes & Documentation (Business Analyst, API Designer)
-- Business Analyst writes human-readable release notes covering features, fixes, and known issues.
-- API Designer publishes the versioned OpenAPI 3.1 spec and any deprecation notices.
+### 6. Release Notes & Documentation (Requirements Analyst, Architect)
+- Requirements Analyst writes human-readable release notes covering features, fixes, and known issues.
+- Architect publishes the versioned OpenAPI 3.1 spec and any deprecation notices.
 - **Gate:** Release notes and API docs approved.
 
 ### 7. Staged Deployment (DevOps / CI-CD, QA Engineer)
-- Confirm operational readiness and integrated handover with Delivery Manager and DevOps / CI-CD before production promotion: runbook, observability and alerts, rollback path, and readiness evidence.
+- Confirm operational readiness and integrated handover with Delivery Lead and DevOps / CI-CD before production promotion: runbook, observability and alerts, rollback path, and readiness evidence.
 - Promote the same artifact through staging, then production, changing only configuration.
 - Use rolling, blue/green, or canary rollout with automated health checks.
 - QA Engineer runs smoke tests after each environment deployment. Product QA uses only controlled non-production access and never receives production access, deployment, secret, or administrative rights.
@@ -70,7 +70,7 @@ A scheduled release window, or a set of accepted changes ready to ship.
 
 ### 8. Post-Release Monitoring (DevOps / CI-CD, QA Engineer)
 - Monitor error rates, latency, saturation, and business metrics for the agreed observation window.
-- Verify outcomes against acceptance criteria, Product Manager success and human product-experience criteria, and Delivery Manager end-to-end outcome verification.
+- Verify outcomes against acceptance criteria, Product Manager success and human product-experience criteria, and Delivery Lead end-to-end outcome verification.
 - If a threshold breaches, execute the rollback plan.
 - **Gate:** Observation window passes. Release marked complete.
 
@@ -88,20 +88,20 @@ A scheduled release window, or a set of accepted changes ready to ship.
 ## Coverage, Return Paths, Autonomy and Recovery
 
 - Entry/trigger: scheduled release window or a set of changes ready to ship; environment, QA Engineer, Security Reviewer, and DevOps participation is risk-based but required for release sign-off.
-- Progression and return paths: missing critical evidence blocks release until resolved or a documented non-security exception applies (security-relevant evidence/gates are never waived); failed quality/security verification returns to the owning author/QA; rollback or incident opens the bug-fixing path with post-incident follow-up; scope-conflict or genuine blockers escalate through `project-coordinator` and existing human gates.
-- Autonomy and recovery: agents determine the next permitted action from the work item, workflow, and recorded evidence without routine owner intervention; after interruption, context loss, or runtime handover, resume from the latest durable checkpoint and authoritative release/issue/PR evidence per `agents/meta/project-coordinator.md` and `agents/meta/task-coordinator.md` without duplicate tags, artifacts, claims, or repeated valid verification.
+- Progression and return paths: missing critical evidence blocks release until resolved or a documented non-security exception applies (security-relevant evidence/gates are never waived); failed quality/security verification returns to the owning author/QA; rollback or incident opens the bug-fixing path with post-incident follow-up; scope-conflict or genuine blockers escalate through `delivery-lead` and existing human gates.
+- Autonomy and recovery: agents determine the next permitted action from the work item, workflow, and recorded evidence without routine owner intervention; after interruption, context loss, or runtime handover, resume from the latest durable checkpoint and authoritative release/issue/PR evidence per `agents/meta/delivery-lead.md` and `agents/meta/delivery-lead.md` without duplicate tags, artifacts, claims, or repeated valid verification.
 
 ## Handoff Summary
 | From | To | Artifact |
 | --- | --- | --- |
-| Business Analyst | DevOps / CI-CD | Frozen scope list |
-| Architect, API Designer | DevOps / CI-CD | Change review approval |
+| Requirements Analyst | DevOps / CI-CD | Frozen scope list |
+| Architect | DevOps / CI-CD | Change review approval |
 | QA Engineer | Security Reviewer, DevOps / CI-CD | Regression sign-off |
-| Product QA | Delivery Manager, Product Manager | Independent product acceptance evidence and freshness status |
+| Product QA | Delivery Lead, Product Manager | Independent product acceptance evidence and freshness status |
 | Security Reviewer | DevOps / CI-CD | Security sign-off |
 | DevOps / CI-CD | QA Engineer | Release candidate artifact |
-| Delivery Manager | DevOps / CI-CD, Business Analyst | Integrated delivery readiness, handover, and outcome verification |
-| Business Analyst, API Designer | Stakeholders | Release notes and published API spec |
+| Delivery Lead | DevOps / CI-CD, Requirements Analyst | Integrated delivery readiness, handover, and outcome verification |
+| Requirements Analyst, Architect | Stakeholders | Release notes and published API spec |
 | DevOps / CI-CD | All | Deployment and monitoring record |
 
 ## Exit Criteria

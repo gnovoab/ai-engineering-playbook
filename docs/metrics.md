@@ -16,7 +16,7 @@ This document records what existing evidence can answer today, how reliable each
 | --- | --- | --- | --- |
 | Are approvals current and SHA-bound? | PR conversation comments via `gh pr view` | High only when comment format and current-SHA matching are enforced | Comments are not GitHub review approvals. Match the current `headRefOid` against the exact `Code Reviewer` / `Principal Developer` verdict formats. Handle pagination and carry-over, override, and `Request Changes` cases manually. |
 | What is the current PR state and head SHA? | `gh pr view`, `gh pr list` | High, read-only | Reflects current state only; re-check after every push. |
-| Where is work blocked, owned, or prioritized? | Current board snapshot in `gnovoab/ai-task-board` via `task-coordinator` | High for the current snapshot | Historical transitions are unreliable from a snapshot. |
+| Where is work blocked, owned, or prioritized? | Current board snapshot in `gnovoab/ai-task-board` via `delivery-lead` | High for the current snapshot | Historical transitions are unreliable from a snapshot. |
 | Are review loops or rework excessive? | PR comments, commits, timestamps | Partial | Squash/rebase rewrites history; verdict comments follow a manual format; API and timeline limits apply. |
 | How long to first review or approval? | PR comments, commits, timestamps | Partial proxy | Same caveats as rework counts; draft/ready transitions may require timeline API calls. |
 | What is remaining OpenRouter credit or free-request usage? | `scripts/check-credit.sh` (`/api/v1/key`, `/api/v1/credits`) | Heuristic / unverified | Account/key-level only; parser is heuristic and field shapes are unverified. No per-agent, per-task, or per-PR attribution. |

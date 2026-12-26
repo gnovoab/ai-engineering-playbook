@@ -3,10 +3,10 @@ exact AGENTS.md
 exact README.md
 exact projects/.keep
 exact stations/.keep
-exact .opencode/agents/project-coordinator.md
+exact .opencode/agents/delivery-lead.md
 exact .opencode/modes/level-0-free.json
 exact .cursor/rules/ai-engineering-core.mdc
-exact .cursor/agents/project-coordinator.md
+exact .cursor/agents/delivery-lead.md
 
 prefix agents/
 prefix skills/

@@ -2,7 +2,7 @@
 
 `scripts/board.py` prints one screen that answers three questions: what can be merged now, what is waiting on the owner, and where each stream stands. It reads open pull requests, board items and CI on `main`, and changes nothing.
 
-This is an owner-run tool: the owner runs it in their own terminal with their own `gh` login. Agents do not run it. Agent board reads still go through `task-coordinator`, as [the human handbook](human/README.md) states.
+This is an owner-run tool: the owner runs it in their own terminal with their own `gh` login. Agents do not run it. Agent board reads still go through `delivery-lead`, as [the human handbook](human/README.md) states.
 
 ## How to run
 
@@ -59,7 +59,7 @@ CI ON MAIN
 
 Long lists end with `+N more`; use `--stream` or `--json` to see all of them.
 
-WAITING ON YOU shows board items and pull requests only. The script does not see owner steps that live elsewhere, for example a GitHub environment approval for `uat-release` or the SLOTS checkpoint. To appear in WAITING ON YOU, such a step must be filed through `task-coordinator` as a board item with Owner `human` and status Todo or Blocked.
+WAITING ON YOU shows board items and pull requests only. The script does not see owner steps that live elsewhere, for example a GitHub environment approval for `uat-release` or the SLOTS checkpoint. To appear in WAITING ON YOU, such a step must be filed through `delivery-lead` as a board item with Owner `human` and status Todo or Blocked.
 
 ## Markers
 
@@ -67,7 +67,7 @@ WAITING ON YOU shows board items and pull requests only. The script does not see
 | --- | --- |
 | `[MERGE]` | Candidate to merge: not a draft, merge state clean, every check finished and green, and `+reviewed` (a Code Reviewer approval comment on the exact head SHA). `+reviewed` is a Proxy, not proof of review: any agent posting as the owner's login can produce an approval line. `[MERGE]` does not check the Principal Developer Tier-2 sign-off or any advisory Security Reviewer verdict. The owner still reads the approval comment, and any other required sign-off, before merging. The owner merges; the script never does. |
 | `[DECIDE]` | Board item whose Owner field is `human`, status Todo or Blocked, and not parked: the owner needs to decide or start it. A Blocked item is always `[DECIDE]`, even with the `parked` label. Other statuses are not listed. |
-| `[PARKED]` | Board item whose Owner field is `human`, not Done, and marked parked: the issue has the label `parked`, or its status is `Backlog` or `Parked`. It is shown under WAITING ON YOU but not counted there. The board has no such label or status by default; `task-coordinator` adds the `parked` label when the owner parks an item. Without that signal an owner item stays `[DECIDE]`: the script does not guess from priority, title or age. Status Blocked outranks the label (the item stays a counted `[DECIDE]`, because something is stopped); In Progress does not (an item the owner parked while doing it stays `[PARKED]`). Labels are read only when the board returns them as a list. When a board read is partial, the parked count is a lower bound (`n+?`, or `?`) and a line `[PARKED] (may be incomplete: board read partial)` follows the parked rows. |
+| `[PARKED]` | Board item whose Owner field is `human`, not Done, and marked parked: the issue has the label `parked`, or its status is `Backlog` or `Parked`. It is shown under WAITING ON YOU but not counted there. The board has no such label or status by default; `delivery-lead` adds the `parked` label when the owner parks an item. Without that signal an owner item stays `[DECIDE]`: the script does not guess from priority, title or age. Status Blocked outranks the label (the item stays a counted `[DECIDE]`, because something is stopped); In Progress does not (an item the owner parked while doing it stays `[PARKED]`). Labels are read only when the board returns them as a list. When a board read is partial, the parked count is a lower bound (`n+?`, or `?`) and a line `[PARKED] (may be incomplete: board read partial)` follows the parked rows. |
 | `[OWN]` | Board item whose Owner field is `human`, status In Progress, and not parked: the owner is doing it. |
 | `[REVIEW]` | Open, non-draft pull request that requests the owner's review. This rarely appears: reviews here are posted as comments, and GitHub review requests to the owner are uncommon. |
 | `+reviewed` | The newest Code Reviewer verdict by the owner's login is a line exactly `Code Reviewer: APPROVED @ <40 lowercase hex>` and that SHA equals the pull request head. |

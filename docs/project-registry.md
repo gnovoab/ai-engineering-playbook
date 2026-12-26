@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This is the minimal deterministic mapping used by `task-coordinator` for board routing. Every task has one authoritative board for its task-management fields. This registry is the canonical routing source under [ADR-0003](decisions/0003-task-management-option-d-governance.md); it introduces no new infrastructure and makes no live board configuration change.
+This is the minimal deterministic mapping used by `delivery-lead` for board routing. Every task has one authoritative board for its task-management fields. This registry is the canonical routing source under [ADR-0003](decisions/0003-task-management-option-d-governance.md); it introduces no new infrastructure and makes no live board configuration change.
 
 ## Registry
 
@@ -15,7 +15,7 @@ This is the minimal deterministic mapping used by `task-coordinator` for board r
 
 ## Deterministic routing rules
 
-- `project-coordinator` includes the coordination scope `project:<name>` or `workspace` in dispatches and handoffs. `task-coordinator` resolves `projects/<registered-project>` through this registry before creating or updating board items. An unregistered project or ambiguous classification requires asking the human owner; do not guess.
+- `delivery-lead` includes the coordination scope `project:<name>` or `workspace` in dispatches and handoffs. `delivery-lead` resolves `projects/<registered-project>` through this registry before creating or updating board items. An unregistered project or ambiguous classification requires asking the human owner; do not guess.
 - Never infer routing from legacy `project:*` labels. Preserve existing task associations, claims and dependencies; do not silently move items between boards.
 - **Active routing and configuration compatibility:** Under the accepted Option D architecture, new `task-board-web` tasks route to Board `#4` immediately; no live GitHub Project configuration change is required for this new-task routing decision. This registry makes no live `Project` field, option, view, workflow or label change, and existing `Project` options and labels are preserved. The following are activation changes requiring separate explicit human approval before any execution, and are not performed by this registry or any governance-only change: existing-item migration between boards; removal of the legacy `task-board-web` option from Board `#3` `Project`; Online Casino workstream normalization (for example renaming, removing or consolidating existing `slots`, `football` and `tennis` options or migrating items to a single project-boundary value); and other live GitHub Project configuration changes (fields, options, views, workflows or labels). Any such activation requires a coordinated human-approved plan with snapshot, revalidation and rollback. Do not break current live board configuration compatibility.
 

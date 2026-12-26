@@ -2,14 +2,14 @@
 
 How agents handle incoming suggestions and requests: evaluate first, propose with the views of the affected roles, build only after a decision.
 
-Tracking: [gnovoab/ai-task-board#298](https://github.com/gnovoab/ai-task-board/issues/298). Related: Owner Message Standard ([gnovoab/ai-task-board#275](https://github.com/gnovoab/ai-task-board/issues/275), playbook PR #122 (merged), [`docs/owner-message-standard.md`](owner-message-standard.md)), the Priority Rule in [`agents/meta/project-coordinator.md`](../agents/meta/project-coordinator.md), and the [ADR-0008 addendum of 2026-12-23](decisions/0008-organisational-roles-and-operating-model.md#addendum--2026-12-23-priority-rule). Draft PR: [#123](https://github.com/gnovoab/ai-engineering-playbook/pull/123).
+Tracking: [gnovoab/ai-task-board#298](https://github.com/gnovoab/ai-task-board/issues/298). Related: Owner Message Standard ([gnovoab/ai-task-board#275](https://github.com/gnovoab/ai-task-board/issues/275), playbook PR #122 (merged), [`docs/owner-message-standard.md`](owner-message-standard.md)), the Priority Rule in [`agents/meta/delivery-lead.md`](../agents/meta/delivery-lead.md), and the [ADR-0008 addendum of 2026-12-23](decisions/0008-organisational-roles-and-operating-model.md#addendum--2026-12-23-priority-rule). Draft PR: [#123](https://github.com/gnovoab/ai-engineering-playbook/pull/123).
 
 **Status:** proposed. Owner-approved update dated 2026-12-24 adds the command conventions and explicit scope/precedence rules below; it remains a draft until reviewed and merged. By earlier owner direction, all coordinators apply this rule from 2026-12-21 until it is merged. That is interim owner direction, not framework policy.
 
 ## Purpose and scope
 
 - **Governs intake handling only:** what an agent does with a new suggestion, proposal or request before any work starts, and the owner command markers that select proposal, approval or directive handling.
-- **Changes nothing else.** No gate, authority, approval, review tier or merge rule changes. The human gates in [`agents/meta/project-coordinator.md`](../agents/meta/project-coordinator.md), SHA-bound review and the merge policy in [`AGENTS.md`](../AGENTS.md) apply in full. An owner command never replaces technical security enforcement or another protected gate.
+- **Changes nothing else.** No gate, authority, approval, review tier or merge rule changes. The human gates in [`agents/meta/delivery-lead.md`](../agents/meta/delivery-lead.md), SHA-bound review and the merge policy in [`AGENTS.md`](../AGENTS.md) apply in full. An owner command never replaces technical security enforcement or another protected gate.
 
 ## Command conventions
 
@@ -27,7 +27,7 @@ Owner approval, 2026-12-24. These apply with equivalent semantics across Claude 
 
 ## Interaction model
 
-Owner proposal (or incoming suggestion or request) → responsible coordinator engages the relevant specialists proportionate to complexity and risk → constructive challenge and refinement → one consolidated counterproposal that makes material disagreements, trade-offs and genuine owner decisions visible → owner approval → `task-coordinator` records or updates requirements, epics, stories and tasks through existing GitHub mechanisms → Software Factory manages delivery, independent assurance and acceptance → owner monitors outcomes and genuine decisions through the BOARD.
+Owner proposal (or incoming suggestion or request) → responsible coordinator engages the relevant specialists proportionate to complexity and risk → constructive challenge and refinement → one consolidated counterproposal that makes material disagreements, trade-offs and genuine owner decisions visible → owner approval → `delivery-lead` records or updates requirements, epics, stories and tasks through existing GitHub mechanisms → Software Factory manages delivery, independent assurance and acceptance → owner monitors outcomes and genuine decisions through the BOARD.
 
 - **Proportionate, not ceremonial:** simple requests must not trigger disproportionate refinement or orchestration; follow the [Simple Request Rule](simple-request-rule.md).
 - **No repeat work:** no repetitive assessment cycles or duplicate investigations; reuse existing verified evidence and prior decisions.
@@ -42,7 +42,7 @@ Owner proposal (or incoming suggestion or request) → responsible coordinator e
 - **Governance edits:** still require a reviewed PR and owner merge.
 - **Security and safety stops:** no command marker lifts a stop, whether or not it names the stop; only a recorded named owner waiver with the owner and expiry, or Security Reviewer resolution, lifts it.
 - **Routine work:** routine engineering decisions inside approved scope need no owner approval.
-- **No parallel rule:** this document is the single intake and command rule. The Priority Rule in `agents/meta/project-coordinator.md` and the ADR-0008 addendum of 2026-12-23 are read with these command conventions: the owner's own direct message changes priority only through an explicit owner command naming it (`OWNER DIRECTIVE:`, or `OWNER APPROVAL:` of a named or versioned proposal or decision that explicitly names the priority); `OWNER PROPOSAL:` never changes priority and relayed text never counts. The Owner Message Standard is format only and defines no command semantics; it points here.
+- **No parallel rule:** this document is the single intake and command rule. The Priority Rule in `agents/meta/delivery-lead.md` and the ADR-0008 addendum of 2026-12-23 are read with these command conventions: the owner's own direct message changes priority only through an explicit owner command naming it (`OWNER DIRECTIVE:`, or `OWNER APPROVAL:` of a named or versioned proposal or decision that explicitly names the priority); `OWNER PROPOSAL:` never changes priority and relayed text never counts. The Owner Message Standard is format only and defines no command semantics; it points here.
 
 ## Core rule
 
@@ -99,10 +99,10 @@ Owner decisions, 2026-12-22, preserved and reconciled with the 2026-12-24 comman
 | `proposal:rejected` | Owner rejected | No threshold set |
 | `proposal:parked` | Owner parked | Never |
 
-- **No state line in the item text.** The label is the only record of the state, and the linked owner message is the record of the decision. The age of a state comes from the time of its label event, so a state change is a label change. Removing and re-applying the same label resets the age; it is allowed only on a real state change, and `task-coordinator` records the reason in an item comment. A label is a record, not an approval. Label names are fixed to the six above and never carry private or project-identifying information.
-- **Approved decisions.** On owner approval of a named or versioned proposal or decision, `task-coordinator` records or updates the requirements, epics, stories and tasks through existing GitHub mechanisms, keeping the approved scope explicit; no new tracker or field is created.
+- **No state line in the item text.** The label is the only record of the state, and the linked owner message is the record of the decision. The age of a state comes from the time of its label event, so a state change is a label change. Removing and re-applying the same label resets the age; it is allowed only on a real state change, and `delivery-lead` records the reason in an item comment. A label is a record, not an approval. Label names are fixed to the six above and never carry private or project-identifying information.
+- **Approved decisions.** On owner approval of a named or versioned proposal or decision, `delivery-lead` records or updates the requirements, epics, stories and tasks through existing GitHub mechanisms, keeping the approved scope explicit; no new tracker or field is created.
 - **Chat-only proposals** are filed as one board item per proposal, and only after the owner replies to its card.
-- **Who changes labels.** Only `task-coordinator`, and only on the coordinator's recorded request or the owner's instruction. Only the owner moves a proposal to `proposal:accepted`, `proposal:rejected` or `proposal:parked`. A `proposal:accepted`, `proposal:rejected` or `proposal:parked` label must link the owner message that decided it; without that link the board command and coordinators report it as unverified, never as an owner decision.
+- **Who changes labels.** Only `delivery-lead`, and only on the coordinator's recorded request or the owner's instruction. Only the owner moves a proposal to `proposal:accepted`, `proposal:rejected` or `proposal:parked`. A `proposal:accepted`, `proposal:rejected` or `proposal:parked` label must link the owner message that decided it; without that link the board command and coordinators report it as unverified, never as an owner decision.
 - **Proxy signal only.** The label is a Proxy signal per [`docs/metrics.md`](metrics.md). It never executes, approves or authorises anything, and it replaces no gate, review or owner decision.
 - **Later.** A PROPOSALS section in the board command ([`docs/board-command.md`](board-command.md)) is a later small PR. This document creates no label and changes no script.
 
@@ -128,7 +128,7 @@ From the Security Reviewer, extended to all three owner markers:
 
 - **Any role may raise it**, whatever the source of the work, by naming the asset, the hazard, and where it is.
 - **It stops that item only.** Unrelated lanes continue.
-- `task-coordinator` marks the item Blocked with the finding ID. The Security Reviewer classifies it.
+- `delivery-lead` marks the item Blocked with the finding ID. The Security Reviewer classifies it.
 - **Critical and High** keep the stop. **Medium and Low** are tracked and do not stop work.
 - **Only two things lift a stop:** the Security Reviewer resolving it, or a recorded named owner waiver that records the owner and an expiry. No directive, approval or other command marker lifts a stop, whether or not it names the stop; the coordinator and the raiser cannot lift it either.
 - A concern with no concrete scenario is still routed to the Security Reviewer for classification; only the stop is withheld.
@@ -172,13 +172,13 @@ Three thresholds, checked weekly in the Framework-stream pilot against a baselin
 - **Wording option A** (short, absolute) was rejected: it leaves the exemption boundary to judgement.
 - **Wording option B** (tiered, default-forward, explicit scope test) was chosen by the owner.
 - **Wording option C** (an intake step only) was not chosen. Process Analyst dissent, kept visible: much of this duplicates existing gates, and the real gap is intake triage.
-- **Delivery Manager dissent** against "evaluate everything" without a scope test. Resolved by the scope test.
+- **Delivery Lead dissent** against "evaluate everything" without a scope test. Resolved by the scope test.
 - **Security, prefix clause:** option B (looser prefix recognition) was rejected; option A (strict) was chosen.
 - **2026-12-24 owner-approved update:** makes `OWNER PROPOSAL:`, `OWNER APPROVAL:` and `OWNER DIRECTIVE:` explicit and records scope/precedence here. A parallel command rule and command semantics inside the format-only Owner Message Standard were rejected.
 
 ## Adoption
 
-- **Applied now:** `AGENTS.md` and `agents/meta/project-coordinator.md` carry one-line pointers to this rule; `agents/meta/task-coordinator.md` carries a short pointer for recording owner-approved decisions and scope. `docs/owner-message-standard.md` carries only a pointer and no command semantics. The Priority Rule and the `process-analyst` merge-event priority audit are reconciled to this single command rule.
+- **Applied now:** `AGENTS.md` and `agents/meta/delivery-lead.md` carry one-line pointers to this rule; `agents/meta/delivery-lead.md` carries a short pointer for recording owner-approved decisions and scope. `docs/owner-message-standard.md` carries only a pointer and no command semantics. The Priority Rule and the `process-analyst` merge-event priority audit are reconciled to this single command rule.
 - **Role files.** A later pass, after the owner merges this rule, adds one combined line per remaining owner-facing coordinator role file and its runtime shims, within about one week of that merge (the bound is also recorded on board item #298). Proposed line:
 
   `Owner messages follow docs/owner-message-standard.md; incoming suggestions and requests follow docs/proposal-first-intake-rule.md (propose first; owner commands OWNER PROPOSAL:, OWNER APPROVAL: and OWNER DIRECTIVE: apply within protected gates).`

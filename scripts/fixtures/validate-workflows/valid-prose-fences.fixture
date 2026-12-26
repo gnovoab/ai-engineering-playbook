@@ -6,7 +6,7 @@
 
 ## Stage applicability
 
-Valid references: `workflows/feature-development.md` and `agents/meta/project-coordinator.md`.
+Valid references: `workflows/feature-development.md` and `agents/meta/delivery-lead.md`.
 
 Ordinary prose may mention workflows/not-a-real-file.md, ../AGENTS.md, and /absolute/path.md; these are not links or backtick references.
 
