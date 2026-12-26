@@ -98,7 +98,7 @@ opencode-notify-state resolve --project "<project>" --state-key "<stable-conditi
 
 ```sh
 opencode --version                                   # record installed version
-opencode debug agents | grep -c 'You are the \*\*'   # 26 adapter shims (24 canonical roles plus 2 requirements)
+opencode debug agents | grep -c 'You are the \*\*'   # 25 shim body matches (26 shim files; REQUIREMENTS opens differently)
 ```
 
 Counting the shim body marker rather than `"mode": "subagent"` keeps built-in agents out of the count; global agent shims you install add to the total. To assert one specific role:

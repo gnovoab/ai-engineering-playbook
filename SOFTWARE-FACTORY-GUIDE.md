@@ -2,7 +2,7 @@
 
 The primary entry point for people and AI agents using the Software Factory. Last updated: 26 December 2026.
 
-**Boards:** the **BACKLOG** (what you decide on) and **KANBAN** (how it is being built) boards in the Software Factory Jira space. Their addresses are not published here.
+**Boards:** the **BACKLOG** (what you decide on) and **KANBAN** (how it is being built) boards in the Software Factory Jira space. Their addresses are not included here.
 
 > **Where things stand:** requirements work operates, under supervision. Coordinator selection and delivery are **not implemented**, and no engineering delivery is authorised. **GitHub remains the authoritative record** until the Business Owner approves moving to Jira.
 
@@ -111,7 +111,7 @@ Four separate decisions. None implies the next.
 
 ## 6. Implemented and not implemented
 
-As of 26 December 2026. "Working" means demonstrated on the owner's machine; the Jira connector and runtime setups are not yet published in this repository.
+As of 26 December 2026. "Working" means demonstrated on the owner's machine.
 
 | Capability | State |
 | --- | --- |

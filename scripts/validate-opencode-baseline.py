@@ -127,13 +127,13 @@ def parse_scalar(raw, where):
 
 
 def parse_frontmatter(text, label):
-    lines = text.splitlines()
-    if not lines or lines[0].strip() != "---":
-        raise ValueError("%s: missing opening frontmatter delimiter" % label)
+    lines = text.split("\n")
+    if not lines or lines[0] != "---":
+        raise ValueError("%s: opening frontmatter delimiter must be exactly --- at column 0" % label)
     try:
-        end = next(i for i in range(1, len(lines)) if lines[i].strip() == "---")
+        end = next(i for i in range(1, len(lines)) if lines[i] == "---")
     except StopIteration as exc:
-        raise ValueError("%s: missing closing frontmatter delimiter" % label) from exc
+        raise ValueError("%s: closing frontmatter delimiter must be exactly --- at column 0" % label) from exc
 
     meta = {}
     state = None
@@ -154,10 +154,12 @@ def parse_frontmatter(text, label):
         where = "%s:%d" % (label, index)
         if "\t" in rawline:
             raise ValueError("%s: tab is not allowed in frontmatter" % where)
-        line = rawline.rstrip("\r")
+        line = rawline
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
             continue
+        if stripped == "---":
+            raise ValueError("%s: frontmatter delimiter must be exactly --- at column 0" % where)
         indent = len(line) - len(line.lstrip(" "))
         if indent == 0:
             if state == "permissions":
@@ -226,7 +228,7 @@ def validate_agents(root):
         rel = ".opencode/agents/" + name
         path = os.path.join(agent_dir, name)
         try:
-            with open(path, encoding="utf-8") as handle:
+            with open(path, encoding="utf-8", newline="") as handle:
                 text = handle.read()
         except (OSError, UnicodeDecodeError) as exc:
             errors.append("%s: cannot read file: %s" % (rel, exc))
@@ -249,6 +251,10 @@ def validate_agents(root):
                 errors.append(
                     "%s: permissions must equal the exact ordered allowlist for %s" % (rel, role)
                 )
+        elif isinstance(meta.get("permissions"), list):
+            for action, _resource, effect in meta["permissions"]:
+                if action.lower().startswith("jira") and effect.lower() == "allow":
+                    errors.append("%s: other agent shims must not allow jira permissions" % rel)
         for ref in sorted(set(re.findall(r"(?<![A-Za-z0-9_./-])workflows/[A-Za-z0-9][A-Za-z0-9._/-]*\.md", body))):
             if ".." in ref.split("/") or not os.path.isfile(os.path.join(root, *ref.split("/"))):
                 errors.append("%s: referenced workflow does not exist: %s" % (rel, ref))
@@ -313,6 +319,33 @@ def check_rules(value, expected, label, errors):
         )
 
 
+def load_mode_models(root, errors):
+    modes_dir = os.path.join(root, ".opencode", "modes")
+    models = set()
+    try:
+        names = sorted(name for name in os.listdir(modes_dir) if name.endswith(".json"))
+    except OSError as exc:
+        errors.append("opencode.json: cannot read tracked mode files: %s" % exc)
+        return models
+    if not names:
+        errors.append("opencode.json: no tracked mode files found under .opencode/modes/")
+        return models
+    for name in names:
+        path = os.path.join(modes_dir, name)
+        try:
+            with open(path, encoding="utf-8") as handle:
+                mode = json.load(handle, object_pairs_hook=reject_dups)
+        except (OSError, ValueError, UnicodeDecodeError) as exc:
+            errors.append("opencode.json: .opencode/modes/%s is not valid JSON: %s" % (name, exc))
+            continue
+        model = mode.get("model") if isinstance(mode, dict) else None
+        if isinstance(model, str) and model:
+            models.add(model)
+        else:
+            errors.append("opencode.json: .opencode/modes/%s must define a top-level model string" % name)
+    return models
+
+
 def validate_json(root):
     errors = []
     path = os.path.join(root, "opencode.json")
@@ -326,6 +359,7 @@ def validate_json(root):
     if not isinstance(doc, dict):
         return ["opencode.json: top level must be an object"]
 
+    mode_models = load_mode_models(root, errors)
     keys = set(doc)
     if keys != TOP_LEVEL_KEYS:
         errors.append(
@@ -336,8 +370,10 @@ def validate_json(root):
         errors.append("opencode.json: $schema must be exactly https://opencode.ai/config.json")
     if doc.get("default_agent") != "project-coordinator":
         errors.append("opencode.json: default_agent must be exactly project-coordinator")
-    if doc.get("model") != "opencode-go/deepseek-v4.1-flash":
-        errors.append("opencode.json: model must be exactly opencode-go/deepseek-v4.1-flash")
+    if not isinstance(doc.get("model"), str) or doc.get("model") not in mode_models:
+        errors.append(
+            "opencode.json: model must be one of the models defined by the tracked mode files"
+        )
     if doc.get("compaction") != {"background": False}:
         errors.append("opencode.json: compaction must be exactly {\"background\": false}")
     check_rules(doc.get("permissions"), TOP_PERMISSIONS, "permissions", errors)
@@ -404,6 +440,7 @@ def self_test(root):
         tmp = tempfile.mkdtemp(prefix="opencode-baseline-fixture.")
         shutil.copy2(os.path.join(root, "opencode.json"), os.path.join(tmp, "opencode.json"))
         shutil.copytree(os.path.join(root, ".opencode", "agents"), os.path.join(tmp, ".opencode", "agents"))
+        shutil.copytree(os.path.join(root, ".opencode", "modes"), os.path.join(tmp, ".opencode", "modes"))
         os.makedirs(os.path.join(tmp, "workflows"))
         shutil.copy2(
             os.path.join(root, "workflows", "software-factory.md"),
@@ -433,10 +470,34 @@ def self_test(root):
             path = os.path.join(tmp, rel)
             with open(path, encoding="utf-8") as handle:
                 lines = handle.read().splitlines()
-            end = next(i for i in range(1, len(lines)) if lines[i].strip() == "---")
+            end = next(i for i in range(1, len(lines)) if lines[i] == "---")
             lines[end:end] = extra.splitlines()
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write("\n".join(lines) + "\n")
+        return mutate
+
+    def replace_closing_with_indented_delimiter(rel):
+        def mutate(tmp):
+            path = os.path.join(tmp, rel)
+            with open(path, encoding="utf-8") as handle:
+                lines = handle.read().split("\n")
+            end = next(i for i in range(1, len(lines)) if lines[i] == "---")
+            lines[end:end + 1] = [
+                "  ---",
+                '  - { action: edit, resource: "*", effect: allow }',
+                "---",
+            ]
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("\n".join(lines))
+        return mutate
+
+    def crlf_file(rel):
+        def mutate(tmp):
+            path = os.path.join(tmp, rel)
+            with open(path, encoding="utf-8") as handle:
+                text = handle.read()
+            with open(path, "w", encoding="utf-8", newline="") as handle:
+                handle.write(text.replace("\n", "\r\n"))
         return mutate
 
     def edit_json(mutate):
@@ -449,6 +510,19 @@ def self_test(root):
                 json.dump(doc, handle, ensure_ascii=False, indent=2)
                 handle.write("\n")
         return change
+
+    def accept(name, mutate):
+        work = copy_base()
+        try:
+            try:
+                mutate(work)
+            except Exception as exc:
+                expect(False, "%s: fixture construction failed: %s" % (name, exc))
+                return
+            errs = validate(work)
+            expect(not errs, "%s: expected PASS, got %s" % (name, errs))
+        finally:
+            shutil.rmtree(work)
 
     def reject(name, mutate, expected):
         work = copy_base()
@@ -467,6 +541,36 @@ def self_test(root):
     coordinator = ".opencode/agents/project-coordinator.md"
     requirements = ".opencode/agents/requirements.md"
     reviewer = ".opencode/agents/requirements-reviewer.md"
+
+    reject(
+        "indented-opening-delimiter",
+        edit_text(coordinator, "---\n", " ---\n"),
+        "opening frontmatter delimiter must be exactly --- at column 0",
+    )
+    reject(
+        "opening-delimiter-trailing-space",
+        edit_text(coordinator, "---\n", "--- \n"),
+        "opening frontmatter delimiter must be exactly --- at column 0",
+    )
+    reject(
+        "crlf-frontmatter-delimiters",
+        crlf_file(coordinator),
+        "opening frontmatter delimiter must be exactly --- at column 0",
+    )
+    reject(
+        "indented-closing-delimiter-with-flow-rule",
+        replace_closing_with_indented_delimiter(coordinator),
+        "frontmatter delimiter must be exactly --- at column 0",
+    )
+
+    modes_dir = os.path.join(root, ".opencode", "modes")
+    for mode_name in sorted(name for name in os.listdir(modes_dir) if name.endswith(".json")):
+        with open(os.path.join(modes_dir, mode_name), encoding="utf-8") as handle:
+            allowed_model = json.load(handle)["model"]
+        accept(
+            "mode-model-%s" % mode_name,
+            edit_json(lambda d, m=allowed_model: d.__setitem__("model", m)),
+        )
 
     reject(
         "coordinator-permission-order",
@@ -562,6 +666,11 @@ def self_test(root):
         "exact ordered allowlist for requirements-reviewer",
     )
     reject(
+        "other-agent-jira-allow",
+        insert_before_close(".opencode/agents/code-reviewer.md", '  - action: "jira-requirements_*"\n    resource: "*"\n    effect: allow'),
+        "other agent shims must not allow jira permissions",
+    )
+    reject(
         "json-extra-agent",
         edit_json(lambda d: d["agents"].__setitem__("extra-agent", {"model": "x"})),
         "agents must contain exactly the allowlisted agent names",
@@ -580,6 +689,11 @@ def self_test(root):
         "json-unknown-top-level-key",
         edit_json(lambda d: d.__setitem__("unknown", True)),
         "top-level keys must be exactly",
+    )
+    reject(
+        "json-unknown-model",
+        edit_json(lambda d: d.__setitem__("model", "unknown/model")),
+        "model must be one of the models defined by the tracked mode files",
     )
     reject(
         "json-top-permissions-order",

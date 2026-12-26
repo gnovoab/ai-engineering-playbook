@@ -3,10 +3,10 @@
 
 Role instructions are read from the OpenCode agent files, so both runtimes share one version.
 """
+import atexit
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -51,20 +51,27 @@ def agents():
 
 
 def claude_bin():
-    found = shutil.which("claude")
-    if found:
-        return found
-    local = os.path.expanduser("~/.local/bin/claude")
-    if os.path.isfile(local) and os.access(local, os.X_OK):
-        return local
-    raise SystemExit("Error: Claude CLI not found on PATH or at ~/.local/bin/claude.")
+    for candidate in (os.path.expanduser("~/.local/bin/claude"), "/usr/local/bin/claude", "/opt/homebrew/bin/claude"):
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    raise SystemExit("Error: Claude CLI not found in fixed candidate paths.")
+
+
+def unlink_quiet(path):
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
 
 
 def rendered_settings():
     if not re.fullmatch(r"/[A-Za-z0-9_./+@: -]+", ROOT) or ROOT.endswith("/"):
         raise SystemExit("Error: framework root contains characters that cannot be rendered safely into Claude settings.")
     with open(SETTINGS_TEMPLATE, encoding="utf-8") as f:
-        text = f.read().replace("__FRAMEWORK_ROOT__", ROOT)
+        template = f.read()
+    if "__FRAMEWORK_ROOT__" not in template:
+        raise SystemExit("Error: Claude settings template is missing __FRAMEWORK_ROOT__.")
+    text = template.replace("__FRAMEWORK_ROOT__", ROOT)
     try:
         json.loads(text)
     except ValueError as exc:
@@ -75,28 +82,21 @@ def rendered_settings():
         with os.fdopen(fd, "w", encoding="utf-8") as out:
             out.write(text)
     except Exception:
-        os.unlink(path)
+        unlink_quiet(path)
         raise
+    atexit.register(unlink_quiet, path)
     return path
 
 
-def arguments(settings_path):
+def arguments():
     return [claude_bin(), "--restricted", "--no-chrome", "--disable-slash-commands",
             "--strict-mcp-config", "--mcp-config", os.path.join(HERE, "mcp.json"),
-            "--settings", settings_path,
+            "--settings", rendered_settings(),
             "--tools", "Read,Grep,Glob,Write,Edit,Agent",
             "--permission-mode", "default",
             "--agents", json.dumps(agents()), "--agent", "factory-coordinator"]
 
 
 if __name__ == "__main__":
-    settings_path = rendered_settings()
-    try:
-        os.chdir(ROOT)
-        result = subprocess.run(arguments(settings_path))
-    finally:
-        try:
-            os.unlink(settings_path)
-        except OSError:
-            pass
-    sys.exit(result.returncode)
+    os.chdir(ROOT)
+    sys.exit(subprocess.run(arguments()).returncode)

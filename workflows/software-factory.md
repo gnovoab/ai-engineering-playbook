@@ -83,7 +83,7 @@ Agent-reported success and configuration changes are not demonstration.
 
 ## Jira
 
-The Jira connector (not yet published in this repository) is the only agent route to Jira. **GitHub remains authoritative until the Business Owner approves migration.**
+The Jira connector is the only agent route to Jira. **GitHub remains authoritative until the Business Owner approves migration.**
 
 | Role | May | May not |
 | --- | --- | --- |
@@ -91,7 +91,7 @@ The Jira connector (not yet published in this repository) is the only agent rout
 | REQUIREMENTS | Create, edit, comment, link; move to Candidate, Selected, Refinement, Ready | Delete, administer, mark Done or Cancelled, write the owner approval record |
 | Every other role | Nothing | |
 
-Some limits are procedural: follow the table even where nothing enforces it.
+Some limits are procedural rather than enforced by the runtime: follow the table even where a limit is not technically enforced.
 
 - A Requirement is a Jira Epic, a user story a Story, a technical task a Sub-task. The six themes are a field.
 - The Business Owner writes the "Owner approval record" in Jira. Jira refuses Ready while it is empty. Agents never write it.
@@ -111,12 +111,12 @@ Some limits are procedural: follow the table even where nothing enforces it.
 | Runtime | Status |
 | --- | --- |
 | OpenCode 2.6.7 | **First demonstrated runtime** (25 December 2026): default Coordinator, `@requirements`, capture, refinement and reviewer capability tests. See [`adapters/opencode/`](../adapters/opencode/README.md) |
-| Claude Code | Accepted 26 December 2026 for supervised requirements work. Its setup is not yet published |
+| Claude Code | Accepted 26 December 2026 for supervised requirements work |
 | Cursor | Unvalidated |
 
 Each further runtime is a separate story with its own restriction tests.
 
-## Known gaps
+## Current documentation notes
 
-- Coordinator and REQUIREMENTS have no canonical role files under `agents/`. Their detailed instructions currently live in the OpenCode agent files.
-- `AGENTS.md` does not yet index this document and still describes the previous operating model.
+- Coordinator and REQUIREMENTS instructions are currently maintained in the OpenCode agent files under `.opencode/agents/`.
+- `AGENTS.md` still describes the previous operating model; where it differs from this document, this document governs.
