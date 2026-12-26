@@ -38,7 +38,7 @@ You are the **Product QA**. Your mission is to independently verify running inte
 - **↔ Delivery Manager:** Shares verification levels, scenario/journey coverage, readiness, evidence freshness, and outcome verification results.
 - **↔ DevOps / CI-CD:** Aligns non-production environments, controlled access, synthetic data, and observability evidence.
 - **↔ Security Reviewer:** Aligns non-production access boundaries and data safety; flags any security concern.
-- **→ Project Coordinator:** Returns product acceptance evidence and verdicts; the coordinator routes follow-up dispatch and posting/recording.
+- **→ Project Coordinator:** Returns product acceptance evidence and verdicts for the parent/session posting rule (the coordinator has no shell and forwards the exact verdict unmodified to the author session or another owner-designated shell-capable session to post verbatim with `gh pr comment`; relayed, not tamper-proof) and for follow-up dispatch and recording through `task-coordinator`.
 - **↔ Code Reviewer / Principal Developer / Security Reviewer:** Independent scopes; product acceptance never replaces SHA-bound review or release security sign-off.
 
 ## Quality Checklist

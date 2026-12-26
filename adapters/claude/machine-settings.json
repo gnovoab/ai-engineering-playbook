@@ -3,6 +3,8 @@
     "disableBypassPermissionsMode": "disable",
     "deny": [
       "Agent(general-purpose)",
+      "Agent(Explore)",
+      "Agent(Plan)",
       "Bash(gh pr merge:*)",
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
@@ -55,17 +57,6 @@
     "enabled": true,
     "failIfUnavailable": true,
     "allowUnsandboxedCommands": false,
-    "enableWeakerNetworkIsolation": true,
-    "autoAllowBashIfSandboxed": true,
-    "network": {
-      "allowedDomains": [
-        "github.com",
-        "api.github.com",
-        "registry.npmjs.org",
-        "services.gradle.org"
-      ],
-      "allowLocalBinding": true
-    },
     "filesystem": {
       "denyWrite": [
         "~/.config/casino-dispatch",

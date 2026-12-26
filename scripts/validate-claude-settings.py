@@ -142,16 +142,31 @@ COLIMA_DENY = [
 ]
 COLIMA_DENYWRITE = ["~/.colima", "~/.docker-agent", "~/.colima-agents-setup", "~/.colima-agents-empty", "~/agents-setup"]
 COLIMA_DENYREAD = ["~/.colima/_lima/_config"]
+PROTECTED_FILES = (
+    "opencode.json", ".git/config",
+    "scripts/set-mode.sh", "scripts/doctor.sh", "scripts/claude-operator.sh",
+    "scripts/claude-settings.sh", "scripts/coordinate.sh",
+    "scripts/validate-claude-settings.py", "scripts/terminal-setup.sh",
+    "scripts/claude-notify.sh", "scripts/sync-main.sh", "scripts/validate-project.sh",
+    "scripts/claude-provider.sh", "scripts/validate-agents.sh",
+    "scripts/claude-statusline.sh", "scripts/claude-profile.sh",
+    "scripts/validate-framework.sh", "scripts/validate-workflows.sh",
+)
+PROTECTED_DIRS = (".opencode", "adapters/claude/iterm2", ".git/hooks")
+CONTROL_DIRS = (".claude", "agents")
+CONTROL_FILES = ("AGENTS.md",)
 REQUIRED_DENY = [
-    "Agent(general-purpose)", "Bash(gh pr merge:*)", "Bash(git push --force:*)", "Bash(git push -f:*)",
-    "Bash(git push origin main:*)", "Bash(git push origin +main:*)", "Bash(gh api -X PUT:*)", "Bash(gh api --method PUT:*)",
-    "Edit(/.git/hooks/**)", "Edit(/__FRAMEWORK_ROOT__/.git/hooks/**)", "Edit(/.git/config)", "Edit(/__FRAMEWORK_ROOT__/.git/config)",
+    "Agent(general-purpose)", "Agent(Explore)", "Agent(Plan)",
+    "Bash(gh pr merge:*)", "Bash(git push --force:*)", "Bash(git push -f:*)",
+    "Bash(git push origin main:*)", "Bash(git push origin +main:*)",
+    "Bash(gh api -X PUT:*)", "Bash(gh api --method PUT:*)",
 ]
-RELATIVE_GIT_EDIT_ALLOW = {
-    "Edit(/.git/hooks/**)", "Edit(/__FRAMEWORK_ROOT__/.git/hooks/**)",
-    "Edit(/.git/config)", "Edit(/__FRAMEWORK_ROOT__/.git/config)",
-}
-GIT_DENYWRITE = (".git/hooks", "__FRAMEWORK_ROOT__/.git/hooks", ".git/config", "__FRAMEWORK_ROOT__/.git/config")
+for _target in CONTROL_FILES:
+    REQUIRED_DENY.append("Edit(/__FRAMEWORK_ROOT__/%s)" % _target)
+for _target in PROTECTED_FILES:
+    REQUIRED_DENY.append("Edit(/__FRAMEWORK_ROOT__/%s)" % _target)
+for _target in CONTROL_DIRS + PROTECTED_DIRS:
+    REQUIRED_DENY.append("Edit(/__FRAMEWORK_ROOT__/%s/**)" % _target)
 ROOT_SETTINGS_DENY = ("Edit(~/.claude/settings.json)",)
 ROOT_SETTINGS_DENYWRITE = ("~/.claude/settings.json",)
 RUNTIME_DENIES = (
@@ -178,6 +193,8 @@ if not isinstance(p.get("deny"), list) or any(not isinstance(x, str) for x in p.
     bad.append("permissions.deny must be an array of strings")
 if not isinstance(p.get("allow"), list) or any(not isinstance(x, str) for x in p.get("allow", [])):
     bad.append("permissions.allow must be an array of strings")
+if isinstance(p.get("deny"), list) and len(set(x for x in p["deny"] if isinstance(x, str))) != len(p["deny"]):
+    bad.append("permissions.deny must not contain duplicate entries")
 if p.get("defaultMode") != "acceptEdits":
     bad.append("permissions.defaultMode must be acceptEdits")
 for entry in p.get("allow", []):
@@ -196,12 +213,11 @@ for cred in ("~/.ssh/**", "~/.aws/**", "~/.claude.json", "~/.netrc", "~/.git-cre
              "**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
     need.append("Read(%s)" % cred)
 bad += ["missing deny " + n for n in need if n not in deny]
-bad += ["removed agent deny must stay absent: " + a for a in ("Agent(Explore)", "Agent(Plan)") if a in deny]
 bad += ["Read(~/.config/gh/**) deny breaks gh inside the sandbox (observed); keep it out" for d in deny if "config/gh" in d]
 bad += ["Write() rules are not effective; use Edit(): " + d for d in deny if d.startswith("Write(")]
 for d in deny:
-    if d.startswith("Edit(/") and not d.startswith("Edit(//") and d not in RELATIVE_GIT_EDIT_ALLOW:
-        bad.append("relative/placeholder control-file Edit deny blocks copies outside the running folder: " + d)
+    if d.startswith("Edit(/") and not d.startswith("Edit(/__FRAMEWORK_ROOT__/"):
+        bad.append("relative control-file Edit deny would affect maintenance copies; use the root-anchored entry only: " + d)
 if not sb.get("enabled"):
     bad.append("sandbox must be enabled")
 if set(sb) != {"enabled", "failIfUnavailable", "allowUnsandboxedCommands", "enableWeakerNetworkIsolation", "network", "filesystem", "autoAllowBashIfSandboxed"}:
@@ -224,10 +240,12 @@ if set(fs) != {"denyWrite", "denyRead"}:
 if not isinstance(fs.get("denyWrite"), list) or any(not isinstance(x, str) for x in fs.get("denyWrite", [])):
     bad.append("filesystem.denyWrite must be an array of strings")
 else:
+    if len(set(fs["denyWrite"])) != len(fs["denyWrite"]):
+        bad.append("sandbox.filesystem.denyWrite must not contain duplicate entries")
     for w in fs.get("denyWrite", []):
-        if not w.startswith("~/") and w not in GIT_DENYWRITE and w not in ROOT_SETTINGS_DENYWRITE:
-            bad.append("sandbox.filesystem.denyWrite may hold only home-relative/runtime paths, the restored .git rules, or ~/.claude/settings.json: " + w)
-    for w in GIT_DENYWRITE + ROOT_SETTINGS_DENYWRITE:
+        if not (w.startswith("~/") or w.startswith("__FRAMEWORK_ROOT__/")):
+            bad.append("sandbox.filesystem.denyWrite may hold only home-relative paths or root-anchored control paths: " + w)
+    for w in ROOT_SETTINGS_DENYWRITE + tuple("__FRAMEWORK_ROOT__/" + t for t in CONTROL_FILES + PROTECTED_FILES + CONTROL_DIRS + PROTECTED_DIRS):
         if w not in fs.get("denyWrite", []):
             bad.append("sandbox denyWrite missing " + w)
 if not isinstance(fs.get("denyRead"), list) or any(not isinstance(x, str) for x in fs.get("denyRead", [])):
@@ -262,6 +280,14 @@ if R in text:
 rendered = json.loads(json.dumps(tmpl).replace(R, root))
 if gen != rendered:
     bad.append("generated settings differ structurally from expected template rendering")
+for target in CONTROL_FILES + PROTECTED_FILES:
+    must = "Edit(//%s/%s)" % (root.lstrip("/"), target)
+    if must not in gen.get("permissions", {}).get("deny", []):
+        bad.append("generated settings missing absolute-anchored " + must)
+for target in CONTROL_DIRS + PROTECTED_DIRS:
+    must = "Edit(//%s/%s/**)" % (root.lstrip("/"), target)
+    if must not in gen.get("permissions", {}).get("deny", []):
+        bad.append("generated settings missing absolute-anchored " + must)
 g_hooks = gen.get("hooks", {})
 g_pre = g_hooks.get("PreToolUse") if isinstance(g_hooks, dict) else []
 if not isinstance(g_pre, list) or len(g_pre) != 2:

@@ -68,7 +68,7 @@ What `scripts/coordinate.sh` checks and does:
 - The project folder `projects/<project>/` already created (not required when using `workspace`).
 
 ### What to type first (and example prompts)
-You do not need to write a setup prompt. On Turn 1, the coordinator automatically asks `task-coordinator` for the project's board status, checks open PRs and SHA-bound approvals, and gives you a short **Status + Next Recommended Action** briefing.
+You do not need to write a setup prompt. On Turn 1, `scripts/coordinate.sh` prints open PRs with full head SHAs; the coordinator asks `task-coordinator` for the project's board status, obtains read-only PR check and SHA-bound approval state from that launcher output or a designated shell-capable session (the coordinator has no shell), and gives you a short **Status + Next Recommended Action** briefing.
 
 After that briefing, talk to it in plain language:
 - `"what's next?"` — check pending and blocked items on the task board and get a recommendation.
@@ -90,7 +90,7 @@ After that briefing, talk to it in plain language:
 ### Troubleshooting
 - **`gh` is not authenticated:** run `gh auth login`, then confirm with `gh auth status`.
 - **No AI CLI installed (or using Cursor IDE):** run `scripts/coordinate.sh <project> --cli print` and paste the printed bootstrap prompt into a new chat at the repository root. To choose a specific CLI, pass `--cli <tool>` or set `COORDINATE_CLI=<tool>`.
-- **Reviewer comment missing for the current head SHA:** every new push voids older approvals. Check the current head with `gh pr view <number> --json headRefOid --jq .headRefOid`, then ask `project-coordinator` to re-run the required reviewer(s) and post the updated `APPROVED @ <full head SHA>` comment before you merge.
+- **Reviewer comment missing for the current head SHA:** every new push voids older approvals. Check the current head with `gh pr view <number> --json headRefOid --jq .headRefOid`, then ask `project-coordinator` to re-run the required reviewer(s) and have the author session (or another owner-designated shell-capable session) post the updated `APPROVED @ <full head SHA>` comment before you merge.
 - **How to re-run:** close the current chat and run `scripts/coordinate.sh <project>` again. The script is read-only and safe to run anytime.
 
 ## Where Development Work Lives

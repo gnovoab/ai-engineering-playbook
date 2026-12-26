@@ -721,8 +721,9 @@ while IFS= read -r role; do
 done < "$TMP_DIR/claude_roles.txt"
 
 [[ -x .claude/hooks/bash-guard.py && -x scripts/test-bash-guard.py ]] || fail ".claude/hooks/bash-guard.py and scripts/test-bash-guard.py must be executable"
-for need in scripts/claude-settings.sh scripts/claude-provider.sh scripts/test-claude-provider.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
+for need in scripts/claude-settings.sh scripts/claude-provider.sh scripts/coordinate.sh scripts/test-claude-provider.sh scripts/test-coordinate.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
 run_nested_test ./scripts/test-claude-provider.sh || fail "scripts/test-claude-provider.sh failed (provider launcher, canonical settings/permissions, Bash-guard hook preservation, credential scrub or fail-closed tests)"
+run_nested_test ./scripts/test-coordinate.sh || fail "scripts/test-coordinate.sh failed (coordinate launcher installed-overlay refusal tests)"
 [[ -x scripts/test-terminal-setup.sh ]] || fail "scripts/test-terminal-setup.sh must be executable"
 run_nested_test ./scripts/test-terminal-setup.sh || fail "scripts/test-terminal-setup.sh failed (terminal setup backup, apply, revert fixtures)"
 
@@ -739,7 +740,15 @@ fi
 if ! command -v jq >/dev/null 2>&1; then
   fail "jq is required to validate the operator-merged Claude settings"
 else
-  if ./scripts/claude-operator.sh --dry-run TOOLING > "$TMP_DIR/operator-dry-run.txt" 2>/dev/null; then
+  mkdir -p "$TMP_DIR/claude-home/.claude"
+  python3 - "$ROOT_DIR" adapters/claude/machine-settings.json "$TMP_DIR/claude-home/.claude/settings.json" <<'PY'
+import json, sys
+root, template, out = sys.argv[1:4]
+doc = json.loads(json.dumps(json.load(open(template))).replace("__FRAMEWORK_ROOT__", root))
+with open(out, "w", encoding="utf-8") as handle:
+    json.dump(doc, handle)
+PY
+  if HOME="$TMP_DIR/claude-home" ./scripts/claude-operator.sh --dry-run TOOLING > "$TMP_DIR/operator-dry-run.txt" 2>/dev/null; then
     OP_SUMMARY="$(sed -n '1p' "$TMP_DIR/operator-dry-run.txt")"
     if [[ -z "$OP_SUMMARY" ]]; then
       fail "scripts/claude-operator.sh --dry-run TOOLING produced no settings summary"
@@ -826,7 +835,12 @@ mutations = {
   "drop opencode data deny": drop_deny("Read(~/.local/share/opencode/**)"),
   "drop casino dispatch read deny": drop_deny("Read(~/.config/casino-dispatch/**)"),
   "drop casino dispatch edit deny": drop_deny("Edit(~/.config/casino-dispatch/**)"),
-  "drop relative git hooks deny": drop_deny("Edit(/.git/hooks/**)"),
+  "drop root git hooks deny": drop_deny("Edit(/__FRAMEWORK_ROOT__/.git/hooks/**)"),
+  "drop root claude deny": drop_deny("Edit(/__FRAMEWORK_ROOT__/.claude/**)"),
+  "drop root AGENTS deny": drop_deny("Edit(/__FRAMEWORK_ROOT__/AGENTS.md)"),
+  "drop root agents deny": drop_deny("Edit(/__FRAMEWORK_ROOT__/agents/**)"),
+  "drop root opencode deny": drop_deny("Edit(/__FRAMEWORK_ROOT__/opencode.json)"),
+  "drop root script deny": drop_deny("Edit(/__FRAMEWORK_ROOT__/scripts/validate-agents.sh)"),
   "drop placeholder git config deny": drop_deny("Edit(/__FRAMEWORK_ROOT__/.git/config)"),
   "drop root settings deny": drop_deny("Edit(~/.claude/settings.json)"),
   "drop key read deny": drop_deny("Read(**/*.pem)"),
@@ -837,8 +851,8 @@ mutations = {
   "add Write rule": lambda s: s["permissions"]["deny"].append("Write(/.claude/**)"),
   "reintroduce relative control deny": lambda s: s["permissions"]["deny"].append("Edit(/agents/**)"),
   "reintroduce relative AGENTS deny": lambda s: s["permissions"]["deny"].append("Edit(/AGENTS.md)"),
-  "reintroduce removed Explore agent": lambda s: s["permissions"]["deny"].append("Agent(Explore)"),
-  "reintroduce removed Plan agent": lambda s: s["permissions"]["deny"].append("Agent(Plan)"),
+  "drop Explore agent deny": drop_deny("Agent(Explore)"),
+  "drop Plan agent deny": drop_deny("Agent(Plan)"),
   "reintroduce config/gh read deny": lambda s: s["permissions"]["deny"].append("Read(~/.config/gh/**)"),
   "add broad allow": lambda s: s["permissions"]["allow"].append("Bash(*)"),
   "add web allow": lambda s: s["permissions"]["allow"].append("WebFetch(domain:example.org)"),
@@ -877,8 +891,10 @@ mutations = {
   "drop denyWrite board runtime": drop_from(DW, "~/.local/share/gnovoa/board"),
   "drop denyWrite state runtime": drop_from(DW, "~/.local/state/gnovoa/terminal-backup"),
   "drop denyWrite iTerm profiles": drop_from(DW, "~/Library/Application Support/iTerm2/DynamicProfiles"),
-  "drop denyWrite git hooks": drop_from(DW, ".git/hooks"),
-  "drop denyWrite git config": drop_from(DW, "__FRAMEWORK_ROOT__/.git/config"),
+  "drop denyWrite root git hooks": drop_from(DW, "__FRAMEWORK_ROOT__/.git/hooks"),
+  "drop denyWrite root git config": drop_from(DW, "__FRAMEWORK_ROOT__/.git/config"),
+  "drop denyWrite root claude": drop_from(DW, "__FRAMEWORK_ROOT__/.claude"),
+  "drop denyWrite root AGENTS": drop_from(DW, "__FRAMEWORK_ROOT__/AGENTS.md"),
   "drop denyWrite root settings": drop_from(DW, "~/.claude/settings.json"),
   "add filesystem allowWrite": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["/"]),
   "add filesystem allowRead": lambda s: s["sandbox"]["filesystem"].__setitem__("allowRead", ["/tmp"]),

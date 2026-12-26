@@ -140,6 +140,21 @@ override_check local "$ROOT_DIR/.claude/settings.local.json"
 override_check user "${HOME:-/nonexistent}/.claude/settings.json"
 record "sandbox.live-state" UNAVAILABLE Unavailable "effective runtime sandbox state is not observable from files; only the configured block above is reported"
 
+# ---- Installed machine-wide Claude overlay ---------------------------------------------------
+OVERLAY_VALIDATOR="$ROOT_DIR/scripts/validate-claude-machine-settings.py"
+if have python3 && [[ -f "$OVERLAY_VALIDATOR" ]]; then
+  OVERLAY_SETTINGS="${HOME:-}/.claude/settings.json"
+  if [[ -z "${HOME:-}" || ! -f "$OVERLAY_SETTINGS" ]]; then
+    record "overlay.installed" FAIL Verified "installed machine-wide Claude overlay is missing at ~/.claude/settings.json"
+  elif python3 -B -I "$OVERLAY_VALIDATOR" --installed "$OVERLAY_SETTINGS" "$ROOT_DIR" >/dev/null 2>&1; then
+    record "overlay.installed" PASS Verified "installed machine-wide Claude overlay verified for framework root"
+  else
+    record "overlay.installed" FAIL Verified "installed machine-wide Claude overlay failed validation for framework root"
+  fi
+else
+  record "overlay.installed" FAIL Verified "Claude machine-settings validator or python3 is missing"
+fi
+
 # ---- Required tools: version only -----------------------------------------------------------
 tool() { # tool <name> <command> <version-args...>
   local label="$1" cmd="$2"; shift 2
