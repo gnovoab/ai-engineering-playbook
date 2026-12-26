@@ -172,8 +172,8 @@ def glob_tokens(pattern):
 
 
 def pattern_can_match_jira_tool(pattern):
-    """Return True if a glob action pattern can match any tool name starting jira-."""
-    tokens = glob_tokens(pattern)
+    """Return True if a glob action pattern can match a tool name starting with jira, case-insensitively."""
+    tokens = glob_tokens(pattern.lower())
 
     def closure(states):
         result = set(states)
@@ -188,7 +188,7 @@ def pattern_can_match_jira_tool(pattern):
         return result
 
     states = closure({0})
-    for char in "jira-":
+    for char in "jira":
         following_states = set()
         for index in states:
             if index >= len(tokens):
@@ -787,6 +787,16 @@ def self_test(root):
     reject(
         "other-agent-jira-ask",
         insert_before_close(".opencode/agents/code-reviewer.md", '  - action: "jira-coordinator_*"\n    resource: "*"\n    effect: ask'),
+        "other agent shims must not allow or ask jira permissions",
+    )
+    reject(
+        "other-agent-jira-case-insensitive-allow",
+        insert_before_close(".opencode/agents/code-reviewer.md", '  - action: "JIRA-requirements_*"\n    resource: "*"\n    effect: allow'),
+        "other agent shims must not allow or ask jira permissions",
+    )
+    reject(
+        "other-agent-jira-prefix-without-hyphen-allow",
+        insert_before_close(".opencode/agents/code-reviewer.md", '  - action: "jira_requirements_*"\n    resource: "*"\n    effect: allow'),
         "other agent shims must not allow or ask jira permissions",
     )
     reject(

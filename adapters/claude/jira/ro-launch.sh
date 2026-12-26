@@ -48,11 +48,4 @@ if [[ $SETTINGS_SEEN -ne 1 ]]; then
   echo "Error: --settings is required." >&2
   exit 1
 fi
-cleanup() {
-  status=$?
-  trap - EXIT
-  rm -f "$SETTINGS_TMP"
-  exit "$status"
-}
-trap cleanup EXIT
-"$CLAUDE" "${ARGS[@]}"
+exec "$CLAUDE" "${ARGS[@]}"
