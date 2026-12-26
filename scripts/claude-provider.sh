@@ -92,12 +92,6 @@ case "$PROVIDER" in
   *) echo "Error: unsupported provider '$PROVIDER' in profile '$PROFILE'." >&2; exit 1 ;;
 esac
 
-if [[ "$ROLE" == "FRAMEWORK" ]]; then
-  [[ "$(cat "$ROOT/.claude/activation" 2>/dev/null)" == "coordinator=enabled" ]] || {
-    echo "Error: coordinator activation is disabled (.claude/activation); not launching FRAMEWORK." >&2; exit 1;
-  }
-fi
-
 [[ -n "${USER:-}" && ! "$USER" =~ [[:space:]] ]] || { echo "Error: USER is missing or malformed." >&2; exit 1; }
 KEY="$("$SECURITY" find-generic-password -a "$USER" -s "$SERVICE" -w 2>/dev/null)" || {
   echo "Error: Keychain item '$SERVICE' not found; see adapters/claude/OPERATIONS.md one-time setup." >&2; exit 1;

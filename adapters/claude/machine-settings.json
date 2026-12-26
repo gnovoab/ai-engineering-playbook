@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(/__FRAMEWORK_ROOT__/agents/**)",
+      "Edit(/__FRAMEWORK_ROOT__/AGENTS.md)",
+      "Edit(/__FRAMEWORK_ROOT__/.claude/**)",
+      "Edit(/__FRAMEWORK_ROOT__/.opencode/**)",
+      "Edit(/__FRAMEWORK_ROOT__/opencode.json)",
+      "Edit(/__FRAMEWORK_ROOT__/scripts/**)",
+      "Edit(/__FRAMEWORK_ROOT__/adapters/**)",
+      "Edit(/__FRAMEWORK_ROOT__/.git/hooks/**)",
+      "Edit(/__FRAMEWORK_ROOT__/.git/config)"
+    ]
+  },
+  "sandbox": {
+    "filesystem": {
+      "denyWrite": [
+        "__FRAMEWORK_ROOT__/agents",
+        "__FRAMEWORK_ROOT__/AGENTS.md",
+        "__FRAMEWORK_ROOT__/.claude",
+        "__FRAMEWORK_ROOT__/.opencode",
+        "__FRAMEWORK_ROOT__/opencode.json",
+        "__FRAMEWORK_ROOT__/scripts",
+        "__FRAMEWORK_ROOT__/adapters",
+        "__FRAMEWORK_ROOT__/.git/hooks",
+        "__FRAMEWORK_ROOT__/.git/config"
+      ]
+    }
+  }
+}
