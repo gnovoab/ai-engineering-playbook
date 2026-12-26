@@ -19,7 +19,6 @@ rm -rf "$R"; mkdir -p "$R/scripts" "$R/adapters/claude" "$R/.claude" "$T/bin" "$
 cp "$ROOT/scripts/claude-operator.sh" "$ROOT/scripts/claude-settings.sh" "$ROOT/scripts/claude-statusline.sh" "$ROOT/scripts/claude-notify.sh" "$ROOT/scripts/validate-claude-settings.py" "$R/scripts/"
 cp "$ROOT/adapters/claude/operating-profiles.json" "$R/adapters/claude/operating-profiles.json"
 cp "$ROOT/.claude/settings.json" "$R/.claude/settings.json"
-printf 'coordinator=disabled\n' > "$R/.claude/activation"
 chmod +x "$R/scripts/claude-operator.sh" "$R/scripts/claude-settings.sh"
 
 python3 - "$T" "$R" "$ROOT" <<'PY'
@@ -207,6 +206,13 @@ if run_provider --profile openrouter-free TOOLING; then
   check_no_secret_leak "$SECRET_OR"
 else bad "OpenRouter happy path failed: $(cat "$T/stderr")"; fi
 
+# 2b. FRAMEWORK launch is no longer blocked by the removed activation file.
+reset_ok go-ok
+if run_provider --profile opencode-go-via-claude-code FRAMEWORK; then
+  grep -q -- '--agent project-coordinator --name FRAMEWORK --settings' "$T/out" || bad "FRAMEWORK role/args wrong"
+  check_common_settings
+else bad "FRAMEWORK launch failed: $(cat "$T/stderr")"; fi
+
 # 3. Fail-closed cases: stub claude must not run.
 reset_ok go-ok
 rm -f "$T/key-go"; expect_fail --profile opencode-go-via-claude-code TOOLING
@@ -219,7 +225,6 @@ reset_ok or-missing; expect_fail --profile openrouter-free TOOLING
 reset_ok fail; expect_fail --profile openrouter-free TOOLING
 reset_ok or-ok; printf 'not-an-openrouter-key' > "$T/key-or"; expect_fail --profile openrouter-free TOOLING
 reset_ok go-ok; expect_fail --profile unknown-profile TOOLING
-reset_ok go-ok; expect_fail --profile opencode-go-via-claude-code FRAMEWORK
 reset_ok go-ok; expect_fail --profile opencode-go-via-claude-code TOOLING --model sonnet
 reset_ok go-ok; expect_fail --profile opencode-go-via-claude-code TOOLING --dangerously-skip-permissions
 reset_ok go-ok; expect_fail --profile opencode-go-via-claude-code --profile openrouter-free TOOLING
@@ -249,7 +254,7 @@ if run_provider --profile opencode-go-via-claude-code TOOLING; then
   "$JQ" -e --arg sl "$EXPECTED_SL" --arg wt "$EXPECTED_WT" '([.hooks.Notification[].hooks[] | select(.command == $wt)] | length == 1) and (.hooks.PreToolUse | length == 2) and .hooks.PreToolUse[0].hooks[0].onFailure == "block" and .hooks.UserPromptSubmit != null and .hooks.Stop != null and .hooks.Notification != null and .statusLine.command == $sl' "$T/settings.json" >/dev/null || bad "operator merge dropped or weakened the Bash-guard hook/Notification/state hooks or status line"
 else bad "hook preservation run failed"; fi
 # Weakened canonical settings must fail closed before Claude starts.
-for mutation in "s['permissions']['deny'].pop(0)" "s['permissions']['deny'].remove('Read(~/.ssh/**)')" "s['permissions']['deny'].remove('Bash(gh api --method PUT:*)')" "s['permissions']['deny'].append('Read(~/.config/gh/**)')" "s['permissions']['allow'].append('Bash(*)')" "s['permissions']['defaultMode']='default'" "s['permissions']['deny'].append(7)" "s['sandbox']['autoAllowBashIfSandboxed']=False" "s['sandbox']['filesystem']['denyWrite'].remove('.claude')" "s['sandbox']['filesystem']['denyRead'].remove('~/.ssh')" "s['sandbox']['filesystem']['allow']=['/']" "s['sandbox']['allowUnsandboxedCommands']=True" "s['hooks'].pop('PreToolUse')" "s['hooks']['PreToolUse'][0].__setitem__('extra','x')" "s['hooks']['PreToolUse'][0]['hooks'][0].__setitem__('timeout',3600)" "s['hooks']['PreToolUse'][0]['hooks'][0].__setitem__('command','true')" "s['hooks']['PreToolUse'].reverse()" "s['hooks']['UserPromptSubmit'][0]['hooks'][0]['onFailure']='block'" "s['hooks']['Stop'][0]['hooks'][0].__setitem__('command','true')" "s['hooks'].__setitem__('PostToolUse',[])" "s['hooks']['Notification']=[]" "s['hooks']['PreToolUse'].append(s['hooks']['PreToolUse'][1])" "s['hooks']['PreToolUse'][1].__setitem__('matcher','Write')" "s['hooks']['Stop'][0]['hooks'].append(s['hooks']['Stop'][0]['hooks'][0])" "s['statusLine']['command']='true'" "s['statusLine']['type']='text'" "s['statusLine']['refreshInterval']=30" "s.__setitem__('apiKeyHelper','/bin/true')" "s['permissions'].__setitem__('ask',['Bash(*)'])"; do
+for mutation in "s['permissions']['deny'].pop(0)" "s['permissions']['deny'].remove('Read(~/.ssh/**)')" "s['permissions']['deny'].remove('Edit(/__FRAMEWORK_ROOT__/.git/hooks/**)')" "s['permissions']['deny'].remove('Edit(/.git/hooks/**)')" "s['permissions']['deny'].remove('Edit(/AGENTS.md)')" "s['permissions']['deny'].remove('Edit(/agents/**)')" "s['permissions']['deny'].remove('Edit(~/.claude/settings.json)')" "s['permissions']['deny'].remove('Agent(Explore)')" "s['sandbox']['filesystem']['denyWrite'].remove('.claude')" "s['sandbox']['filesystem']['denyWrite'].remove('__FRAMEWORK_ROOT__/.git/hooks')" "s['sandbox']['filesystem']['denyWrite'].remove('~/.claude/settings.json')" "s['permissions']['deny'].remove('Bash(gh api --method PUT:*)')" "s['permissions']['deny'].append('Read(~/.config/gh/**)')" "s['permissions']['allow'].append('Bash(*)')" "s['permissions']['defaultMode']='default'" "s['permissions']['deny'].append(7)" "s['sandbox']['autoAllowBashIfSandboxed']=False" "s['sandbox']['filesystem']['denyWrite'].remove('~/.config/casino-dispatch')" "s['sandbox']['filesystem']['denyRead'].remove('~/.ssh')" "s['sandbox']['filesystem']['allow']=['/']" "s['sandbox']['allowUnsandboxedCommands']=True" "s['hooks'].pop('PreToolUse')" "s['hooks']['PreToolUse'][0].__setitem__('extra','x')" "s['hooks']['PreToolUse'][0]['hooks'][0].__setitem__('timeout',3600)" "s['hooks']['PreToolUse'][0]['hooks'][0].__setitem__('command','true')" "s['hooks']['PreToolUse'].reverse()" "s['hooks']['UserPromptSubmit'][0]['hooks'][0]['onFailure']='block'" "s['hooks']['Stop'][0]['hooks'][0].__setitem__('command','true')" "s['hooks'].__setitem__('PostToolUse',[])" "s['hooks']['Notification']=[]" "s['hooks']['PreToolUse'].append(s['hooks']['PreToolUse'][1])" "s['hooks']['PreToolUse'][1].__setitem__('matcher','Write')" "s['hooks']['Stop'][0]['hooks'].append(s['hooks']['Stop'][0]['hooks'][0])" "s['statusLine']['command']='true'" "s['statusLine']['type']='text'" "s['statusLine']['refreshInterval']=30" "s.__setitem__('apiKeyHelper','/bin/true')" "s['permissions'].__setitem__('ask',['Bash(*)'])"; do
   reset_ok go-ok
   MUT="$mutation" python3 - "$R/.claude/settings.json" <<'PY'
 import json, os, sys

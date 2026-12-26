@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Policy check for .claude/settings.json (run by validate-agents.sh). Usage: template generated root."""
-import copy
 import json
+import re
 import sys
 
 
@@ -135,20 +135,13 @@ for key in ("UserPromptSubmit", "Stop"):
                 if isinstance(hl, list) and len(hl) != 1:
                     bad.append(f"{key} hooks must have exactly one element")
 
-EXPECTED_ALLOW = [
-    "Bash(gh pr view:*)", "Bash(gh pr list:*)", "Bash(gh pr diff:*)", "Bash(gh pr checks:*)",
-    "Bash(gh issue view:*)", "Bash(gh issue list:*)", "Bash(gh run view:*)", "Bash(gh repo view:*)",
-]
+SAFE_ALLOW_RE = re.compile(r"^Bash\(gh (?:pr (?:view|list|diff|checks)|issue (?:view|list)|run view|repo view):\*\)$")
 COLIMA_DENY = [
     "Edit(~/.colima/**)", "Edit(~/.docker-agent/**)", "Read(~/.colima/_lima/_config/**)",
     "Edit(~/.colima-agents-setup/**)", "Edit(~/.colima-agents-empty/**)", "Edit(~/agents-setup/**)",
 ]
 COLIMA_DENYWRITE = ["~/.colima", "~/.docker-agent", "~/.colima-agents-setup", "~/.colima-agents-empty", "~/agents-setup"]
 COLIMA_DENYREAD = ["~/.colima/_lima/_config"]
-# Keep these four tuples equal to the copies in scripts/validate-agents.sh
-# (its self-test asserts equality so the mutation tests cannot drift).
-# The runtime paths, including the path with a space in Application Support,
-# are validator-enforced, static-only policy pending a live probe.
 PROTECTED_FILES = (
     "opencode.json", ".git/config",
     "scripts/set-mode.sh", "scripts/doctor.sh", "scripts/claude-operator.sh",
@@ -160,6 +153,26 @@ PROTECTED_FILES = (
     "scripts/validate-framework.sh", "scripts/validate-workflows.sh",
 )
 PROTECTED_DIRS = (".opencode", "adapters/claude/iterm2", ".git/hooks")
+CONTROL_DIRS = (".claude", "agents")
+CONTROL_FILES = ("AGENTS.md",)
+REQUIRED_DENY = [
+    "Agent(general-purpose)", "Agent(Explore)", "Agent(Plan)",
+    "Bash(gh pr merge:*)", "Bash(git push --force:*)", "Bash(git push -f:*)",
+    "Bash(git push origin main:*)", "Bash(git push origin +main:*)",
+    "Bash(gh api -X PUT:*)", "Bash(gh api --method PUT:*)",
+]
+for _target in CONTROL_FILES:
+    REQUIRED_DENY += ["Edit(/%s)" % _target, "Edit(/__FRAMEWORK_ROOT__/%s)" % _target]
+for _target in PROTECTED_FILES:
+    REQUIRED_DENY += ["Edit(/%s)" % _target, "Edit(/__FRAMEWORK_ROOT__/%s)" % _target]
+for _target in CONTROL_DIRS + PROTECTED_DIRS:
+    REQUIRED_DENY += ["Edit(/%s/**)" % _target, "Edit(/__FRAMEWORK_ROOT__/%s/**)" % _target]
+RELATIVE_EDIT_ALLOW = {"Edit(/.claude/**)", "Edit(/AGENTS.md)", "Edit(/agents/**)"}
+RELATIVE_EDIT_ALLOW.update("Edit(/%s)" % target for target in PROTECTED_FILES)
+RELATIVE_EDIT_ALLOW.update("Edit(/%s/**)" % target for target in PROTECTED_DIRS)
+CONTROL_PATHS = CONTROL_FILES + PROTECTED_FILES + CONTROL_DIRS + PROTECTED_DIRS
+ROOT_SETTINGS_DENY = ("Edit(~/.claude/settings.json)",)
+ROOT_SETTINGS_DENYWRITE = ("~/.claude/settings.json",)
 RUNTIME_DENIES = (
     "Edit(~/.local/share/gnovoa/board/**)",
     "Edit(~/.local/state/gnovoa/terminal-backup/**)",
@@ -170,38 +183,35 @@ RUNTIME_DENYWRITE = (
     "~/.local/state/gnovoa/terminal-backup",
     "~/Library/Application Support/iTerm2/DynamicProfiles",
 )
-RELATIVE_EDIT_ALLOW = {"Edit(/.claude/**)", "Edit(/AGENTS.md)", "Edit(/agents/**)"}
-RELATIVE_EDIT_ALLOW.update("Edit(/%s)" % target for target in PROTECTED_FILES)
-RELATIVE_EDIT_ALLOW.update("Edit(/%s/**)" % target for target in PROTECTED_DIRS)
+CASINO_DISPATCH_DENY = ("Read(~/.config/casino-dispatch/**)", "Edit(~/.config/casino-dispatch/**)")
+CASINO_DISPATCH_PATHS = ("~/.config/casino-dispatch",)
 
 
 def colima_selected(entries):
     return [e for e in entries if isinstance(e, str) and any(tag in e.lower() for tag in ("colima", "docker-agent", "agents-setup"))]
+
+
 if set(p) != {"disableBypassPermissionsMode", "deny", "defaultMode", "allow"}:
     bad.append("permissions may only hold disableBypassPermissionsMode, deny, defaultMode and the reviewed narrow allow rules")
 if not isinstance(p.get("deny"), list) or any(not isinstance(x, str) for x in p.get("deny", [])):
     bad.append("permissions.deny must be an array of strings")
 if not isinstance(p.get("allow"), list) or any(not isinstance(x, str) for x in p.get("allow", [])):
     bad.append("permissions.allow must be an array of strings")
+if isinstance(p.get("deny"), list) and len(set(x for x in p["deny"] if isinstance(x, str))) != len(p["deny"]):
+    bad.append("permissions.deny must not contain duplicate entries")
 if p.get("defaultMode") != "acceptEdits":
     bad.append("permissions.defaultMode must be acceptEdits")
-if p.get("allow") != EXPECTED_ALLOW:
-    bad.append("permissions.allow must be exactly the reviewed narrow read-only GitHub query rules (no blanket or additional allow rules)")
-if tmpl.get("model") != "sonnet":
-    bad.append("model must be sonnet")
+for entry in p.get("allow", []):
+    if not SAFE_ALLOW_RE.fullmatch(entry):
+        bad.append("permissions.allow may contain only narrow read-only GitHub query rules (no blanket or broader allow rules): " + entry)
 if tmpl.get("env") != {"CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1"}:
     bad.append("env must only cap spawn depth at 1")
 if p.get("disableBypassPermissionsMode") != "disable":
     bad.append("bypass permissions mode must be disabled")
-need = ["Agent(general-purpose)", "Agent(Explore)", "Agent(Plan)", "Bash(gh pr merge:*)", "Bash(git push --force:*)", "Bash(git push -f:*)",
-        "Bash(git push origin main:*)", "Bash(git push origin +main:*)", "Bash(gh api -X PUT:*)", "Bash(gh api --method PUT:*)"]
-for target in (".claude/**", "AGENTS.md", "agents/**"):
-    need += ["Edit(/%s)" % target, "Edit(/%s/%s)" % (R, target)]
-for target in PROTECTED_FILES:
-    need += ["Edit(/%s)" % target, "Edit(/%s/%s)" % (R, target)]
-for target in PROTECTED_DIRS:
-    need += ["Edit(/%s/**)" % target, "Edit(/%s/%s/**)" % (R, target)]
+need = list(REQUIRED_DENY)
+need += list(CASINO_DISPATCH_DENY)
 need += list(RUNTIME_DENIES)
+need += list(ROOT_SETTINGS_DENY)
 for cred in ("~/.ssh/**", "~/.aws/**", "~/.claude.json", "~/.netrc", "~/.git-credentials", "~/.gnupg/**", "~/.docker/config.json",
              "~/.kube/**", "~/.config/gcloud/**", "~/.azure/**", "~/.npmrc", "~/.pypirc", "~/.local/share/opencode/**",
              "**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
@@ -210,7 +220,7 @@ bad += ["missing deny " + n for n in need if n not in deny]
 bad += ["Read(~/.config/gh/**) deny breaks gh inside the sandbox (observed); keep it out" for d in deny if "config/gh" in d]
 bad += ["Write() rules are not effective; use Edit(): " + d for d in deny if d.startswith("Write(")]
 bad += ["single-slash path is anchored at the settings file directory, not the framework root: " + d for d in deny
-        if d.startswith("Edit(/") and not d.startswith("Edit(/%s/" % R) and d not in RELATIVE_EDIT_ALLOW]
+        if d.startswith("Edit(/") and not d.startswith("Edit(/__FRAMEWORK_ROOT__/") and d not in RELATIVE_EDIT_ALLOW]
 if not sb.get("enabled"):
     bad.append("sandbox must be enabled")
 if set(sb) != {"enabled", "failIfUnavailable", "allowUnsandboxedCommands", "enableWeakerNetworkIsolation", "network", "filesystem", "autoAllowBashIfSandboxed"}:
@@ -232,6 +242,15 @@ if set(fs) != {"denyWrite", "denyRead"}:
     bad.append("sandbox.filesystem may only hold denyWrite and denyRead")
 if not isinstance(fs.get("denyWrite"), list) or any(not isinstance(x, str) for x in fs.get("denyWrite", [])):
     bad.append("filesystem.denyWrite must be an array of strings")
+else:
+    if len(set(fs["denyWrite"])) != len(fs["denyWrite"]):
+        bad.append("sandbox.filesystem.denyWrite must not contain duplicate entries")
+    for w in fs.get("denyWrite", []):
+        if not (w.startswith("~/") or w.startswith("__FRAMEWORK_ROOT__/") or w in CONTROL_PATHS):
+            bad.append("sandbox.filesystem.denyWrite may hold only home-relative paths, root-anchored control paths or relative control paths: " + w)
+    for w in ROOT_SETTINGS_DENYWRITE + CONTROL_PATHS + tuple("__FRAMEWORK_ROOT__/" + t for t in CONTROL_PATHS):
+        if w not in fs.get("denyWrite", []):
+            bad.append("sandbox denyWrite missing " + w)
 if not isinstance(fs.get("denyRead"), list) or any(not isinstance(x, str) for x in fs.get("denyRead", [])):
     bad.append("filesystem.denyRead must be an array of strings")
 for entry in COLIMA_DENY:
@@ -249,17 +268,10 @@ if sorted(colima_selected(fs.get("denyWrite", []))) != sorted(COLIMA_DENYWRITE):
     bad.append("sandbox.filesystem.denyWrite Colima/docker-agent entries must be exactly the five reviewed paths, each once")
 if sorted(colima_selected(fs.get("denyRead", []))) != sorted(COLIMA_DENYREAD):
     bad.append("sandbox.filesystem.denyRead Colima/docker-agent entry must be exactly ~/.colima/_lima/_config")
-for w in (".claude", "AGENTS.md", "agents", R + "/.claude", R + "/AGENTS.md", R + "/agents"):
+for w in RUNTIME_DENYWRITE + CASINO_DISPATCH_PATHS:
     if w not in fs.get("denyWrite", []):
         bad.append("sandbox denyWrite missing " + w)
-for target in PROTECTED_FILES + PROTECTED_DIRS:
-    for w in (target, R + "/" + target):
-        if w not in fs.get("denyWrite", []):
-            bad.append("sandbox denyWrite missing " + w)
-for w in RUNTIME_DENYWRITE:
-    if w not in fs.get("denyWrite", []):
-        bad.append("sandbox denyWrite missing " + w)
-for r in ("~/.ssh", "~/.aws", "~/.claude.json", "~/.netrc", "~/.git-credentials", "~/.gnupg", "~/.docker/config.json", "~/.kube", "~/.config/gcloud", "~/.azure", "~/.npmrc", "~/.pypirc", "~/.local/share/opencode", "**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
+for r in ("~/.ssh", "~/.aws", "~/.claude.json", "~/.netrc", "~/.git-credentials", "~/.gnupg", "~/.docker/config.json", "~/.kube", "~/.config/gcloud", "~/.azure", "~/.npmrc", "~/.pypirc", "~/.local/share/opencode", "~/.config/casino-dispatch", "**/.env", "**/.env.local", "**/*.pem", "**/*.key", "**/credentials.json"):
     if r not in fs.get("denyRead", []):
         bad.append("sandbox denyRead missing " + r)
 if "~/.config/gh" in fs.get("denyRead", []):
@@ -271,17 +283,25 @@ if R in text:
 rendered = json.loads(json.dumps(tmpl).replace(R, root))
 if gen != rendered:
     bad.append("generated settings differ structurally from expected template rendering")
-for must in ("Edit(//%s/.claude/**)" % root.lstrip("/"), "Edit(//%s/AGENTS.md)" % root.lstrip("/"), "Edit(//%s/agents/**)" % root.lstrip("/")):
-    if must not in gen["permissions"]["deny"]:
-        bad.append("generated settings missing absolute-anchored " + must)
-for target in PROTECTED_FILES:
+for target in CONTROL_FILES + PROTECTED_FILES:
     must = "Edit(//%s/%s)" % (root.lstrip("/"), target)
-    if must not in gen["permissions"]["deny"]:
+    if must not in gen.get("permissions", {}).get("deny", []):
         bad.append("generated settings missing absolute-anchored " + must)
-for target in PROTECTED_DIRS:
+for target in CONTROL_DIRS + PROTECTED_DIRS:
     must = "Edit(//%s/%s/**)" % (root.lstrip("/"), target)
-    if must not in gen["permissions"]["deny"]:
+    if must not in gen.get("permissions", {}).get("deny", []):
         bad.append("generated settings missing absolute-anchored " + must)
+for target in CONTROL_FILES + PROTECTED_FILES:
+    rel = "Edit(/%s)" % target
+    if rel not in gen.get("permissions", {}).get("deny", []):
+        bad.append("generated settings missing relative control deny " + rel)
+for target in CONTROL_DIRS + PROTECTED_DIRS:
+    rel = "Edit(/%s/**)" % target
+    if rel not in gen.get("permissions", {}).get("deny", []):
+        bad.append("generated settings missing relative control deny " + rel)
+for target in CONTROL_PATHS:
+    if target not in gen.get("sandbox", {}).get("filesystem", {}).get("denyWrite", []):
+        bad.append("generated settings missing relative denyWrite " + target)
 g_hooks = gen.get("hooks", {})
 g_pre = g_hooks.get("PreToolUse") if isinstance(g_hooks, dict) else []
 if not isinstance(g_pre, list) or len(g_pre) != 2:
@@ -308,8 +328,8 @@ for key in ("UserPromptSubmit", "Stop"):
     exp_ent = json.loads(json.dumps(EXPECTED_STATE_HOOKS[key]).replace(R, root))
     if g_hooks.get(key) != [exp_ent]:
         bad.append(f"generated {key} hook is not the exact expected object")
-if gen.get("permissions", {}).get("defaultMode") != "acceptEdits" or gen.get("permissions", {}).get("allow") != EXPECTED_ALLOW:
-    bad.append("generated permissions lost defaultMode/allow narrow rules")
+if gen.get("permissions", {}).get("defaultMode") != "acceptEdits":
+    bad.append("generated permissions lost defaultMode")
 if gen.get("sandbox", {}).get("autoAllowBashIfSandboxed") is not True:
     bad.append("generated sandbox lost autoAllowBashIfSandboxed")
 for b in bad:

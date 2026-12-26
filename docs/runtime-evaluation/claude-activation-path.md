@@ -1,6 +1,6 @@
 # Claude Code activation path and bounded credential proposal
 
-Status: owner decision recorded (2026-12-20): Option A, supervised use only. `.claude/activation` is set to `coordinator=enabled` by the reviewed change linked to [#216](https://github.com/gnovoab/ai-task-board/issues/216). No new credential is created; the historical proposal and checklist below are retained.
+Status: owner decisions recorded (2026-12-20 Option A, restricted supervised use only; 2026-12-26 project-scoped controls, no machine-wide overlay). The former `.claude/activation` file-based launcher interlock is removed; no `.claude/activation` stop switch exists. No machine-wide `~/.claude/settings.json` overlay is installed or required. Controls come from repository `.claude/settings.json` and launcher-generated `--settings`; the stop procedure is below. Not covered: sessions started outside the running framework folder, and protection of user settings outside framework sessions. No new credential is created; the historical proposal and checklist below are retained with the current stop procedure.
 
 ## Recorded owner decision (2026-12-20)
 
@@ -8,33 +8,39 @@ Status: owner decision recorded (2026-12-20): Option A, supervised use only. `.c
 
 **Use limit:** restricted, supervised use only, as the activation path rates Option A. The owner stays reachable and reads progress from `#238` and the board. Unattended operation requires switching to Option B (separate free account) as a separate, reviewed decision.
 
+**Delegation and credential limitation:** no merge or push-to-main authority is delegated to the Claude runtime; the owner performs every merge. Option A reuses the owner's existing login, so merge and push capability is limited by pattern denies and the sandbox only, not technically; the L4 credential-containment and merge-restriction control ([gnovoab/ai-task-board#227](https://github.com/gnovoab/ai-task-board/issues/227)) remains open, and Option B is required before any unattended use. No new credential, token scope or credential flow is created.
+
 **Residual risk accepted by the owner:**
 
-- The login can merge pull requests, push and change boards. Merge is blocked for Claude by pattern denies and the sandbox only (documented gap L4), not technically.
+- The login can merge pull requests, push and change boards. Merge is limited for Claude by pattern denies and the sandbox only (documented gap L4), not technically.
 - `main` on the framework and `online-casino` requires 0 approving reviews, so a write token can merge.
 - A Claude Bash role can reach the login (evidence: `gh auth status` succeeds inside the Claude sandbox).
 
-**Compensating controls in force:** sandbox fail-closed with no unsandboxed retry; deny rules for merge, force-push, push to `main`, `gh api` PUT; no Edit on `.claude/**`, `AGENTS.md`, `agents/`; subagent depth 1; read-only reviewer shims; the owner performs every merge.
+**Compensating controls in force:** repository `.claude/settings.json` carries both relative and root-anchored `Edit`/denyWrite rules on framework control files including `.claude/**`, `AGENTS.md`, `agents/` and `.git/hooks`/`.git/config`; launchers render project settings through `scripts/claude-settings.sh`; deny rules for merge, force-push, push to `main`, `gh api` PUT; subagent depth 1; read-only reviewer shims; the owner performs every merge. Use remains restricted and supervised only. No machine-wide overlay is used.
 
-**Termination conditions:** set `.claude/activation` back to `coordinator=disabled` on unexpected merge/push/board action, on a failed Phase 1 probe, or on the owner's instruction. Revisit Option B if supervision becomes a bottleneck.
+**Stop procedure (no `.claude/activation` switch):** on unexpected merge/push/board action, on a failed Phase 1 probe, or on the owner's instruction:
+1. Stop active Claude sessions. Stopping sessions is the control.
+2. The procedure never works by removing or restoring protections; no overlay or activation file is used as a stop mechanism. Separately approved repository settings changes follow the normal revert process.
+3. Not covered: sessions started outside the running framework folder, and protection of user settings (`~/.claude/settings.json`) outside framework sessions.
+4. Revisit Option B if supervision becomes a bottleneck.
 
 ## Shortest compliant sequence
 
 1. Merge PR #82 (restricted integration; three independent approvals recorded; clean sync with `main` verified, own diff unchanged).
 2. Merge the Platform Operator change (canonical runtime-neutral role, Claude shim, ADR-0007 amendment, validator exemption for global roles). It is prepared on a branch stacked on #82.
 3. Decide the Task Coordinator credential (below). Without it, a Claude `task-coordinator` must not be given board write access.
-4. Activation security review: Security Reviewer and Principal Developer review a small change that flips `.claude/activation` only after the checklist below is evidenced.
+4. Activation security review: Security Reviewer and Principal Developer review the repository settings and launcher changes against the checklist below; no machine-wide overlay is installed.
 5. Phase 1 behavioural acceptance with recorded transcripts: all roles resolve from root and a nested repository; technical denials hold (reviewer write, shell escape, merge, push, board mutation); reviewers retrieve their own evidence; delegation limits; stale-SHA rejection; ownership preservation; quota snapshot; worktree-trust carry-over.
 6. A Claude project-coordinator records review verdicts and uses `task-coordinator` for board writes. No dependency on OpenCode.
 
-## Activation checklist (evidence required before the flip)
+## Activation checklist (evidence required before supervised use activation)
 
-- Restricted integration merged; the flip is a separate reviewed change.
+- Restricted integration merged; repository settings and launcher changes are separate reviewed changes; no overlay installation is required.
 - Effective settings verified on the exact head: sandbox fail-closed, no unsandboxed retry, deny rules active.
-- Reviewer guard remains unwired unless formally approved after observed enforcement and a hook-failure test.
-- Task Coordinator credential decision recorded (below).
+- Reviewer shims remain read-only with no shell, write or MCP; any guarded reviewer shell profile is separate work.
+- Task Coordinator credential decision recorded (below), and delegation/credential limits above remain stated.
 - Phase 1 acceptance items 1 to 7 evidenced.
-- Rollback: restore `.claude/activation` to `coordinator=disabled`.
+- Rollback: follow the stop procedure above (owner stops sessions; no protections are removed).
 
 ## Task Coordinator credential options
 

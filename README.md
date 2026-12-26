@@ -68,16 +68,16 @@ What `scripts/coordinate.sh` checks and does:
 - The project folder `projects/<project>/` already created (not required when using `workspace`).
 
 ### What to type first (and example prompts)
-You do not need to write a setup prompt. On Turn 1, the coordinator automatically asks `task-coordinator` for the project's board status, checks open PRs and SHA-bound approvals, and gives you a short **Status + Next Recommended Action** briefing.
+You do not need to write a setup prompt. On Turn 1, the coordinator asks `task-coordinator` for the project's board status, obtains read-only PR check and SHA-bound approval state from a shell-capable session or the owner (unavailable until supplied; the coordinator has no shell), and gives you a short **Status + Next Recommended Action** briefing. `scripts/coordinate.sh` prints open PRs with full head SHAs for the owner but does not pass PR titles or PR state to the coordinator.
 
 After that briefing, talk to it in plain language:
 - `"what's next?"` — check pending and blocked items on the task board and get a recommendation.
 - `"start slice 1.4a"` — dispatch the right specialist to build the next slice on its own branch.
-- `"review PR 14"` — run the required read-only reviewer(s) on the PR's head SHA and post their verdicts.
+- `"review PR 14"` — run the required read-only reviewer(s) on the PR's head SHA and have the designated shell-capable session post their verdicts verbatim.
 
 ### Your role vs. the coordinator's
 - **You (code owner):** set priorities, approve human gates (concept brief, UI spec, slices over ~400 lines, stacked slices, disputed threads, playbook edits, releases, security waivers, board schema/view/workflow changes, non-completion closures, future active-task hygiene batches, Stage 2 live Project configuration changes, future write-back/new auth flows, task-management stages, pre-development alignment gates — Alignment Tier 3 human design approval, pre-development alignment exceptions/risk acceptance including blocking security findings, classification exceptions, and pilot-expansion/wider-adoption approval), and perform every PR merge.
-- **Project Coordinator (`agents/meta/project-coordinator.md`):** routes work to specialists, delegates board updates to `task-coordinator`, and posts read-only reviewer verdicts with `gh pr comment`. It never writes code, commits, or merges.
+- **Project Coordinator (`agents/meta/project-coordinator.md`):** routes work to specialists, delegates board updates to `task-coordinator`, and relays read-only reviewer verdicts to the author session (or another owner-designated shell-capable session), which posts them with `gh pr comment`; relayed verdicts are not tamper-proof. It never writes code, commits, or merges.
 - **Specialists (`agents/`):** do the discovery, design, coding, testing, and read-only reviews.
 
 ### Best practices
@@ -90,7 +90,7 @@ After that briefing, talk to it in plain language:
 ### Troubleshooting
 - **`gh` is not authenticated:** run `gh auth login`, then confirm with `gh auth status`.
 - **No AI CLI installed (or using Cursor IDE):** run `scripts/coordinate.sh <project> --cli print` and paste the printed bootstrap prompt into a new chat at the repository root. To choose a specific CLI, pass `--cli <tool>` or set `COORDINATE_CLI=<tool>`.
-- **Reviewer comment missing for the current head SHA:** every new push voids older approvals. Check the current head with `gh pr view <number> --json headRefOid --jq .headRefOid`, then ask `project-coordinator` to re-run the required reviewer(s) and post the updated `APPROVED @ <full head SHA>` comment before you merge.
+- **Reviewer comment missing for the current head SHA:** every new push voids older approvals. Check the current head with `gh pr view <number> --json headRefOid --jq .headRefOid`, then ask `project-coordinator` to re-run the required reviewer(s) and have the author session (or another owner-designated shell-capable session) post the updated `APPROVED @ <full head SHA>` comment before you merge.
 - **How to re-run:** close the current chat and run `scripts/coordinate.sh <project>` again. The script is read-only and safe to run anytime.
 
 ## Where Development Work Lives

@@ -32,15 +32,6 @@ fi
 PROJECT=""
 CLI="${COORDINATE_CLI:-}"
 
-# Activation interlock for the Claude runtime. .claude/activation is protected from Claude sessions
-# (Edit deny + sandbox denyWrite) and changes only through a reviewed PR; see adapters/claude/README.md.
-claude_gate() {
-  if [[ "$(cat "$ROOT_DIR/.claude/activation" 2>/dev/null)" != "coordinator=enabled" ]]; then
-    echo "Error: Claude coordinator activation is disabled (.claude/activation). Merge/push containment (L4), sandbox risk acceptance and Phase 1 probes are still gated; see adapters/claude/README.md." >&2
-    exit 1
-  fi
-}
-
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -h|--help)
@@ -93,8 +84,6 @@ if [[ ! -f "$ROOT_DIR/AGENTS.md" || ! -f "$ROOT_DIR/agents/meta/project-coordina
 fi
 
 cd "$ROOT_DIR"
-
-if [[ "$CLI" == "claude" ]]; then claude_gate; fi
 
 # (a) Verify gh CLI and authentication (read-only)
 if ! command -v gh >/dev/null 2>&1; then
@@ -155,7 +144,7 @@ Read AGENTS.md and agents/meta/project-coordinator.md in full and operate ONLY a
 
 Turn-1 action:
 1. Ask task-coordinator for the '${PROJECT}' board status (In Progress, Blocked, and top Todo items).
-2. Inspect open PR check and SHA-bound approval state for '${PROJECT}' (read-only).
+2. Obtain open PR check and SHA-bound approval state (read-only) from a shell-capable session or the owner; if none has supplied it, report it as unavailable. project-coordinator has no shell and does not run gh directly.
 3. Present one concise "Status + Next Recommended Action" briefing to the code owner.
 EOF
 )"
@@ -236,7 +225,6 @@ case "$CLI" in
     exec opencode mini --agent project-coordinator --prompt "$OPENCODE_BOOTSTRAP_PROMPT"
     ;;
   claude)
-    claude_gate  # also covers auto-detection of claude when no other CLI is installed
     # Runs from the framework root like every other CLI here, so shim pointers resolve.
     # Settings and agents travel with the launch because sessions started inside a nested
     # projects/* repository do not read the framework settings or discover its agents.
