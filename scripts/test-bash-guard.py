@@ -114,7 +114,7 @@ def guard_tempdir():
         if not base or not os.path.isdir(base):
             continue
         real = os.path.realpath(base)
-        if real == "/private/tmp" or real.startswith("/private/tmp/claude-"):
+        if real in ("/tmp", "/private/tmp") or real.startswith("/tmp/claude-") or real.startswith("/private/tmp/claude-"):
             try:
                 return tempfile.TemporaryDirectory(prefix="claude-guardtest-", dir=base)
             except OSError:
