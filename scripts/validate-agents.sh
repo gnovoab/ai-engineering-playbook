@@ -21,6 +21,9 @@ READONLY_PLANNING_ROLES="product-manager delivery-manager"
 # Global operational roles: canonical definition plus a shim only for runtimes that discover it from the repository.
 # Their OpenCode/Cursor native definitions are global files outside this repository (ADR-0007 D4), so no repo shim exists for them.
 GLOBAL_ROLES="platform-operator"
+# OpenCode-only authorised extras: the two requirements agents approved for the baseline.
+# No other role may exist in .opencode/agents without a canonical definition; parity below rejects extras.
+OPENCODE_AUTHORISED_EXTRA_ROLES="requirements requirements-reviewer"
 
 # Model-tier allowlists for Cursor subagent shims (kept in sync with adapters/cursor/README.md).
 FRONTIER_ROLES="principal-developer enterprise-reviewer security-reviewer architect human-assurance-reviewer"
@@ -330,6 +333,12 @@ sort -u "$TMP_DIR/opencode_roles.txt" -o "$TMP_DIR/opencode_roles.txt"
 while IFS= read -r role; do
   in_word_list "$role" "$GLOBAL_ROLES" || printf '%s\n' "$role" >> "$TMP_DIR/native_roles.txt"
 done < "$TMP_DIR/canonical_roles.txt"
+: > "$TMP_DIR/opencode_expected_roles.txt"
+cat "$TMP_DIR/native_roles.txt" > "$TMP_DIR/opencode_expected_roles.txt"
+for role in $OPENCODE_AUTHORISED_EXTRA_ROLES; do
+  printf '%s\n' "$role" >> "$TMP_DIR/opencode_expected_roles.txt"
+done
+sort -u "$TMP_DIR/opencode_expected_roles.txt" -o "$TMP_DIR/opencode_expected_roles.txt"
 
 CANONICAL_COUNT="$(wc -l < "$TMP_DIR/canonical_roles.txt" | tr -d ' ')"
 if [[ "$CANONICAL_COUNT" -eq 0 ]]; then
@@ -378,9 +387,9 @@ check_parity() {
 
 ERRORS_BEFORE=$ERRORS
 check_parity ".cursor/agents" "$TMP_DIR/cursor_roles.txt"
-check_parity ".opencode/agents" "$TMP_DIR/opencode_roles.txt"
+check_parity ".opencode/agents" "$TMP_DIR/opencode_roles.txt" "$TMP_DIR/opencode_expected_roles.txt"
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
-  pass "1:1 parity across agents/*/*.md, .cursor/agents/*.md, and .opencode/agents/*.md ($CANONICAL_COUNT roles)"
+  pass "1:1 parity across agents/*/*.md, .cursor/agents/*.md, and .opencode/agents/*.md ($CANONICAL_COUNT canonical roles plus authorised requirements agents)"
 fi
 
 # ------------------------------------------------------------------------------
@@ -437,10 +446,34 @@ validate_cursor_role_profile() {
   fi
 }
 
+expect_opencode_effect() {
+  local shim="$1" label="$2" action="$3" resource="$4" want="$5" effect
+  effect="$(opencode_effective_effect "$shim" "$action" "$resource")"
+  [[ "$effect" == "$want" ]] || fail "$label: effective '$action' on '$resource' must be '$want' (got '$effect')"
+}
+
 validate_opencode_role_profile() {
   local role="$1" shim="$2" label="${3:-$2}" action cmd effect
   [[ -f "$shim" ]] || return 0
-  if is_readonly_reviewer "$role"; then
+  if [[ "$role" == "project-coordinator" ]]; then
+    # Baseline read-only coordinator: wildcard deny, read/glob/grep only, can start only requirements,
+    # and only jira-coordinator tools.
+    expect_opencode_effect "$shim" "$label" unlisted_action "*" deny
+    expect_opencode_effect "$shim" "$label" edit "README.md" deny
+    expect_opencode_effect "$shim" "$label" shell "touch /tmp/x" deny
+    expect_opencode_effect "$shim" "$label" webfetch "https://example.test" deny
+    expect_opencode_effect "$shim" "$label" websearch "query" deny
+    expect_opencode_effect "$shim" "$label" read "README.md" allow
+    expect_opencode_effect "$shim" "$label" read "sample.env" deny
+    expect_opencode_effect "$shim" "$label" read "sample.env.local" deny
+    expect_opencode_effect "$shim" "$label" glob "*" allow
+    expect_opencode_effect "$shim" "$label" grep "value" allow
+    expect_opencode_effect "$shim" "$label" subagent "requirements" allow
+    expect_opencode_effect "$shim" "$label" subagent "requirements-reviewer" deny
+    expect_opencode_effect "$shim" "$label" subagent "code-reviewer" deny
+    expect_opencode_effect "$shim" "$label" jira-coordinator_status "SF" allow
+    expect_opencode_effect "$shim" "$label" jira-requirements_status "SF" deny
+  elif is_readonly_reviewer "$role"; then
     opencode_denies_action "$shim" "edit" || fail "$label must deny 'edit' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
     opencode_denies_action "$shim" "shell" || fail "$label must deny 'shell' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
     if [[ "$role" == "human-assurance-reviewer" ]]; then
@@ -488,13 +521,48 @@ validate_opencode_role_profile() {
   fi
 }
 
+validate_opencode_requirements_profile() {
+  local role="$1" shim=".opencode/agents/${1}.md" label=".opencode/agents/${1}.md"
+  [[ -f "$shim" ]] || { fail "$label is missing"; return 0; }
+  frontmatter_has_kv "$shim" "mode" "subagent" || fail "$label must set mode: subagent"
+  expect_opencode_effect "$shim" "$label" unlisted_action "*" deny
+  for action in shell webfetch websearch glob grep; do
+    expect_opencode_effect "$shim" "$label" "$action" "*" deny
+  done
+  expect_opencode_effect "$shim" "$label" read "stations/requirements/snapshot/index.tsv" allow
+  expect_opencode_effect "$shim" "$label" read "stations/requirements/DECISIONS.md" allow
+  expect_opencode_effect "$shim" "$label" read "stations/requirements/output/requirements.md" allow
+  expect_opencode_effect "$shim" "$label" read "README.md" deny
+  expect_opencode_effect "$shim" "$label" edit "stations/requirements/snapshot/index.tsv" deny
+  expect_opencode_effect "$shim" "$label" edit "stations/requirements/DECISIONS.md" deny
+  if [[ "$role" == "requirements" ]]; then
+    expect_opencode_effect "$shim" "$label" edit "stations/requirements/output/story.md" allow
+    expect_opencode_effect "$shim" "$label" edit "stations/requirements/output/reviews/verdict.md" deny
+    expect_opencode_effect "$shim" "$label" subagent "requirements-reviewer" allow
+    expect_opencode_effect "$shim" "$label" subagent "requirements" deny
+    expect_opencode_effect "$shim" "$label" subagent "code-reviewer" deny
+    expect_opencode_effect "$shim" "$label" opencode_worktree_remove "*" deny
+    expect_opencode_effect "$shim" "$label" jira-requirements_status "SF" allow
+    expect_opencode_effect "$shim" "$label" jira-coordinator_status "SF" deny
+  else
+    expect_opencode_effect "$shim" "$label" edit "stations/requirements/output/reviews/verdict.md" allow
+    expect_opencode_effect "$shim" "$label" edit "stations/requirements/output/story.md" deny
+    expect_opencode_effect "$shim" "$label" subagent "requirements" deny
+    expect_opencode_effect "$shim" "$label" jira-requirements_status "SF" deny
+    expect_opencode_effect "$shim" "$label" jira-coordinator_status "SF" deny
+  fi
+}
+
 ERRORS_BEFORE=$ERRORS
 while IFS= read -r role; do
   validate_cursor_role_profile "$role" ".cursor/agents/${role}.md"
   validate_opencode_role_profile "$role" ".opencode/agents/${role}.md"
 done < "$TMP_DIR/canonical_roles.txt"
+for role in $OPENCODE_AUTHORISED_EXTRA_ROLES; do
+  validate_opencode_requirements_profile "$role"
+done
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
-  pass "Role permission profiles verified (5 reviewers, product-manager/delivery-manager, product-qa; other roles unchanged)"
+  pass "Role permission profiles verified (5 reviewers, product-manager/delivery-manager, product-qa; read-only coordinator; authorised requirements agents)"
 fi
 
 # ------------------------------------------------------------------------------
@@ -545,6 +613,24 @@ if [[ -f ".cursor/agents/project-coordinator.md" ]]; then
 fi
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
   pass "Parent-only coordinator mode (primary vs subagent) and Cursor guidance verified"
+fi
+
+# ------------------------------------------------------------------------------
+# 6b. OpenCode baseline: strict frontmatter, exact permission lists, JSON allowlists
+# ------------------------------------------------------------------------------
+ERRORS_BEFORE=$ERRORS
+if [[ ! -f opencode.json ]]; then
+  fail "Missing required OpenCode project config: opencode.json"
+elif [[ ! -f scripts/validate-opencode-baseline.py ]]; then
+  fail "Missing strict OpenCode baseline validator: scripts/validate-opencode-baseline.py"
+elif ! command -v python3 >/dev/null 2>&1; then
+  fail "python3 is required to validate the OpenCode baseline"
+else
+  python3 -B -I scripts/validate-opencode-baseline.py "$ROOT_DIR" || fail "OpenCode baseline violates the strict profile/policy allowlists"
+  python3 -B -I scripts/validate-opencode-baseline.py --self-test || fail "OpenCode baseline negative self-tests failed"
+fi
+if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
+  pass "OpenCode baseline strictly verified (exact ordered permissions for coordinator/requirements/reviewer; exact JSON keys, agents and rules; no connector or machine paths; negative self-tests)"
 fi
 
 # ------------------------------------------------------------------------------
@@ -1133,6 +1219,26 @@ write_cursor_fixture "$TMP_DIR/pqa-cursor-readonly.md" "product-qa" "true"
 run_profile_case "product-qa-cursor-readonly" fail cursor product-qa "$TMP_DIR/pqa-cursor-readonly.md" "sets 'readonly: true'"
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
   pass "Role-profile positive/negative self-tests passed"
+fi
+
+# ------------------------------------------------------------------------------
+# 12. OpenCode authorised-extra parity self-test (unknown shims must fail)
+# ------------------------------------------------------------------------------
+ERRORS_BEFORE=$ERRORS
+printf '%s\n' "code-reviewer" "requirements" "requirements-reviewer" > "$TMP_DIR/parity-expected.txt"
+printf '%s\n' "code-reviewer" "requirements" "requirements-reviewer" "unauthorised-extra" > "$TMP_DIR/parity-unknown.txt"
+if ( ERRORS=0; check_parity ".opencode/agents" "$TMP_DIR/parity-unknown.txt" "$TMP_DIR/parity-expected.txt"; exit "$ERRORS" ) >/dev/null 2>&1; then
+  fail "self-test opencode-unauthorised-extra: expected FAIL but parity passed"
+else
+  pass "self-test opencode-unauthorised-extra (rejected: orphan shim with no canonical role)"
+fi
+if ( ERRORS=0; check_parity ".opencode/agents" "$TMP_DIR/parity-expected.txt" "$TMP_DIR/parity-expected.txt"; exit "$ERRORS" ) >/dev/null 2>&1; then
+  pass "self-test opencode-authorised-requirements-agents (accepted)"
+else
+  fail "self-test opencode-authorised-requirements-agents: expected PASS but parity failed"
+fi
+if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
+  pass "OpenCode authorised-extra parity self-tests passed"
 fi
 
 if [[ "$ERRORS" -gt 0 ]]; then

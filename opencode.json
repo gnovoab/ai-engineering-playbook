@@ -1,5 +1,10 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "default_agent": "project-coordinator",
+  "permissions": [
+    { "action": "jira-coordinator_*", "resource": "*", "effect": "deny" },
+    { "action": "jira-requirements_*", "resource": "*", "effect": "deny" }
+  ],
   "model": "opencode-go/deepseek-v4.1-flash",
   "agents": {
     "title": {
@@ -9,7 +14,7 @@
       "model": "openrouter/nvidia/nemotron-3.5-lightning:free"
     },
     "compaction": {
-      "model": "openrouter/nvidia/nemotron-3.5-lightning:free"
+      "model": "opencode-go/deepseek-v4.1-flash"
     },
     "architect": {
       "model": "opencode-go/deepseek-v4.1-flash"
@@ -34,6 +39,12 @@
     },
     "code-reviewer": {
       "model": "opencode-go/deepseek-v4.1-flash"
+    },
+    "project-coordinator": {
+      "permissions": [{ "action": "jira-coordinator_*", "resource": "*", "effect": "allow" }]
+    },
+    "requirements": {
+      "permissions": [{ "action": "jira-requirements_*", "resource": "*", "effect": "allow" }]
     }
   },
   "provider": {
@@ -172,5 +183,8 @@
     "name": "OpenCode Go",
     "description": "Everyday development, portfolio development and job hunting (~$10\u2013$12/month inc. VAT).",
     "target_monthly_cost_usd": 12
+  },
+  "compaction": {
+    "background": false
   }
 }

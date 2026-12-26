@@ -1,0 +1,84 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.claude.json)",
+      "Read(~/.netrc)",
+      "Read(~/.git-credentials)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.docker/config.json)",
+      "Read(~/.kube/**)",
+      "Read(~/.config/gcloud/**)",
+      "Read(~/.azure/**)",
+      "Read(~/.npmrc)",
+      "Read(~/.pypirc)",
+      "Read(~/.local/share/opencode/**)",
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/credentials.json)",
+      "Read(**/*.env)",
+      "Read(**/.env.*)",
+      "mcp__easel",
+      "mcp__claude-in-chrome",
+      "mcp__computer-use",
+      "mcp__jira-coordinator__jira_setup",
+      "mcp__jira-requirements__jira_setup"
+    ],
+    "disableBypassPermissionsMode": "disable",
+    "allow": [
+      "Agent(requirements)",
+      "Agent(requirements-reviewer)",
+      "Edit(/__FRAMEWORK_ROOT__/stations/requirements/output/**)",
+      "mcp__jira-coordinator__jira_status",
+      "mcp__jira-coordinator__jira_search",
+      "mcp__jira-coordinator__jira_get",
+      "mcp__jira-coordinator__jira_access_check",
+      "mcp__jira-requirements__jira_status",
+      "mcp__jira-requirements__jira_search",
+      "mcp__jira-requirements__jira_get",
+      "mcp__jira-requirements__jira_access_check",
+      "mcp__jira-requirements__jira_create",
+      "mcp__jira-requirements__jira_update",
+      "mcp__jira-requirements__jira_comment",
+      "mcp__jira-requirements__jira_link",
+      "mcp__jira-requirements__jira_move"
+    ]
+  },
+  "enabledPlugins": {
+    "cc-plugin-easel@builtin": false
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -I '__FRAMEWORK_ROOT__/adapters/claude/framework/guard.py' || exit 2",
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -I '__FRAMEWORK_ROOT__/adapters/claude/framework/guard.py'",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "env": {
+    "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "2"
+  },
+  "model": "sonnet"
+}

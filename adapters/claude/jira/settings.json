@@ -1,0 +1,49 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.claude.json)",
+      "Read(~/.netrc)",
+      "Read(~/.git-credentials)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.docker/config.json)",
+      "Read(~/.kube/**)",
+      "Read(~/.config/gcloud/**)",
+      "Read(~/.azure/**)",
+      "Read(~/.npmrc)",
+      "Read(~/.pypirc)",
+      "Read(~/.local/share/opencode/**)",
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/credentials.json)",
+      "Read(**/*.env)",
+      "Read(**/.env.*)",
+      "mcp__easel",
+      "mcp__claude-in-chrome",
+      "mcp__computer-use",
+      "mcp__jira-coordinator__jira_setup"
+    ],
+    "disableBypassPermissionsMode": "disable"
+  },
+  "enabledPlugins": {
+    "cc-plugin-easel@builtin": false
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -I '__FRAMEWORK_ROOT__/adapters/claude/jira/allow-only.py' || exit 2",
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}
