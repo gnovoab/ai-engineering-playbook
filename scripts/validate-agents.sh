@@ -721,9 +721,8 @@ while IFS= read -r role; do
 done < "$TMP_DIR/claude_roles.txt"
 
 [[ -x .claude/hooks/bash-guard.py && -x scripts/test-bash-guard.py ]] || fail ".claude/hooks/bash-guard.py and scripts/test-bash-guard.py must be executable"
-for need in scripts/claude-settings.sh scripts/claude-provider.sh scripts/coordinate.sh scripts/test-claude-provider.sh scripts/test-coordinate.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
+for need in scripts/claude-settings.sh scripts/claude-provider.sh scripts/test-claude-provider.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
 run_nested_test ./scripts/test-claude-provider.sh || fail "scripts/test-claude-provider.sh failed (provider launcher, canonical settings/permissions, Bash-guard hook preservation, credential scrub or fail-closed tests)"
-run_nested_test ./scripts/test-coordinate.sh || fail "scripts/test-coordinate.sh failed (coordinate launcher installed-overlay refusal tests)"
 [[ -x scripts/test-terminal-setup.sh ]] || fail "scripts/test-terminal-setup.sh must be executable"
 run_nested_test ./scripts/test-terminal-setup.sh || fail "scripts/test-terminal-setup.sh failed (terminal setup backup, apply, revert fixtures)"
 
@@ -740,15 +739,7 @@ fi
 if ! command -v jq >/dev/null 2>&1; then
   fail "jq is required to validate the operator-merged Claude settings"
 else
-  mkdir -p "$TMP_DIR/claude-home/.claude"
-  python3 - "$ROOT_DIR" adapters/claude/machine-settings.json "$TMP_DIR/claude-home/.claude/settings.json" <<'PY'
-import json, sys
-root, template, out = sys.argv[1:4]
-doc = json.loads(json.dumps(json.load(open(template))).replace("__FRAMEWORK_ROOT__", root))
-with open(out, "w", encoding="utf-8") as handle:
-    json.dump(doc, handle)
-PY
-  if HOME="$TMP_DIR/claude-home" ./scripts/claude-operator.sh --dry-run TOOLING > "$TMP_DIR/operator-dry-run.txt" 2>/dev/null; then
+  if ./scripts/claude-operator.sh --dry-run TOOLING > "$TMP_DIR/operator-dry-run.txt" 2>/dev/null; then
     OP_SUMMARY="$(sed -n '1p' "$TMP_DIR/operator-dry-run.txt")"
     if [[ -z "$OP_SUMMARY" ]]; then
       fail "scripts/claude-operator.sh --dry-run TOOLING produced no settings summary"
@@ -803,8 +794,6 @@ if ! command -v python3 >/dev/null 2>&1; then
   fail "python3 is required to validate .claude/settings.json and the Bash guard"
 else
   python3 -B -I scripts/validate-claude-settings.py ".claude/settings.json" "$TMP_DIR/claude-settings.generated.json" "$ROOT_DIR" || fail ".claude/settings.json violates the Claude runtime policy"
-  python3 -B -I scripts/validate-claude-machine-settings.py --template adapters/claude/machine-settings.json "$ROOT_DIR" || fail "machine-wide Claude protected-settings template violates policy"
-  python3 -B -I scripts/test-claude-machine-settings.py || fail "machine-wide Claude protected-settings validator self-tests failed"
   python3 -B -I - "$TMP_DIR" "$ROOT_DIR" <<'PY' || fail "Claude settings negative self-tests failed"
 import copy, json, subprocess, sys
 tmp, root = sys.argv[1], sys.argv[2]
@@ -836,6 +825,13 @@ mutations = {
   "drop casino dispatch read deny": drop_deny("Read(~/.config/casino-dispatch/**)"),
   "drop casino dispatch edit deny": drop_deny("Edit(~/.config/casino-dispatch/**)"),
   "drop root git hooks deny": drop_deny("Edit(/__FRAMEWORK_ROOT__/.git/hooks/**)"),
+  "drop relative git hooks deny": drop_deny("Edit(/.git/hooks/**)"),
+  "drop relative git config deny": drop_deny("Edit(/.git/config)"),
+  "drop relative claude deny": drop_deny("Edit(/.claude/**)"),
+  "drop relative AGENTS deny": drop_deny("Edit(/AGENTS.md)"),
+  "drop relative agents deny": drop_deny("Edit(/agents/**)"),
+  "drop relative opencode deny": drop_deny("Edit(/opencode.json)"),
+  "drop relative script deny": drop_deny("Edit(/scripts/validate-agents.sh)"),
   "drop root claude deny": drop_deny("Edit(/__FRAMEWORK_ROOT__/.claude/**)"),
   "drop root AGENTS deny": drop_deny("Edit(/__FRAMEWORK_ROOT__/AGENTS.md)"),
   "drop root agents deny": drop_deny("Edit(/__FRAMEWORK_ROOT__/agents/**)"),
@@ -849,8 +845,8 @@ mutations = {
   "drop colima read deny": drop_deny("Read(~/.colima/_lima/_config/**)"),
   "drop runtime board deny": drop_deny("Edit(~/.local/share/gnovoa/board/**)"),
   "add Write rule": lambda s: s["permissions"]["deny"].append("Write(/.claude/**)"),
-  "reintroduce relative control deny": lambda s: s["permissions"]["deny"].append("Edit(/agents/**)"),
-  "reintroduce relative AGENTS deny": lambda s: s["permissions"]["deny"].append("Edit(/AGENTS.md)"),
+  "unknown relative control deny": lambda s: s["permissions"]["deny"].append("Edit(/not-a-control/**)"),
+  "duplicate relative control deny": lambda s: s["permissions"]["deny"].append("Edit(/agents/**)"),
   "drop Explore agent deny": drop_deny("Agent(Explore)"),
   "drop Plan agent deny": drop_deny("Agent(Plan)"),
   "reintroduce config/gh read deny": lambda s: s["permissions"]["deny"].append("Read(~/.config/gh/**)"),
@@ -892,15 +888,23 @@ mutations = {
   "drop denyWrite state runtime": drop_from(DW, "~/.local/state/gnovoa/terminal-backup"),
   "drop denyWrite iTerm profiles": drop_from(DW, "~/Library/Application Support/iTerm2/DynamicProfiles"),
   "drop denyWrite root git hooks": drop_from(DW, "__FRAMEWORK_ROOT__/.git/hooks"),
+  "drop denyWrite relative git hooks": drop_from(DW, ".git/hooks"),
+  "drop denyWrite relative git config": drop_from(DW, ".git/config"),
+  "drop denyWrite relative claude": drop_from(DW, ".claude"),
+  "drop denyWrite relative AGENTS": drop_from(DW, "AGENTS.md"),
+  "drop denyWrite relative agents": drop_from(DW, "agents"),
   "drop denyWrite root git config": drop_from(DW, "__FRAMEWORK_ROOT__/.git/config"),
   "drop denyWrite root claude": drop_from(DW, "__FRAMEWORK_ROOT__/.claude"),
   "drop denyWrite root AGENTS": drop_from(DW, "__FRAMEWORK_ROOT__/AGENTS.md"),
   "drop denyWrite root settings": drop_from(DW, "~/.claude/settings.json"),
+  "drop denyWrite relative script": drop_from(DW, "scripts/validate-agents.sh"),
+  "drop denyWrite root script": drop_from(DW, "__FRAMEWORK_ROOT__/scripts/validate-agents.sh"),
   "add filesystem allowWrite": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["/"]),
   "add filesystem allowRead": lambda s: s["sandbox"]["filesystem"].__setitem__("allowRead", ["/tmp"]),
   "filesystem extra key": lambda s: s["sandbox"]["filesystem"].__setitem__("extra", []),
-  "reintroduce relative denyWrite .claude": lambda s: s["sandbox"]["filesystem"]["denyWrite"].append(".claude"),
+  "reintroduce unknown relative denyWrite": lambda s: s["sandbox"]["filesystem"]["denyWrite"].append("not-a-control"),
   "reintroduce placeholder denyWrite": lambda s: s["sandbox"]["filesystem"]["denyWrite"].append("__FRAMEWORK_ROOT__/agents"),
+  "duplicate relative denyWrite": lambda s: s["sandbox"]["filesystem"]["denyWrite"].append(".claude"),
   "colima denyWrite wildcard": lambda s: s["sandbox"]["filesystem"]["denyWrite"].__setitem__(
       s["sandbox"]["filesystem"]["denyWrite"].index("~/.colima"), "~/.colima/agents"),
   "duplicate colima denyEdit": lambda s: s["permissions"]["deny"].append("Edit(~/.colima/**)"),

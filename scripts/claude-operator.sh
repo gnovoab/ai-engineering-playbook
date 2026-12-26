@@ -41,19 +41,6 @@ case "$NAME" in
     AGENT=project-coordinator ;;
 esac
 
-# Refuse to launch if the owner-installed machine-wide overlay is missing or invalid.
-OVERLAY_INSTALLED="${HOME:-}/.claude/settings.json"
-if [[ -z "${HOME:-}" || ! -f "$OVERLAY_INSTALLED" ]]; then
-  echo "Error: installed Claude machine-wide overlay is missing (~/.claude/settings.json); refusing to launch." >&2
-  exit 1
-fi
-OVERLAY_VALIDATOR="$ROOT/scripts/validate-claude-machine-settings.py"
-[[ -f "$OVERLAY_VALIDATOR" ]] || { echo "Error: Claude machine-settings validator is missing; refusing to launch." >&2; exit 1; }
-if ! "$PY" -B -I "$OVERLAY_VALIDATOR" --installed "$OVERLAY_INSTALLED" "$ROOT" >/dev/null 2>&1; then
-  echo "Error: installed Claude machine-wide overlay failed validation; refusing to launch." >&2
-  exit 1
-fi
-
 SL_CMD="r='$ROOT'; case \"\$r\" in /*) exec /bin/bash --norc --noprofile '$ROOT/.claude/hooks/claude-statusline.sh';; *) exec /bin/bash --norc --noprofile \"\${CLAUDE_PROJECT_DIR:?}/.claude/hooks/claude-statusline.sh\";; esac"
 NT_CMD="$(printf '%q' "$ROOT/scripts/claude-notify.sh")"
 # Waiting-state writer: same silent wrapper form as the settings state hooks, state "waiting".

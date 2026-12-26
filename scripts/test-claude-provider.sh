@@ -15,21 +15,11 @@ SECRET_GO="$(printf '%s' go-test-dummy-value)"
 SECRET_OR="sk-or-$(printf '%s' dummy-test-value)"
 
 R="$T/repo"
-rm -rf "$R"; mkdir -p "$R/scripts" "$R/adapters/claude" "$R/.claude" "$T/bin" "$T/home/.local/bin" "$T/home/.claude" "$T/tmp"
-cp "$ROOT/scripts/claude-operator.sh" "$ROOT/scripts/claude-settings.sh" "$ROOT/scripts/claude-statusline.sh" "$ROOT/scripts/claude-notify.sh" "$ROOT/scripts/validate-claude-settings.py" "$ROOT/scripts/validate-claude-machine-settings.py" "$R/scripts/"
+rm -rf "$R"; mkdir -p "$R/scripts" "$R/adapters/claude" "$R/.claude" "$T/bin" "$T/home/.local/bin" "$T/tmp"
+cp "$ROOT/scripts/claude-operator.sh" "$ROOT/scripts/claude-settings.sh" "$ROOT/scripts/claude-statusline.sh" "$ROOT/scripts/claude-notify.sh" "$ROOT/scripts/validate-claude-settings.py" "$R/scripts/"
 cp "$ROOT/adapters/claude/operating-profiles.json" "$R/adapters/claude/operating-profiles.json"
 cp "$ROOT/.claude/settings.json" "$R/.claude/settings.json"
 chmod +x "$R/scripts/claude-operator.sh" "$R/scripts/claude-settings.sh"
-make_valid_overlay() {
-  python3 - "$(cd "$R" && pwd)" "$ROOT/adapters/claude/machine-settings.json" "$T/home/.claude/settings.json" <<'PY'
-import json, sys
-root, template, out = sys.argv[1:4]
-doc = json.loads(json.dumps(json.load(open(template))).replace("__FRAMEWORK_ROOT__", root))
-with open(out, "w", encoding="utf-8") as handle:
-    json.dump(doc, handle)
-PY
-}
-make_valid_overlay
 
 python3 - "$T" "$R" "$ROOT" <<'PY'
 import os, pathlib, stat, sys
@@ -223,28 +213,6 @@ if run_provider --profile opencode-go-via-claude-code FRAMEWORK; then
   check_common_settings
 else bad "FRAMEWORK launch failed: $(cat "$T/stderr")"; fi
 
-# 2c. Installed machine-wide overlay check: missing or invalid overlay refuses launch.
-reset_ok go-ok
-rm -f "$T/home/.claude/settings.json" "$T/key-go"
-expect_fail --profile opencode-go-via-claude-code TOOLING
-grep -q 'installed Claude machine-wide overlay is missing' "$T/stderr" || bad "provider missing overlay refusal message absent"
-! grep -q 'Keychain' "$T/stderr" || bad "provider read credentials before installed-overlay check"
-if env HOME="$T/home" "$R/scripts/claude-operator.sh" --dry-run TOOLING >"$T/stdout" 2>"$T/stderr"; then bad "operator launched without installed overlay"; fi
-grep -q 'installed Claude machine-wide overlay is missing' "$T/stderr" || bad "operator missing overlay refusal message absent"
-rm -f "$T/out" "$T/settings.json"
-make_valid_overlay
-python3 - "$T/home/.claude/settings.json" <<'PY'
-import json, sys
-p = sys.argv[1]; d = json.load(open(p)); d["permissions"]["deny"].remove("Read(~/.ssh/**)"); json.dump(d, open(p, "w"))
-PY
-rm -f "$T/key-go"
-expect_fail --profile opencode-go-via-claude-code TOOLING
-grep -q 'installed Claude machine-wide overlay failed validation' "$T/stderr" || bad "provider invalid overlay refusal message absent"
-! grep -q 'Keychain' "$T/stderr" || bad "provider read credentials before installed-overlay validation"
-if env HOME="$T/home" "$R/scripts/claude-operator.sh" --dry-run TOOLING >"$T/stdout" 2>"$T/stderr"; then bad "operator launched with invalid installed overlay"; fi
-grep -q 'installed Claude machine-wide overlay failed validation' "$T/stderr" || bad "operator invalid overlay refusal message absent"
-make_valid_overlay
-
 # 3. Fail-closed cases: stub claude must not run.
 reset_ok go-ok
 rm -f "$T/key-go"; expect_fail --profile opencode-go-via-claude-code TOOLING
@@ -286,7 +254,7 @@ if run_provider --profile opencode-go-via-claude-code TOOLING; then
   "$JQ" -e --arg sl "$EXPECTED_SL" --arg wt "$EXPECTED_WT" '([.hooks.Notification[].hooks[] | select(.command == $wt)] | length == 1) and (.hooks.PreToolUse | length == 2) and .hooks.PreToolUse[0].hooks[0].onFailure == "block" and .hooks.UserPromptSubmit != null and .hooks.Stop != null and .hooks.Notification != null and .statusLine.command == $sl' "$T/settings.json" >/dev/null || bad "operator merge dropped or weakened the Bash-guard hook/Notification/state hooks or status line"
 else bad "hook preservation run failed"; fi
 # Weakened canonical settings must fail closed before Claude starts.
-for mutation in "s['permissions']['deny'].pop(0)" "s['permissions']['deny'].remove('Read(~/.ssh/**)')" "s['permissions']['deny'].remove('Edit(/__FRAMEWORK_ROOT__/.git/hooks/**)')" "s['permissions']['deny'].remove('Edit(~/.claude/settings.json)')" "s['permissions']['deny'].append('Edit(/AGENTS.md)')" "s['permissions']['deny'].append('Edit(/agents/**)')" "s['permissions']['deny'].remove('Agent(Explore)')" "s['sandbox']['filesystem']['denyWrite'].append('.claude')" "s['sandbox']['filesystem']['denyWrite'].remove('__FRAMEWORK_ROOT__/.git/hooks')" "s['sandbox']['filesystem']['denyWrite'].remove('~/.claude/settings.json')" "s['permissions']['deny'].remove('Bash(gh api --method PUT:*)')" "s['permissions']['deny'].append('Read(~/.config/gh/**)')" "s['permissions']['allow'].append('Bash(*)')" "s['permissions']['defaultMode']='default'" "s['permissions']['deny'].append(7)" "s['sandbox']['autoAllowBashIfSandboxed']=False" "s['sandbox']['filesystem']['denyWrite'].remove('~/.config/casino-dispatch')" "s['sandbox']['filesystem']['denyRead'].remove('~/.ssh')" "s['sandbox']['filesystem']['allow']=['/']" "s['sandbox']['allowUnsandboxedCommands']=True" "s['hooks'].pop('PreToolUse')" "s['hooks']['PreToolUse'][0].__setitem__('extra','x')" "s['hooks']['PreToolUse'][0]['hooks'][0].__setitem__('timeout',3600)" "s['hooks']['PreToolUse'][0]['hooks'][0].__setitem__('command','true')" "s['hooks']['PreToolUse'].reverse()" "s['hooks']['UserPromptSubmit'][0]['hooks'][0]['onFailure']='block'" "s['hooks']['Stop'][0]['hooks'][0].__setitem__('command','true')" "s['hooks'].__setitem__('PostToolUse',[])" "s['hooks']['Notification']=[]" "s['hooks']['PreToolUse'].append(s['hooks']['PreToolUse'][1])" "s['hooks']['PreToolUse'][1].__setitem__('matcher','Write')" "s['hooks']['Stop'][0]['hooks'].append(s['hooks']['Stop'][0]['hooks'][0])" "s['statusLine']['command']='true'" "s['statusLine']['type']='text'" "s['statusLine']['refreshInterval']=30" "s.__setitem__('apiKeyHelper','/bin/true')" "s['permissions'].__setitem__('ask',['Bash(*)'])"; do
+for mutation in "s['permissions']['deny'].pop(0)" "s['permissions']['deny'].remove('Read(~/.ssh/**)')" "s['permissions']['deny'].remove('Edit(/__FRAMEWORK_ROOT__/.git/hooks/**)')" "s['permissions']['deny'].remove('Edit(/.git/hooks/**)')" "s['permissions']['deny'].remove('Edit(/AGENTS.md)')" "s['permissions']['deny'].remove('Edit(/agents/**)')" "s['permissions']['deny'].remove('Edit(~/.claude/settings.json)')" "s['permissions']['deny'].remove('Agent(Explore)')" "s['sandbox']['filesystem']['denyWrite'].remove('.claude')" "s['sandbox']['filesystem']['denyWrite'].remove('__FRAMEWORK_ROOT__/.git/hooks')" "s['sandbox']['filesystem']['denyWrite'].remove('~/.claude/settings.json')" "s['permissions']['deny'].remove('Bash(gh api --method PUT:*)')" "s['permissions']['deny'].append('Read(~/.config/gh/**)')" "s['permissions']['allow'].append('Bash(*)')" "s['permissions']['defaultMode']='default'" "s['permissions']['deny'].append(7)" "s['sandbox']['autoAllowBashIfSandboxed']=False" "s['sandbox']['filesystem']['denyWrite'].remove('~/.config/casino-dispatch')" "s['sandbox']['filesystem']['denyRead'].remove('~/.ssh')" "s['sandbox']['filesystem']['allow']=['/']" "s['sandbox']['allowUnsandboxedCommands']=True" "s['hooks'].pop('PreToolUse')" "s['hooks']['PreToolUse'][0].__setitem__('extra','x')" "s['hooks']['PreToolUse'][0]['hooks'][0].__setitem__('timeout',3600)" "s['hooks']['PreToolUse'][0]['hooks'][0].__setitem__('command','true')" "s['hooks']['PreToolUse'].reverse()" "s['hooks']['UserPromptSubmit'][0]['hooks'][0]['onFailure']='block'" "s['hooks']['Stop'][0]['hooks'][0].__setitem__('command','true')" "s['hooks'].__setitem__('PostToolUse',[])" "s['hooks']['Notification']=[]" "s['hooks']['PreToolUse'].append(s['hooks']['PreToolUse'][1])" "s['hooks']['PreToolUse'][1].__setitem__('matcher','Write')" "s['hooks']['Stop'][0]['hooks'].append(s['hooks']['Stop'][0]['hooks'][0])" "s['statusLine']['command']='true'" "s['statusLine']['type']='text'" "s['statusLine']['refreshInterval']=30" "s.__setitem__('apiKeyHelper','/bin/true')" "s['permissions'].__setitem__('ask',['Bash(*)'])"; do
   reset_ok go-ok
   MUT="$mutation" python3 - "$R/.claude/settings.json" <<'PY'
 import json, os, sys

@@ -144,7 +144,7 @@ Read AGENTS.md and agents/meta/project-coordinator.md in full and operate ONLY a
 
 Turn-1 action:
 1. Ask task-coordinator for the '${PROJECT}' board status (In Progress, Blocked, and top Todo items).
-2. Derive open PR check and SHA-bound approval state (read-only) from the open PR list printed by the launcher or from a designated shell-capable session; project-coordinator has no shell and does not run gh directly.
+2. Obtain open PR check and SHA-bound approval state (read-only) from a shell-capable session or the owner; if none has supplied it, report it as unavailable. project-coordinator has no shell and does not run gh directly.
 3. Present one concise "Status + Next Recommended Action" briefing to the code owner.
 EOF
 )"
@@ -216,21 +216,6 @@ fi
 # Keep the main checkout current before the session reads it. Never blocks a launch:
 # sync-main.sh only fast-forwards and prints a warning when it cannot.
 "$SCRIPT_DIR/sync-main.sh" || true
-
-if [[ "$CLI" == "claude" ]]; then
-  if [[ -z "${HOME:-}" || ! -f "${HOME}/.claude/settings.json" ]]; then
-    echo "Error: installed Claude machine-wide overlay is missing (~/.claude/settings.json); refusing to launch." >&2
-    exit 1
-  fi
-  if [[ ! -f "$SCRIPT_DIR/validate-claude-machine-settings.py" ]] || ! command -v python3 >/dev/null 2>&1; then
-    echo "Error: Claude machine-settings validator or python3 is missing; refusing to launch." >&2
-    exit 1
-  fi
-  if ! python3 -B -I "$SCRIPT_DIR/validate-claude-machine-settings.py" --installed "${HOME}/.claude/settings.json" "$ROOT_DIR" >/dev/null 2>&1; then
-    echo "Error: installed Claude machine-wide overlay failed validation; refusing to launch." >&2
-    exit 1
-  fi
-fi
 
 echo "==> Launching '$CLI' as project-coordinator for '$PROJECT'..."
 case "$CLI" in

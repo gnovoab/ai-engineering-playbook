@@ -14,11 +14,6 @@ for candidate in /usr/bin/jq /usr/local/bin/jq /opt/homebrew/bin/jq; do
   [[ -x "$candidate" ]] && { JQ="$candidate"; break; }
 done
 [[ -n "$JQ" ]] || { echo "Error: jq not found in fixed binary allowlist." >&2; exit 1; }
-PY=""
-for candidate in /usr/bin/python3 /usr/local/bin/python3 /opt/homebrew/bin/python3; do
-  [[ -x "$candidate" ]] && { PY="$candidate"; break; }
-done
-[[ -n "$PY" ]] || { echo "Error: python3 not found in fixed binary allowlist." >&2; exit 1; }
 SECURITY=/usr/bin/security
 CURL=/usr/bin/curl
 ENV_BIN=/usr/bin/env
@@ -96,19 +91,6 @@ case "$PROVIDER" in
     ;;
   *) echo "Error: unsupported provider '$PROVIDER' in profile '$PROFILE'." >&2; exit 1 ;;
 esac
-
-# Refuse before reading credentials if the owner-installed machine-wide overlay is missing or invalid.
-OVERLAY_INSTALLED="${HOME:-}/.claude/settings.json"
-if [[ -z "${HOME:-}" || ! -f "$OVERLAY_INSTALLED" ]]; then
-  echo "Error: installed Claude machine-wide overlay is missing (~/.claude/settings.json); refusing to launch." >&2
-  exit 1
-fi
-OVERLAY_VALIDATOR="$ROOT/scripts/validate-claude-machine-settings.py"
-[[ -f "$OVERLAY_VALIDATOR" ]] || { echo "Error: Claude machine-settings validator is missing; refusing to launch." >&2; exit 1; }
-if ! "$PY" -B -I "$OVERLAY_VALIDATOR" --installed "$OVERLAY_INSTALLED" "$ROOT" >/dev/null 2>&1; then
-  echo "Error: installed Claude machine-wide overlay failed validation; refusing to launch." >&2
-  exit 1
-fi
 
 [[ -n "${USER:-}" && ! "$USER" =~ [[:space:]] ]] || { echo "Error: USER is missing or malformed." >&2; exit 1; }
 KEY="$("$SECURITY" find-generic-password -a "$USER" -s "$SERVICE" -w 2>/dev/null)" || {

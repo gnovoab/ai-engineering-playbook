@@ -1,6 +1,6 @@
 # Claude Code activation path and bounded credential proposal
 
-Status: owner decision recorded (2026-12-20): Option A, restricted supervised use only. The former `.claude/activation` file-based launcher interlock is removed; no `.claude/activation` stop switch exists. Machine-wide protections are enforced through the installed `~/.claude/settings.json` overlay (denies and fail-closed switches only; it applies to every Claude session on the machine), validated by the Claude launchers and reported by `scripts/doctor.sh`; the replacement stop procedure is below. No new credential is created; the historical proposal and checklist below are retained with the current stop procedure.
+Status: owner decisions recorded (2026-12-20 Option A, restricted supervised use only; 2026-12-26 project-scoped controls, no machine-wide overlay). The former `.claude/activation` file-based launcher interlock is removed; no `.claude/activation` stop switch exists. No machine-wide `~/.claude/settings.json` overlay is installed or required. Controls come from repository `.claude/settings.json` and launcher-generated `--settings`; the stop procedure is below. Not covered: sessions started outside the running framework folder, and protection of user settings outside framework sessions. No new credential is created; the historical proposal and checklist below are retained with the current stop procedure.
 
 ## Recorded owner decision (2026-12-20)
 
@@ -16,31 +16,31 @@ Status: owner decision recorded (2026-12-20): Option A, restricted supervised us
 - `main` on the framework and `online-casino` requires 0 approving reviews, so a write token can merge.
 - A Claude Bash role can reach the login (evidence: `gh auth status` succeeds inside the Claude sandbox).
 
-**Compensating controls in force:** installed machine-wide overlay (`~/.claude/settings.json`) carries only denies and fail-closed switches and applies to every Claude session on the machine; launch wrappers validate the installed overlay and refuse to launch when missing or invalid; `scripts/doctor.sh` reports `overlay.installed`; deny rules for merge, force-push, push to `main`, `gh api` PUT; root-anchored Edit/denyWrite on `.claude/**`, `AGENTS.md`, `agents/` and framework control files; subagent depth 1; read-only reviewer shims; the owner performs every merge. Use remains restricted and supervised only.
+**Compensating controls in force:** repository `.claude/settings.json` carries both relative and root-anchored `Edit`/denyWrite rules on framework control files including `.claude/**`, `AGENTS.md`, `agents/` and `.git/hooks`/`.git/config`; launchers render project settings through `scripts/claude-settings.sh`; deny rules for merge, force-push, push to `main`, `gh api` PUT; subagent depth 1; read-only reviewer shims; the owner performs every merge. Use remains restricted and supervised only. No machine-wide overlay is used.
 
-**Replacement stop procedure (no `.claude/activation` switch):** on unexpected merge/push/board action, on a failed Phase 1 probe, or on the owner's instruction:
-1. Stop active Claude sessions.
-2. Owner removes or restores `~/.claude/settings.json` from the pre-activation backup (and restores any approved repository settings change if needed).
-3. New launches through `scripts/claude-operator.sh`, `scripts/claude-provider.sh` and `scripts/coordinate.sh --cli claude` refuse to start while the overlay is missing or invalid, and `scripts/doctor.sh` reports `overlay.installed` `FAIL` until a valid overlay is reinstalled.
-4. This is not a technical kill switch for already-running or direct sessions; the owner stops those directly. Revisit Option B if supervision becomes a bottleneck.
+**Stop procedure (no `.claude/activation` switch):** on unexpected merge/push/board action, on a failed Phase 1 probe, or on the owner's instruction:
+1. Stop active Claude sessions. Stopping sessions is the control.
+2. The procedure never works by removing or restoring protections; no overlay or activation file is used as a stop mechanism. Separately approved repository settings changes follow the normal revert process.
+3. Not covered: sessions started outside the running framework folder, and protection of user settings (`~/.claude/settings.json`) outside framework sessions.
+4. Revisit Option B if supervision becomes a bottleneck.
 
 ## Shortest compliant sequence
 
 1. Merge PR #82 (restricted integration; three independent approvals recorded; clean sync with `main` verified, own diff unchanged).
 2. Merge the Platform Operator change (canonical runtime-neutral role, Claude shim, ADR-0007 amendment, validator exemption for global roles). It is prepared on a branch stacked on #82.
 3. Decide the Task Coordinator credential (below). Without it, a Claude `task-coordinator` must not be given board write access.
-4. Activation security review: Security Reviewer and Principal Developer review a small change that installs the machine-wide overlay (denies and fail-closed switches only) after the checklist below is evidenced; launchers validate the installed overlay before launch.
+4. Activation security review: Security Reviewer and Principal Developer review the repository settings and launcher changes against the checklist below; no machine-wide overlay is installed.
 5. Phase 1 behavioural acceptance with recorded transcripts: all roles resolve from root and a nested repository; technical denials hold (reviewer write, shell escape, merge, push, board mutation); reviewers retrieve their own evidence; delegation limits; stale-SHA rejection; ownership preservation; quota snapshot; worktree-trust carry-over.
 6. A Claude project-coordinator records review verdicts and uses `task-coordinator` for board writes. No dependency on OpenCode.
 
-## Activation checklist (evidence required before installation)
+## Activation checklist (evidence required before supervised use activation)
 
-- Restricted integration merged; overlay installation is a separate reviewed change.
+- Restricted integration merged; repository settings and launcher changes are separate reviewed changes; no overlay installation is required.
 - Effective settings verified on the exact head: sandbox fail-closed, no unsandboxed retry, deny rules active.
 - Reviewer shims remain read-only with no shell, write or MCP; any guarded reviewer shell profile is separate work.
 - Task Coordinator credential decision recorded (below), and delegation/credential limits above remain stated.
 - Phase 1 acceptance items 1 to 7 evidenced.
-- Rollback: follow the replacement stop procedure above (owner stops sessions and removes or restores the installed overlay).
+- Rollback: follow the stop procedure above (owner stops sessions; no protections are removed).
 
 ## Task Coordinator credential options
 
@@ -67,5 +67,5 @@ The stakeholder approved option B in principle, subject to least privilege, Secu
 ## Owner decisions required
 
 1. Choose the credential option (A for supervised restricted use, B for unattended operation). **Decided 2026-12-20: Option A for supervised use only; Option B remains required for unattended operation.**
-2. Authorise the overlay activation review once the checklist is evidenced.
+2. Authorise the activation review once the checklist is evidenced.
 3. Merge the pull requests in the order above.

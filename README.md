@@ -68,7 +68,7 @@ What `scripts/coordinate.sh` checks and does:
 - The project folder `projects/<project>/` already created (not required when using `workspace`).
 
 ### What to type first (and example prompts)
-You do not need to write a setup prompt. On Turn 1, `scripts/coordinate.sh` prints open PRs with full head SHAs; the coordinator asks `task-coordinator` for the project's board status, obtains read-only PR check and SHA-bound approval state from that launcher output or a designated shell-capable session (the coordinator has no shell), and gives you a short **Status + Next Recommended Action** briefing.
+You do not need to write a setup prompt. On Turn 1, the coordinator asks `task-coordinator` for the project's board status, obtains read-only PR check and SHA-bound approval state from a shell-capable session or the owner (unavailable until supplied; the coordinator has no shell), and gives you a short **Status + Next Recommended Action** briefing. `scripts/coordinate.sh` prints open PRs with full head SHAs for the owner but does not pass PR titles or PR state to the coordinator.
 
 After that briefing, talk to it in plain language:
 - `"what's next?"` — check pending and blocked items on the task board and get a recommendation.
