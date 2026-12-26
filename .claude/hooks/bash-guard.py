@@ -25,9 +25,7 @@ existing regular non-symlink file inside the allowed temporary root.
 Limits (stated, not hidden): this is command-level containment inside one macOS user. It does not
 isolate the credential from other tools of the same user, does not cover roles that are not listed,
 and a role with a file-write tool could still write files the guard never sees. `--body-file` has
-a same-user check-to-open TOCTOU between the hook lstat and the later open. The UAT dispatch helper
-is protected by the credential-directory rules in `.claude/settings.json` (Read/Edit denies and
-sandbox denyRead/denyWrite for ~/.config/casino-dispatch), not by a command-text gate here.
+a same-user check-to-open TOCTOU between the hook lstat and the later open.
 """
 import json, os, re, shlex, stat, sys
 
