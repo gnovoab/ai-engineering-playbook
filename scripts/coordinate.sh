@@ -160,6 +160,23 @@ Turn-1 action:
 EOF
 )"
 
+# OpenCode bootstrap runs under the Software Factory read-only Coordinator restriction:
+# no engineering/review dispatch and no task-coordinator delegation.
+OPENCODE_BOOTSTRAP_PROMPT="$(cat <<EOF
+You are starting a top-level, parent-only Project Coordinator session for project '${PROJECT}' from workspace root '${ROOT_DIR}'.
+
+Read workflows/software-factory.md and follow it. The bootstrap restriction in .opencode/agents/project-coordinator.md applies: you are read-only.
+- Do not implement, write records, pick up work, or dispatch engineering or review specialists.
+- Never delegate to task-coordinator or use the previous operating model's task board.
+- Your only authorised delegation is @requirements to the requirements subagent: pass the owner's whole message word for word and return its reply unaltered.
+- Pause at every human decision reserved to the Business Owner.
+
+Turn-1 action:
+1. Read stations/requirements/output/progress.md and decisions.md when present and report where things stand from the records.
+2. If the owner submitted a requirement, delegate it to requirements as instructed.
+EOF
+)"
+
 # Resolve AI CLI (tool-agnostic)
 if [[ -z "$CLI" ]]; then
   for candidate in opencode claude codex grok agent; do
@@ -216,7 +233,7 @@ case "$CLI" in
   opencode)
     # The full-screen TUI has no `--agent` flag; `opencode mini` is the
     # interactive entry point that accepts both --agent and --prompt.
-    exec opencode mini --agent project-coordinator --prompt "$BOOTSTRAP_PROMPT"
+    exec opencode mini --agent project-coordinator --prompt "$OPENCODE_BOOTSTRAP_PROMPT"
     ;;
   claude)
     claude_gate  # also covers auto-detection of claude when no other CLI is installed

@@ -30,6 +30,17 @@ jacoco-report/
 # ----- AI tool local/personal settings -----
 .claude/settings.local.json
 .opencode/opencode.json
+adapters/claude/framework/mcp.json
+adapters/claude/framework/open.py
+adapters/claude/framework/Validate Claude FRAMEWORK.command
+adapters/claude/jira/mcp.json
+adapters/claude/jira/Validate Claude Jira entry.command
+scripts/jira-connector/.gitignore
+scripts/jira-connector/README.md
+scripts/jira-connector/build.sh
+scripts/jira-connector/main.swift
+scripts/jira-connector/test.py
+scripts/jira-connector/bin/
 .cursor/cli-config.json
 *.local.md
 

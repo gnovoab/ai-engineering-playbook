@@ -616,89 +616,21 @@ if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 6b. OpenCode project configuration baseline (portable policy only; connector config local)
+# 6b. OpenCode baseline: strict frontmatter, exact permission lists, JSON allowlists
 # ------------------------------------------------------------------------------
 ERRORS_BEFORE=$ERRORS
 if [[ ! -f opencode.json ]]; then
   fail "Missing required OpenCode project config: opencode.json"
+elif [[ ! -f scripts/validate-opencode-baseline.py ]]; then
+  fail "Missing strict OpenCode baseline validator: scripts/validate-opencode-baseline.py"
 elif ! command -v python3 >/dev/null 2>&1; then
-  fail "python3 is required to validate opencode.json"
+  fail "python3 is required to validate the OpenCode baseline"
 else
-  python3 -B -I - <<'PY' || fail "opencode.json violates the OpenCode baseline policy"
-import json, re, sys
-
-class DuplicateKeyError(ValueError):
-    pass
-
-def reject_dups(pairs):
-    obj = {}
-    for key, value in pairs:
-        if key in obj:
-            raise DuplicateKeyError(key)
-        obj[key] = value
-    return obj
-
-try:
-    with open("opencode.json", encoding="utf-8") as fh:
-        doc = json.load(fh, object_pairs_hook=reject_dups)
-except (OSError, ValueError):
-    print("  - opencode.json must be valid JSON without duplicate keys", file=sys.stderr)
-    sys.exit(1)
-
-bad = []
-if doc.get("default_agent") != "project-coordinator":
-    bad.append("default_agent must be project-coordinator")
-if "mcp" in doc:
-    bad.append("connector/MCP configuration must stay local and untracked, not in tracked opencode.json")
-text = json.dumps(doc)
-
-def has_absolute_path(value):
-    if isinstance(value, str):
-        return value.startswith("/")
-    if isinstance(value, dict):
-        return any(has_absolute_path(v) for v in value.values())
-    if isinstance(value, list):
-        return any(has_absolute_path(v) for v in value)
-    return False
-
-if has_absolute_path(doc):
-    bad.append("machine-specific absolute paths must stay local and untracked")
-
-def has_rule(rules, action, resource, effect):
-    return isinstance(rules, list) and any(
-        isinstance(r, dict) and r.get("action") == action and r.get("resource") == resource and r.get("effect") == effect
-        for r in rules)
-
-top = doc.get("permissions")
-for action in ("jira-coordinator_*", "jira-requirements_*"):
-    if not has_rule(top, action, "*", "deny"):
-        bad.append("top-level permissions must deny %s" % action)
-agents = doc.get("agents")
-if not isinstance(agents, dict):
-    bad.append("agents must be an object")
-    agents = {}
-for agent, action in (("project-coordinator", "jira-coordinator_*"), ("requirements", "jira-requirements_*")):
-    entry = agents.get(agent)
-    rules = entry.get("permissions") if isinstance(entry, dict) else None
-    if not has_rule(rules, action, "*", "allow"):
-        bad.append("agents.%s must allow only %s" % (agent, action))
-    for other in ("jira-coordinator_*", "jira-requirements_*"):
-        if other != action and has_rule(rules, other, "*", "allow"):
-            bad.append("agents.%s must not allow %s" % (agent, other))
-for agent, entry in agents.items():
-    if agent in ("project-coordinator", "requirements"):
-        continue
-    if isinstance(entry, dict):
-        for other in ("jira-coordinator_*", "jira-requirements_*"):
-            if has_rule(entry.get("permissions"), other, "*", "allow"):
-                bad.append("unexpected agent permission allow: %s may not allow %s" % (agent, other))
-for b in bad:
-    print("  - " + b, file=sys.stderr)
-sys.exit(1 if bad else 0)
-PY
+  python3 -B -I scripts/validate-opencode-baseline.py "$ROOT_DIR" || fail "OpenCode baseline violates the strict profile/policy allowlists"
+  python3 -B -I scripts/validate-opencode-baseline.py --self-test || fail "OpenCode baseline negative self-tests failed"
 fi
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
-  pass "OpenCode project config baseline verified (default coordinator; portable Jira deny/allow policy; no connector or machine paths)"
+  pass "OpenCode baseline strictly verified (exact ordered permissions for coordinator/requirements/reviewer; exact JSON keys, agents and rules; no connector or machine paths; negative self-tests)"
 fi
 
 # ------------------------------------------------------------------------------

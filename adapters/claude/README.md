@@ -14,6 +14,17 @@ Claude Code is a second native execution runtime for the same canonical framewor
 | `scripts/claude-settings.sh` | Prints the settings for one root; refuses roots that could corrupt JSON. |
 | `scripts/coordinate.sh --cli claude` | Starts the native `project-coordinator` shim (`--agent`) with `--settings <generated, 0600 temp>` and `--add-dir=<framework root>` from the framework root. No generic session. |
 
+### Software Factory FRAMEWORK entries
+
+Two portable Software Factory entry configurations are tracked under the adapter:
+
+| Path | Purpose |
+| --- | --- |
+| `adapters/claude/framework/` (`guard.py`, `settings.json`, `FRAMEWORK Claude.command`) | Read-only Coordinator session that may start only REQUIREMENTS; the guard mirrors the OpenCode role limits. |
+| `adapters/claude/jira/` (`allow-only.py`, `settings.json`, `FRAMEWORK Claude (Jira read-only).command`) | Read-only Coordinator session limited to the Jira read tools and repository file reads. |
+
+Both `settings.json` files keep the `__FRAMEWORK_ROOT__` placeholder. The launchers resolve `claude` from `PATH` or `~/.local/bin/claude`, render the template to a mode-0600 temporary settings file, and pass it with `--settings`. Connector `mcp.json` files and machine-specific validation helpers stay local-only and untracked, ignored by exact `.gitignore` entries.
+
 There is no `CLAUDE.md`. Claude Code reads `AGENTS.md` natively only when no `CLAUDE.md` or `CLAUDE.local.md` exists in or above the working directory. That suppression is documented, not observed here. `./scripts/validate-agents.sh` rejects `CLAUDE.md`, `CLAUDE.local.md` and `.claude/CLAUDE.md`; `*.local.md` is git-ignored.
 
 ## Permission mapping
