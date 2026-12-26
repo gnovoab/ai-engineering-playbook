@@ -19,7 +19,7 @@ This document records what existing evidence can answer today, how reliable each
 | Where is work blocked, owned, or prioritized? | Current board snapshot in `gnovoab/ai-task-board` via `task-coordinator` | High for the current snapshot | Historical transitions are unreliable from a snapshot. |
 | Are review loops or rework excessive? | PR comments, commits, timestamps | Partial | Squash/rebase rewrites history; verdict comments follow a manual format; API and timeline limits apply. |
 | How long to first review or approval? | PR comments, commits, timestamps | Partial proxy | Same caveats as rework counts; draft/ready transitions may require timeline API calls. |
-| What is remaining OpenRouter credit or free-request usage? | `scripts/check-credit.sh` (`/api/v1/key`, `/api/v1/credits`) | Heuristic / unverified | Account/key-level only; parser is heuristic and field shapes are unverified. No per-agent, per-task, or per-PR attribution. |
+| What is remaining OpenRouter credit or free-request usage? | `scripts/check-credit.sh` / protected `.claude/hooks/provider-quota.sh` (`/api/v1/key`, `/api/v1/credits`) | Schema-checked offline; live unverified | Account/key-level only; helper parses fixed fields (`data.free_model_daily_requests`, safe numeric credit fields) and returns `unavailable` with a fixed reason otherwise. No per-agent, per-task, or per-PR attribution. |
 | What is OpenCode Go subscription usage? | OpenCode TUI `/usage` 5-hour, weekly, and monthly meters | Manual only | Not collected by `scripts/check-credit.sh`, which only checks Go model availability. |
 | How much OpenCode usage did a project consume in a window? | `opencode stats --json --project . --days <N>` (manual) | Measured project/day aggregate | Cannot attribute to an individual task, agent, or PR; overlapping sessions or windows cannot be subtracted. Raw output stays local and untracked. |
 | What budgets are configured locally? | Static `.opencode/budget.json` values | High for configured values | Configuration, not consumption tracking; local config cannot hard-block provider billing. |
@@ -31,14 +31,14 @@ This document records what existing evidence can answer today, how reliable each
 
 ## `scripts/check-credit.sh` measured status
 
-Status as of 2026-12-17, based on code inspection only. No balances, account or key IDs, API keys, raw API responses, or live values are recorded in this repository.
+Status as of 2026-12-25, based on code inspection plus offline stub tests (no live provider call). No balances, account or key IDs, API keys, raw API responses, or live values are recorded in this repository.
 
-- **Endpoints used:** `/api/v1/key` and `/api/v1/credits` on OpenRouter with the `OPENROUTER_API_KEY` from the environment or a local untracked `.env` file.
-- **Parsing is heuristic:** the script checks a small set of top-level candidate fields and otherwise prints `"Unavailable via API"`. Nested or unknown response shapes may be misparsed or may cause a raw value or object to be printed.
-- **Runtime verification is not claimed:** field-level runtime behavior requires authorized local access and was not executed or verified for this document. Treat displayed values as heuristic until verified locally by the owner.
+- **Endpoints used:** `/api/v1/key` and `/api/v1/credits` on OpenRouter through the protected `.claude/hooks/provider-quota.sh` helper (`scripts/provider-quota.sh` is a compatibility delegate) with the fixed macOS Keychain item `openrouter-claude-code` via fixed `/usr/bin/security` and fixed `/usr/bin/curl` (credential on stdin config; never argv, `.env`, output or files). The status line calls the helper with `--no-credits` (key endpoint only); `scripts/check-credit.sh` queries both endpoints.
+- **Parsing is schema-checked:** the helper reads `data.free_model_daily_requests` (`used`/`limit`/`remaining`) and safe numeric credit fields, and otherwise returns a fixed `unavailable` status/reason; raw provider responses and tokens are never printed.
+- **Runtime verification is not claimed:** field-level runtime behavior was exercised offline with stubs only and not against a live account for this document; treat displayed values as account/key-level provider data until verified locally by the owner.
 - **`api_budget_consumed` is not tracked locally:** the output is a placeholder (`Not tracked locally`). Provider-side spending caps remain the only hard enforcement layer.
 - **OpenCode Go status is not usage:** the script checks whether `opencode-go/` models are listed; it does not report subscription usage. Use `/usage` in the OpenCode TUI for live meters.
-- **Not modified in Phase 4:** `scripts/check-credit.sh` is unchanged.
+- **S2 update:** `scripts/check-credit.sh` was updated for the `data.free_model_daily_requests` fields and Keychain-only credential access; labels distinguish free daily limit, provider-reported credit, actual billing and local API-equivalent estimates. Status-line quota results are cached only when the helper status is `ok` (5-minute fresh cache), failed refreshes never overwrite the last-good cache, a 60-second failure backoff applies, and a stale last-good value may display prefixed `~` for up to 15 minutes.
 
 ## Read-only query recipes
 
@@ -85,13 +85,16 @@ gh project item-list <PROJECT_NUMBER> --owner <OWNER> --limit <LIMIT> --format j
 
 ### OpenRouter balance and key-level data
 
+Use the protected shared helper (fixed Keychain item `openrouter-claude-code` via fixed `/usr/bin/security`, credential passed to fixed `/usr/bin/curl` through stdin config, schema-checked output, no token or raw response printed):
+
 ```sh
-curl -sS -H "Authorization: Bearer ${OPENROUTER_API_KEY}" https://openrouter.ai/api/v1/credits
-curl -sS -H "Authorization: Bearer ${OPENROUTER_API_KEY}" https://openrouter.ai/api/v1/key
+./.claude/hooks/provider-quota.sh openrouter-free
+./scripts/check-credit.sh
 ```
 
-- Read the key from the environment; do not echo, copy, share, log, or commit the key. `curl -sS` writes raw responses to your local terminal for local inspection only; treat that output as sensitive, never copy, share, log, or commit raw responses, and redact before any export or retention.
-- Field shapes are unverified; inspect locally and redact before sharing or exporting any aggregate description.
+- Do not place the key in a shell variable, `Authorization: Bearer ...` argv, environment, or file. The helper reads the Keychain item directly and returns only fixed/safe fields (`status`, `reason`, `free_daily`, `credit_usd`); unavailable results use fixed labels instead of guesses.
+- Raw provider responses are never printed by the helper; if you inspect provider data locally by other means, treat output as sensitive, never copy, share, log, or commit raw responses, and redact before any export or retention.
+- Field shapes are validated against `data.free_model_daily_requests` (`used`/`limit`/`remaining`) and safe numeric credit fields; live runtime values remain unverified until observed by the owner.
 - These endpoints are account/key-level only and cannot attribute spend to an agent, task, or PR.
 
 ### OpenCode Go subscription usage
@@ -110,7 +113,7 @@ opencode session export --sanitize [<SESSION_ID>]
 
 - `opencode stats` reports aggregate project usage for the selected day window. `--days <N>` is a trailing window anchored at execution time (`0` means today), not an arbitrary historical date-range selector; `--year <YEAR>` selects a calendar year and `--all` covers lifetime statistics, while arbitrary date ranges are not supported by this recipe. Optional flags include `--models`, `--tools`, `--cost`, `--full`, `--all`, and `--limit`; `--project .` selects the current project.
 - `opencode session export --sanitize [<SESSION_ID>]` is a manual sanitized session export for local inspection when a single-session view is needed. Even sanitized exports can contain sensitive content; keep them local and untracked.
-- `/usage` in the OpenCode TUI remains the manual meter for OpenCode Go subscription limits. `scripts/check-credit.sh` remains heuristic and account-level only. The existing `gh pr view --json` recipes above remain the read-only source for PR state, SHA-bound verdict comments, and commit/comment timestamp proxies. None of these sources attributes usage to an individual agent, task, or PR.
+- `/usage` in the OpenCode TUI remains the manual meter for OpenCode Go subscription limits. `scripts/check-credit.sh` is schema-checked offline and account/key-level only (live unverified). The existing `gh pr view --json` recipes above remain the read-only source for PR state, SHA-bound verdict comments, and commit/comment timestamp proxies. None of these sources attributes usage to an individual agent, task, or PR.
 
 Classify every reported number:
 - **Measured aggregate:** direct output from a read-only source for its stated scope and window (for example a project/day `opencode stats` window or account-level `/usage` meter).
@@ -145,7 +148,7 @@ Where the usage/cost labels above apply, a direct read-only source is a measured
 Keep these ledgers separate; never sum or net them, infer one from another, or claim precise attribution across overlapping sessions:
 
 - **AI subscription ledger:** OpenCode Go `/usage` 5-hour, weekly, and monthly meters (manual).
-- **Provider quota/credit ledger:** provider-reported quota and OpenRouter key/credit API results via `scripts/check-credit.sh` (heuristic, account/key-level).
+- **Provider quota/credit ledger:** provider-reported quota and OpenRouter key/credit API results via protected `.claude/hooks/provider-quota.sh` (`scripts/provider-quota.sh` compatibility delegate) / `scripts/check-credit.sh` (schema-checked, Keychain-only, account/key-level; free daily limit vs provider-reported credit vs actual billing vs API-equivalent labels kept separate).
 - **Metered model usage ledger:** manual `opencode stats` project/day aggregate and provider-reported usage; label cache, output, reasoning, and specialist/recovery usage separately where the source reports them.
 - **Infrastructure ledger:** only from actual authorized provider or infrastructure billing evidence; otherwise Unavailable. Do not estimate.
 

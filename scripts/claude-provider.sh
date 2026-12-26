@@ -5,8 +5,11 @@
 # builds a minimal scrubbed child environment, and starts the named operator session through
 # scripts/claude-operator.sh (which owns canonical settings/permission merge and validation).
 # Usage:
-#   scripts/claude-provider.sh --profile <profile-id> [--dry-run] TOOLING|FRAMEWORK
-# No automatic provider selection, fallback, paid balance, model override or bypass is supported.
+#   scripts/claude-provider.sh --profile <profile-id> [--data-classification <class>] [--dry-run] TOOLING|FRAMEWORK
+# Data classification vocabulary: public, synthetic, non-confidential-internal, confidential, restricted.
+# Required for free profiles (only public, synthetic or non-confidential-internal are allowed); optional
+# for non-free profiles, where it is validated and recorded. No automatic provider selection, fallback,
+# paid balance, model override, routing alias or bypass is supported.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 JQ=""
@@ -27,8 +30,9 @@ done
   exit 1
 }
 
-usage() { echo "Usage: $0 --profile <profile-id> [--dry-run] TOOLING|FRAMEWORK" >&2; exit 2; }
-PROFILE=""; ROLE=""; DRY=0
+usage() { echo "Usage: $0 --profile <profile-id> [--data-classification <class>] [--dry-run] TOOLING|FRAMEWORK" >&2; exit 2; }
+is_valid_classification() { case "$1" in public|synthetic|non-confidential-internal|confidential|restricted) return 0 ;; esac; return 1; }
+PROFILE=""; ROLE=""; CLASSIFICATION=""; DRY=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --profile)
@@ -37,6 +41,12 @@ while [[ $# -gt 0 ]]; do
     --profile=*)
       [[ -z "$PROFILE" ]] || usage
       PROFILE="${1#--profile=}"; shift ;;
+    --data-classification)
+      [[ $# -ge 2 && -z "$CLASSIFICATION" ]] || usage
+      CLASSIFICATION="$2"; shift 2 ;;
+    --data-classification=*)
+      [[ -z "$CLASSIFICATION" ]] || usage
+      CLASSIFICATION="${1#--data-classification=}"; shift ;;
     --dry-run)
       [[ $DRY -eq 0 ]] || usage
       DRY=1; shift ;;
@@ -50,10 +60,13 @@ while [[ $# -gt 0 ]]; do
 done
 [[ -n "$PROFILE" && -n "$ROLE" ]] || usage
 [[ "$PROFILE" =~ ^[a-z0-9-]+$ ]] || { echo "Error: invalid profile name." >&2; exit 2; }
+[[ -z "$CLASSIFICATION" ]] || is_valid_classification "$CLASSIFICATION" || {
+  echo "Error: unsupported --data-classification value (allowed: public, synthetic, non-confidential-internal, confidential, restricted)." >&2; exit 2;
+}
 
-# Refuse unexpected caller cloud-provider routes (Bash 3.2-compatible expansion; child env is scrubbed too).
-ROUTE_VARS="${CLAUDE_CODE_USE_BEDROCK:-}${CLAUDE_CODE_USE_VERTEX:-}${CLAUDE_CODE_USE_FOUNDRY:-}${CLAUDE_CODE_USE_ANTHROPIC_AWS:-}${ANTHROPIC_BEDROCK_BASE_URL:-}${ANTHROPIC_VERTEX_BASE_URL:-}${ANTHROPIC_FOUNDRY_BASE_URL:-}${ANTHROPIC_AWS_BASE_URL:-}"
-[[ -z "$ROUTE_VARS" ]] || { echo "Error: unexpected cloud-provider route variable is set; refusing." >&2; exit 1; }
+# Refuse unexpected caller route/model override variables and provider routes (child env is scrubbed too).
+ROUTE_VARS="${CLAUDE_CODE_USE_BEDROCK:-}${CLAUDE_CODE_USE_VERTEX:-}${CLAUDE_CODE_USE_FOUNDRY:-}${CLAUDE_CODE_USE_ANTHROPIC_AWS:-}${CLAUDE_CODE_USE_OPENAI:-}${CLAUDE_CODE_USE_GEMINI:-}${ANTHROPIC_BEDROCK_BASE_URL:-}${ANTHROPIC_VERTEX_BASE_URL:-}${ANTHROPIC_FOUNDRY_BASE_URL:-}${ANTHROPIC_AWS_BASE_URL:-}${ANTHROPIC_BASE_URL:-}${ANTHROPIC_MODEL:-}${ANTHROPIC_DEFAULT_SONNET_MODEL:-}${ANTHROPIC_DEFAULT_OPUS_MODEL:-}${ANTHROPIC_DEFAULT_HAIKU_MODEL:-}${ANTHROPIC_DEFAULT_FABLE_MODEL:-}${ANTHROPIC_SMALL_FAST_MODEL:-}${CLAUDE_CODE_SUBAGENT_MODEL:-}"
+[[ -z "$ROUTE_VARS" ]] || { echo "Error: unexpected provider route or model override variable is set; refusing." >&2; exit 1; }
 
 "$JQ" -e --arg p "$PROFILE" '.profiles[$p] != null' "$PROFILES" >/dev/null 2>&1 || {
   echo "Error: unknown provider profile '$PROFILE'." >&2; exit 2;
@@ -67,11 +80,46 @@ PAID_FALLBACK="$(field paid_fallback)"
 MANUAL_ONLY="$(field manual_launch_only)"
 FREE_ONLY="$(field free_only)"
 STATUS="$(field status)"
+REQUIRES_CLASS="$(field requires_data_classification)"
+ALLOWED_CLASSES="$("$JQ" -r --arg p "$PROFILE" '.profiles[$p].allowed_data_classifications // [] | join(",")' "$PROFILES")"
 
 [[ "$PAID_FALLBACK" == "false" ]] || { echo "Error: profile '$PROFILE' does not explicitly disable paid fallback." >&2; exit 1; }
 [[ "$MANUAL_ONLY" == "true" ]] || { echo "Error: profile '$PROFILE' is not a manual-launch-only profile." >&2; exit 1; }
 [[ "$STATUS" == "UNVERIFIED" || "$STATUS" == "VERIFIED" ]] || { echo "Error: profile '$PROFILE' status '$STATUS' is not permitted for manual launch." >&2; exit 1; }
 [[ "$MODEL" =~ ^[A-Za-z0-9._/-]{3,80}(:free)?$ ]] || { echo "Error: invalid or missing pinned model in profile '$PROFILE'." >&2; exit 1; }
+# Refuse routing aliases, wildcard model ids and fallback/plugin/router arrays in profile metadata.
+case "$MODEL" in
+  *'~'*|*'*'*|*'?'*|*'['*|*']'*|openrouter/free|openrouter/auto|*:online|*:nitro|*:floor)
+    echo "Error: unsafe model id alias/wildcard in profile '$PROFILE'; refusing." >&2; exit 1 ;;
+esac
+"$JQ" -e --arg p "$PROFILE" '.profiles[$p] as $x | ["fallback_models","model_fallbacks","fallback","models","aliases","plugins","server_tools","web_search","fusion"] | map(. as $k | select($x | has($k))) | length == 0' "$PROFILES" >/dev/null 2>&1 || {
+  echo "Error: profile '$PROFILE' contains unsupported fallback, alias, plugin or model-array metadata." >&2; exit 1;
+}
+
+# Data-classification metadata is enforced for every profile that declares it, not only free ones.
+if [[ -n "$REQUIRES_CLASS" && "$REQUIRES_CLASS" != "true" && "$REQUIRES_CLASS" != "false" ]]; then
+  echo "Error: profile '$PROFILE' has an invalid requires_data_classification value; refusing." >&2; exit 1;
+fi
+if [[ -n "$ALLOWED_CLASSES" ]]; then
+  for allowed_class in ${ALLOWED_CLASSES//,/ }; do
+    is_valid_classification "$allowed_class" || {
+      echo "Error: profile '$PROFILE' declares unknown allowed data classification '$allowed_class'." >&2; exit 1;
+    }
+  done
+fi
+if [[ "$REQUIRES_CLASS" == "true" ]]; then
+  [[ -n "$ALLOWED_CLASSES" ]] || {
+    echo "Error: profile '$PROFILE' requires data classification but declares no allowed_data_classifications." >&2; exit 1;
+  }
+  [[ -n "$CLASSIFICATION" ]] || {
+    echo "Error: profile '$PROFILE' requires --data-classification (allowed: $ALLOWED_CLASSES)." >&2; exit 2;
+  }
+fi
+if [[ -n "$ALLOWED_CLASSES" && -n "$CLASSIFICATION" ]]; then
+  case ",$ALLOWED_CLASSES," in *",$CLASSIFICATION,"*) ;; *)
+    echo "Error: data classification '$CLASSIFICATION' is not permitted for profile '$PROFILE' (allowed: $ALLOWED_CLASSES); refusing." >&2; exit 1 ;;
+  esac
+fi
 
 case "$PROVIDER" in
   opencode-go)
@@ -87,7 +135,21 @@ case "$PROVIDER" in
     [[ "$PROFILE_BASE" == "$BASE" && "$SERVICE" == "$EXPECT_SERVICE" && "$FREE_ONLY" == "true" ]] || {
       echo "Error: profile '$PROFILE' does not match the pinned free OpenRouter host/credential contract." >&2; exit 1;
     }
-    [[ "$MODEL" == *:free ]] || { echo "Error: free OpenRouter profile requires an explicit ':free' model id." >&2; exit 1; }
+    [[ "$MODEL" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+:free$ ]] || { echo "Error: free OpenRouter profile requires an explicit vendor/model:free id." >&2; exit 1; }
+    [[ "$REQUIRES_CLASS" == "true" && -n "$ALLOWED_CLASSES" ]] || {
+      echo "Error: free profile '$PROFILE' must declare allowed_data_classifications and requires_data_classification=true." >&2; exit 1;
+    }
+    for allowed_class in ${ALLOWED_CLASSES//,/ }; do
+      case "$allowed_class" in public|synthetic|non-confidential-internal) ;; *)
+        echo "Error: free profile '$PROFILE' permits an unsafe data classification; refusing." >&2; exit 1 ;;
+      esac
+    done
+    [[ -n "$CLASSIFICATION" ]] || {
+      echo "Error: free profile '$PROFILE' requires --data-classification (allowed: $ALLOWED_CLASSES)." >&2; exit 2;
+    }
+    case ",$ALLOWED_CLASSES," in *",$CLASSIFICATION,"*) ;; *)
+      echo "Error: data classification '$CLASSIFICATION' is not permitted for free profile '$PROFILE' (allowed: $ALLOWED_CLASSES); refusing." >&2; exit 1 ;;
+    esac
     ;;
   *) echo "Error: unsupported provider '$PROVIDER' in profile '$PROFILE'." >&2; exit 1 ;;
 esac
@@ -128,7 +190,12 @@ else
 fi
 
 STATE=""
-cleanup_state() { [[ -n "$STATE" ]] && rm -f "$STATE"; }
+CONFIG_DIR=""
+cleanup_state() {
+  if [[ -n "$STATE" ]]; then rm -f "$STATE"; fi
+  if [[ -n "$CONFIG_DIR" ]]; then rm -rf "$CONFIG_DIR"; fi
+  return 0
+}
 trap cleanup_state EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -137,6 +204,20 @@ trap 'exit 131' QUIT
 STATE="$(mktemp "${TMPDIR:-/tmp}/claude-provider-profile.XXXXXX")"
 chmod 600 "$STATE"
 printf '%s\n' "$PROFILE" > "$STATE"
+
+# Free profiles isolate Claude Code user config and auto-memory per launch: a fresh 0700
+# CLAUDE_CONFIG_DIR outside the repository, removed on exit, with auto-memory disabled.
+if [[ "$FREE_ONLY" == "true" ]]; then
+  CONFIG_DIR="$(mktemp -d "${TMPDIR:-/tmp}/claude-free-config.XXXXXX")" || {
+    echo "Error: could not create isolated free-profile config directory." >&2; exit 1;
+  }
+  chmod 700 "$CONFIG_DIR"
+  ROOT_REAL="$(cd "$ROOT" && pwd -P)"
+  CONFIG_REAL="$(cd "$CONFIG_DIR" && pwd -P)"
+  case "$CONFIG_REAL/" in
+    "$ROOT_REAL"/*) echo "Error: isolated free-profile config directory must be outside the repository." >&2; exit 1 ;;
+  esac
+fi
 
 SANITIZED_PATH="/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/homebrew/bin:$HOME/.local/bin"
 OP_ARGS=()
@@ -150,7 +231,14 @@ CHILD_ENV=(
   "ANTHROPIC_DEFAULT_HAIKU_MODEL=$MODEL" "ANTHROPIC_DEFAULT_FABLE_MODEL=$MODEL"
   "ANTHROPIC_SMALL_FAST_MODEL=$MODEL" "CLAUDE_CODE_SUBAGENT_MODEL=$MODEL"
   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1" "CLAUDE_PROFILE_STATE=$STATE"
+  "CLAUDE_FREE_PROVIDER=$([[ "$FREE_ONLY" == "true" ]] && echo 1 || echo 0)"
 )
+if [[ "$FREE_ONLY" == "true" ]]; then
+  CHILD_ENV+=("CLAUDE_CODE_DISABLE_AUTO_MEMORY=1" "CLAUDE_CONFIG_DIR=$CONFIG_DIR")
+fi
+if [[ -n "$CLASSIFICATION" ]]; then
+  CHILD_ENV+=("CLAUDE_DATA_CLASSIFICATION=$CLASSIFICATION")
+fi
 # Secret handoff over an inherited pipe on fd 3: no secret in argv, env assignment or file.
 # The wrapper reads fd 3, closes it, exports the token and execs the operator; stdin/TTY untouched.
 exec 3< <(printf '%s\n' "$KEY")
