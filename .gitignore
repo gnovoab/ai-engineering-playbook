@@ -29,6 +29,7 @@ jacoco-report/
 
 # ----- AI tool local/personal settings -----
 .claude/settings.local.json
+.opencode/opencode.json
 .cursor/cli-config.json
 *.local.md
 

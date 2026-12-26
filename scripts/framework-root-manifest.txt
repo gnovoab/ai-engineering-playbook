@@ -109,6 +109,8 @@ exact .opencode/agents/product-qa.md
 exact .opencode/agents/project-coordinator.md
 exact .opencode/agents/project-scaffolder.md
 exact .opencode/agents/qa-engineer.md
+exact .opencode/agents/requirements.md
+exact .opencode/agents/requirements-reviewer.md
 exact .opencode/agents/security-reviewer.md
 exact .opencode/agents/task-coordinator.md
 exact .opencode/agents/upgrade-advisor.md

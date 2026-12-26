@@ -4,7 +4,7 @@ OpenCode reads `AGENTS.md` as project instructions, then discovers agents native
 
 ## What It Provides
 
-`.opencode/agents/<role>.md` — 24 role shims (23 subagents plus 1 parent-only `project-coordinator` with `mode: primary`), one per role in `agents/`. Each is a thin shim:
+`.opencode/agents/<role>.md` — 24 canonical role shims (23 subagents plus 1 parent-only `project-coordinator` with `mode: primary`), one per role in `agents/`, plus two authorised OpenCode-only requirements subagents (`requirements.md` and `requirements-reviewer.md`) whose permission profiles are validated. The tracked `opencode.json` sets `default_agent: project-coordinator` and the portable Jira tool deny/allow policy. Connector/MCP configuration and machine-specific paths stay local and untracked in `.opencode/opencode.json` (gitignored). Each canonical shim is:
 
 ```markdown
 ---
@@ -31,6 +31,9 @@ Frontmatter carries only what OpenCode needs to route the subagent (`description
 
 | Agent | `edit` | `shell` | `subagent` |
 | --- | --- | --- | --- |
+| `project-coordinator` | deny (read/glob/grep only; `.env` reads denied) | deny | only `requirements` |
+| `requirements` | only `stations/requirements/output/*` | deny | only `requirements-reviewer` |
+| `requirements-reviewer` | only `stations/requirements/output/reviews/*` | deny | deny |
 | `code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer` | deny | deny | unset (base policy: allow) |
 | `human-assurance-reviewer` | deny | deny | deny |
 | `product-manager`, `delivery-manager` | deny | deny | deny |
