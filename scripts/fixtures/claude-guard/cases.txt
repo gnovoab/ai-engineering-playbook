@@ -3,12 +3,12 @@ allow|code-reviewer|git log --oneline -n 5
 allow|code-reviewer|git show HEAD~1:AGENTS.md
 allow|security-reviewer|git diff --stat origin/main...HEAD
 allow|principal-developer|git ls-tree -r --name-only abc1234
-allow|human-assurance-reviewer|git cat-file -p abc1234
+allow|engineering-assurance-lead|git cat-file -p abc1234
 allow|code-reviewer|gh pr view 79 --json state,headRefOid
 allow|code-reviewer|gh pr diff 79 --name-only
 allow|code-reviewer|gh pr checks 79
 passthru|backend-developer|git push origin main
-passthru|project-coordinator|ls /
+passthru|delivery-lead|ls /
 deny|code-reviewer|git push origin main
 deny|code-reviewer|git commit -m x
 deny|code-reviewer|git -C . log
@@ -42,3 +42,7 @@ deny|code-reviewer|gh pr view 79\n--json state
 passthru||git push origin main
 passthru||git log
 deny|code-reviewer|
+deny|engineering-assurance-lead|git push origin main
+deny|engineering-assurance-lead|gh pr merge 79
+deny|engineering-assurance-lead|env git log
+deny|engineering-assurance-lead|cat AGENTS.md

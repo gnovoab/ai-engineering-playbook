@@ -16,14 +16,16 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$ROOT_DIR"
 
-READONLY_REVIEWERS="code-reviewer security-reviewer principal-developer enterprise-reviewer human-assurance-reviewer"
-READONLY_PLANNING_ROLES="product-manager delivery-manager"
+READONLY_REVIEWERS="code-reviewer security-reviewer principal-developer engineering-assurance-lead"
+READONLY_PLANNING_ROLES="product-manager"
+# Temporary implementation safeguards: these roles are read-only in every runtime.
+READONLY_SAFEGUARD_ROLES="delivery-lead devops-manager requirements-analyst requirements-reviewer"
 # Global operational roles: canonical definition plus a shim only for runtimes that discover it from the repository.
 # Their OpenCode/Cursor native definitions are global files outside this repository (ADR-0007 D4), so no repo shim exists for them.
 GLOBAL_ROLES="platform-operator"
 
 # Model-tier allowlists for Cursor subagent shims (kept in sync with adapters/cursor/README.md).
-FRONTIER_ROLES="principal-developer enterprise-reviewer security-reviewer architect human-assurance-reviewer"
+FRONTIER_ROLES="principal-developer engineering-assurance-lead security-reviewer architect"
 FRONTIER_MODELS="claude-opus-5-5-high"
 STANDARD_MODELS="claude-sonnet-5-5-medium"
 ECONOMY_MODELS="grok-4.7-low"
@@ -83,7 +85,7 @@ is_readonly_planning_role() {
 }
 
 is_cursor_readonly_role() {
-  is_readonly_reviewer "$1" || is_readonly_planning_role "$1"
+  is_readonly_reviewer "$1" || is_readonly_planning_role "$1" || in_word_list "$1" "$READONLY_SAFEGUARD_ROLES"
 }
 
 validate_cursor_no_shell_constraint() {
@@ -433,8 +435,102 @@ validate_cursor_role_profile() {
       fail "$label must set 'readonly: true' in frontmatter"
     fi
   elif frontmatter_has_kv "$shim" "readonly" "true"; then
-    fail "$label is not a read-only reviewer or planning role but sets 'readonly: true'"
+    fail "$label is not a read-only reviewer, planning, or safeguarded role but sets 'readonly: true'"
   fi
+}
+
+validate_opencode_delivery_lead_profile() {
+  local file="$1" label="${2:-$1}" spec action resource expected actual
+  for spec in \
+    "edit|any|deny" \
+    "shell|any|deny" \
+    "webfetch|https://example.test|deny" \
+    "read|README.md|allow" \
+    "read|config.yaml|allow" \
+    "glob|*|allow" \
+    "grep|*|allow" \
+    "subagent|requirements-analyst|allow" \
+    "subagent|requirements-reviewer|deny" \
+    "subagent|anything-else|deny" \
+    "jira-coordinator_status|*|allow"; do
+    IFS='|' read -r action resource expected <<< "$spec"
+    actual="$(opencode_effective_effect "$file" "$action" "$resource")"
+    if [[ "$actual" != "$expected" ]]; then
+      fail "$label delivery-lead must make '$action' on '$resource' $expected (effective: $actual)"
+    fi
+  done
+  for resource in "fixture.env" "fixture.env.local"; do
+    actual="$(opencode_effective_effect "$file" "read" "$resource")"
+    if [[ "$actual" != "deny" ]]; then
+      fail "$label delivery-lead must deny read of '$resource' (effective: $actual)"
+    fi
+  done
+}
+
+validate_opencode_devops_manager_profile() {
+  local file="$1" label="${2:-$1}" action actual
+  for action in edit shell subagent; do
+    opencode_denies_action "$file" "$action" || fail "$label must deny '$action' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
+  done
+  for action in read glob grep; do
+    if opencode_has_any_deny_action "$file" "$action"; then
+      fail "$label must preserve read-only inspection action '$action' (deny rule found)"
+    fi
+  done
+  actual="$(opencode_effective_effect "$file" "read" "README.md")"
+  [[ "$actual" == "allow" || "$actual" == "base-allow" ]] || fail "$label must allow read-only inspection (effective: $actual)"
+}
+
+validate_opencode_requirements_analyst_profile() {
+  local file="$1" label="${2:-$1}" spec action resource expected actual
+  for spec in \
+    "edit|stations/requirements/output/summary.md|allow" \
+    "edit|stations/requirements/output/sub/file.md|deny" \
+    "edit|stations/requirements/snapshot/index.tsv|deny" \
+    "edit|stations/requirements/DECISIONS.md|deny" \
+    "edit|README.md|deny" \
+    "edit|.opencode/agent.md|deny" \
+    "shell|ls|deny" \
+    "glob|*|deny" \
+    "grep|*|deny" \
+    "webfetch|https://example.test|deny" \
+    "read|stations/requirements/snapshot/index.tsv|allow" \
+    "read|stations/requirements/DECISIONS.md|allow" \
+    "read|stations/requirements/output/requirements.md|allow" \
+    "read|README.md|deny" \
+    "subagent|requirements-reviewer|allow" \
+    "subagent|other-agent|deny" \
+    "opencode_worktree_remove|/anything|deny" \
+    "jira-requirements_status|*|allow"; do
+    IFS='|' read -r action resource expected <<< "$spec"
+    actual="$(opencode_effective_effect "$file" "$action" "$resource")"
+    if [[ "$actual" != "$expected" ]]; then
+      fail "$label requirements-analyst must make '$action' on '$resource' $expected (effective: $actual)"
+    fi
+  done
+}
+
+validate_opencode_requirements_reviewer_profile() {
+  local file="$1" label="${2:-$1}" spec action resource expected actual
+  for spec in \
+    "edit|stations/requirements/output/reviews/verdict.md|allow" \
+    "edit|stations/requirements/output/requirements.md|deny" \
+    "edit|stations/requirements/snapshot/index.tsv|deny" \
+    "edit|README.md|deny" \
+    "shell|ls|deny" \
+    "glob|*|deny" \
+    "grep|*|deny" \
+    "webfetch|https://example.test|deny" \
+    "read|stations/requirements/output/requirements.md|allow" \
+    "read|stations/requirements/DECISIONS.md|allow" \
+    "read|README.md|deny" \
+    "subagent|other-agent|deny"; do
+    IFS='|' read -r action resource expected <<< "$spec"
+    actual="$(opencode_effective_effect "$file" "$action" "$resource")"
+    if [[ "$actual" != "$expected" ]]; then
+      fail "$label requirements-reviewer must make '$action' on '$resource' $expected (effective: $actual)"
+    fi
+  done
 }
 
 validate_opencode_role_profile() {
@@ -443,7 +539,7 @@ validate_opencode_role_profile() {
   if is_readonly_reviewer "$role"; then
     opencode_denies_action "$shim" "edit" || fail "$label must deny 'edit' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
     opencode_denies_action "$shim" "shell" || fail "$label must deny 'shell' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
-    if [[ "$role" == "human-assurance-reviewer" ]]; then
+    if [[ "$role" == "engineering-assurance-lead" ]]; then
       opencode_denies_action "$shim" "subagent" || fail "$label must deny 'subagent' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
       for action in read glob grep; do
         if opencode_has_any_deny_action "$shim" "$action"; then
@@ -466,6 +562,14 @@ validate_opencode_role_profile() {
       effect="$(opencode_effective_effect "$shim" "shell" "$cmd")"
       [[ "$effect" == "deny" ]] || fail "$label must deny prohibited command '$cmd' (effective: $effect)"
     done
+  elif [[ "$role" == "delivery-lead" ]]; then
+    validate_opencode_delivery_lead_profile "$shim" "$label"
+  elif [[ "$role" == "devops-manager" ]]; then
+    validate_opencode_devops_manager_profile "$shim" "$label"
+  elif [[ "$role" == "requirements-analyst" ]]; then
+    validate_opencode_requirements_analyst_profile "$shim" "$label"
+  elif [[ "$role" == "requirements-reviewer" ]]; then
+    validate_opencode_requirements_reviewer_profile "$shim" "$label"
   elif is_readonly_planning_role "$role"; then
     for action in edit shell subagent; do
       opencode_denies_action "$shim" "$action" || fail "$label must deny '$action' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
@@ -494,27 +598,26 @@ while IFS= read -r role; do
   validate_opencode_role_profile "$role" ".opencode/agents/${role}.md"
 done < "$TMP_DIR/canonical_roles.txt"
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
-  pass "Role permission profiles verified (5 reviewers, product-manager/delivery-manager, product-qa; other roles unchanged)"
+  pass "Role permission profiles verified (reviewers, safeguarded roles, product-manager, product-qa; other roles unchanged)"
 fi
 
 # ------------------------------------------------------------------------------
-# 5. Reviewer shell/subagent restrictions in Cursor and OpenCode shims
+# 5. Reviewer and safeguarded-role shell/subagent restrictions
 # ------------------------------------------------------------------------------
 ERRORS_BEFORE=$ERRORS
-if [[ -f ".opencode/agents/enterprise-reviewer.md" ]]; then
-  if ! opencode_denies_action ".opencode/agents/enterprise-reviewer.md" "shell"; then
-    fail ".opencode/agents/enterprise-reviewer.md must deny 'shell' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
-  fi
+if [[ -f ".opencode/agents/engineering-assurance-lead.md" ]]; then
+  for action in edit shell subagent; do
+    opencode_denies_action ".opencode/agents/engineering-assurance-lead.md" "$action" || fail ".opencode/agents/engineering-assurance-lead.md must deny '$action' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
+  done
 fi
-if [[ -f ".cursor/agents/enterprise-reviewer.md" ]]; then
-  validate_cursor_no_shell_constraint ".cursor/agents/enterprise-reviewer.md"
-fi
-if [[ -f ".cursor/agents/human-assurance-reviewer.md" ]]; then
-  validate_cursor_no_shell_constraint ".cursor/agents/human-assurance-reviewer.md"
-  validate_cursor_no_subagent_constraint ".cursor/agents/human-assurance-reviewer.md"
-fi
+for safeguarded_role in engineering-assurance-lead delivery-lead devops-manager requirements-analyst requirements-reviewer; do
+  cursor_shim=".cursor/agents/${safeguarded_role}.md"
+  [[ -f "$cursor_shim" ]] || continue
+  validate_cursor_no_shell_constraint "$cursor_shim"
+  validate_cursor_no_subagent_constraint "$cursor_shim"
+done
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
-  pass "Reviewer shell/subagent restrictions enforced in Cursor and OpenCode shims"
+  pass "Reviewer and safeguarded-role shell/subagent restrictions enforced in Cursor and OpenCode shims"
 fi
 
 # ------------------------------------------------------------------------------
@@ -524,7 +627,7 @@ ERRORS_BEFORE=$ERRORS
 while IFS= read -r role; do
   opencode_shim=".opencode/agents/${role}.md"
   [[ -f "$opencode_shim" ]] || continue
-  if [[ "$role" == "project-coordinator" ]]; then
+  if [[ "$role" == "delivery-lead" ]]; then
     if ! frontmatter_has_kv "$opencode_shim" "mode" "primary"; then
       fail "$opencode_shim must set 'mode: primary'"
     fi
@@ -535,12 +638,12 @@ while IFS= read -r role; do
   fi
 done < "$TMP_DIR/opencode_roles.txt"
 
-if [[ -f ".cursor/agents/project-coordinator.md" ]]; then
-  if ! grep -iq 'parent-only' ".cursor/agents/project-coordinator.md"; then
-    fail ".cursor/agents/project-coordinator.md must preserve parent-only guidance"
+if [[ -f ".cursor/agents/delivery-lead.md" ]]; then
+  if ! grep -iq 'parent-only' ".cursor/agents/delivery-lead.md"; then
+    fail ".cursor/agents/delivery-lead.md must preserve parent-only guidance"
   fi
-  if ! extract_body ".cursor/agents/project-coordinator.md" | grep -Eiq 'do not invoke as a nested subagent|parent-only'; then
-    fail ".cursor/agents/project-coordinator.md body must preserve parent-only / no-nesting guidance"
+  if ! extract_body ".cursor/agents/delivery-lead.md" | grep -Eiq 'do not invoke as a nested subagent|parent-only'; then
+    fail ".cursor/agents/delivery-lead.md body must preserve parent-only / no-nesting guidance"
   fi
 fi
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
@@ -576,8 +679,8 @@ fi
 # 8. Claude Code adapter: .claude/agents shims, settings, staged guard, no CLAUDE.md
 # ------------------------------------------------------------------------------
 ERRORS_BEFORE=$ERRORS
-CLAUDE_HAIKU_ROLES="idea-validator playbook-curator upgrade-advisor process-analyst"
-CLAUDE_WEB_ROLES="idea-validator playbook-curator upgrade-advisor"
+CLAUDE_HAIKU_ROLES="idea-validator playbook-curator process-analyst"
+CLAUDE_WEB_ROLES="idea-validator playbook-curator"
 CLAUDE_BASE_TOOLS="Read, Grep, Glob"
 : > "$TMP_DIR/claude_roles.txt"
 for path in .claude/agents/*.md; do
@@ -610,12 +713,15 @@ while IFS= read -r role; do
   else expected_model="sonnet"; fi
   [[ "$model" == "$expected_model" ]] || fail "$shim must set 'model: $expected_model' (found '${model:-none}')"
   # Every role's tools string is pinned exactly; reviewers and product-qa stay Read, Grep, Glob (no shell) until the guard is approved.
-  if [[ "$role" == "project-coordinator" ]]; then
-    others="$(grep -vx 'project-coordinator' "$TMP_DIR/native_roles.txt" | paste -sd, - | sed 's/,/, /g')"
-    expected_tools="Agent($others), $CLAUDE_BASE_TOOLS, Bash"
+  if [[ "$role" == "delivery-lead" ]]; then
+    expected_tools="Agent(requirements-analyst), $CLAUDE_BASE_TOOLS"
+  elif [[ "$role" == "requirements-analyst" ]]; then
+    expected_tools="Agent(requirements-reviewer), $CLAUDE_BASE_TOOLS"
+  elif [[ "$role" == "requirements-reviewer" || "$role" == "devops-manager" ]]; then
+    expected_tools="$CLAUDE_BASE_TOOLS"
   elif in_word_list "$role" "$READONLY_REVIEWERS product-qa"; then expected_tools="$CLAUDE_BASE_TOOLS"
   elif in_word_list "$role" "$READONLY_PLANNING_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS, WebFetch, WebSearch"
-  elif [[ "$role" == "task-coordinator" ]] || in_word_list "$role" "$GLOBAL_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS, Bash"
+  elif in_word_list "$role" "$GLOBAL_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS, Bash"
   elif in_word_list "$role" "$CLAUDE_WEB_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS, WebFetch, WebSearch"  # advisory, non-mutating
   elif in_word_list "$role" "$CLAUDE_HAIKU_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS"
   else expected_tools="$CLAUDE_BASE_TOOLS, Edit, Write, Bash"; fi
@@ -947,7 +1053,7 @@ while IFS= read -r role; do
   cursor_shim=".cursor/agents/${role}.md"
   [[ -f "$cursor_shim" ]] || continue
 
-  if [[ "$role" == "project-coordinator" ]]; then
+  if [[ "$role" == "delivery-lead" ]]; then
     if frontmatter_has_key "$cursor_shim" "model"; then
       fail "$cursor_shim is parent-only and must not set 'model:' in frontmatter"
     fi
@@ -994,7 +1100,7 @@ else
   done <<< "$(printf '%s\n' $ALLOWLISTED_SLUGS)"
 
   # Protected reviewer floor: code-reviewer, devops-cicd, qa-engineer must stay on STANDARD_MODELS (never -fast)
-  # Frontier roles (principal-developer, enterprise-reviewer, human-assurance-reviewer, security-reviewer, architect) must stay on FRONTIER_MODELS
+  # Frontier roles (principal-developer, engineering-assurance-lead, engineering-assurance-lead, security-reviewer, architect) must stay on FRONTIER_MODELS
   while IFS= read -r role; do
     cursor_shim=".cursor/agents/${role}.md"
     [[ -f "$cursor_shim" ]] || continue
@@ -1079,8 +1185,14 @@ run_profile_case() {
 ERRORS_BEFORE=$ERRORS
 run_profile_case "positive-product-manager-opencode" pass opencode product-manager ".opencode/agents/product-manager.md"
 run_profile_case "positive-product-manager-cursor" pass cursor product-manager ".cursor/agents/product-manager.md"
-run_profile_case "positive-delivery-manager-opencode" pass opencode delivery-manager ".opencode/agents/delivery-manager.md"
-run_profile_case "positive-delivery-manager-cursor" pass cursor delivery-manager ".cursor/agents/delivery-manager.md"
+run_profile_case "positive-requirements-analyst-opencode" pass opencode requirements-analyst ".opencode/agents/requirements-analyst.md"
+run_profile_case "positive-requirements-analyst-cursor" pass cursor requirements-analyst ".cursor/agents/requirements-analyst.md"
+run_profile_case "positive-requirements-reviewer-opencode" pass opencode requirements-reviewer ".opencode/agents/requirements-reviewer.md"
+run_profile_case "positive-requirements-reviewer-cursor" pass cursor requirements-reviewer ".cursor/agents/requirements-reviewer.md"
+run_profile_case "positive-delivery-lead-opencode" pass opencode delivery-lead ".opencode/agents/delivery-lead.md"
+run_profile_case "positive-delivery-lead-cursor" pass cursor delivery-lead ".cursor/agents/delivery-lead.md"
+run_profile_case "positive-devops-manager-opencode" pass opencode devops-manager ".opencode/agents/devops-manager.md"
+run_profile_case "positive-devops-manager-cursor" pass cursor devops-manager ".cursor/agents/devops-manager.md"
 run_profile_case "positive-product-qa-opencode" pass opencode product-qa ".opencode/agents/product-qa.md"
 run_profile_case "positive-product-qa-cursor" pass cursor product-qa ".cursor/agents/product-qa.md"
 
@@ -1089,23 +1201,23 @@ for reviewer_role in $READONLY_REVIEWERS; do
   run_profile_case "positive-${reviewer_role}-cursor" pass cursor "$reviewer_role" ".cursor/agents/${reviewer_role}.md"
 done
 write_perm_fixture "$TMP_DIR/har-missing-subagent.md" "edit|*|deny" "shell|*|deny"
-run_profile_case "human-assurance-reviewer-missing-subagent" fail opencode human-assurance-reviewer "$TMP_DIR/har-missing-subagent.md" "deny 'subagent'"
+run_profile_case "engineering-assurance-lead-missing-subagent" fail opencode engineering-assurance-lead "$TMP_DIR/har-missing-subagent.md" "deny 'subagent'"
 write_perm_fixture "$TMP_DIR/har-missing-shell.md" "edit|*|deny" "subagent|*|deny"
-run_profile_case "human-assurance-reviewer-missing-shell" fail opencode human-assurance-reviewer "$TMP_DIR/har-missing-shell.md" "deny 'shell'"
+run_profile_case "engineering-assurance-lead-missing-shell" fail opencode engineering-assurance-lead "$TMP_DIR/har-missing-shell.md" "deny 'shell'"
 write_perm_fixture "$TMP_DIR/har-edit-override.md" "edit|*|deny" "edit|*|allow" "shell|*|deny" "subagent|*|deny"
-run_profile_case "human-assurance-reviewer-edit-override" fail opencode human-assurance-reviewer "$TMP_DIR/har-edit-override.md" "deny 'edit'"
+run_profile_case "engineering-assurance-lead-edit-override" fail opencode engineering-assurance-lead "$TMP_DIR/har-edit-override.md" "deny 'edit'"
 write_perm_fixture "$TMP_DIR/har-read-denied.md" "edit|*|deny" "shell|*|deny" "subagent|*|deny" "read|*|deny"
-run_profile_case "human-assurance-reviewer-read-denied" fail opencode human-assurance-reviewer "$TMP_DIR/har-read-denied.md" "preserve read-only inspection action 'read'"
-write_cursor_fixture "$TMP_DIR/har-cursor-missing-readonly.md" "human-assurance-reviewer" "false"
-run_profile_case "human-assurance-reviewer-cursor-missing-readonly" fail cursor human-assurance-reviewer "$TMP_DIR/har-cursor-missing-readonly.md" "must set 'readonly: true'"
-run_profile_case "positive-human-assurance-reviewer-cursor-shell-prompt" pass cursor-no-shell human-assurance-reviewer ".cursor/agents/human-assurance-reviewer.md"
-run_profile_case "positive-human-assurance-reviewer-cursor-subagent-prompt" pass cursor-no-subagent human-assurance-reviewer ".cursor/agents/human-assurance-reviewer.md"
-sed 's/must not run shell commands/read only/' ".cursor/agents/human-assurance-reviewer.md" > "$TMP_DIR/har-cursor-missing-shell-phrase.md"
-run_profile_case "human-assurance-reviewer-cursor-missing-shell-phrase" fail cursor-no-shell human-assurance-reviewer "$TMP_DIR/har-cursor-missing-shell-phrase.md" "must state the no-shell constraint"
-sed 's/must not dispatch subagents/read only/' ".cursor/agents/human-assurance-reviewer.md" > "$TMP_DIR/har-cursor-missing-subagent-phrase.md"
-run_profile_case "human-assurance-reviewer-cursor-missing-subagent-phrase" fail cursor-no-subagent human-assurance-reviewer "$TMP_DIR/har-cursor-missing-subagent-phrase.md" "must state the no-subagent constraint"
+run_profile_case "engineering-assurance-lead-read-denied" fail opencode engineering-assurance-lead "$TMP_DIR/har-read-denied.md" "preserve read-only inspection action 'read'"
+write_cursor_fixture "$TMP_DIR/har-cursor-missing-readonly.md" "engineering-assurance-lead" "false"
+run_profile_case "engineering-assurance-lead-cursor-missing-readonly" fail cursor engineering-assurance-lead "$TMP_DIR/har-cursor-missing-readonly.md" "must set 'readonly: true'"
+run_profile_case "positive-engineering-assurance-lead-cursor-shell-prompt" pass cursor-no-shell engineering-assurance-lead ".cursor/agents/engineering-assurance-lead.md"
+run_profile_case "positive-engineering-assurance-lead-cursor-subagent-prompt" pass cursor-no-subagent engineering-assurance-lead ".cursor/agents/engineering-assurance-lead.md"
+sed 's/must not run shell commands/read only/' ".cursor/agents/engineering-assurance-lead.md" > "$TMP_DIR/har-cursor-missing-shell-phrase.md"
+run_profile_case "engineering-assurance-lead-cursor-missing-shell-phrase" fail cursor-no-shell engineering-assurance-lead "$TMP_DIR/har-cursor-missing-shell-phrase.md" "must state the no-shell constraint"
+sed 's/must not dispatch subagents/read only/' ".cursor/agents/engineering-assurance-lead.md" > "$TMP_DIR/har-cursor-missing-subagent-phrase.md"
+run_profile_case "engineering-assurance-lead-cursor-missing-subagent-phrase" fail cursor-no-subagent engineering-assurance-lead "$TMP_DIR/har-cursor-missing-subagent-phrase.md" "must state the no-subagent constraint"
 write_perm_fixture "$TMP_DIR/er-missing-shell.md" "edit|*|deny"
-run_profile_case "enterprise-reviewer-missing-shell" fail opencode enterprise-reviewer "$TMP_DIR/er-missing-shell.md" "deny 'shell'"
+run_profile_case "engineering-assurance-lead-missing-shell" fail opencode engineering-assurance-lead "$TMP_DIR/er-missing-shell.md" "deny 'shell'"
 write_cursor_fixture "$TMP_DIR/cr-cursor-missing-readonly.md" "code-reviewer" "false"
 run_profile_case "code-reviewer-cursor-missing-readonly" fail cursor code-reviewer "$TMP_DIR/cr-cursor-missing-readonly.md" "must set 'readonly: true'"
 
@@ -1113,10 +1225,23 @@ write_perm_fixture "$TMP_DIR/pm-missing-subagent.md" "edit|*|deny" "shell|*|deny
 run_profile_case "product-manager-missing-subagent" fail opencode product-manager "$TMP_DIR/pm-missing-subagent.md" "deny 'subagent'"
 write_perm_fixture "$TMP_DIR/pm-edit-override.md" "edit|*|deny" "edit|*|allow" "shell|*|deny" "subagent|*|deny"
 run_profile_case "product-manager-edit-override" fail opencode product-manager "$TMP_DIR/pm-edit-override.md" "deny 'edit'"
-write_perm_fixture "$TMP_DIR/dm-missing-shell.md" "edit|*|deny" "subagent|*|deny"
-run_profile_case "delivery-manager-missing-shell" fail opencode delivery-manager "$TMP_DIR/dm-missing-shell.md" "deny 'shell'"
-write_perm_fixture "$TMP_DIR/dm-read-denied.md" "edit|*|deny" "shell|*|deny" "subagent|*|deny" "read|*|deny"
-run_profile_case "delivery-manager-read-denied" fail opencode delivery-manager "$TMP_DIR/dm-read-denied.md" "preserve read-only discovery action 'read'"
+# Safeguard refusal tests: delivery-lead, devops-manager, requirements-analyst, requirements-reviewer.
+write_perm_fixture "$TMP_DIR/dl-edit-allowed.md" "*|*|deny" "read|*|allow" "glob|*|allow" "grep|*|allow" "subagent|requirements-analyst|allow" "jira-coordinator_*|*|allow" "edit|*|allow"
+run_profile_case "delivery-lead-edit-allowed" fail opencode delivery-lead "$TMP_DIR/dl-edit-allowed.md" "delivery-lead must make 'edit' on 'any' deny"
+write_perm_fixture "$TMP_DIR/dl-subagent-broad.md" "*|*|deny" "read|*|allow" "glob|*|allow" "grep|*|allow" "subagent|requirements-analyst|allow" "subagent|*|allow" "jira-coordinator_*|*|allow"
+run_profile_case "delivery-lead-subagent-broad" fail opencode delivery-lead "$TMP_DIR/dl-subagent-broad.md" "delivery-lead must make 'subagent' on 'requirements-reviewer' deny"
+write_perm_fixture "$TMP_DIR/devops-edit-allowed.md" "shell|*|deny" "subagent|*|deny"
+run_profile_case "devops-manager-edit-allowed" fail opencode devops-manager "$TMP_DIR/devops-edit-allowed.md" "must deny 'edit'"
+awk 'BEGIN{edit=0} /action: "edit"/{edit=1; print; next} edit && /resource: "stations\/requirements\/output\/\*"/{sub(/stations\/requirements\/output\/\*/, "*"); edit=0} {print}' ".opencode/agents/requirements-analyst.md" > "$TMP_DIR/ra-broad-edit.md"
+run_profile_case "requirements-analyst-write-boundary" fail opencode requirements-analyst "$TMP_DIR/ra-broad-edit.md" "requirements-analyst must make 'edit' on 'stations/requirements/snapshot/index.tsv' deny"
+sed 's#resource: "stations/requirements/output/reviews/\*"#resource: "*"#g' ".opencode/agents/requirements-reviewer.md" > "$TMP_DIR/rr-broad-edit.md"
+run_profile_case "requirements-reviewer-write-boundary" fail opencode requirements-reviewer "$TMP_DIR/rr-broad-edit.md" "requirements-reviewer must make 'edit' on 'stations/requirements/output/requirements.md' deny"
+write_cursor_fixture "$TMP_DIR/dl-cursor-missing-readonly.md" "delivery-lead" "false"
+run_profile_case "delivery-lead-cursor-missing-readonly" fail cursor delivery-lead "$TMP_DIR/dl-cursor-missing-readonly.md" "must set 'readonly: true'"
+write_cursor_fixture "$TMP_DIR/ra-cursor-missing-readonly.md" "requirements-analyst" "false"
+run_profile_case "requirements-analyst-cursor-missing-readonly" fail cursor requirements-analyst "$TMP_DIR/ra-cursor-missing-readonly.md" "must set 'readonly: true'"
+write_cursor_fixture "$TMP_DIR/dm-cursor-missing-readonly.md" "devops-manager" "false"
+run_profile_case "devops-manager-cursor-missing-readonly" fail cursor devops-manager "$TMP_DIR/dm-cursor-missing-readonly.md" "must set 'readonly: true'"
 write_perm_fixture "$TMP_DIR/pqa-missing-edit.md" "subagent|*|deny"
 run_profile_case "product-qa-missing-edit" fail opencode product-qa "$TMP_DIR/pqa-missing-edit.md" "deny 'edit'"
 write_perm_fixture "$TMP_DIR/pqa-subagent-override.md" "edit|*|deny" "subagent|*|deny" "subagent|*|allow"

@@ -189,17 +189,17 @@
       ],
       "allow": [
         "read",
-        "report",
-        "dispatch",
-        "post-comment",
-        "record-evidence",
-        "board-write"
+        "report"
       ],
       "deny": [
         "edit",
         "shell",
         "commit",
         "push",
+        "dispatch",
+        "board-write",
+        "post-comment",
+        "record-evidence",
         "merge",
         "approve-pr",
         "self-approve"
@@ -225,7 +225,9 @@
         "approve-pr",
         "self-approve",
         "board-write",
-        "dispatch"
+        "dispatch",
+        "post-comment",
+        "record-evidence"
       ]
     },
     {

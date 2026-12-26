@@ -62,17 +62,21 @@ for line in open(cases):
         if g.shlex.split(new)[0] not in ("gh", "git", "claude"): bad.append("rewrite starts with another program: " + new)
 # hostile free text is allowed only in canonical shlex.join form, and both raw and rewrite are inert
 hostile_text = 'x; touch PWNED $(touch PWNED2) `touch PWNED3` > PWNED4'
-canonical = g.shlex.join(["gh", "issue", "comment", "1", "-R", "gnovoab/ai-task-board", "--body", hostile_text])
-v = g.decide({"tool_name": "Bash", "agent_type": "task-coordinator", "tool_input": {"command": canonical}})
+canonical = g.shlex.join(["gh", "pr", "list", "-R", "gnovoab/ai-engineering-playbook", "--search", hostile_text])
+v = g.decide({"tool_name": "Bash", "agent_type": "platform-operator", "tool_input": {"command": canonical}})
 if not v or v[0] != "allow" or not inert(v[1]) or not inert(canonical): bad.append("canonical hostile free text must be allowed, quoted and inert")
-noncanonical = 'gh issue comment 1 -R gnovoab/ai-task-board --body "' + hostile_text + '"'
-v = g.decide({"tool_name": "Bash", "agent_type": "task-coordinator", "tool_input": {"command": noncanonical}})
+noncanonical = 'gh pr list -R gnovoab/ai-engineering-playbook --search "' + hostile_text + '"'
+v = g.decide({"tool_name": "Bash", "agent_type": "platform-operator", "tool_input": {"command": noncanonical}})
 if not v or v[0] != "deny": bad.append("non-canonical raw command with shell syntax must be denied")
+# Safeguarded delivery-lead must refuse all Bash commands, including formerly allowed coordinator forms.
+for cmd in ("git status", "gh pr view 1", "gh issue comment 1 -R gnovoab/ai-task-board --body x", "gh pr comment 1 -R gnovoab/ai-engineering-playbook --body x"):
+    v = g.decide({"tool_name": "Bash", "agent_type": "delivery-lead", "tool_input": {"command": cmd}})
+    if not v or v[0] != "deny": bad.append("delivery-lead Bash refusal failed (allowed): %r -> %r" % (cmd, v))
 # canonical equality strips only ASCII spaces; Unicode whitespace is not silently stripped
-if g.decide({"tool_name": "Bash", "agent_type": "project-coordinator", "tool_input": {"command": "git status\u00a0"}})[0] != "deny":
+if g.decide({"tool_name": "Bash", "agent_type": "delivery-lead", "tool_input": {"command": "git status\u00a0"}})[0] != "deny":
     bad.append("unicode whitespace at command edge must be denied")
-# --body-file requires an existing regular non-symlink file in the allowed temp root; symlinks, symlinked
-# directories and missing paths are denied (the /tmp requirement fails the test, it is not skipped)
+# --body-file path validation helper requires an existing regular non-symlink file in the allowed temp root;
+# symlinks, symlinked directories and missing paths are denied. (No current safeguarded role has write tools.)
 if not os.path.isdir("/tmp"):
     bad.append("/tmp is required for --body-file tests")
 else:
@@ -84,18 +88,21 @@ else:
         missing = os.path.join(d, "missing.md")
         for p, want in ((real, "allow"), (link, "deny"), (os.path.join(linkdir, "hosts"), "deny"),
                         (missing, "deny"), (d, "deny")):
+            got = "allow" if g._value_ok("path", p) else "deny"
+            if got != want: bad.append("--body-file %s: want %s got %s" % (p, want, got))
+        for p in (real, link, os.path.join(linkdir, "hosts"), missing, d):
             cmd = "gh issue comment 1 -R gnovoab/ai-task-board --body-file " + p
-            v = g.decide({"tool_name": "Bash", "agent_type": "task-coordinator", "tool_input": {"command": cmd}})
-            got = "allow" if v and v[0] == "allow" else "deny"
-            if got != want: bad.append("--body-file %s: want %s got %s %s" % (p, want, got, v))
+            v = g.decide({"tool_name": "Bash", "agent_type": "delivery-lead", "tool_input": {"command": cmd}})
+            if not v or v[0] != "deny": bad.append("delivery-lead --body-file must be denied: %s %r" % (p, v))
 # /private/tmp path form (macOS real temp root) is accepted when it exists
 if os.path.isdir("/private/tmp"):
     with tempfile.TemporaryDirectory(prefix="claude-guardtest-", dir="/private/tmp") as d:
         real = os.path.join(d, "body.md")
         with open(real, "w") as fh: fh.write("ok")
+        if not g._value_ok("path", real): bad.append("--body-file /private/tmp path should be allowed")
         cmd = "gh issue comment 1 -R gnovoab/ai-task-board --body-file " + real
-        v = g.decide({"tool_name": "Bash", "agent_type": "task-coordinator", "tool_input": {"command": cmd}})
-        if not v or v[0] != "allow": bad.append("--body-file /private/tmp path should be allowed: %s" % (v,))
+        v = g.decide({"tool_name": "Bash", "agent_type": "delivery-lead", "tool_input": {"command": cmd}})
+        if not v or v[0] != "deny": bad.append("--body-file command must stay denied for delivery-lead: %s" % (v,))
 # --- PR A log-only would-be-deny checks (proposal section B; no behaviour change) ----------
 def log_probe(payload, log_path):
     if os.path.exists(log_path): os.remove(log_path)
@@ -197,8 +204,8 @@ with tempfile.TemporaryDirectory(prefix="claude-bash-guard-logcase-") as d:
     with open(blocker, "w", encoding="utf-8") as fh: fh.write("x")
     failing_log = os.path.join(blocker, "deny.jsonl")
     unchanged_cases = [
-        ("deny", {"tool_name": "Bash", "agent_type": "project-coordinator", "tool_input": {"command": "git push origin main"}}),
-        ("allow", {"tool_name": "Bash", "agent_type": "project-coordinator", "tool_input": {"command": "git status -s"}}),
+        ("deny", {"tool_name": "Bash", "agent_type": "delivery-lead", "tool_input": {"command": "git push origin main"}}),
+        ("allow", {"tool_name": "Bash", "agent_type": "platform-operator", "tool_input": {"command": "git status -s"}}),
         ("passthru", {"tool_name": "Bash", "agent_type": "backend-developer", "tool_input": {"command": "git push origin HEAD:main"}}),
         ("passthru", {"tool_name": "Bash", "tool_input": {"command": "git status"}}),
     ]
@@ -327,7 +334,7 @@ with tempfile.TemporaryDirectory(prefix="claude-guardtest-dispatch-") as d:
         gate("valid journeys", caller, g.shlex.join(journeys), "allow")
 
         mentions = (ok, "cat " + helper, "ls " + root, "cat " + pin)
-        for role in (None, "", "project-coordinator", "task-coordinator", "platform-operator",
+        for role in (None, "", "delivery-lead", "delivery-lead", "platform-operator",
                      "backend-developer", "security-reviewer", "unknown-role-xyz"):
             for command in mentions:
                 gate("other role " + command[:12], role, command, "deny")
@@ -402,7 +409,7 @@ with tempfile.TemporaryDirectory(prefix="claude-guardtest-dispatch-") as d:
 
         # H1 refusal coverage: glob/character-class, variable-expanded (including split-variable),
         # symlink and wrapper-script forms are refused for every role and for no agent_type.
-        refusal_roles = (None, "", caller, "project-coordinator", "task-coordinator",
+        refusal_roles = (None, "", caller, "delivery-lead", "delivery-lead",
                          "platform-operator", "backend-developer", "security-reviewer", "unknown-role-xyz")
         parent = os.path.dirname(root)
         glob_cmd = g.shlex.join([os.path.join(parent, "casino-dispat?", "bin", "uat-dispatch.s?"),
@@ -544,9 +551,9 @@ with tempfile.TemporaryDirectory(prefix="claude-guardtest-dispatch-") as d:
 
 if not g.GIT_BRANCH_RO_FLAGS <= g.GIT_FLAGS: bad.append("GIT_BRANCH_RO_FLAGS must be a subset of GIT_FLAGS (no dead flags)")
 if min(seen.values()) == 0 or sum(seen.values()) < 100: bad.append("fixture too small or lacks a category: %r" % seen)
-for raw in ("not json", "[]", json.dumps({"tool_name": "Bash", "agent_type": "task-coordinator", "tool_input": None}),
-            json.dumps({"tool_name": "Bash", "agent_type": "task-coordinator", "tool_input": {"command": 7}}),
-            json.dumps({"tool_name": "Bash", "agent_type": "task-coordinator", "tool_input": {"command": "x" * 20000}})):
+for raw in ("not json", "[]", json.dumps({"tool_name": "Bash", "agent_type": "delivery-lead", "tool_input": None}),
+            json.dumps({"tool_name": "Bash", "agent_type": "delivery-lead", "tool_input": {"command": 7}}),
+            json.dumps({"tool_name": "Bash", "agent_type": "delivery-lead", "tool_input": {"command": "x" * 20000}})):
     rc, out = run_main(raw)
     if '"deny"' not in out: bad.append("main() must fail closed on malformed input: %r" % raw[:40])
 rc, out = run_main("{}")

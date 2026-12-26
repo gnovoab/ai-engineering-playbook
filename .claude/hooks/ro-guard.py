@@ -11,7 +11,7 @@ git runs with repo-configured fsmonitor, hooks, pager, textconv and external dif
 import json, re, shlex, sys
 
 GUARDED = {"code-reviewer", "security-reviewer", "principal-developer",
-           "enterprise-reviewer", "human-assurance-reviewer"}
+           "engineering-assurance-lead"}
 TOKEN = re.compile(r"(?!~)[A-Za-z0-9_./:@=,+~^-]+")  # used with fullmatch: `$` would accept a trailing newline
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 GIT_SUB = {"show", "log", "diff", "ls-tree", "cat-file", "rev-parse", "rev-list", "merge-base"}

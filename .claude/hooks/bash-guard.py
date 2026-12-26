@@ -24,8 +24,10 @@ existing regular non-symlink file inside the allowed temporary root.
 
 Limits (stated, not hidden): this is command-level containment inside one macOS user. It does not
 isolate the credential from other tools of the same user, does not cover roles that are not listed,
-and a role with a file-write tool could still write files the guard never sees. `project-coordinator`
-can still reach merge and the credential by delegating to unguarded roles (tracked in the
+and a role with a file-write tool could still write files the guard never sees. `delivery-lead`
+has no shell tools under the current safeguard; its defensive POLICY entry denies any Bash
+command. The platform operator can still reach merge and the credential by delegating to
+unguarded roles (tracked in the
 gnovoab/ai-task-board#227 follow-up); the git hardening rewrite and nested-session boundary are
 not complete containment. Secret-path basenames are filtered statically, not resolved: arbitrary
 blob-hash or history content discovery (`git show <blob-hash>`, history diffs/logs by object) is
@@ -604,8 +606,8 @@ def _dispatch_gate(role, command):
 
 
 POLICY = {
-    "project-coordinator": {"gh": {**READ_GH, **PR_COMMENT}, "git": True, "exact": [], "ready_repos": READY_REPOS_PLAYBOOK},
-    "task-coordinator": {"gh": {**BOARD_READ_ONLY_REPO, **BOARD_WRITE}, "git": False, "exact": [], "board_only": True},
+    # Temporary safeguard: Delivery Lead has no shell access; any Bash call is denied.
+    "delivery-lead": {"gh": {}, "git": False, "exact": []},
     "platform-operator": {"gh": {**READ_GH}, "git": True, "exact": CLAUDE_EXACT},
 }
 
@@ -642,16 +644,15 @@ B1_WOULD_DENY_PATTERNS = [
 ]
 
 PROPOSED_BUILDER_ROLES = frozenset({
-    "backend-developer", "frontend-developer", "devops-cicd", "project-scaffolder", "qa-engineer",
+    "backend-developer", "frontend-developer", "devops-cicd", "qa-engineer",
 })
 PROPOSED_REVIEWER_ROLES = frozenset({
-    "code-reviewer", "principal-developer", "security-reviewer", "enterprise-reviewer",
-    "human-assurance-reviewer", "product-qa",
+    "code-reviewer", "principal-developer", "security-reviewer", "engineering-assurance-lead",
+    "product-qa", "requirements-reviewer", "requirements-analyst", "devops-manager",
 })
 PROPOSED_DESIGN_ROLES = frozenset({
-    "ai-cost-optimizer", "api-designer", "architect", "business-analyst", "delivery-manager",
-    "idea-validator", "playbook-curator", "process-analyst", "product-designer", "product-manager",
-    "upgrade-advisor",
+    "ai-cost-optimizer", "architect", "idea-validator", "playbook-curator", "process-analyst",
+    "product-designer", "product-manager",
 })
 
 SENSITIVE_FLAG_NAMES = frozenset({
