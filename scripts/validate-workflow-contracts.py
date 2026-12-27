@@ -11,6 +11,11 @@ FORBIDDEN_ALLOW = {"merge", "approve-pr", "self-approve"}
 RESTRICTED_ROLES = {"product-manager", "playbook-curator", "delivery-lead", "devops-manager",
                     "requirements-analyst", "requirements-reviewer", "engineering-assurance-lead"}
 RESTRICTED_DENY = {"edit", "shell", "commit", "push", "dispatch", "board-write", "merge", "approve-pr", "self-approve"}
+# Delivery Lead starts specialists, so dispatch is the one capability its ceiling may allow.
+DISPATCHING_ROLE = "delivery-lead"
+# QA Engineer runs tests while assessing and authors tests elsewhere: shell is allowed, and edit
+# only where the same workflow also gives it a stage that is not an independent review.
+TESTING_REVIEWER = "qa-engineer"
 HUMAN_ONLY = "human-code-owner"
 def load_json(path):
     try: return json.loads(path.read_text(encoding="utf-8")), []
@@ -168,7 +173,8 @@ def validate_contract(root, contract_path, check_filename=True):
         for role in ceiling["roles"]:
             if role not in roles: errs.append(f"{label}: permission ceiling references unknown role '{role}'")
             if role in ceilings: errs.append(f"{label}: duplicate permission ceiling for role '{role}'")
-            if role in RESTRICTED_ROLES and (not RESTRICTED_DENY <= deny or allow & RESTRICTED_DENY):
+            required = RESTRICTED_DENY - ({"dispatch"} if role == DISPATCHING_ROLE else set())
+            if role in RESTRICTED_ROLES and (not required <= deny or allow & required):
                 errs.append(f"{label}: restricted role '{role}' must deny edit/shell/commit/push/dispatch/board-write/approval capabilities")
             ceilings[role] = ceiling
     for stage in data["stages"]:
@@ -199,7 +205,11 @@ def validate_contract(root, contract_path, check_filename=True):
         ceiling = ceilings.get(role)
         if ceiling:
             allow, deny = set(ceiling["allow"]), set(ceiling["deny"])
-            if not {"edit", "shell"} <= deny or allow & {"edit", "shell"}: errs.append(f"{label}: mandatory independent reviewer '{role}' must deny edit and shell")
+            if role == TESTING_REVIEWER:
+                review_stages = {r["stage"] for r in data["mandatoryIndependentReviews"]}
+                authors = any(role in s["roles"] for sid, s in stages.items() if sid not in review_stages)
+                if not authors and ("edit" not in deny or "edit" in allow): errs.append(f"{label}: mandatory independent reviewer '{role}' must deny edit")
+            elif not {"edit", "shell"} <= deny or allow & {"edit", "shell"}: errs.append(f"{label}: mandatory independent reviewer '{role}' must deny edit and shell")
         if not source_mentions(source_text, role, roles): errs.append(f"{label}: mandatory review role '{role}' missing from source Markdown")
         conditional, bypass = "condition" in review, bypassable(graph, review["stage"], entry, completion)
         if conditional and not bypass and review["stage"] not in unconditional_stages:
@@ -237,6 +247,8 @@ def self_test(root):
         ("contract-restricted-role-grant.fixture", "restricted role"),
         ("contract-missing-completion-gate.fixture", "completion stage"),
         ("contract-conditional-review-unconditional.fixture", "conditional review"),
+        ("contract-dispatching-lead.fixture", None),
+        ("contract-qa-reviewer-edit-grant.fixture", "must deny edit"),
     ]
     failures = 0
     for name, expected in cases:

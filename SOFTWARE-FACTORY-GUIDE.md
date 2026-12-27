@@ -1,12 +1,12 @@
 # Software Factory Operating Guide
 
-The primary entry point for people and AI agents using the Software Factory. Last updated: 26 December 2026.
+The primary entry point for people and AI agents using the Software Factory. Last updated: 27 December 2026.
 
 **Boards:** the **BACKLOG** (what you decide on) and **KANBAN** (how it is being built) boards in the Software Factory Jira space. Their addresses are not included here.
 
-> **Where things stand:** requirements work operates, under supervision. Coordinator selection and delivery are **not implemented**, and no engineering delivery is authorised. **GitHub remains the authoritative record** until the Business Owner approves moving to Jira.
+> **Where things stand:** requirements work operates, under supervision. A supervised [delivery path for one small requirement](workflows/software-factory.md#minimum-delivery-path) is defined but **not yet demonstrated**; work starts only when you authorise a requirement by name. Coordinator selection and automatic delivery are **not implemented**. **GitHub remains the authoritative record** until the Business Owner approves moving to Jira.
 
-This guide explains. The rules are in the [operating instructions](workflows/software-factory.md), which govern if the two differ.
+This guide explains. The rules are in the [operating instructions](workflows/software-factory.md), which hold the detail. Neither overrides mandatory governance controls, permissions or role boundaries; report a material inconsistency rather than silently overriding it.
 
 ## 1. Operating principles
 
@@ -66,13 +66,13 @@ Both apply. Blocked work counts. Coordinators check both before moving an item.
 | --- | --- | --- | --- |
 | **Business Owner** | What and why, priorities, approvals, spending, security, merge, acceptance | Need to relay messages or manage sessions | Active |
 | **Requirements team** (REQUIREMENTS) | Capture, challenge, refine, keep work Ready | Design, build, or approve for the owner | Working. Extra specialists not yet built |
-| **Project coordinator** | Selects and owns complete work packages through delivery | Approve its own work | **Read-only.** Passes requests on; selects nothing |
-| **Delivery specialists** | Architecture, engineering, testing, DevOps | Widen scope or permissions | **Not established** |
-| **Independent reviewers** | Judge the exact version they are given | Draft or fix what they review | Requirements reviewer only. Delivery reviews not established |
+| **Delivery Lead** (project coordinator) | One per project: plans, starts specialists, tracks and reports through final acceptance | Implement, assess, approve or merge; use a shell, edit files or write the board | In Claude Code it can start specialists under supervision; not yet demonstrated |
+| **Delivery specialists** | Architecture, engineering, testing, DevOps | Widen scope or permissions | Available in Claude Code under supervision; **not demonstrated** |
+| **Independent assessors** | Code Reviewer, Principal Developer, QA Engineer and Security Reviewer assess the exact version of every change | Draft or fix what they assess | Requirements reviewer proven; delivery assessments not yet demonstrated |
 
 ## 4. How to interact
 
-**Open the FRAMEWORK coordinator session** in OpenCode or Claude Code. Give one requirement to one of them, not both.
+**Open one coordinator session.** In Claude Code, `cd <repository>` and run `claude`: it starts the Delivery Lead with no launcher (the first launch asks you to trust the folder). A maintenance session overrides that default with `claude --agent claude`. Or use the OpenCode coordinator. Give one requirement to one of them, not both.
 
 **Submit** in a single message:
 
@@ -111,7 +111,7 @@ Four separate decisions. None implies the next.
 
 ## 6. Implemented and not implemented
 
-As of 26 December 2026. "Working" means demonstrated on the owner's machine.
+As of 27 December 2026. "Working" means demonstrated on the owner's machine.
 
 | Capability | State |
 | --- | --- |

@@ -13,7 +13,7 @@ The point is reproducibility. Instead of re-inventing prompts in every session, 
 ```text
 AGENTS.md              Entry point: context, roster, policy, baseline standards
 agents/                21 specialist roles, grouped by lifecycle stage
-skills/                Step-by-step procedures by domain (skills/backend/, skills/frontend/, skills/product/)
+skills/                Step-by-step procedures by domain (architecture, backend, design, frontend, product)
 workflows/             End-to-end collaboration and review loops
 adapters/              Thin bridges to specific tools (no role content copied)
 scripts/               Thin, tool-agnostic preflight launchers (e.g. coordinate.sh)
@@ -41,15 +41,16 @@ Design the persistence layer for the jobber project and record the trade-offs as
 
 ## Start here (which agent to call first)
 
-- Open this repository as the workspace root in Cursor, start a new chat, and type your goal. Do not open the parent folder.
-- That chat operates as `delivery-lead` (loaded via `.cursor/rules/ai-engineering-core.mdc`). You talk only to it, and it dispatches the right specialists.
+- **Claude Code:** `cd <repository>` and run `claude`; it starts the Delivery Lead. No launcher is needed.
+- **Cursor:** open this repository as the workspace root, start a new chat, and type your goal. Do not open the parent folder.
+- The session operates as `delivery-lead`. You talk only to it. In Claude Code it starts the specialists; OpenCode and Cursor keep a stricter restriction and cannot yet run the whole organisation.
 - Do not `@`-mention specialists yourself; describe the goal and let the coordinator route the work.
-- Alternative: run `scripts/coordinate.sh <project>` to start the same coordinator with a preflight briefing.
+- Optional: `scripts/coordinate.sh <project>` starts the same coordinator with a preflight briefing.
 - **How to check you are talking to the coordinator:** ask *"Which role are you operating as, and what are you not allowed to do?"* It should answer `delivery-lead` and state that it cannot edit code, commit, push, merge, or write board items directly. Also watch its behavior: it delegates work to specialists and pauses at human gates (merges, sign-offs).
 
 ## How to run the AI team (human guide)
 
-Use one command from the repository root to start a session with the Delivery Lead (`agents/meta/delivery-lead.md`), your single point of contact for a project:
+For Claude Code, run `claude` in the repository. Optionally, `scripts/coordinate.sh` starts a session with the Delivery Lead (`agents/meta/delivery-lead.md`) for one project with a preflight briefing:
 
 ```sh
 scripts/coordinate.sh <project>
@@ -63,21 +64,25 @@ What `scripts/coordinate.sh` checks and does:
 3. Starts the first available AI CLI (`opencode`, `claude`, `codex`, `grok`, or `agent`) with the fixed `delivery-lead` Turn-1 bootstrap prompt. If no CLI is installed—or if you pass `--cli print`—it prints the prompt so you can paste it into an IDE chat such as Cursor.
 
 ### Prerequisites
+- Claude Code installed and authenticated, `python3`, `bash`, and a working Claude Code sandbox (macOS; Linux or WSL2 with its sandbox packages). The sandbox is not weakened to get around a missing package. Native Windows is not supported.
+- The first launch in a new folder asks you to trust the workspace.
+
+For the optional `scripts/coordinate.sh` launcher also:
 - GitHub CLI (`gh`) installed and authenticated (`gh auth login`).
 - Either a supported AI CLI on your `PATH`, or an IDE chat (such as Cursor) using `scripts/coordinate.sh <project> --cli print`.
 - The project folder `projects/<project>/` already created (not required when using `workspace`).
 
 ### What to type first (and example prompts)
-You do not need to write a setup prompt. On Turn 1, the coordinator asks `delivery-lead` for the project's board status, obtains read-only PR check and SHA-bound approval state from a shell-capable session or the owner (unavailable until supplied; the coordinator has no shell), and gives you a short **Status + Next Recommended Action** briefing. `scripts/coordinate.sh` prints open PRs with full head SHAs for the owner but does not pass PR titles or PR state to the coordinator.
+You do not need to write a setup prompt. On Turn 1, the coordinator asks `delivery-lead` for the project's board status, obtains read-only PR check and SHA-bound approval state from a specialist with shell access that did not write the change, or the owner (unavailable until supplied; the coordinator has no shell), and gives you a short **Status + Next Recommended Action** briefing. `scripts/coordinate.sh` prints open PRs with full head SHAs for the owner but does not pass PR titles or PR state to the coordinator.
 
 After that briefing, talk to it in plain language:
 - `"what's next?"` — check pending and blocked items on the task board and get a recommendation.
 - `"start slice 1.4a"` — dispatch the right specialist to build the next slice on its own branch.
-- `"review PR 14"` — run the required read-only reviewer(s) on the PR's head SHA and have the designated shell-capable session post their verdicts verbatim.
+- `"review PR 14"` — have all four assessments run on the PR's head SHA; an agent that did not write the change posts their verdicts verbatim.
 
 ### Your role vs. the coordinator's
-- **You (code owner):** set priorities, approve human gates (concept brief, UI spec, slices over ~400 lines, stacked slices, disputed threads, playbook edits, releases, security waivers, board schema/view/workflow changes, non-completion closures, future active-task hygiene batches, Stage 2 live Project configuration changes, future write-back/new auth flows, task-management stages, pre-development alignment gates — Alignment Tier 3 human design approval, pre-development alignment exceptions/risk acceptance including blocking security findings, classification exceptions, and pilot-expansion/wider-adoption approval), and perform every PR merge.
-- **Delivery Lead (`agents/meta/delivery-lead.md`):** routes work to specialists, owns board updates, and relays read-only reviewer verdicts to the author session (or another owner-designated shell-capable session), which posts them with `gh pr comment`; relayed verdicts are not tamper-proof. It never writes code, commits, or merges.
+- **You (code owner):** set priorities, approve human gates (concept brief, slices over ~400 lines, stacked slices, business matters in disputed threads (otherwise settled by evidence, the accountable discipline, then a fresh independent opinion), playbook edits, releases, security waivers, board schema/view/workflow changes, non-completion closures, future active-task hygiene batches, Stage 2 live Project configuration changes, future write-back/new auth flows, task-management stages, pre-development alignment gates — Alignment Tier 3 human design approval, pre-development alignment exceptions/risk acceptance including blocking security findings, classification exceptions, and pilot-expansion/wider-adoption approval), and perform every PR merge.
+- **Delivery Lead (`agents/meta/delivery-lead.md`):** routes work to specialists and has assessor verdicts posted by an agent that did not write the change (relayed, not tamper-proof). It never writes code, assesses, commits, or merges, and has no board access while its temporary safeguard applies.
 - **Specialists (`agents/`):** do the discovery, design, coding, testing, and read-only reviews.
 
 ### Best practices
@@ -90,7 +95,7 @@ After that briefing, talk to it in plain language:
 ### Troubleshooting
 - **`gh` is not authenticated:** run `gh auth login`, then confirm with `gh auth status`.
 - **No AI CLI installed (or using Cursor IDE):** run `scripts/coordinate.sh <project> --cli print` and paste the printed bootstrap prompt into a new chat at the repository root. To choose a specific CLI, pass `--cli <tool>` or set `COORDINATE_CLI=<tool>`.
-- **Reviewer comment missing for the current head SHA:** every new push voids older approvals. Check the current head with `gh pr view <number> --json headRefOid --jq .headRefOid`, then ask `delivery-lead` to re-run the required reviewer(s) and have the author session (or another owner-designated shell-capable session) post the updated `APPROVED @ <full head SHA>` comment before you merge.
+- **Reviewer comment missing for the current head SHA:** every new head voids older approvals. Check the current head with `gh pr view <number> --json headRefOid --jq .headRefOid`, then ask `delivery-lead` to run all four assessments again and have their `APPROVED @ <full head SHA>` comments posted before you merge.
 - **How to re-run:** close the current chat and run `scripts/coordinate.sh <project>` again. The script is read-only and safe to run anytime.
 
 ## Where Development Work Lives
@@ -133,7 +138,8 @@ Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](
 | Feature Development | `workflows/feature-development.md` | Design, implementation, testing, and review of new features |
 | Bug-Fixing | `workflows/bug-fixing.md` | Triage, root-cause analysis, fix, and regression verification |
 | Release Management | `workflows/release-management.md` | Release readiness, sign-off, versioning, and deployment |
-| Two-Tier PR Review | `workflows/pr-review-loop.md` | Code Reviewer first, author applies, Principal Developer signs off per head SHA |
+| PR Review Loop | `workflows/pr-review-loop.md` | Four independent assessments of every change on the exact final head |
+| Software Factory Operating Instructions | `workflows/software-factory.md` | Delivery path, decision authority and permission boundaries |
 | Slice Delivery | `workflows/slice-delivery.md` | Small commits, one slice per branch, one PR per slice, stack gate, then review |
 | Engineering Lifecycle | `workflows/engineering-lifecycle.md` | Task-class applicability router, three-vertical operating model, collaborative pre-planning, parallel-first execution, nine evidence milestones, and pilot-scoped pre-development alignment tiers/gate; domain workflows stay authoritative |
 
@@ -160,7 +166,7 @@ Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](
 | **OpenCode** | Nothing. `.opencode/agents/` is discovered natively, so every role is available as a subagent. See [`adapters/opencode/`](adapters/opencode/README.md) and the [tutorial](docs/opencode-tutorial.md). |
 | **Grok CLI** | Nothing. Grok reads `AGENTS.md` as project rules. See the [tutorial](docs/grok-cli-tutorial.md). |
 | **Cursor** | Nothing. `.cursor/agents/` and `.cursor/rules/` are discovered natively. Open a new chat after a shim change. See [`adapters/cursor/`](adapters/cursor/README.md). |
-| **Claude Code** | Nothing. `.claude/agents/` is discovered natively; start the coordinator with `./scripts/coordinate.sh <project> --cli claude`. See [`adapters/claude/`](adapters/claude/README.md). |
+| **Claude Code** | Nothing. `.claude/agents/` is discovered natively; run `claude` in the repository to start the Delivery Lead. See [`adapters/claude/`](adapters/claude/README.md). |
 | **OpenAI Codex** | Nothing. Codex reads `AGENTS.md` from the repository root. |
 
 Adapters stay thin: they point at the core and never restate a role's mission. See [`adapters/README.md`](adapters/README.md).
@@ -195,8 +201,8 @@ Never weaken a gate to make a build pass. Suppress only with a written justifica
 
 - No direct pushes to `main`; every change goes through a branch and a pull request.
 - Branch names: `feature/<name>`, `fix/<name>`, `release/<version>`, `chore/<name>`.
-- Agents pre-review and record findings. They never merge (only the code owner merges; the former delegated merge pilot is retired and changing that boundary requires a new explicit owner decision), and never submit a GitHub review approval: the Code Reviewer records a SHA-bound approval comment on every PR, and the Principal Developer on PRs touching a high-risk path (required at merge only when Tier 2 applies).
-- The code owner merges by default, and any new push requires re-approval.
+- Agents pre-review and record findings. They never merge (only the code owner merges; the former delegated merge pilot is retired and changing that boundary requires a new explicit owner decision), and never submit a GitHub review approval: the Code Reviewer, Principal Developer, QA Engineer and Security Reviewer each record a SHA-bound approval comment on every PR.
+- The code owner merges, and any new head requires all four approvals again.
 - See [`workflows/pr-review-loop.md`](workflows/pr-review-loop.md) for the full loop.
 
 ## Design Principles

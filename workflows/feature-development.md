@@ -37,14 +37,15 @@ A new feature request, user story, or business initiative.
 - Flag compliance and PII requirements to the Security Reviewer.
 - **Gate:** Requirements reviewed. Open questions resolved or explicitly accepted as assumptions.
 
-### 2. Design (Architect, Product Designer, Frontend Developer, Security Reviewer, DevOps)
+### 2. Design (Architect, Product Designer, Frontend Developer, Principal Developer, Security Reviewer, DevOps)
 - Architect defines boundaries, NFRs, determinism (e.g., `Clock` injection), lock ordering, resilience policy, and ADRs for significant decisions.
 - Architect drafts the OpenAPI 3.1 contract, including naming, error model, rate limits, and auth.
-- Product Designer produces `design/ui-spec.md` and `design/tokens.json` from Requirements Analyst journeys and ACs (when the feature has a UI) and obtains human sign-off before frontend build starts.
-- Frontend Developer aligns UI routes, state/token storage, component boundaries, and error/loading states against the signed-off UI spec and OpenAPI contract (when the feature has a UI).
+- Product Designer produces `design/ui-spec.md` and `design/tokens.json` from Requirements Analyst journeys and ACs (when the feature has a UI); no routine owner approval is needed, and only material product, scope, cost or risk decisions are escalated.
+- Frontend Developer aligns UI routes, state/token storage, component boundaries, and error/loading states against the UI spec and OpenAPI contract (when the feature has a UI).
 - DevOps Manager defines local dev environment (e.g., Docker Compose, dev keypairs) and CI pipeline needs; DevOps / CI-CD implements them.
 - Security Reviewer performs threat modeling on new trust boundaries and sensitive data.
-- **Gate:** Backend, UI (`design/ui-spec.md` + `design/tokens.json`), Frontend, and DevOps designs approved. Contract agreed. Threat model notes recorded.
+- Before anything is built on an Architect design, the Principal Developer checks it, with the Security Reviewer where money, identity or personal data are involved; actions with uncertain outcomes always get this check. Other designs are challenged as in step 4 of the minimum delivery path in `workflows/software-factory.md`. No routine owner approval of technical design.
+- **Gate:** Backend, UI (`design/ui-spec.md` + `design/tokens.json`), Frontend, and DevOps designs agreed. Contract agreed. Threat model notes recorded. Design check findings resolved.
 
 ### 3. Test Planning & Spec Gap Review (QA Engineer → BA / Architect)
 - Confirm each scenario's risk and verification method per `## Quality standard` in `workflows/engineering-lifecycle.md`.
@@ -65,12 +66,12 @@ Requirement readiness (Definition of Ready) and implementation readiness (BUILD 
 - Run the stack gate (`./gradlew check` for backend; `npm run check` for frontend) locally before each handoff.
 - **Gate:** Slice passes the stack gate, and the contract/UI matches the approved spec.
 
-### 5. Review (Code Reviewer, Security Reviewer)
+### 5. Assessment (Code Reviewer, Principal Developer, QA Engineer, Security Reviewer)
 - Code Reviewer checks correctness, architecture alignment, and quality gates. Findings are labeled Blocker, Suggestion, or Nit.
-- Security Reviewer reviews auth, input validation, secrets, and telemetry for security-sensitive changes.
+- Security Reviewer assesses every change, at full depth for auth, input validation, secrets, and telemetry.
 - Author addresses all Blockers and Critical or High security findings before merge.
-- Backend and frontend slices follow `workflows/slice-delivery.md` and `workflows/pr-review-loop.md`. Every PR goes to the Code Reviewer first. A PR touching a high-risk path (listed in `workflows/pr-review-loop.md`) then goes to the Principal Developer for final sign-off on the exact head SHA.
-- **Gate:** Approved by Code Reviewer. Principal approval recorded for the same head SHA when Tier 2 applies (PRs touching a high-risk path in `workflows/pr-review-loop.md`). No open Critical or High security findings.
+- Backend and frontend slices follow `workflows/slice-delivery.md` and `workflows/pr-review-loop.md`. Every PR goes to the Code Reviewer first; the Principal Developer, QA Engineer and Security Reviewer then assess the same head. The merged result is verified in step 6, followed by final owner acceptance.
+- **Gate:** All four approvals recorded for the same final head SHA. No open Critical or High security findings.
 
 ### 6. Verification (QA Engineer)
 - Verify scenarios, including negative and resilience cases, and Product QA acceptance per `## Quality standard` in `workflows/engineering-lifecycle.md`.
@@ -104,11 +105,11 @@ Requirement readiness (Definition of Ready) and implementation readiness (BUILD 
 | Delivery Lead | DevOps / CI-CD | Integrated delivery plan, readiness, handover, and outcome verification |
 | Architect | Backend Developer | Design, ADRs, module boundaries, NFRs |
 | Architect | Backend Developer, Frontend Developer | Approved OpenAPI 3.1 contract |
-| Product Designer | Frontend Developer | Approved `design/ui-spec.md` and `design/tokens.json` |
+| Product Designer | Frontend Developer | Completed `design/ui-spec.md` and `design/tokens.json` |
 | QA Engineer | Backend Developer | Scenarios with risk and verification method |
-| Backend Developer | Code Reviewer, QA Engineer | Pull request with passing `./gradlew check` |
-| Frontend Developer | Code Reviewer, QA Engineer | Pull request with passing `npm run check` |
-| Code Reviewer | Backend Developer | Review result (Approve or Request Changes) |
+| Backend Developer | All four assessors | Pull request with passing `./gradlew check` |
+| Frontend Developer | All four assessors | Pull request with passing `npm run check` |
+| Assessors | Developer | Assessment results (Approve or Request Changes) |
 | QA Engineer | DevOps / CI-CD | Verification sign-off |
 | Product QA | Delivery Lead, Product Manager | Independent product acceptance evidence and journey gaps |
 | DevOps / CI-CD | Requirements Analyst, Delivery Lead | Deployment record, monitoring confirmation, and handover |

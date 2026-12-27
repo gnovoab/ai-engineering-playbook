@@ -4,7 +4,7 @@ OpenCode reads `AGENTS.md` as project instructions, then discovers agents native
 
 ## Software Factory bootstrap state
 
-The operating instructions are [`workflows/software-factory.md`](../../workflows/software-factory.md), with the human guide in [`SOFTWARE-FACTORY-GUIDE.md`](../../SOFTWARE-FACTORY-GUIDE.md). During the bootstrap restriction, **OpenCode dispatch of engineering and review specialists is suspended**. `delivery-lead` is read-only and may start only the `requirements-analyst` subagent; `requirements-analyst` may start only `requirements-reviewer`. Other subagent shims remain installed for their canonical roles but must not be dispatched during bootstrap.
+The operating instructions are [`workflows/software-factory.md`](../../workflows/software-factory.md), with the human guide in [`SOFTWARE-FACTORY-GUIDE.md`](../../SOFTWARE-FACTORY-GUIDE.md). During the bootstrap restriction, **OpenCode dispatch of engineering and review specialists is suspended**, so OpenCode cannot yet run the whole organisation; the wider delegation is Claude Code only. `delivery-lead` is read-only and may start only the `requirements-analyst` subagent; `requirements-analyst` may start only `requirements-reviewer`. Other subagent shims remain installed for their canonical roles but must not be dispatched during bootstrap.
 
 ## What It Provides
 
@@ -38,7 +38,7 @@ Frontmatter carries only what OpenCode needs to route the subagent (`description
 | `delivery-lead` | deny (read/glob/grep only; `.env` reads denied) | deny | only `requirements-analyst` |
 | `requirements-analyst` | only `stations/requirements/output/*` | deny | only `requirements-reviewer` |
 | `requirements-reviewer` | only `stations/requirements/output/reviews/*` | deny | deny |
-| `code-reviewer`, `security-reviewer`, `principal-developer` | deny | deny | unset (base policy: allow) |
+| `code-reviewer`, `security-reviewer`, `principal-developer` | deny | deny | deny |
 | `engineering-assurance-lead` | deny | deny | deny |
 | `product-manager`, `devops-manager` | deny | deny | deny |
 | `product-qa` | deny | scoped approval profile (default deny; narrow verification allows; explicit high-risk denies) | deny |

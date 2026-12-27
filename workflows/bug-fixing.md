@@ -9,8 +9,8 @@ A defect report, production incident, or failing check.
 ## Participants
 - **QA Engineer:** Triage, reproduction, and regression verification.
 - **Backend Developer / Frontend Developer:** Root-cause analysis and fix.
-- **Code Reviewer:** Reviews the fix.
-- **Security Reviewer:** Involved when the defect is security-related (auth bypass, data exposure, injection).
+- **Code Reviewer, Principal Developer, QA Engineer, Security Reviewer:** Each assesses the fix, per `workflows/pr-review-loop.md`.
+- **Security Reviewer (triage):** Also involved early when the defect is security-related (auth bypass, data exposure, injection).
 - **Architect:** Involved when the root cause is a design flaw.
 - **DevOps / CI-CD:** Involved for infrastructure, pipeline, or production incidents.
 - **Requirements Analyst:** Involved when the expected behavior is unclear or a requirement is wrong.
@@ -50,9 +50,9 @@ A defect report, production incident, or failing check.
 - Run `./gradlew check` locally.
 - **Gate:** Regression test passes. The full suite passes with no suppressed findings.
 
-### 5. Review (Code Reviewer, Security Reviewer if applicable)
+### 5. Assessment (Code Reviewer, Principal Developer, QA Engineer, Security Reviewer)
 - Code Reviewer confirms the fix addresses the root cause and that the test is meaningful.
-- Security Reviewer reviews security-related fixes.
+- All four assess the fix on the same final head; Security depth is highest for security-related fixes.
 - **Gate:** Approved. No open Critical or High security findings.
 
 ### 6. Verification (QA Engineer)
@@ -82,8 +82,8 @@ A defect report, production incident, or failing check.
 | From | To | Artifact |
 | --- | --- | --- |
 | QA Engineer | Backend Developer | Triage report and failing regression test |
-| Backend Developer | Code Reviewer | Fix PR with root-cause description |
-| Code Reviewer | Backend Developer | Review result |
+| Backend Developer | All four assessors | Fix PR with root-cause description |
+| Assessors | Backend Developer | Assessment results |
 | QA Engineer | DevOps / CI-CD | Verification sign-off |
 | DevOps / CI-CD | QA Engineer | Deployment record and monitoring check |
 
