@@ -43,7 +43,7 @@ Live, read-only visibility from the owner's terminal: the `BOARD` iTerm2 profile
 - **Evidence milestones:** nine logical non-status checkpoints (outcome and problem; requirements and acceptance; design and contract; delivery plan and readiness; implementation and engineering verification; independent review and security; product acceptance; operational readiness and handover; outcome and experience verification) are defined in [engineering-lifecycle](../../workflows/engineering-lifecycle.md). They are not board statuses, fields, labels, or a new tracker.
 - **Delivery readiness and handover:** the integrated delivery record references existing plans and evidence, fresh product acceptance evidence, operational readiness, residual risks, and handover; the human owner retains release authority.
 - **Product roadmap, capability hierarchy, and visibility governance:** Product Manager owns direction in existing project artifacts; visibility is explicit, with no secrets, PII, or private board content and no external publication without human approval.
-- **Authority preserved:** `delivery-lead` retains exclusive dispatch, `delivery-lead` remains sole board operator, Platform Operator (`TOOLING`) remains separate runtime support, and [ADR-0008](../decisions/0008-organisational-roles-and-operating-model.md) records the governance.
+- **Authority preserved:** `delivery-lead` retains exclusive dispatch and remains sole board operator, Platform Operator (`TOOLING`) remains separate runtime support, and [ADR-0008](../decisions/0008-organisational-roles-and-operating-model.md) records the governance.
 
 ## Framework execution guidance (procedural adoption)
 

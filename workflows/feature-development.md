@@ -10,7 +10,7 @@ A new feature request, user story, or business initiative.
 - **Idea Validator:** Stress-tests the idea, verifies feasibility/constraints, right-sizes the stack, and produces the Concept Brief.
 - **Product Manager:** Owns continuous product direction, capability priorities, customer journeys, and outcome criteria; non-coordinating, with human priority and release authority.
 - **Requirements Analyst:** Owns requirements, SDD/ODD plan, and acceptance criteria.
-- **Delivery Lead:** Owns integrated delivery planning, dependencies, parallel execution recommendations, handover, and end-to-end outcome verification; non-coordinating, without dispatch or board writes.
+- **Delivery Lead:** Owns integrated delivery planning, dependencies, parallel execution recommendations, handover, and end-to-end outcome verification; board writes and dispatch follow the role file, including its temporary safeguard.
 - **Architect:** Owns design, boundaries, NFRs, ADRs and the OpenAPI 3.1 contract (when the feature exposes or changes an API).
 - **Product Designer:** Owns `design/ui-spec.md` and `design/tokens.json` (when the feature has a UI).
 - **Backend Developer:** Implements backend changes.
@@ -94,7 +94,7 @@ Requirement readiness (Definition of Ready) and implementation readiness (BUILD 
 - Entry/trigger: a new feature request, user story, or business initiative; light maintenance follows `## Task tracks` in `workflows/engineering-lifecycle.md`.
 - Accountable roles participate proportionately to risk: Requirements Analyst owns requirements/DOR; developers own implementation and return specific gaps; QA Engineer/Product QA and triggered specialists verify; Code Reviewer/Principal Developer review; `delivery-lead` dispatches and routes.
 - Return paths: incomplete requirements return to Requirements Analyst/Product Manager through `delivery-lead`; failed review returns to the author and requires fresh SHA-bound re-review; failed verification returns `NOT VERIFIED` gaps or defects to the owning specialist; material changes invalidate affected evidence only and trigger targeted re-alignment/re-verification while unaffected work continues; genuine blockers escalate under existing human gates.
-- Durable progress and recovery follow `### Workflow coverage, autonomy and recovery` in `workflows/engineering-lifecycle.md`, `agents/meta/delivery-lead.md`, and `agents/meta/delivery-lead.md`: agents determine the next permitted action from the work item, workflow, and recorded evidence without routine owner intervention; resume after interruption/context loss/runtime handover from the latest durable checkpoint and authoritative issue/PR/branch evidence without repeating valid work or duplicating claims/PRs.
+- Durable progress and recovery follow `### Workflow coverage, autonomy and recovery` in `workflows/engineering-lifecycle.md`, and `agents/meta/delivery-lead.md`: agents determine the next permitted action from the work item, workflow, and recorded evidence without routine owner intervention; resume after interruption/context loss/runtime handover from the latest durable checkpoint and authoritative issue/PR/branch evidence without repeating valid work or duplicating claims/PRs.
 
 ## Handoff Summary
 | From | To | Artifact |

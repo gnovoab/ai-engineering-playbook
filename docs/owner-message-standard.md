@@ -160,7 +160,7 @@ Illustrative example. Unchanged since my last message.
 
 The standard is one document; everything else points to it.
 
-- **Role files** that talk to the owner (`agents/meta/delivery-lead.md`, `agents/meta/delivery-lead.md`, `agents/meta/platform-operator.md`) and their runtime shims each get this one line:
+- **Role files** that talk to the owner (`agents/meta/delivery-lead.md`, `agents/meta/platform-operator.md`) and their runtime shims each get this one line:
 
   `Owner-facing messages follow docs/owner-message-standard.md (first line: WAITING ON YOU, RUNNING, DONE or BLOCKED, with card number and time).`
 

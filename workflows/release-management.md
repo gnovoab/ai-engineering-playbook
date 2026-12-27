@@ -88,7 +88,7 @@ A scheduled release window, or a set of accepted changes ready to ship.
 
 - Entry/trigger: scheduled release window or a set of changes ready to ship; environment, QA Engineer, Security Reviewer, and DevOps participation is risk-based but required for release sign-off.
 - Progression and return paths: missing critical evidence blocks release until resolved or a documented non-security exception applies (security-relevant evidence/gates are never waived); failed quality/security verification returns to the owning author/QA; rollback or incident opens the bug-fixing path with post-incident follow-up; scope-conflict or genuine blockers escalate through `delivery-lead` and existing human gates.
-- Autonomy and recovery: agents determine the next permitted action from the work item, workflow, and recorded evidence without routine owner intervention; after interruption, context loss, or runtime handover, resume from the latest durable checkpoint and authoritative release/issue/PR evidence per `agents/meta/delivery-lead.md` and `agents/meta/delivery-lead.md` without duplicate tags, artifacts, claims, or repeated valid verification.
+- Autonomy and recovery: agents determine the next permitted action from the work item, workflow, and recorded evidence without routine owner intervention; after interruption, context loss, or runtime handover, resume from the latest durable checkpoint and authoritative release/issue/PR evidence per `agents/meta/delivery-lead.md` without duplicate tags, artifacts, claims, or repeated valid verification.
 
 ## Handoff Summary
 | From | To | Artifact |
