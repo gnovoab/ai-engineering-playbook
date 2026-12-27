@@ -15,6 +15,6 @@ Dated release facts used by the Architect's upgrade and modernization work. Veri
 
 ## Runtime
 
-The entry below and the Boot 4.0 entry above have no recorded source or date: unverified.
+The entry below has no recorded source or date: unverified. The same applies to the Boot 4.0 entry above.
 
 - Java 25 LTS (Spring Boot 4 supports it): `synchronized` no longer pins virtual threads (fixed in Java 24), `ScopedValue` is final, and generational ZGC is the default. Structured concurrency is still a preview API. Stay on Java 21 and do not adopt preview APIs until the baseline moves.

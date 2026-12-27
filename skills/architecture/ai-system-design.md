@@ -40,5 +40,6 @@ Design features and agent systems that use models, where output is not determini
 - [ ] Trust boundaries and abuse cases are explicit, with controls outside the model.
 - [ ] Each tool's access is justified and bounded.
 - [ ] Approval points and fallbacks are named.
-- [ ] Evaluation has data, thresholds and a failure action.
+- [ ] Evaluation has data, thresholds and a failure action; it is reported as not run until it has run.
+- [ ] Run limits, output validation, the audit record and the handling of unresolved tool calls are stated.
 - [ ] Provider, model change and privacy handling are stated.

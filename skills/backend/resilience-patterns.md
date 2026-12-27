@@ -12,8 +12,8 @@ Protect outbound calls (HTTP, RPC, messaging, databases) from transient failures
 ## Policy Defaults
 - **Timeouts:** Every outbound call has explicit connect and read timeouts. No unbounded calls.
 - **Retries:** Up to **3 retries** (4 total attempts) with exponential backoff and jitter.
-- **Retry scope:** Only transient failures (connection errors, timeouts, `429`, `502`, `503`, `504`), and for a call that changes state only when a repeat is safe (next point). Never retry other `4xx` client errors.
-- **Uncertain outcomes:** After a timeout, a lost connection or an error that does not rule out an effect, the outcome of a state-changing call is unresolved, also when retries are exhausted or the circuit is open. Reconcile first (query the downstream by idempotency key or business reference) before any retry, and record the outcome as `UNKNOWN` until resolved. Finding nothing does not by itself prove that nothing happened.
+- **Retry scope:** Only transient failures (connection errors, timeouts, `429`, `502`, `503`, `504`), and for a call that changes state only when a repeat is safe. A repeat is safe only when the operation is idempotent by nature, or the downstream's contract guarantees deduplication for the same key and payload within a stated retention period that has not passed. Never retry other `4xx` client errors.
+- **Uncertain outcomes:** After a timeout, a lost connection or an error that does not rule out an effect, the outcome of a state-changing call is unresolved until a definitive answer, also when retries are exhausted or the circuit is open. Without the guarantee above, reconcile first (query the downstream by idempotency key or business reference) and do not resend. Finding nothing does not prove that nothing happened: keep it `UNKNOWN` and escalate to a named owner. Never let time turn it into success or failure.
 - **Metered or quota-limited APIs:** Budget retries against the provider quota. Honor `Retry-After`, and count retries toward the limit.
 - **Circuit breaker:** For remote services and APIs. A database is normally protected by timeouts and bounded pools; record the reason for leaving a breaker out. Open after a sustained failure rate (default: 50% over a sliding window of at least 20 calls). Stay open for a fixed wait period, then allow a limited number of half-open trial calls.
 - **Fallback:** Define an explicit fallback (cached value, degraded response, or a clear error) for every circuit-broken call. Never fail silently. For a state-changing call that may already have been sent, the fallback reports "not yet confirmed"; it never reports success or failure and never switches to another provider.
@@ -38,11 +38,11 @@ Protect outbound calls (HTTP, RPC, messaging, databases) from transient failures
    - Non-retryable `4xx` responses (all but `429`) are not retried.
    - Circuit opens after the threshold, rejects calls while open, and recovers through half-open.
    - Timeouts fire within the configured duration.
-   - A state-changing call whose effect happened but whose reply was lost stays unresolved and is not repeated without a guarantee.
+   - A state-changing call whose effect happened but whose reply was lost stays unresolved and is not repeated without that guarantee.
 
 ## Definition of Done
 - [ ] Every outbound call has timeouts and a stated retry policy, which may be no retry; each remote service has a circuit breaker; a database or other pooled dependency has one or a recorded reason for none.
-- [ ] Retry scope is limited to transient failures on reads and on calls that are safe to repeat; an unresolved state-changing call is reconciled, not repeated.
+- [ ] Retry scope is limited to transient failures on reads and on calls that are safe to repeat; any other unresolved state-changing call is reconciled or escalated, not resent.
 - [ ] Fallback behavior is defined, documented, and tested.
 - [ ] Resilience events are exposed as metrics and logged without secrets or PII.
 - [ ] Tests cover retry, circuit-open and timeout behaviour, using the verification methods required by `## Quality standard` in `workflows/engineering-lifecycle.md`.

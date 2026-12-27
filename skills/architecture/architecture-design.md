@@ -22,7 +22,7 @@ For a change inside one module that alters none of these, a short note is enough
 - **Communication:** choose synchronous or asynchronous and the integration pattern for each interaction, with the reason.
 - **Scale and storage:** choose data store, cache (with invalidation) and messaging from the access pattern and stated load; say how the design scales.
 - **Data:** name the source of truth, the transaction boundary and the consistency needed for each operation. Change schemas in compatible steps (add, migrate, remove).
-- **Distributed work:** assume calls time out, messages repeat and arrive out of order, and outcomes can be unknown. For every action outside the system's control, say what makes a repeat safe and how an unknown outcome is settled; until it is settled it stays unresolved, never success or failure. A complete method for this is not yet in the framework: treat each such design as needing independent review. Technology-specific patterns: [resilience](../backend/resilience-patterns.md), [concurrency](../backend/concurrency-and-security-hardening.md).
+- **Distributed work:** assume calls time out, messages repeat and arrive out of order, and outcomes can be unknown. For every action outside the system's control, say what makes a repeat safe and how an unknown outcome is settled; until it is settled it stays unresolved, never success or failure. A complete method for this is not yet in the framework: each such design needs review by the Principal Developer, with the Security Reviewer where money, identity or personal data are involved. Technology-specific patterns: [resilience](../backend/resilience-patterns.md), [concurrency](../backend/concurrency-and-security-hardening.md).
 - **Security and privacy by design:** draw the trust boundaries; for each, list who can abuse what and the control that stops it, enforced on the trusted side. Classify personal data, minimise it, and state retention, access and logging.
 - **Operability:** say how the design is observed, degraded and rolled back. See [observability](../backend/observability-setup.md). Infrastructure belongs to the DevOps Manager.
 - **Frontend and backend (default):** a presentation-focused frontend over authoritative backend services.
@@ -49,6 +49,7 @@ For a change inside one module that alters none of these, a short note is enough
 - [ ] Targets are measurable and each has a check.
 - [ ] Boundaries, data owners and transaction boundaries are named.
 - [ ] A rejected alternative and the reason are recorded.
-- [ ] Failure, abuse and privacy cases have a control or an accepted, named risk.
-- [ ] Migration and rollback are workable.
+- [ ] Failure, abuse and privacy cases have a control, or a named risk accepted by the person with authority to accept it.
+- [ ] Each external state-changing action states its repeat guarantee and how an unknown outcome is settled, or is listed as unresolved; its independent review is recorded or marked not done.
+- [ ] Migration and rollback steps are stated, and anything irreversible is named.
 - [ ] Assumptions and open questions are listed.
