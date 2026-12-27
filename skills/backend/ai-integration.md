@@ -28,7 +28,7 @@ Call models, tools and retrieval from server code safely. Whether to use a model
 
 1. Take the approved design: task, pattern, tools, data classes and approval points.
 2. Implement the boundary, validation and limits before the happy path.
-3. Test malformed output, injected instructions, timeouts, missing approval and cost limit with a fake provider.
+3. Test malformed output, injected instructions, retrieval of content the caller may not see, timeouts, missing approval and cost limit with a fake provider.
 4. Run the agreed evaluation and report results and what was not evaluated.
 
 ## Common Failure Modes
@@ -41,4 +41,5 @@ Call models, tools and retrieval from server code safely. Whether to use a model
 
 - [ ] Invalid output and injected input cause no unauthorised action (tested).
 - [ ] Limits and approvals are enforced in code (tested).
-- [ ] A second fake provider can replace the first without domain changes.
+- [ ] A second fake provider replaces the first without domain changes (tested).
+- [ ] Retrieval returns nothing the caller may not see (tested, where retrieval is used).
