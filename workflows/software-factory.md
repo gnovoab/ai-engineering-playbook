@@ -58,10 +58,10 @@ The Delivery Lead keeps a view of what is ready to merge; the owner merges when 
 | Decision | Who |
 | --- | --- |
 | Requirements readiness, within approved scope | Requirements Reviewer |
-| Design | Architect, challenged by the Principal Developer and the Security Reviewer; or DevOps Manager for infrastructure |
+| Design | Architect, checked by the Principal Developer, with the Security Reviewer where money, identity or personal data are involved; DevOps Manager for operations, challenged by the Architect and the Security Reviewer |
 | Merge, release, spending, access, risk, final acceptance | Business Owner |
 
-A design or interface specification needs no routine owner approval; escalate material product, scope, cost or risk decisions. The Architect currently works under supervision: the owner checks its design before anything is built on it.
+A design or interface specification needs no routine owner approval; escalate material product, scope, cost or risk decisions. The Architect currently works under independent professional oversight, proportionate to its demonstrated knowledge and competence gaps: before anything is built on its design, the Principal Developer checks it, with the Security Reviewer where money, identity or personal data are involved, and actions with uncertain outcomes always get this check. Technical design needs no routine owner approval.
 
 Settle a disagreement with evidence first, then the accountable discipline, then a fresh independent opinion. A mandatory objection is never outvoted. The owner is asked only about business matters.
 
@@ -87,7 +87,7 @@ For one small requirement, under supervision. The quality standard and risk trig
 | 1. Refine | Requirements Analyst, after the owner approves value and scope | One versioned package: the owner's words, scope, exclusions, pass/fail criteria, Definition of Done, how to verify and undo, affected documentation | Requirements Reviewer | Open questions go to the owner in one batch |
 | 2. Readiness | Requirements Reviewer | `PASS` or `CHANGES NEEDED` for that exact version, with the Definition of Ready result | Business Owner | Back to step 1; after three rounds, escalate |
 | 3. Authorise | Business Owner | The requirement ID and version, and the words to deliver it | Delivery Lead | Nothing is built |
-| 4. Design, only if needed | Architect, DevOps Manager or Product Designer | A short design note or contract | Developer | Missing requirement information returns to step 1 |
+| 4. Design, only if needed | Architect, DevOps Manager or Product Designer | A short design note or contract, challenged before the Developer starts, in proportion to risk: an Architect design as under Decisions above; a DevOps Manager design by the Architect and Security Reviewer; a Product Designer design by the Developer and Product QA | Developer | Missing requirement information returns to step 1; design findings return to the designer |
 | 5. Build | Developer | A pull request with its Decision / Evidence Card and check results | Assessors | |
 | 6. Assess | Code Reviewer, Principal Developer, QA Engineer, Security Reviewer | Verdicts naming the exact final revision | Delivery Lead (ready to merge) | Fix, then fresh assessment |
 | 7. Merge | Business Owner | The merge | Delivery Lead | |
@@ -124,6 +124,7 @@ For one small requirement, under supervision. The quality standard and risk trig
 - The wider delegation is available in Claude Code only, so OpenCode cannot yet run the whole organisation.
 - A need for the Platform Operator goes to the owner; the Delivery Lead does not start it.
 - The Claude Code QA Engineer agent has edit and shell tools, so its independence as an assessor rests on instruction.
+- In Claude Code, Product QA can read evidence but cannot run or observe the product; where its own check is needed the result is `NOT VERIFIED`.
 - Agents share one GitHub account, so relayed verdicts are not tamper-proof and author and assessor separation cannot be proven by identity.
 - Implementing specialists have shell and edit access, are not covered by the Bash guard and share one GitHub login. Merge and board limits for them are procedural, and use is supervised only.
 - The owner still records board items, so the aim that the owner is needed only for merge and business decisions is not yet met.

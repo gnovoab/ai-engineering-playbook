@@ -37,14 +37,15 @@ A new feature request, user story, or business initiative.
 - Flag compliance and PII requirements to the Security Reviewer.
 - **Gate:** Requirements reviewed. Open questions resolved or explicitly accepted as assumptions.
 
-### 2. Design (Architect, Product Designer, Frontend Developer, Security Reviewer, DevOps)
+### 2. Design (Architect, Product Designer, Frontend Developer, Principal Developer, Security Reviewer, DevOps)
 - Architect defines boundaries, NFRs, determinism (e.g., `Clock` injection), lock ordering, resilience policy, and ADRs for significant decisions.
 - Architect drafts the OpenAPI 3.1 contract, including naming, error model, rate limits, and auth.
 - Product Designer produces `design/ui-spec.md` and `design/tokens.json` from Requirements Analyst journeys and ACs (when the feature has a UI); no routine owner approval is needed, and only material product, scope, cost or risk decisions are escalated.
 - Frontend Developer aligns UI routes, state/token storage, component boundaries, and error/loading states against the UI spec and OpenAPI contract (when the feature has a UI).
 - DevOps Manager defines local dev environment (e.g., Docker Compose, dev keypairs) and CI pipeline needs; DevOps / CI-CD implements them.
 - Security Reviewer performs threat modeling on new trust boundaries and sensitive data.
-- **Gate:** Backend, UI (`design/ui-spec.md` + `design/tokens.json`), Frontend, and DevOps designs agreed. Contract agreed. Threat model notes recorded.
+- Before anything is built on an Architect design, the Principal Developer checks it, with the Security Reviewer where money, identity or personal data are involved; actions with uncertain outcomes always get this check. Other designs are challenged as in step 4 of the minimum delivery path in `workflows/software-factory.md`. No routine owner approval of technical design.
+- **Gate:** Backend, UI (`design/ui-spec.md` + `design/tokens.json`), Frontend, and DevOps designs agreed. Contract agreed. Threat model notes recorded. Design check findings resolved.
 
 ### 3. Test Planning & Spec Gap Review (QA Engineer → BA / Architect)
 - Confirm each scenario's risk and verification method per `## Quality standard` in `workflows/engineering-lifecycle.md`.

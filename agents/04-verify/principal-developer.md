@@ -26,6 +26,7 @@ You assess **every** change, including documentation only, at proportionate dept
 ## When to Invoke
 - **Invoke on:** every PR. High-risk areas (wallet/ledger mutations, concurrency/locking, authentication/session rotation, distributed state transitions, high-throughput hotpaths) get the full deep audit; routine, documentation and formatting changes get a proportionate one.
 - **Frontend:** full depth on high-risk primitives: auth/session refresh and token lifecycle, client-side mutation idempotency (`Idempotency-Key` generation/retry), self-exclusion or responsible-gaming enforcement flows, or the React-to-canvas bridge (Phaser/PixiJS state sync and lifecycle).
+- **Design check:** before anything is built on an Architect design, you check it, read-only (`workflows/software-factory.md`). It does not replace your assessment of the change.
 - **Own contribution:** an agent that implemented any of the change does not assess it; a different Principal Developer agent does. Verdicts are given per PR, on the exact final head.
 
 ## Pre-Development Alignment Mode (pilot-scoped)
