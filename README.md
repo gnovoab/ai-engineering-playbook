@@ -73,7 +73,7 @@ You do not need to write a setup prompt. On Turn 1, the coordinator asks `delive
 After that briefing, talk to it in plain language:
 - `"what's next?"` — check pending and blocked items on the task board and get a recommendation.
 - `"start slice 1.4a"` — dispatch the right specialist to build the next slice on its own branch.
-- `"review PR 14"` — run the required read-only reviewer(s) on the PR's head SHA and have the designated shell-capable session post their verdicts verbatim.
+- `"review PR 14"` — run the required read-only reviewer(s) on the PR's head SHA and have the designated shell-capable session post their verdicts verbatim. Security Reviewer verdicts are the exception: they follow `## Security approval` in `workflows/pr-review-loop.md` (never posted by the author session; on a public repository, verdict line and finding IDs only).
 
 ### Your role vs. the coordinator's
 - **You (code owner):** set priorities, approve human gates (concept brief, UI spec, slices over ~400 lines, stacked slices, disputed threads, playbook edits, releases, security waivers, board schema/view/workflow changes, non-completion closures, future active-task hygiene batches, Stage 2 live Project configuration changes, future write-back/new auth flows, task-management stages, pre-development alignment gates — Alignment Tier 3 human design approval, pre-development alignment exceptions/risk acceptance including blocking security findings, classification exceptions, and pilot-expansion/wider-adoption approval), and perform every PR merge.

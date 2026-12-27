@@ -5,7 +5,7 @@ Review every pull request with a Code Reviewer. Add a Principal Developer sign-o
 1. **Code Reviewer** (first tier): correctness, spec conformance, tests, OpenAPI, readability, and quality gates.
 2. **Principal Developer** (final sign-off, when Tier 2 applies): harmony and consistency with the codebase, plus a deep concurrency, transaction, and security audit on high-risk areas.
 
-Authors apply every change. Read-only reviewers return findings and SHA-bound verdicts to their parent session. The parent posts them with `gh pr comment` when it has shell; because `delivery-lead` has no shell, it forwards the exact verdict to the author session (or another owner-designated shell-capable session), which posts it verbatim and records that the verdict is relayed by a parent and is not tamper-proof. Reviewers never commit to the PR branch and never submit GitHub review approvals.
+Authors apply every change. Read-only reviewers return findings and SHA-bound verdicts to their parent session. The parent posts them with `gh pr comment` when it has shell; because `delivery-lead` has no shell, it forwards the exact verdict to the author session (or another owner-designated shell-capable session), which posts it verbatim and records that the verdict is relayed by a parent and is not tamper-proof. Reviewers never commit to the PR branch and never submit GitHub review approvals. Security Reviewer verdicts are the exception: they follow `## Security approval` in `workflows/pr-review-loop.md` (never posted by the author session; on a public repository, verdict line and finding IDs only).
 
 ## Trigger
 - Every PR gets Tier 1 (Code Reviewer).
@@ -66,7 +66,7 @@ The Security Reviewer is read-only. The author session does not post its verdict
 - Classify findings as Blocker, Suggestion, or Nit, with `file:line` and a concrete fix.
 - Mark any pattern or naming concern that goes beyond the spec as `[harmony]` so the principal can weigh in at tier 2.
 - Consolidate compatible findings into one remediation pass where practical; this does not prohibit legitimate later findings or corrections.
-- When risk triggers justify (dependencies/lockfiles, auth/session, secrets config, exposed endpoints, outbound clients), `delivery-lead` dispatches `security-reviewer` early alongside Tier 1 rather than waiting for Tier 1 completion; skip trivial changes with no security-relevant surface. Early security review does not guarantee zero later findings, and later pushes may surface new security findings that follow the same verdict and tracking rules.
+- When risk triggers justify (see `## Security approval`), `delivery-lead` dispatches `security-reviewer` early alongside Tier 1 rather than waiting for Tier 1 completion; skip trivial changes with no security-relevant surface. Early security review does not guarantee zero later findings, and later pushes may surface new security findings that follow the same verdict and tracking rules.
 - Every unresolved finding (including Low/Informational) is tracked with an owner and disposition on `gnovoab/ai-task-board` via `delivery-lead` (follow-up issue, waiver with human owner and expiry, or accepted-risk record), and related Low/Informational findings are consolidated into coherent follow-up issues instead of one issue per comment.
 - For pilot-scoped tasks, verify the PR description references the task, Alignment Tier, revision label, and private-board reference, and verify the current agreement revision/digest supplied by `delivery-lead` in the review dispatch brief is current (not stale, invalidated, or digest-mismatched) and matches approved scope. Missing, stale, invalidated, digest-mismatched, or unexplained mandatory agreement evidence — an actual diff touching a trigger path without matching declared scope, or any diff that diverges from approved scope without a recorded re-alignment or human exception — is a Blocker; escalate to the required alignment participant as triggered. Do not redo the pre-development assessment; preserve existing Principal/Security review scope.
 - Verdict: `Request Changes` while any Blocker is open; `Approve` when none are open.
@@ -115,7 +115,7 @@ The Security Reviewer is read-only. The author session does not post its verdict
 
 ### Override: merging with an open `Request Changes` verdict
 - Merging despite an open `Request Changes` verdict is the code owner's prerogative; agents never merge.
-- A missing or stale required approval is not an override case: obtain the review first. Overriding a security finding also records a named human owner and an expiry date.
+- A required review that has not run on the current head is not an override case: obtain its verdict first. The override applies only to a `Request Changes` verdict on the current head. Overriding a security finding also records a named human owner and an expiry date.
 - Before the merge, the coordinator requests the owner (or owner-designated shell-capable session) record the override on the PR with `gh pr comment`; relayed records are not tamper-proof:
   - The head SHA (checked with `gh pr view <number> --json headRefOid --jq .headRefOid`) against the latest approval comments.
   - The open Blocker, Critical, or High finding IDs being overridden.

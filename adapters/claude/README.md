@@ -95,7 +95,7 @@ Limits, stated plainly: the guard matches `delivery-lead`, `project-coordinator`
 
 ## Reviewer tools
 
-Reviewers and `product-qa` have `Read, Grep, Glob` only: no Bash, Edit, Write or MCP. No separate reviewer shell guard ships; a future guarded shell profile is separate work. Reviewers return findings and SHA-bound verdicts to their parent session; the parent posts with `gh pr comment` when it has shell, otherwise `delivery-lead` has no shell and forwards the exact verdict to the author session (or another owner-designated shell-capable session), which posts it verbatim and records that the verdict is relayed by a parent and is not tamper-proof.
+Reviewers and `product-qa` have `Read, Grep, Glob` only: no Bash, Edit, Write or MCP. No separate reviewer shell guard ships; a future guarded shell profile is separate work. Reviewers return findings and SHA-bound verdicts to their parent session; the parent posts with `gh pr comment` when it has shell, otherwise `delivery-lead` has no shell and forwards the exact verdict to the author session (or another owner-designated shell-capable session), which posts it verbatim and records that the verdict is relayed by a parent and is not tamper-proof. Security Reviewer verdicts are the exception: they follow `## Security approval` in `workflows/pr-review-loop.md` (never posted by the author session; on a public repository, verdict line and finding IDs only).
 
 ## Evidence (sanitised)
 
