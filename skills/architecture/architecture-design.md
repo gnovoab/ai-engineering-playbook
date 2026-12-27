@@ -22,7 +22,7 @@ For a change inside one module that alters none of these, a short note is enough
 - **Communication:** choose synchronous or asynchronous and the integration pattern for each interaction, with the reason.
 - **Scale and storage:** choose data store, cache (with invalidation) and messaging from the access pattern and stated load; say how the design scales.
 - **Data:** name the source of truth, the transaction boundary and the consistency needed for each operation. Change schemas in compatible steps (add, migrate, remove).
-- **Distributed work:** assume calls time out, messages repeat and arrive out of order, and outcomes can be unknown. State idempotency and reconciliation. Patterns: [resilience](../backend/resilience-patterns.md), [concurrency](../backend/concurrency-and-security-hardening.md).
+- **Distributed work:** assume calls time out, messages repeat and arrive out of order, and outcomes can be unknown. State idempotency and reconciliation. Every unknown outcome needs a time limit, an owner and a way out, and a "not found" reply or a resend does not settle it. Patterns: [resilience](../backend/resilience-patterns.md), [concurrency](../backend/concurrency-and-security-hardening.md).
 - **Security and privacy by design:** draw the trust boundaries; for each, list who can abuse what and the control that stops it, enforced on the trusted side. Classify personal data, minimise it, and state retention, access and logging.
 - **Operability:** say how the design is observed, degraded and rolled back. See [observability](../backend/observability-setup.md). Infrastructure belongs to the DevOps Manager.
 - **Frontend and backend (default):** a presentation-focused frontend over authoritative backend services.

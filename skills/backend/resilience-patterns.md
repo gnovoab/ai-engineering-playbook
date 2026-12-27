@@ -14,7 +14,7 @@ Protect outbound calls (HTTP, RPC, messaging, databases) from transient failures
 - **Retries:** Up to **3 retries** (4 total attempts) with exponential backoff and jitter.
 - **Retry scope:** Only transient failures (connection errors, timeouts, `429`, `502`, `503`, `504`). Never retry other `4xx` client errors.
 - **Idempotency:** Retry non-idempotent operations (e.g., `POST` without an idempotency key) only if the contract guarantees safety.
-- **Ambiguous outcomes:** After a timeout or connection reset on a non-idempotent call, the result is unknown. Reconcile first (query the downstream by idempotency key or business reference) before any retry, and record the outcome as `UNKNOWN` until resolved.
+- **Ambiguous outcomes:** After a timeout or connection reset on a non-idempotent call, the result is unknown. Reconcile first (query the downstream by idempotency key or business reference) before any retry, and record the outcome as `UNKNOWN` until resolved. Every unknown outcome needs a time limit, an owner and a way out, and a "not found" reply or a resend does not settle it.
 - **Metered or quota-limited APIs:** Budget retries against the provider quota. Honor `Retry-After`, and count retries toward the limit.
 - **Circuit breaker:** For remote services and APIs. A database is normally protected by timeouts and bounded pools; record the reason for leaving a breaker out. Open after a sustained failure rate (default: 50% over a sliding window of at least 20 calls). Stay open for a fixed wait period, then allow a limited number of half-open trial calls.
 - **Fallback:** Define an explicit fallback (cached value, degraded response, or a clear error) for every circuit-broken call. Never fail silently.
