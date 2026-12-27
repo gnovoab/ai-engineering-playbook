@@ -22,7 +22,7 @@ For a change inside one module that alters none of these, a short note is enough
 - **Communication:** choose synchronous or asynchronous and the integration pattern for each interaction, with the reason.
 - **Scale and storage:** choose data store, cache (with invalidation) and messaging from the access pattern and stated load; say how the design scales.
 - **Data:** name the source of truth, the transaction boundary and the consistency needed for each operation. Change schemas in compatible steps (add, migrate, remove).
-- **Distributed work:** assume calls time out, messages repeat and arrive out of order, and outcomes can be unknown. State idempotency and reconciliation. Every unknown outcome needs a time limit, an owner and a way out, and a "not found" reply or a resend does not settle it. Patterns: [resilience](../backend/resilience-patterns.md), [concurrency](../backend/concurrency-and-security-hardening.md).
+- **Distributed work:** assume calls time out, messages repeat and arrive out of order, and outcomes can be unknown. For every action outside the system's control, and for concurrent or financial writes, follow [integrity and uncertain outcomes](integrity-and-uncertain-outcomes.md). Technology-specific patterns: [resilience](../backend/resilience-patterns.md), [concurrency](../backend/concurrency-and-security-hardening.md).
 - **Security and privacy by design:** draw the trust boundaries; for each, list who can abuse what and the control that stops it, enforced on the trusted side. Classify personal data, minimise it, and state retention, access and logging.
 - **Operability:** say how the design is observed, degraded and rolled back. See [observability](../backend/observability-setup.md). Infrastructure belongs to the DevOps Manager.
 - **Frontend and backend (default):** a presentation-focused frontend over authoritative backend services.
@@ -39,7 +39,7 @@ For a change inside one module that alters none of these, a short note is enough
 2. **Read what exists** with [codebase assessment](codebase-assessment.md) when the change touches existing code.
 3. **Choose boundaries and data ownership,** then the interactions between them and their failure behaviour.
 4. **Compare at least one realistic alternative** against the targets; record why it lost.
-5. **Walk the failures and abuses:** what happens when each dependency is slow, down, wrong or repeated, and how each boundary could be misused.
+5. **Walk the failures and abuses:** what happens when each dependency is slow, down, wrong or repeated, or its outcome stays unknown, and how each boundary could be misused.
 6. **Define fitness checks** that keep the decision true (dependency rules, contract tests, load or budget checks).
 7. **Plan the change** as small reversible slices with migration and rollback.
 8. **Record** significant decisions as an ADR (context, decision, alternatives, consequences). Diagram only what helps, using the context, container and component levels of the [C4 model](https://c4model.com/).

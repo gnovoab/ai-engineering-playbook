@@ -15,8 +15,9 @@ Read this file, then only the skills the task triggers. Name the skills you read
 | Choosing, replacing or upgrading technology | [Technology evaluation and upgrades](../../skills/architecture/technology-evaluation-and-upgrades.md) |
 | Designing anything that uses a model or agents | [AI system design](../../skills/architecture/ai-system-design.md) |
 | Designing or changing an API or event contract | [API design](../../skills/backend/api-design.md) |
-| Specifying calls that can fail | [Resilience patterns](../../skills/backend/resilience-patterns.md) |
-| Specifying concurrent or financial writes | [Concurrency and security hardening](../../skills/backend/concurrency-and-security-hardening.md) |
+| Designing or reviewing concurrent or financial writes, or any action outside the system's control whose outcome may be unknown (retry, reconciliation, recovery, reservation, compensation, escalation, manual correction, late information) | [Integrity and uncertain outcomes](../../skills/architecture/integrity-and-uncertain-outcomes.md) |
+| Specifying timeouts, retries and circuit breakers | [Resilience patterns](../../skills/backend/resilience-patterns.md) |
+| Specifying locking and transactions on the backend stack | [Concurrency and security hardening](../../skills/backend/concurrency-and-security-hardening.md) |
 | Specifying logs, metrics and traces | [Observability](../../skills/backend/observability-setup.md) |
 | Setting performance targets or diagnosing | [Performance and observability](../../skills/backend/jvm-performance-and-observability.md) |
 | Designing frontend structure and state | [OpenAPI, auth and state](../../skills/frontend/openapi-auth-and-state.md) |
@@ -49,7 +50,7 @@ Read this file, then only the skills the task triggers. Name the skills you read
 
 As the task needs, not all of them:
 
-- **Design proposal:** problem, targets, design, diagrams, data flow, failure behaviour. For each external dependency, one line on slow, down or stale: fall back, degrade or fail fast.
+- **Design proposal:** problem, targets, design, diagrams, data flow, failure behaviour. For each external dependency, one line on slow, down or stale: fall back, degrade or fail fast. For each action whose outcome may be unknown, the row required by the integrity skill.
 - **Decision record (ADR):** context, decision, alternatives, consequences.
 - **Contracts:** API and event schemas, versioning.
 - **Module blueprint:** modules, public and internal parts, data each owns, allowed dependency directions, and whether each cross-module interaction is a direct call or a durable event.

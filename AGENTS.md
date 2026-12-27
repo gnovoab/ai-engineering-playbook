@@ -60,6 +60,7 @@ Task-specific, step-by-step procedures live under `skills/`. When a task matches
 | Existing Codebase Assessment | `skills/architecture/codebase-assessment.md` | Read-only, evidence-referenced assessment of existing code; usable by any role |
 | Technology Evaluation & Upgrades | `skills/architecture/technology-evaluation-and-upgrades.md` | Whether, when and how to adopt or upgrade, from actual usage and primary sources |
 | AI System Design | `skills/architecture/ai-system-design.md` | Models and agents: trust boundaries, tool limits, approval points and evaluation |
+| Integrity & Uncertain Outcomes | `skills/architecture/integrity-and-uncertain-outcomes.md` | Only authoritative method for actions whose outcome is unknown, plus shared idempotency, locking, outbox, compensation and reconciliation rules |
 
 ### Backend Skills (`skills/backend/`)
 | Skill | File | Purpose |
@@ -149,7 +150,7 @@ Thin bridges that point individual AI tools at the core definitions. See `adapte
 
 ## Baseline Backend Standards
 - **Data Models:** Use Java `record`s for DTOs, API payloads, and immutable value objects.
-- **Resilience:** Apply circuit breakers and retry policies (default: 3 retries with backoff on transient failures, only for idempotent operations) on external service calls.
+- **Resilience:** Apply circuit breakers and retry policies (default: 3 retries with backoff on transient failures, only where a repeat is safe) on external service calls. Unknown outcomes follow `skills/architecture/integrity-and-uncertain-outcomes.md`.
 - **Observability:** Emit structured logs (never logging PII or secrets), expose metrics/health endpoints, and propagate distributed traces.
 - **API Documentation:** Document all REST endpoints with OpenAPI 3.1 (Swagger / springdoc-openapi).
 - **Static Analysis & Architecture:** Enforce Spotless (formatting), Error Prone + NullAway (compile-time bug & null-safety checks), and ArchUnit (architecture rules) in Gradle (`./gradlew check`).
