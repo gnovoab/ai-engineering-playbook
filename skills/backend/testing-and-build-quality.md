@@ -14,8 +14,10 @@ Give fast, trustworthy feedback from tests, the build, CI and a developer's own 
 
 ### Tests
 
+What must be proven, and in what order, is set by `## Quality standard`, including `### Other projects during the trial`, in [engineering-lifecycle](../../workflows/engineering-lifecycle.md). This skill does not change it.
+
 - Choose the cheapest level that can fail for the real reason: unit for rules, component or slice for one layer, integration for databases, brokers and other real boundaries, contract for agreements between services.
-- Write the test first where it helps design; for a defect the [bug-fixing workflow](../../workflows/bug-fixing.md) requires it.
+- For a defect, follow the [bug-fixing workflow](../../workflows/bug-fixing.md).
 - Assert behaviour and business outcomes, not implementation. Use doubles at boundaries you do not own; use a real instance for behaviour that depends on it, such as locking or SQL.
 - Deterministic and independent: no sleeps, shared mutable fixtures, real clock or live third party.
 - Cover negative paths, concurrency, retries, timeouts and partial failure where they apply. A concurrency test must fail when the protection is removed.
@@ -24,7 +26,7 @@ Give fast, trustworthy feedback from tests, the build, CI and a developer's own 
 ### Build engineering
 
 - One documented command builds and checks from a clean checkout.
-- Reproducible: pinned toolchain through a wrapper, locked or pinned dependency versions, no dependence on developer-machine state.
+- Reproducible: pinned toolchain through a wrapper, locked or pinned dependency versions, dependency checksum verification and digest-pinned build images where supported, no dependence on developer-machine state.
 - Know why each dependency and version is there; resolve conflicts explicitly. In multi-module builds keep dependencies pointing one way.
 - Use incremental, parallel and cached builds only while results stay correct; measure before tuning.
 - Publish artifacts once, identify them by version and commit, verify checksums or signatures and promote the same artifact.
@@ -67,6 +69,6 @@ Spring specifics: [spring-boot-testing](spring-boot-testing.md).
 
 ## Definition of Done
 
-- [ ] Tests fail without the change and pass with it.
+- [ ] Behaviour is proven as the Quality standard requires; a refactor keeps the tests passing before and after.
 - [ ] Clean-checkout build and CI use the same command and pass.
 - [ ] Anything not run is reported as not run.
