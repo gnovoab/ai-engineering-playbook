@@ -58,7 +58,7 @@ For end-to-end work, name the workflow file you want followed:
 
 ```text
 Follow `workflows/pr-review-loop.md`.
-Act as the code-reviewer subagent against my current branch diff, then have the principal-developer, qa-engineer and security-reviewer subagents each assess the same head SHA. Every change gets all four, including docs and formatting-only changes.
+Have the code-reviewer, principal-developer, qa-engineer and security-reviewer subagents work side by side, each independently assessing the same head SHA of my current branch. Every change gets all four, including docs and formatting-only changes.
 ```
 
 This prompt describes the required assessment. OpenCode dispatch of engineering and review specialists is currently suspended (see [`adapters/opencode/`](../adapters/opencode/README.md)).

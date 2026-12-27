@@ -90,7 +90,7 @@ Also include:
 - **Do not** record secrets, tokens, credentials, billing account identifiers, or personal data in any report.
 
 ## Collaboration & Handoffs
-- **← Delivery Lead:** Dispatched on demand, for example when a later reviewer (`principal-developer` or `engineering-assurance-lead`) returns `Request Changes` on a SHA already approved by `code-reviewer`.
+- **← Delivery Lead:** Dispatched on demand, for example when another reviewer (`principal-developer` or `engineering-assurance-lead`) returns `Request Changes` on a SHA that `code-reviewer` approved.
 - **↔ Process Analyst:** Coordinates on PR-history retrospectives and quality evidence for tier and reviewer-layering decisions.
 - **↔ Architect (upgrades):** Coordinates on model and tooling version changes and their cost and quality effect.
 - **↔ Architect:** Escalates context-architecture changes that affect how the workspace is structured.

@@ -70,7 +70,7 @@ Requirement readiness (Definition of Ready) and implementation readiness (BUILD 
 - Code Reviewer checks correctness, architecture alignment, and quality gates. Findings are labeled Blocker, Suggestion, or Nit.
 - Security Reviewer assesses every change, at full depth for auth, input validation, secrets, and telemetry.
 - Author addresses all Blockers and Critical or High security findings before merge.
-- Backend and frontend slices follow `workflows/slice-delivery.md` and `workflows/pr-review-loop.md`. Every PR goes to the Code Reviewer first; the Principal Developer, QA Engineer and Security Reviewer then assess the same head. The merged result is verified in step 6, followed by final owner acceptance.
+- Backend and frontend slices follow `workflows/slice-delivery.md` and `workflows/pr-review-loop.md`. The Code Reviewer, Principal Developer, QA Engineer and Security Reviewer work side by side, each independently assessing the same final revision of every PR. The merged result is verified in step 6, followed by final owner acceptance.
 - **Gate:** All four approvals recorded for the same final head SHA. No open Critical or High security findings.
 
 ### 6. Verification (QA Engineer)
@@ -86,9 +86,10 @@ Requirement readiness (Definition of Ready) and implementation readiness (BUILD 
 - Confirm logs, metrics, and traces appear for the new feature (see the Observability Setup skill).
 - **Gate:** Feature live, monitored, and documented.
 
-### 8. Acceptance (Requirements Analyst)
-- Confirm the outcome against the ODD success metrics or SDD acceptance criteria, including Product Manager outcome criteria, Product QA acceptance evidence, and Delivery Lead end-to-end verification.
-- Update the requirements and plan with the final state and any follow-up items.
+### 8. Acceptance (Business Owner)
+- The Business Owner gives final owner acceptance, informed by the ODD success metrics or SDD acceptance criteria, Product Manager outcome criteria, Product QA acceptance evidence, operational readiness, and Delivery Lead end-to-end verification.
+- Professional verification, operational readiness, owner acceptance and customer acceptance are distinct; see Delivery stages in `workflows/software-factory.md`.
+- The Requirements Analyst clarifies requirements, confirms traceability, and updates the requirements and plan with the final state and any follow-up items. This is not final acceptance.
 
 ## Coverage, Return Paths, Autonomy and Recovery
 
@@ -113,7 +114,7 @@ Requirement readiness (Definition of Ready) and implementation readiness (BUILD 
 | QA Engineer | DevOps / CI-CD | Verification sign-off |
 | Product QA | Delivery Lead, Product Manager | Independent product acceptance evidence and journey gaps |
 | DevOps / CI-CD | Requirements Analyst, Delivery Lead | Deployment record, monitoring confirmation, and handover |
-| Delivery Lead | Requirements Analyst | End-to-end outcome verification summary |
+| Delivery Lead | Business Owner, Requirements Analyst | End-to-end outcome verification summary |
 
 ## Exit Criteria
 - Acceptance criteria verified.

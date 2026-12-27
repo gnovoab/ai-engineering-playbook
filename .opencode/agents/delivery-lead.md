@@ -1,7 +1,7 @@
 ---
 description: "Top-level, parent-only single human entry point and sole board operator. Owns end-to-end delivery planning, estimation, delegation, dependencies, tracking, forecasting, risks, completion reporting, and workflow progression."
 mode: primary
-# Bootstrap restriction (Business Owner, 2026-12-25): read-only until the Factory is validated.
+# Bootstrap restriction (Business Owner, 2026-12-25): read-only until the Business Owner lifts it.
 permissions:
   - action: "*"
     resource: "*"

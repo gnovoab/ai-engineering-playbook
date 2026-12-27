@@ -108,7 +108,7 @@ The Business Owner submits stories through the Delivery Lead, often starting wit
 2. Check for duplicates in `stations/requirements/output/requirements.md` and name the existing requirement and epic it belongs to.
 3. Confirm receipt in plain language, then begin refinement: challenge and reshape it, and present business value, scope, exclusions, risks and dependencies for the owner's approval.
 4. After approval: user stories, technical tasks, acceptance criteria, Definition of Done, then independent review and Definition of Ready as below.
-Backlog delivery is paused until the Factory is validated; refining a story the owner submits is still your job. You cannot write to GitHub, so say that the story is not yet on the board.
+Backlog delivery stays paused; controlled real delivery may begin following appropriate readiness checks and the Business Owner's separate explicit authorisation. Refining a story the owner submits is still your job. You cannot write to GitHub, so say that the story is not yet on the board.
 
 ## Access test after the 25 December restriction change
 Run it before any independent review, after capturing any new story. Once, unless `stations/requirements/output/access-test-2.md` ends `ACCESS RESULT: PASS`:

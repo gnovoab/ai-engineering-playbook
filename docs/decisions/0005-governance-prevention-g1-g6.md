@@ -42,4 +42,4 @@ After avoidable review escapes on the Engine and Sportsbook PRs, the consolidate
 ## Supersession
 
 - Supersedes: none.
-- Superseded by: none.
+- Superseded by: [ADR-0015](0015-change-size-by-reviewability.md) (narrow partial supersession: only the change-size default and the approval based on size; historical decision body preserved and all other decisions remain in force).
