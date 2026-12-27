@@ -47,7 +47,7 @@ Apply the steps the chosen level needs.
    - For schema changes, run Flyway migrations against Testcontainers PostgreSQL, including a seeded prior-schema upgrade when compatibility matters.
    - Cover lifecycle transitions at before/at/after boundaries and negative boundaries proportionate to risk.
 5. **Verify the Swagger endpoint** in an integration test: `/v3/api-docs` returns 200 and contains the new operation.
-6. **Cover resilience behavior** (retry, circuit open, timeout) using the Resilience Patterns skill.
+6. **Cover resilience behavior** (retry, circuit open, timeout) using the Resilience Patterns skill, including, for external calls that change state, the case where the effect happened but the reply was lost.
 7. **Write concurrency integration tests** for any lock-protected or multi-step flow (e.g., brute-force bursts, concurrent refresh token rotation, self-exclusion racing an external compliance call, and cross-flow lock ordering) using `CountDownLatch` and deterministic gates—never `Thread.sleep`.
 8. **Run and measure:** `./gradlew test jacocoTestReport jacocoTestCoverageVerification`. Confirm that coverage meets thresholds with meaningful assertions.
 
