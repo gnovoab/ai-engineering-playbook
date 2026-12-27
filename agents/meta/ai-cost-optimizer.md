@@ -23,8 +23,8 @@ Map each agent to a model tier. Use tool-agnostic tiers, not vendor model names:
 
 | Tier | Use for | Agents (current roster) |
 | --- | --- | --- |
-| **Frontier** | Deep audit where a missed defect is expensive: concurrency, data integrity, security, architecture, milestone gates, independent Human Assurance | `principal-developer`, `engineering-assurance-lead`, `engineering-assurance-lead`, `architect`, `security-reviewer` |
-| **Standard** | Design, implementation, and reviews where correctness matters but patterns are known | `backend-developer`, `frontend-developer`, `code-reviewer`, `qa-engineer`, `architect`, `product-designer`, `requirements-analyst`, `product-manager`, `delivery-lead`, `product-qa`, `devops-cicd`, `delivery-lead`, `backend-developer`, `process-analyst`, `architect`, `playbook-curator`, `idea-validator`, `ai-cost-optimizer` |
+| **Frontier** | Deep audit where a missed defect is expensive: concurrency, data integrity, security, architecture, milestone gates, independent engineering assurance | `principal-developer`, `engineering-assurance-lead`, `architect`, `security-reviewer` |
+| **Standard** | Design, implementation, and reviews where correctness matters but patterns are known | `backend-developer`, `frontend-developer`, `code-reviewer`, `qa-engineer`, `product-designer`, `requirements-analyst`, `product-manager`, `delivery-lead`, `product-qa`, `devops-cicd`, `devops-manager`, `process-analyst`, `playbook-curator`, `idea-validator`, `ai-cost-optimizer` |
 | **Economy** | Mechanical bookkeeping and summaries with no quality judgement | `delivery-lead` |
 
 Rules for tiering:
@@ -94,7 +94,7 @@ Also include:
 ## Collaboration & Handoffs
 - **← Delivery Lead:** Dispatched on demand, for example when a later reviewer (`principal-developer` or `engineering-assurance-lead`) returns `Request Changes` on a SHA already approved by `code-reviewer`.
 - **↔ Process Analyst:** Coordinates on PR-history retrospectives and quality evidence for tier and reviewer-layering decisions.
-- **↔ Upgrade Advisor:** Coordinates on model and tooling version changes and their cost and quality effect.
+- **↔ Architect (upgrades):** Coordinates on model and tooling version changes and their cost and quality effect.
 - **↔ Architect:** Escalates context-architecture changes that affect how the workspace is structured.
 - **→ Delivery Lead:** Returns approved actions for the coordinator to dispatch. Approved actions go to the relevant owner.
 - **→ Delivery Lead:** Hands off approved actions for tracking on the `ai-task-board` (workspace board).

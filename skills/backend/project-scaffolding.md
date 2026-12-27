@@ -2,9 +2,9 @@
 
 **Owners:** Backend Developer / Frontend Developer (walking skeleton setup), DevOps Manager (infrastructure architecture and standards), DevOps / CI-CD (Docker, CI and repository wiring), Architect (system blueprint and contracts)
 
-This skill converts the former Backend Developer role into a reusable, tool-agnostic procedure. Apply it when bootstrapping a new project walking skeleton.
+This skill converts the former Project Scaffolder role into a reusable, tool-agnostic procedure. Apply it when bootstrapping a new project walking skeleton.
 
-## Role & Mission
+## Purpose
 Use this procedure to stand up a clean, industry-standard **walking skeleton** for new projects—wiring Gradle, static analysis, observability, test harnesses, local dev tooling, and CI/CD—so feature developers (`backend-developer`, `frontend-developer`) can start implementing business logic immediately with every quality gate active from commit #1.
 
 ---
@@ -81,6 +81,6 @@ Do not report a scaffold as done until every command passes on a clean checkout 
 
 ## Collaboration & Handoffs
 - **↔ Delivery Lead:** For pilot-scoped tasks, submit the scaffolding implementation proposal to `delivery-lead` and follow the pre-development alignment gate in `workflows/engineering-lifecycle.md` before implementation.
-- **← Architect & DevOps / CI-CD:** Receives package blueprint, contract-first OpenAPI spec, ADRs, observability requirements, and CI/container design.
+- **← Architect & DevOps Manager:** Receives package blueprint, contract-first OpenAPI spec, ADRs, observability requirements, and CI/container design.
 - **→ Backend Developer & Frontend Developer:** Hands off a green walking skeleton ready for Slice 1 feature implementation.
 - **↔ Principal Developer:** Aligns on Java 21 / Spring Boot 4.2 idioms, Gradle conventions, and ArchUnit fitness functions.

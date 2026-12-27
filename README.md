@@ -12,7 +12,7 @@ The point is reproducibility. Instead of re-inventing prompts in every session, 
 
 ```text
 AGENTS.md              Entry point: context, roster, policy, baseline standards
-agents/                24 specialist roles, grouped by lifecycle stage
+agents/                21 specialist roles, grouped by lifecycle stage
 skills/                Step-by-step procedures by domain (skills/backend/, skills/frontend/, skills/product/)
 workflows/             End-to-end collaboration and review loops
 adapters/              Thin bridges to specific tools (no role content copied)
@@ -118,11 +118,11 @@ OpenCode discovers `AGENTS.md` and `.opencode/agents/` by walking up from where 
 
 | Stage | Roles |
 | --- | --- |
-| **01 Discovery** | `idea-validator`, `requirements-analyst`, `product-manager` |
-| **02 Design** | `architect`, `architect`, `product-designer` |
-| **03 Build** | `backend-developer`, `backend-developer`, `frontend-developer`, `devops-cicd` |
-| **04 Verify** | `qa-engineer`, `product-qa`, `security-reviewer`, `code-reviewer`, `principal-developer`, `engineering-assurance-lead`, `engineering-assurance-lead` |
-| **Meta** | `delivery-lead`, `delivery-lead`, `process-analyst`, `ai-cost-optimizer`, `architect`, `playbook-curator`, `delivery-lead` |
+| **01 Discovery** | `idea-validator`, `product-manager`, `requirements-analyst`, `requirements-reviewer` |
+| **02 Design** | `architect`, `product-designer` |
+| **03 Build** | `backend-developer`, `frontend-developer`, `devops-manager`, `devops-cicd` |
+| **04 Verify** | `qa-engineer`, `product-qa`, `security-reviewer`, `code-reviewer`, `principal-developer`, `engineering-assurance-lead` |
+| **Meta** | `delivery-lead`, `platform-operator`, `process-analyst`, `ai-cost-optimizer`, `playbook-curator` |
 
 Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](AGENTS.md) — edit them there, not here.
 

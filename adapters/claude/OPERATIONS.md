@@ -22,8 +22,8 @@ Claude Code and OpenCode are independent, competing runtimes sharing the same ca
 | Session naming and resume | Session titles | `--name`; resume by id from any directory, by title only from the same directory; fork | Verified (scratch) |
 | Compaction continuity | Context-lifecycle work | `PreCompact`, `SessionStart`, `PostCompact` hooks can inject a checkpoint | Verified (scratch); not enabled in live sessions |
 | Independent assurance | Reviewer shims | Isolated read-only reviewer sessions; SHA-bound; evidence records | Verified on M1-A; authoritative recording gated |
-| Project coordination | Project coordinator | `delivery-lead` shim | Configured; project-scoped repository/launcher settings, restricted to supervised use only |
-| Delivery Lead board writes | Task coordinator | Same role; no bounded credential yet | Gated; owner decision pending |
+| Project coordination | Delivery Lead | `delivery-lead` shim | Configured; project-scoped repository/launcher settings, restricted to supervised use only |
+| Board writes | Delivery Lead | None: no Claude role can write the board under the temporary safeguard | Not available |
 | Merge execution | Owner-only merge target | None; owner merges | Not delegated; former pilot retired |
 | Parallel execution | Subagents | Spawn depth 1; six-session ceiling; one active session recommended | Configured |
 | Autonomous wake after quota reset | Not applicable | In-session scheduled prompt only; dies if the session ends | Partial; no unattended resume |

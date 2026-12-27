@@ -43,14 +43,14 @@ A new feature request, user story, or business initiative.
 - Architect drafts the OpenAPI 3.1 contract, including naming, error model, rate limits, and auth.
 - Product Designer produces `design/ui-spec.md` and `design/tokens.json` from Requirements Analyst journeys and ACs (when the feature has a UI) and obtains human sign-off before frontend build starts.
 - Frontend Developer aligns UI routes, state/token storage, component boundaries, and error/loading states against the signed-off UI spec and OpenAPI contract (when the feature has a UI).
-- DevOps / CI-CD defines local dev environment (e.g., Docker Compose, dev keypairs) and CI pipeline needs.
+- DevOps Manager defines local dev environment (e.g., Docker Compose, dev keypairs) and CI pipeline needs; DevOps / CI-CD implements them.
 - Security Reviewer performs threat modeling on new trust boundaries and sensitive data.
 - **Gate:** Backend, UI (`design/ui-spec.md` + `design/tokens.json`), Frontend, and DevOps designs approved. Contract agreed. Threat model notes recorded.
 
 ### 3. Test Planning & Spec Gap Review (QA Engineer → BA / Architect)
 - Confirm each scenario's risk and verification method per `## Quality standard` in `workflows/engineering-lifecycle.md`.
 - Actively hunt for **spec gaps** (concurrency races, idempotency retention, irreversibility proofs, timing parity, missing NFR ACs) and define negative security tests with the Security Reviewer.
-- **Feedback loop:** If QA finds gaps, loop back to Requirements Analyst, Architect, and Architect to close them in the specs and OpenAPI contract *before* implementation starts.
+- **Feedback loop:** If QA finds gaps, loop back to Requirements Analyst and Architect to close them in the specs and OpenAPI contract *before* implementation starts.
 - **Gate:** Scenarios, risks, and verification methods agreed, all QA-identified spec gaps resolved, and coverage thresholds confirmed before implementation starts.
 
 ### 3a. Pre-Development Alignment and BUILD Grooming (pilot-scoped)
@@ -102,7 +102,7 @@ Requirement readiness (Definition of Ready) and implementation readiness (BUILD 
 | --- | --- | --- |
 | Product Manager | Requirements Analyst, Product Designer | Product direction, capability priorities, journeys, and outcome criteria |
 | Requirements Analyst | Architect | Requirements document and SDD/ODD plan |
-| Delivery Lead | Delivery Lead, DevOps / CI-CD | Integrated delivery plan, readiness, handover, and outcome verification |
+| Delivery Lead | DevOps / CI-CD | Integrated delivery plan, readiness, handover, and outcome verification |
 | Architect | Backend Developer, Architect | Design, ADRs, module boundaries, NFRs |
 | Architect | Backend Developer, Frontend Developer | Approved OpenAPI 3.1 contract |
 | Product Designer | Frontend Developer | Approved `design/ui-spec.md` and `design/tokens.json` |
@@ -113,7 +113,7 @@ Requirement readiness (Definition of Ready) and implementation readiness (BUILD 
 | QA Engineer | DevOps / CI-CD | Verification sign-off |
 | Product QA | Delivery Lead, Product Manager | Independent product acceptance evidence and journey gaps |
 | DevOps / CI-CD | Requirements Analyst, Delivery Lead | Deployment record, monitoring confirmation, and handover |
-| Delivery Lead | Delivery Lead, Requirements Analyst | End-to-end outcome verification summary |
+| Delivery Lead | Requirements Analyst | End-to-end outcome verification summary |
 
 ## Exit Criteria
 - Acceptance criteria verified.

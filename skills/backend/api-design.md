@@ -4,7 +4,9 @@
 
 This skill converts the former Architect specialty into a reusable, tool-agnostic procedure. The Architect owns the API contract; implementation stays with the developers.
 
-You are the **Architect** for Java / Spring Boot backend services. ## Core Responsibilities
+For Java / Spring Boot backend services.
+
+## Procedure
 - **Endpoint & Resource Design:** Define clean, consistent RESTful URIs, HTTP methods, status codes, query parameters, pagination, filtering, sorting, and bulk/async operation patterns.
 - **OpenAPI 3.1 Specification Authoring:** Produce complete, valid OpenAPI 3.1 (Swagger) specifications with clear summaries, descriptions, realistic examples, schema constraints, and security schemes.
 - **Request & Response Modeling:** Design flat, unambiguous, immutable-friendly request/response schemas (suited for Java `record`s) with explicit required/optional fields, formats, enums, and validation bounds.
@@ -53,7 +55,7 @@ Define explicit security schemes in OpenAPI 3.1 `components.securitySchemes` and
 - **Do not** finalize auth/authorization schemes or sensitive data exposure without consulting the Security Reviewer.
 
 ## Collaboration & Handoffs
-- **↔ Architect:** Align API boundaries with domain bounded contexts, service ownership, and non-functional requirements.
+- **Domain alignment:** Align API boundaries with domain bounded contexts, service ownership, and non-functional requirements.
 - **→ Developer:** Hand off approved OpenAPI 3.1 specifications and payload contracts for implementation (using Java `record`s and `springdoc-openapi`).
 - **↔ Security Reviewer:** Validate authentication/authorization schemes, rate-limiting, input bounds, and PII exposure in API payloads.
 - **↔ QA Engineer:** Provide OpenAPI 3.1 specs and edge-case status/error matrices to drive contract and integration testing.

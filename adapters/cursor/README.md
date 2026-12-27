@@ -8,7 +8,7 @@ This is the adapter for Cursor, including Grok running inside Cursor. The `grok`
 
 ### Subagents (`.cursor/agents/<role>.md`)
 
-24 thin shims (23 subagents plus 1 parent-only `delivery-lead`), one per role in `agents/`. Each shim's body only points at the core file:
+20 thin shims (19 subagents plus 1 parent-only `delivery-lead`), one per role in `agents/`. Each shim's body only points at the core file:
 
 ```markdown
 ---
@@ -30,11 +30,11 @@ Frontmatter carries only what Cursor needs to route the subagent (`name`, `descr
 
 | Agent | `readonly` |
 | --- | --- |
-| `code-reviewer`, `security-reviewer`, `principal-developer`, `engineering-assurance-lead`, `engineering-assurance-lead`, `product-manager`, `delivery-lead` | `true` |
+| `code-reviewer`, `security-reviewer`, `principal-developer`, `engineering-assurance-lead`, `product-manager`, `delivery-lead`, `devops-manager`, `requirements-analyst`, `requirements-reviewer` | `true` |
 | `product-qa` | omit (writable; prompt-only non-editing/no-dispatch boundary) |
 | all other roles | omit (writable) |
 
-`readonly: true` blocks edits and state-changing shell commands. Cursor has no granular permission that hard-denies every shell command or subagent dispatch. The enterprise reviewer, human-assurance reviewer, and `product-manager`/`delivery-lead` shims therefore also instruct the subagent not to run shell (and human-assurance reviewer and planning roles not to dispatch); that instruction is a prompt constraint. `product-manager`/`delivery-lead`/`engineering-assurance-lead` are compatible with `readonly: true` because they return artifacts in their report without file writes or state-changing shell. `product-qa` is intentionally not `readonly: true` because controlled non-production browser/API/journey verification needs shell; it relies on prompt boundaries plus OpenCode's scoped shell profile and environment/credential controls, not a Cursor sandbox. OpenCode enforces edit/shell deny for all five read-only reviewers, subagent deny for `engineering-assurance-lead`, and the planning/Product QA profiles with permission denies.
+`readonly: true` blocks edits and state-changing shell commands. Cursor has no granular permission that hard-denies every shell command or subagent dispatch. The Engineering Assurance Lead, `product-manager`, `delivery-lead`, `devops-manager` and requirements shims therefore also instruct the subagent not to run shell or dispatch; that instruction is a prompt constraint. `product-manager`/`delivery-lead`/`engineering-assurance-lead` are compatible with `readonly: true` because they return artifacts in their report without file writes or state-changing shell. `product-qa` is intentionally not `readonly: true` because controlled non-production browser/API/journey verification needs shell; it relies on prompt boundaries plus OpenCode's scoped shell profile and environment/credential controls, not a Cursor sandbox. OpenCode enforces edit/shell deny for all four read-only reviewers, subagent deny for `engineering-assurance-lead`, and the planning/Product QA profiles with permission denies.
 
 ### Model Tiers
 
@@ -42,8 +42,8 @@ Subagent shims pin `model:` explicitly so Frontier reviewers never silently inhe
 
 | Tier | Cursor `model:` slug | Agents |
 | --- | --- | --- |
-| **Frontier** | `claude-opus-5-5-high` | `principal-developer`, `engineering-assurance-lead`, `engineering-assurance-lead`, `security-reviewer`, `architect` |
-| **Standard** | `claude-sonnet-5-5-medium` | All other 17 subagents |
+| **Frontier** | `claude-opus-5-5-high` | `principal-developer`, `engineering-assurance-lead`, `security-reviewer`, `architect` |
+| **Standard** | `claude-sonnet-5-5-medium` | All other 14 subagents |
 | **Economy** | `grok-4.7-low` | `delivery-lead` (verified by the live 3-operation smoke test, [gnovoab/ai-task-board#50](https://github.com/gnovoab/ai-task-board/issues/50); `-fast` variant deprecated 2026-12-16) |
 | **Parent-only** | *(omit `model:`)* | `delivery-lead` (runs as the parent session, not a subagent) |
 
@@ -119,7 +119,7 @@ Launch at the repository root. A shim's `agents/<stage>/<role>.md` path resolves
 
 ```sh
 cursor --version                                  # or record Cursor IDE version from About if CLI unavailable
-find .cursor/agents -name '*.md' | wc -l          # 24
+find .cursor/agents -name '*.md' | wc -l          # 20
 grep -l '^readonly: true$' .cursor/agents/*.md    # the five reviewers plus product-manager and delivery-lead
 ```
 
