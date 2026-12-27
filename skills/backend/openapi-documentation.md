@@ -11,9 +11,9 @@ Keep the API contract, implementation, and Swagger UI in sync using OpenAPI 3.1,
 - Verifying that the Swagger endpoint works for a newly implemented feature.
 
 ## Standards
-- **Spec version:** OpenAPI 3.1 (`springdoc-openapi` 2.x or later).
+- **Spec version:** OpenAPI 3.1 (`springdoc-openapi` 3.x for Spring Boot 4, 2.x for Spring Boot 3; [compatibility table](https://github.com/springdoc/springdoc-openapi), checked 27 December 2026).
 - **Contract first:** The Architect's approved contract is the source of truth. Code annotations must match it.
-- **Naming:** Follow the naming conventions in the Architect agent definition (`operationId` in `camelCase`, schemas in `PascalCase`, enums in `UPPER_SNAKE_CASE`).
+- **Naming:** Follow the naming conventions in the [API design skill](api-design.md).
 - **Completeness:** Every operation has a summary, description, documented success and error responses, and at least one realistic example.
 - **Security:** Every protected operation references a declared security scheme. Public operations are explicitly marked as such.
 - **Production exposure:** Swagger UI and `/v3/api-docs` are disabled or restricted in production unless the Security Reviewer approves.
