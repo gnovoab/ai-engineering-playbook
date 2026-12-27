@@ -37,7 +37,7 @@ Enforce contract-first OpenAPI 3.1 typing, secure in-memory authentication with 
 
 ### 4. Idempotent Mutations & RFC 9457 Error Mapping
 
-- **`Idempotency-Key` lifecycle:** For non-idempotent write endpoints (`POST` payments, orders, state transitions), generate a client-side UUID v4 `Idempotency-Key` once per user intent, reuse the exact same key across retries of that intent, and clear/regenerate it only after a terminal response (`2xx` or non-retryable `4xx`) or when the user edits the payload.
+- **`Idempotency-Key` lifecycle:** For non-idempotent write endpoints (`POST` payments, orders, state transitions), generate a client-side UUID v4 `Idempotency-Key` once per user intent, reuse the exact same key across retries of that intent, and clear/regenerate it only after a response the contract defines as final for that operation. An accepted or in-progress response, a timeout, a cancelled request or a `4xx` about the attempt (such as "already in progress") is not final: keep the key. If the user edits the payload while the outcome is unresolved, do not send it under a new key; show "not yet confirmed" and look up the first operation. A reload loses an in-memory key, so on return check with the backend for unresolved operations before allowing a resubmit. A contract that defines no final responses is a contract defect to raise.
 - **Centralized `ProblemDetail` mapping:** Parse RFC 9457 `ProblemDetail` payloads (`type`, `title`, `status`, `detail`, field errors) in `src/api/` into typed UI errors with safe fallback copy. Never surface raw server stack traces or internal exception names.
 
 ### 5. Server State vs. Local UI State & Canvas Bridges
@@ -57,7 +57,7 @@ Enforce contract-first OpenAPI 3.1 typing, secure in-memory authentication with 
 
 - Storing access tokens in `localStorage`/`sessionStorage`, exposing them to XSS exfiltration.
 - Letting multiple tabs refresh a rotating refresh cookie simultaneously, triggering server-side reuse detection and logging the user out.
-- Generating a fresh `Idempotency-Key` inside a retry loop instead of per user intent, causing duplicate writes.
+- Generating a fresh `Idempotency-Key` inside a retry loop instead of per user intent, or for an edited request while the first is unresolved, causing duplicate writes.
 - Broadcasting raw JWTs over `BroadcastChannel` instead of token-free lifecycle signals.
 - Duplicating server responses into local `useState`, causing stale UI after mutations.
 

@@ -45,7 +45,7 @@ Define how Product QA independently verifies running integrated products from th
 - Product acceptance of one scope does not block unrelated engineering work; existing review and merge gates are unchanged.
 
 ### Failure, recovery, and final business state
-- Verify customer-visible failure handling, error messaging, retries and timeouts, idempotency, recovery after dependency failure or restart, asynchronous and scheduled completion, and the final persisted business state across services.
+- Verify customer-visible failure handling, error messaging, retries and timeouts, idempotency, recovery after dependency failure or restart, asynchronous and scheduled completion, and the final persisted business state across services. Where an outcome cannot be confirmed, the correct state is a visible unresolved one, not a forced success or failure.
 - Do not accept an HTTP success code or rendered screen alone when the customer outcome depends on asynchronous processing, scheduled jobs, or stored business state.
 - Use controlled failure injection only in non-production, never on production data or real-money flows.
 
