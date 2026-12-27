@@ -26,7 +26,7 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 - One slice = one behavior or one acceptance-criteria group (e.g. login by email or username; account lockout; refresh-token rotation; logout; self-exclusion check at login; deposit screen & states).
 - Size a slice by coherence, risk, complexity and reviewability. There is no fixed line limit, and size alone needs no owner approval. Stacking a branch on an unmerged slice still needs code-owner approval.
 - Measure the production diff before every push and before review: `git diff --numstat main...HEAD`, summing added and deleted lines for production paths and excluding the stack's test paths from the table above. Record the measured production size in the PR evidence; it informs the assessors and is not a limit.
-- The Code Reviewer requests a split, with the reason, when a slice is not coherent or is too risky or complex to review properly as one change. Line count alone is not a reason.
+- The Code Reviewer requests a split, with the reason, when a slice is not coherent or is too risky or complex to review properly as one change. Line count alone is not a reason. Any assessor may report that a change cannot be reviewed properly.
 
 ### Implementation Definition of Done
 - A slice is ready for formal review only when every applicable normative constraint is traced, proportionate to the change's risk, to code and test evidence. Traceable sources are existing IDs and sections: `REQ-###`/`WI-###`, acceptance-criteria IDs, spec and OpenAPI/UI contract sections, ADR decisions, and security boundaries. Reuse existing IDs and name or link the source section; do not duplicate specs, copy normative prose, or build an exhaustive prose mapping for trivial changes.

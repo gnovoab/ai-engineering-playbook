@@ -7,6 +7,7 @@ Take a new capability from business need to production, with each specialist age
 A new feature request, user story, or business initiative.
 
 ## Participants
+- **Business Owner:** Gives final owner acceptance.
 - **Idea Validator:** Stress-tests the idea, verifies feasibility/constraints, right-sizes the stack, and produces the Concept Brief.
 - **Product Manager:** Owns continuous product direction, capability priorities, customer journeys, and outcome criteria; non-coordinating, with human priority and release authority.
 - **Requirements Analyst:** Owns requirements, SDD/ODD plan, and acceptance criteria.
@@ -90,6 +91,7 @@ Requirement readiness (Definition of Ready) and implementation readiness (BUILD 
 - The Business Owner gives final owner acceptance, informed by the ODD success metrics or SDD acceptance criteria, Product Manager outcome criteria, Product QA acceptance evidence, operational readiness, and Delivery Lead end-to-end verification.
 - Professional verification, operational readiness, owner acceptance and customer acceptance are distinct; see Delivery stages in `workflows/software-factory.md`.
 - The Requirements Analyst clarifies requirements, confirms traceability, and updates the requirements and plan with the final state and any follow-up items. This is not final acceptance.
+- **Gate:** Business Owner acceptance recorded.
 
 ## Coverage, Return Paths, Autonomy and Recovery
 

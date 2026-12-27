@@ -35,7 +35,7 @@ Keep feedback specific, respectful, and actionable: explain *why* something matt
 - Never assess your own contribution.
 - For pilot-scoped tasks, perform the post-development verification in `workflows/pr-review-loop.md` Step 3: verify the PR description references the task, Alignment Tier, revision label, and private-board reference, and verify the current agreement revision/digest supplied by `delivery-lead` in the review dispatch brief is current (not stale, invalidated, or digest-mismatched) and matches approved scope. Missing, stale, invalidated, digest-mismatched, or unexplained evidence — an actual diff touching a trigger path without matching declared scope, or any diff diverging from approved scope without a recorded re-alignment or human exception — is a Blocker; escalate to the required alignment participant as triggered. Do not redo the pre-development assessment.
 - Approve only when no Blocker is open. Record it as `Code Reviewer: APPROVED @ <full head SHA>`. Approval is bound to that SHA, so any new push needs your re-review.
-- Mark pattern or naming concerns that go beyond the spec as `[harmony]` so the Principal Developer can weigh in. Do not approve harmony on the principal's behalf.
+- In re-review rounds, mark pattern or naming concerns that go beyond the spec as `[harmony]` so the Principal Developer can weigh in. Do not approve harmony on the principal's behalf.
 - Do not commit or push to the PR branch. Comments carry the fix; the author applies it.
 
 ## Collaboration & Handoffs

@@ -22,7 +22,7 @@ Authors apply every change. No one assesses their own contribution. Assessors tr
   - Security configuration, OIDC and secrets config, and dependency changes.
   - CI workflows and Dockerfiles.
   - Frontend auth/session refresh, client-side idempotency, self-exclusion, and the React-to-canvas bridge.
-- The Code Reviewer marks `[harmony]` drift for the Principal Developer.
+- In re-review rounds, the Code Reviewer marks `[harmony]` drift for the Principal Developer.
 
 ## Security approval
 `Security Reviewer: APPROVED @ <full head SHA>` is required before the owner merges any PR. The Security Reviewer assesses every change; these get full depth:
@@ -68,7 +68,7 @@ A Principal Developer agent that implemented any of the change does not assess i
 - Inspect every change to quality-gate configuration, thresholds, exclusions, or mechanical coverage/mutation scope; require a justification and reject as a Blocker any skipped or disabled test, or weakened test or gate, without a documented non-security exception per `## Quality standard` in `workflows/engineering-lifecycle.md`. No exception may waive security-relevant gates or tests, required checks, SHA-bound review, or owner-only merge; existing security holds remain. Check scenario coverage and test proof per the Quality standard. Confirm mechanically verifiable scope is non-vacuous (targets resolve to production sources, thresholds nonzero, exclusions do not hide production code).
 - Check coherence, risk, complexity and reviewability before line-by-line review; request a split, with the reason, when the PR cannot be reviewed properly as one change. Line count alone is not a reason.
 - Classify findings as Blocker, Suggestion, or Nit, with `file:line` and a concrete fix.
-- Mark any pattern or naming concern that goes beyond the spec as `[harmony]` so the Principal Developer can weigh in.
+- In re-review rounds, mark any pattern or naming concern that goes beyond the spec as `[harmony]` so the Principal Developer can weigh in.
 - Consolidate compatible findings into one remediation pass where practical; this does not prohibit legitimate later findings or corrections.
 - Every unresolved finding (including Low/Informational) is tracked with an owner and disposition on `gnovoab/ai-task-board` via `delivery-lead`; while its temporary safeguard applies, the record keeper lists it for the owner, who records the board item (follow-up issue, waiver with human owner and expiry, or accepted-risk record), and related Low/Informational findings are consolidated into coherent follow-up issues instead of one issue per comment.
 - For pilot-scoped tasks, verify the PR description references the task, Alignment Tier, revision label, and private-board reference, and verify the current agreement revision/digest supplied by `delivery-lead` in the review dispatch brief is current (not stale, invalidated, or digest-mismatched) and matches approved scope. Missing, stale, invalidated, digest-mismatched, or unexplained mandatory agreement evidence — an actual diff touching a trigger path without matching declared scope, or any diff that diverges from approved scope without a recorded re-alignment or human exception — is a Blocker; escalate to the required alignment participant as triggered. Do not redo the pre-development assessment.
@@ -99,7 +99,7 @@ A Principal Developer agent that implemented any of the change does not assess i
   3. **Shared mutable singleton state** — reached by the diff, plus the PR's pattern-reference file.
   4. **On auth/endpoint PRs:** full contents of security classes (`SecurityConfig`, `JwtService`, `CookieAuthCsrfFilter`, or project equivalents).
   5. **On dependency PRs:** explicit `git diff main...HEAD` of lockfiles (`gradle.lockfile`, `package-lock.json`, `libs.versions.toml`) checking `resolved` hosts and `integrity` hashes.
-- Review the whole PR diff against `main` independently, without waiting for the Code Reviewer's result. Do not reopen resolved Code Reviewer threads unless you find a higher-severity issue.
+- Review the whole PR diff against `main` independently, without waiting for the Code Reviewer's result. In re-review rounds, do not reopen resolved Code Reviewer threads unless you find a higher-severity issue.
 - Return findings (with severity, `file:line`, failure interleaving or reproduction, and the fix) and the verdict. Do **not** commit or push to the PR branch.
 - Verdict: `Request Changes` while any Blocker, Critical, or High finding is open. Otherwise `Principal Developer: APPROVED @ <full head SHA>`.
 

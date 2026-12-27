@@ -14,7 +14,7 @@ What matters is whether an assessor can understand the change and judge it prope
 ## Decision
 
 - There is no fixed line limit on a change, and size alone needs no owner approval.
-- Changes are sized by coherence, risk, complexity and reviewability. An assessor may request a split, with the reason; line count alone is not a reason.
+- Changes are sized by coherence, risk, complexity and reviewability. The Code Reviewer requests a split, with the reason; line count alone is not a reason. Any assessor may report that a change cannot be reviewed properly.
 - **Superseded in ADR-0005, and nothing else:** the default budget of about 400 changed production lines, the approved ceiling, the code-owner exception authority based on size, and measuring against that budget or ceiling, wherever ADR-0005 states them.
 - **Unchanged:** every other ADR-0005 decision, including the rest of G5: production diff size is still measured before pushes and recorded in PR evidence, readiness evidence and the stack gate are still verified before formal review, findings are still consolidated, and every push still needs fresh SHA-bound review. Scope, quality and independent assessment requirements are unchanged, and stacking a branch on an unmerged slice still needs code-owner approval.
 
@@ -28,12 +28,12 @@ The working rule is in [`workflows/slice-delivery.md`](../../workflows/slice-del
 ## Consequences
 
 - Coherent changes stay whole, and the owner is no longer asked about size alone.
-- No number stops an overlarge change. That now depends on the author's sizing and the assessors' split requests; the recorded size keeps it visible.
+- No number stops an overlarge change. That now depends on the author's sizing, the Code Reviewer's split requests and the assessors' reports; the recorded size keeps it visible.
 - Reversible by a later owner-approved governance change.
 
 ## Links
 
-- Board issue and PR: no board issue. The Business Owner authorised this change on 2026-12-27 and waived the board-issue link for its pull request only, as a one-time exception that sets no precedent and waives no other requirement. Recorded on the pull request.
+- Board issue and PR: [PR #177](https://github.com/gnovoab/ai-engineering-playbook/pull/177); no board issue. The Business Owner authorised this change on 2026-12-27 and waived the board-issue link for its pull request only, as a one-time exception that sets no precedent and waives no other requirement. Recorded on the pull request.
 - Related ADRs or specs: `ADR-0005`.
 
 ## Supersession
