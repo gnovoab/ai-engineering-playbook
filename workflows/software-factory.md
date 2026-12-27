@@ -2,26 +2,55 @@
 
 Runtime-independent instructions for every agent in the new Software Factory, approved by the Business Owner on 25 December 2026. Runtime settings belong under `adapters/` and each tool's native folders; they enforce these instructions and must not redefine them. The primary guide for people and agents is [`SOFTWARE-FACTORY-GUIDE.md`](../SOFTWARE-FACTORY-GUIDE.md).
 
-**Status:** bootstrap. No engineering implementation, autonomous work pick-up, new credential, permission or spend is authorised. Backlog delivery is paused until the minimum viable Factory is validated on synthetic work.
+**Status:** supervised use. No autonomous work pick-up, new credential, permission or spend is authorised. Engineering work on a requirement happens only when the Business Owner authorises that requirement by name, through the [Minimum delivery path](#minimum-delivery-path). Backlog delivery stays paused until the minimum viable Factory is validated on synthetic work.
 
-Where this document conflicts with material written for the previous operating model (`AGENTS.md`, `agents/`, the other files in `workflows/`, previous boards), this document governs. That material still supplies reusable roles, skills and quality checks.
+`AGENTS.md`, `agents/`, `skills/` and the other files in `workflows/` apply. Where one of them conflicts with this document, this document governs and only the conflicting statement is excluded. Where two rules differ and neither clearly governs, follow the stricter one and report the conflict. Previous boards are history.
 
 ## Responsibilities
 
 | Role | Responsibility | Must not |
 | --- | --- | --- |
-| **Coordinator** | Default agent and the owner's entry point. Delegates to specialists. Later: selects and owns complete work packages (an Epic or a standalone User Story) from technical design through Product QA sign-off | During bootstrap: implement, write records, pick up work, or do specialist work itself |
-| **REQUIREMENTS** (on demand) | Independently owns intake, refinement and readiness | Design technically, implement, approve for the owner |
-| **Requirements reviewer** (started by REQUIREMENTS) | Fresh, separate readiness review of one package version | Draft, fix or approve |
-| **Architecture, engineering, testing, DevOps, code review, Security, Product QA** | Not yet established in the new Factory. Reuse `agents/` roles when they are | |
+| **Business Owner** | What and why, priorities, approvals, delivery authorisation, spending, security and merge decisions | |
+| **Coordinator** (Delivery Lead) | The owner's entry point: plans, hands over, tracks and reports | Implement, approve, merge or review its own work |
+| **Delivery session** | A supervised session the owner designates to do what the Delivery Lead cannot while its temporary safeguard applies: start specialists, save records, relay verdicts, update the work item | Gain any permission by being designated; build, review or accept the work itself |
+| **Requirements Analyst** (REQUIREMENTS) | Intake, requirements, acceptance criteria, Definition of Done | Design technically, implement, approve for the owner |
+| **Requirements Reviewer** | Fresh, separate readiness review of one package version | Draft, fix or approve |
+| **Product Manager** (when needed) | Product direction and priority advice | Replace the owner's priority authority |
+| **Architect, Product Designer** (when needed) | Technical design; user experience | Build or accept their own design |
+| **Developer** (the build role that fits) | Implement and test | Review or accept own work |
+| **Code Reviewer, Security Reviewer, Principal Developer** | Independent verdicts on an exact commit, under [`pr-review-loop.md`](pr-review-loop.md) | Edit what they review |
+| **QA Engineer or Product QA** | Check the acceptance criteria on the exact version | Check work they built |
 
-The owner decides what and why: requirements, epic priorities, scope and value approval, priority overrides, suspension, and reserved business, security, spending and merge decisions.
+Role details are in `agents/`. This table does not change any runtime permission.
+
+## Minimum delivery path
+
+For one small requirement, under supervision. Larger work also follows [`engineering-lifecycle.md`](engineering-lifecycle.md). Each step starts only when the previous one has handed over.
+
+| Step | Who | Hands over | To | If it fails |
+| --- | --- | --- | --- | --- |
+| 1. Refine | Requirements Analyst | One versioned package: the owner's words, scope, exclusions, pass/fail criteria, Definition of Done, how to verify and undo, affected documentation | Requirements Reviewer | Open questions go to the owner in one batch |
+| 2. Readiness | Requirements Reviewer | `PASS` or `CHANGES NEEDED` for that exact version | Business Owner | Back to step 1; after three rounds, escalate |
+| 3. Authorise | Business Owner | The requirement ID and version, and the words to deliver it | Delivery session | Nothing is built |
+| 4. Design, only if needed | Architect or Product Designer | A short design note or contract | Developer | Missing requirement information returns to step 1 |
+| 5. Build | Developer | A pull request with its Decision / Evidence Card and check results | Reviewers | |
+| 6. Review | Reviewers required by `pr-review-loop.md` | Verdicts naming the head commit | Developer | Fix, then fresh review |
+| 7. Verify | QA Engineer or Product QA; for a change with no runtime behaviour, the Code Reviewer | Result of each acceptance criterion on that commit, with limits | Business Owner | Back to step 5 |
+| 8. Merge | Business Owner | The merge | Delivery session | |
+| 9. Close | Delivery session | Merge commit, value recorded as achieved, not achieved or unknown, follow-ups | Business Owner | |
+
+- **Record.** One private file per requirement, `stations/requirements/output/delivery-<ID>.md`, holds the authorisation in the owner's words, the current step, verdicts and follow-ups. A new session resumes from it. The public pull request carries only what is safe to publish.
+- **Work item.** While no agent role can write the board, the owner or the delivery session records the one item for the authorised requirement. No other board changes are made.
+- **Reviewer start.** REQUIREMENTS starts its reviewer. Where the runtime does not allow that, the delivery session starts it, passing only mode, requirement, file, version and round. Where the reviewer cannot write files, its reply is saved word for word and marked as relayed; the session records the package's SHA-256 before the review and checks it afterwards.
+- **Records the analyst cannot write.** Where the runtime gives REQUIREMENTS no write tool, the delivery session saves its text word for word.
+- **Approval evidence.** An approval recorded by an agent is unverified. The delivery session confirms the authorisation with the owner before step 4.
 
 ## Invocation and delegation
 
-- The owner addresses the Coordinator. `@requirements` is an explicit request to invoke REQUIREMENTS.
+- The owner addresses the Coordinator or the delivery session. `@requirements` is an explicit request to invoke REQUIREMENTS.
 - The Coordinator passes the owner's words unchanged, returns the reply unaltered, and reports that REQUIREMENTS started only after it actually did.
-- REQUIREMENTS alone starts its reviewer. It passes only mode, requirement, file, version and round: never a summary or argument.
+- REQUIREMENTS starts its reviewer (see the reviewer start rule above for runtimes that do not allow it). Whoever starts it passes only mode, requirement, file, version and round: never a summary or argument.
+- REQUIREMENTS asks the owner directly where the runtime gives it a direct session; otherwise its questions are batched and relayed unaltered.
 - Specialists start when needed and are not kept as permanent sessions. Their activity must be visible to the owner.
 - No neutral entry agent, extra orchestration layer, separate requirements terminal or manual handover.
 
@@ -83,7 +112,7 @@ Agent-reported success and configuration changes are not demonstration.
 
 ## Jira
 
-The Jira connector is the only agent route to Jira. **GitHub remains authoritative until the Business Owner approves migration.**
+The Jira connector is the only agent route to Jira. **GitHub remains authoritative until the Business Owner approves migration.** Agents write to Jira only when the owner explicitly asks.
 
 | Role | May | May not |
 | --- | --- | --- |
@@ -118,5 +147,5 @@ Each further runtime is a separate story with its own restriction tests.
 
 ## Current documentation notes
 
-- Coordinator and REQUIREMENTS instructions are currently maintained in the OpenCode agent files under `.opencode/agents/`.
-- `AGENTS.md` still describes the previous operating model; where it differs from this document, this document governs.
+- Coordinator and REQUIREMENTS instructions for OpenCode are also held in the agent files under `.opencode/agents/`; they have not been updated for the minimum delivery path.
+- `AGENTS.md` predates this document; where the two differ, this document governs.

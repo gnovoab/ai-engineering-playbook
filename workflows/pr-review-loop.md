@@ -21,11 +21,23 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 - Routine backend slices, routine frontend UI, docs, and formatting-only changes follow the Code Reviewer step only.
 - The Code Reviewer can escalate `[harmony]` drift to Tier 2 even when no path above matches.
 
+## Security approval
+`Security Reviewer: APPROVED @ <full head SHA>` is required before the owner merges a PR that changes any of:
+- agent permissions, tool allowlists, hooks or guards;
+- credentials, secrets configuration or identities;
+- runtime isolation or other security controls;
+- deployment or production access;
+- external service authorisation or outbound clients;
+- security-sensitive CI/CD;
+- dependencies or lockfiles, authentication or sessions, or exposed endpoints.
+
+A change to the wording of these rules counts when it alters what is allowed or required. When in doubt, the approval is required. The Security Reviewer is read-only and its verdict is posted under the same relay rule as the others. This requirement is procedural: the owner checks it before merging, and nothing in GitHub enforces it yet.
+
 ## Participants
 - **Developer (Backend or Frontend author):** Owns the slice branch and PR, applies every comment, re-runs the stack gate, and replies on each thread. Follows `workflows/slice-delivery.md`.
 - **Code Reviewer (tier 1):** Reviews every PR first. Approves when no Blocker is open.
 - **Principal Developer (tier 2):** Final sign-off after the Code Reviewer approves, only for PRs touching a high-risk path (see Trigger).
-- **Security Reviewer (advisory):** Invoked alongside Tier 1 when the PR touches dependencies/lockfiles, auth/session, secrets config, exposed endpoints, outbound clients, or other security-relevant risk triggers; skip trivial changes with no security-relevant surface (for example formatting-only or docs-only edits). Early security review is advisory, not approval, and does not guarantee zero later findings.
+- **Security Reviewer:** Invoked alongside Tier 1 when a security trigger applies (see Security approval below) or for other security-relevant risk; skip trivial changes with no security-relevant surface (for example formatting-only or docs-only edits). Early security review is advisory, not approval, and does not guarantee zero later findings.
 - **DevOps / CI-CD:** Owns the `check` status check on the PR head.
 - **Code owner (human):** Performs the merge.
 
@@ -69,7 +81,7 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 - Re-measure production diff size before pushing when remediation changes production lines and confirm it remains within the applicable budget or approved ceiling; obtain prior code-owner approval before pushing beyond the ceiling.
 - Re-run the stack gate (`./gradlew check` or `npm run check`) on the new head SHA before pushing. Do not weaken or disable any test or gate; any quality-gate change requires the justification and review in Step 3.
 - The Code Reviewer re-reviews the delta. Repeat until approval; every push still requires a fresh SHA-bound re-review even when the remediation was consolidated.
-- **Any push after an approval needs a fresh review.** This includes a fix commit that looks small. The author does not request Principal sign-off, and does not rely on an earlier `APPROVED` comment, until the Code Reviewer has re-approved the new head SHA.
+- **Any push after an approval needs a fresh review.** This includes Security approval. This includes a fix commit that looks small. The author does not request Principal sign-off, and does not rely on an earlier `APPROVED` comment, until the Code Reviewer has re-approved the new head SHA.
 - If a thread is disputed twice, escalate to the code owner. Neither side overrides the other.
 
 ### 5. Code Reviewer approval (bound to a SHA)
@@ -89,10 +101,11 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 - Any push after an approval voids that approval. The Code Reviewer re-approves the delta first, then the principal re-approves the new SHA.
 
 ### Clean merge from `main` (approval carry-over)
-- When a PR branch is updated only by merging `main` (for example via the GitHub "Update branch" button) with no merge conflicts and no edits beyond the merge commit, existing tier 1 and tier 2 approvals carry over if:
+- When a PR branch is updated only by merging `main` (for example via the GitHub "Update branch" button) with no merge conflicts and no edits beyond the merge commit, existing tier 1, tier 2 and Security approvals carry over if:
   - The required status checks for the repository (see `AGENTS.md`, Branching & Pull Request Policy) are green on the new head SHA.
   - The merge is clean, with no conflicts and no edits beyond the merge commit. Check it with `git diff <approved-SHA> <new-head>`, which should show only changes that came from `main`.
   - If `main`'s changes touch a Tier-2 path that the PR also touches, the Principal Developer does a quick delta check before the approval carries over.
+  - If `main`'s changes touch a Security approval trigger that the PR also touches, the Security Reviewer does the same.
 - Full tier 1 and tier 2 re-review is required if the PR's own changes differ from the approved diff, if any conflict is resolved, or if any file is edited beyond the merge commit.
 - The merge commit itself does not need a new review. The owner notes the carry-over in the PR description.
 - Agents never merge; the code owner merges.
@@ -112,15 +125,16 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 Only the code owner merges; the retired delegated pilot below grants no merge authority. The target is GitHub-enforced owner-only merge pending technical enforcement, and changing the boundary requires a new explicit owner decision (owner approval 2026-12-24, #458); no claim of technical enforcement is made. Merge to `main` only when all of these hold for the same head SHA:
 - The required status checks for the repository (see `AGENTS.md`, Branching & Pull Request Policy) are all green.
 - `Code Reviewer: APPROVED @ <SHA>` exists.
-- `Principal Developer: APPROVED @ <SHA>` exists when Tier 2 applies (a PR touching a high-risk path). Other PRs need only the Tier-1 Code Reviewer approval.
+- `Principal Developer: APPROVED @ <SHA>` exists when Tier 2 applies (a PR touching a high-risk path).
+- `Security Reviewer: APPROVED @ <SHA>` exists when Security approval applies (see above).
 - For pilot-scoped tasks, the Code Reviewer has verified a valid current pre-development agreement reference; a missing or invalid reference is a Blocker under the rule above.
-- No open Blocker, Critical, or High thread from either reviewer.
+- No open Blocker, Critical, or High thread from any reviewer.
 
 Before the human merges, check that the head SHA matches the approvals:
 ```
 gh pr view <number> --json headRefOid --jq .headRefOid
 ```
-Compare the result with the newest `Code Reviewer: APPROVED @` comment and, when Tier 2 applies, the newest `Principal Developer: APPROVED @` comment. If a required approval names an older SHA, the merge is blocked until the reviewer approves the current head.
+Compare the result with the newest `Code Reviewer: APPROVED @` comment and, when Tier 2 applies, the newest `Principal Developer: APPROVED @` comment. If a required approval, including Security approval when it applies, names an older SHA, the merge is blocked until that reviewer approves the current head.
 See [docs/pr-merge-checklist.md](../docs/pr-merge-checklist.md) for the operational merge checklist.
 Agents never self-approve or bypass protected gates or required checks. Autonomy runs through testing, review, independent assurance, and verification up to merge.
 
@@ -142,7 +156,7 @@ This retirement removes no gate, does not rewrite history, and does not alter th
 | Code owner | `main` | Merge commit |
 
 ## Exit Criteria
-- The merged head SHA has a green stack gate (`./gradlew check` or `npm run check`), a Code Reviewer approval, a Principal Developer approval when Tier 2 applies (a PR touching a high-risk path), zero open Blocker, Critical, or High threads, verified traceability and size evidence, justified non-vacuous quality-gate configuration, and (for pilot-scoped tasks) a valid current pre-development agreement reference.
+- The merged head SHA has a green stack gate (`./gradlew check` or `npm run check`), a Code Reviewer approval, a Principal Developer approval when Tier 2 applies (a PR touching a high-risk path), a Security Reviewer approval when Security approval applies, zero open Blocker, Critical, or High threads, verified traceability and size evidence, justified non-vacuous quality-gate configuration, and (for pilot-scoped tasks) a valid current pre-development agreement reference.
 
 ## Machine contract
 

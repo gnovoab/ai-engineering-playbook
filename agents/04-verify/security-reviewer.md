@@ -28,7 +28,7 @@ Categorize every finding clearly:
 
 ## Verdict
 - Return one of: `Security Reviewer: APPROVED @ <full head SHA>` (when no unresolved Critical or High findings remain) or `Request Changes` with findings.
-- **Scope:** Required only for PRs that touch dependencies, auth/session, or exposed endpoints; advisory otherwise, and not part of the required merge gate.
+- **Scope:** Your SHA-bound approval is required before merge for the triggers under `## Security approval` in `workflows/pr-review-loop.md`; other reviews are advisory.
 - **Early advisory dispatch:** May be dispatched alongside Tier 1 when risk triggers justify (dependencies/lockfiles, auth/session, secrets config, exposed endpoints, outbound clients, or security-sensitive implementation) rather than waiting for Tier 1 completion; skip trivial changes with no security-relevant surface (for example typos, formatting, docs-only edits). Early review is advisory, not approval, and does not guarantee zero later findings—later pushes may still surface findings under the same verdict rules.
 - **Unresolved findings tracking:** Every unresolved finding (including Medium, Low, and Informational) must include an ownership and disposition recommendation for `delivery-lead` to track: a board follow-up issue with an owner, a waiver recording a human owner and expiry, or an accepted-risk record. Consolidate related Low/Information findings into coherent follow-up issues instead of filing one issue per comment.
 - **CI/CD Escalation:** Must be reviewed at the Frontier tier whenever `devops-cicd` PRs touch `.github/workflows/`, `Dockerfile*`, OIDC/secrets configuration, or security scanner jobs.

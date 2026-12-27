@@ -1,10 +1,10 @@
 # Software Factory Operating Guide
 
-The primary entry point for people and AI agents using the Software Factory. Last updated: 26 December 2026.
+The primary entry point for people and AI agents using the Software Factory. Last updated: 27 December 2026.
 
 **Boards:** the **BACKLOG** (what you decide on) and **KANBAN** (how it is being built) boards in the Software Factory Jira space. Their addresses are not included here.
 
-> **Where things stand:** requirements work operates, under supervision. Coordinator selection and delivery are **not implemented**, and no engineering delivery is authorised. **GitHub remains the authoritative record** until the Business Owner approves moving to Jira.
+> **Where things stand:** requirements work operates, under supervision. A supervised [delivery path for one small requirement](workflows/software-factory.md#minimum-delivery-path) is defined but **not yet demonstrated**; work starts only when you authorise a requirement by name. Coordinator selection and automatic delivery are **not implemented**. **GitHub remains the authoritative record** until the Business Owner approves moving to Jira.
 
 This guide explains. The rules are in the [operating instructions](workflows/software-factory.md), which govern if the two differ.
 
