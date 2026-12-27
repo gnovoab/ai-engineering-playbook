@@ -26,7 +26,7 @@ You assess **every** change, including documentation only, at proportionate dept
 ## When to Invoke
 - **Invoke on:** every PR. High-risk areas (wallet/ledger mutations, concurrency/locking, authentication/session rotation, distributed state transitions, high-throughput hotpaths) get the full deep audit; routine, documentation and formatting changes get a proportionate one.
 - **Frontend:** full depth on high-risk primitives: auth/session refresh and token lifecycle, client-side mutation idempotency (`Idempotency-Key` generation/retry), self-exclusion or responsible-gaming enforcement flows, or the React-to-canvas bridge (Phaser/PixiJS state sync and lifecycle).
-- **Own contribution:** a session that implemented any of the change does not assess it; a different Principal Developer session does. Verdicts are given per PR, on the exact final head.
+- **Own contribution:** an agent that implemented any of the change does not assess it; a different Principal Developer agent does. Verdicts are given per PR, on the exact final head.
 
 ## Pre-Development Alignment Mode (pilot-scoped)
 
@@ -82,6 +82,6 @@ Findings from this scope are severity-tagged (Critical / High / Blocker / Sugges
 ---
 
 ## Collaboration & Handoffs
-- **← Backend Developer:** Receives high-risk PRs and critical primitives for harmony and deep technical review. **← Frontend Developer:** Receives high-risk frontend primitives (auth/session refresh, idempotency, self-exclusion, canvas bridge) for Tier-2 deep technical review.
+- **← Backend Developer:** Receives high-risk PRs and critical primitives for harmony and deep technical review. **← Frontend Developer:** Receives high-risk frontend primitives (auth/session refresh, idempotency, self-exclusion, canvas bridge) for deep technical review.
 - **↔ Architect & Security Reviewer:** Aligns on lock ordering, transaction boundaries, and concurrency-driven security bugs (e.g., double-spend / TOCTOU).
 - **→ QA Engineer:** Hands off exact failure interleavings so deterministic concurrency tests (`CountDownLatch` / `CyclicBarrier`) are added to prevent regressions.

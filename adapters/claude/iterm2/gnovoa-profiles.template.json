@@ -200,7 +200,7 @@
       "Name": "ASESOR",
       "Guid": "7c1f0a10-00-ws-asesor-0100",
       "Custom Command": "Yes",
-      "Command": "/bin/zsh -lic 'cd \"__REPO_ROOT__\" && claude --name ASESOR --permission-mode plan; exec zsh -l'",
+      "Command": "/bin/zsh -lic 'cd \"__REPO_ROOT__\" && claude --agent claude --name ASESOR --permission-mode plan; exec zsh -l'",
       "Custom Directory": "Yes",
       "Working Directory": "__REPO_ROOT__",
       "Use Separate Colors for Light and Dark Mode": false,

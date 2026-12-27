@@ -73,7 +73,7 @@ For the optional `scripts/coordinate.sh` launcher also:
 - The project folder `projects/<project>/` already created (not required when using `workspace`).
 
 ### What to type first (and example prompts)
-You do not need to write a setup prompt. On Turn 1, the coordinator asks `delivery-lead` for the project's board status, obtains read-only PR check and SHA-bound approval state from a specialist with shell access or the owner (unavailable until supplied; the coordinator has no shell), and gives you a short **Status + Next Recommended Action** briefing. `scripts/coordinate.sh` prints open PRs with full head SHAs for the owner but does not pass PR titles or PR state to the coordinator.
+You do not need to write a setup prompt. On Turn 1, the coordinator asks `delivery-lead` for the project's board status, obtains read-only PR check and SHA-bound approval state from a specialist with shell access that did not write the change, or the owner (unavailable until supplied; the coordinator has no shell), and gives you a short **Status + Next Recommended Action** briefing. `scripts/coordinate.sh` prints open PRs with full head SHAs for the owner but does not pass PR titles or PR state to the coordinator.
 
 After that briefing, talk to it in plain language:
 - `"what's next?"` — check pending and blocked items on the task board and get a recommendation.
@@ -81,7 +81,7 @@ After that briefing, talk to it in plain language:
 - `"review PR 14"` — have all four assessments run on the PR's head SHA; an agent that did not write the change posts their verdicts verbatim.
 
 ### Your role vs. the coordinator's
-- **You (code owner):** set priorities, approve human gates (concept brief, slices over ~400 lines, stacked slices, disputed threads, playbook edits, releases, security waivers, board schema/view/workflow changes, non-completion closures, future active-task hygiene batches, Stage 2 live Project configuration changes, future write-back/new auth flows, task-management stages, pre-development alignment gates — Alignment Tier 3 human design approval, pre-development alignment exceptions/risk acceptance including blocking security findings, classification exceptions, and pilot-expansion/wider-adoption approval), and perform every PR merge.
+- **You (code owner):** set priorities, approve human gates (concept brief, slices over ~400 lines, stacked slices, business matters in disputed threads (otherwise settled by evidence, the accountable discipline, then a fresh independent opinion), playbook edits, releases, security waivers, board schema/view/workflow changes, non-completion closures, future active-task hygiene batches, Stage 2 live Project configuration changes, future write-back/new auth flows, task-management stages, pre-development alignment gates — Alignment Tier 3 human design approval, pre-development alignment exceptions/risk acceptance including blocking security findings, classification exceptions, and pilot-expansion/wider-adoption approval), and perform every PR merge.
 - **Delivery Lead (`agents/meta/delivery-lead.md`):** routes work to specialists and has assessor verdicts posted by an agent that did not write the change (relayed, not tamper-proof). It never writes code, assesses, commits, or merges, and has no board access while its temporary safeguard applies.
 - **Specialists (`agents/`):** do the discovery, design, coding, testing, and read-only reviews.
 

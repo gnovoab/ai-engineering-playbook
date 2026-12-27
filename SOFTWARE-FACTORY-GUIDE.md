@@ -72,7 +72,7 @@ Both apply. Blocked work counts. Coordinators check both before moving an item.
 
 ## 4. How to interact
 
-**Open one coordinator session.** In Claude Code, `cd <repository>` and run `claude`: it starts the Delivery Lead with no launcher (the first launch asks you to trust the folder). Or use the OpenCode coordinator. Give one requirement to one of them, not both.
+**Open one coordinator session.** In Claude Code, `cd <repository>` and run `claude`: it starts the Delivery Lead with no launcher (the first launch asks you to trust the folder). A maintenance session overrides that default with `claude --agent claude`. Or use the OpenCode coordinator. Give one requirement to one of them, not both.
 
 **Submit** in a single message:
 

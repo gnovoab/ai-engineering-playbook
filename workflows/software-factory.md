@@ -12,14 +12,15 @@ Existing security, permission, branch protection, independent review and merge r
 | --- | --- | --- |
 | **Business Owner** | What and why, priorities, delivery authorisation, spending, access, risk, security, release, merge and final acceptance decisions | |
 | **Delivery Lead** (Coordinator) | The owner's entry point; one per project, accountable through final acceptance: plans, starts specialists, tracks, keeps the ready-to-merge view and reports | Implement, assess, approve or merge; use a shell, edit files or write the board while its temporary safeguard applies |
-| **DevOps / CI-CD** (record keeper) | In addition to its own role: writes the one project record, saves text for roles that cannot write and posts verdicts, for changes it did not write | Change a verdict or record; post or save for a change it wrote any of |
+| **DevOps / CI-CD** (record keeper) | In addition to its own role: writes the Delivery Lead's project record, saves text for roles that cannot write, posts verdicts and lists follow-ups and finding dispositions for the owner, for changes it did not write | Change a verdict or record; post or save for a change it wrote any of |
 | **Requirements Analyst** (REQUIREMENTS) | Intake, requirements, acceptance criteria, Definition of Done | Design technically, implement, approve for the owner |
 | **Requirements Reviewer** | Fresh, separate readiness review of one package version, within approved scope | Draft, fix or approve |
 | **Product Manager** (when needed) | Product direction and priority advice | Replace the owner's priority authority |
 | **Architect, DevOps Manager, Product Designer** (when needed) | Technical design; infrastructure design; user experience | Build or accept their own design |
 | **Developer** (the build role that fits) | Implement, test, commit and open the pull request | Assess or accept own work |
 | **Code Reviewer, Principal Developer, QA Engineer, Security Reviewer** | Each assesses every change on its exact final revision, under [`pr-review-loop.md`](pr-review-loop.md) | Assess their own contribution; edit what they assess |
-| **QA Engineer or Product QA** | Verify the acceptance criteria on the merged result | Verify work they built |
+| **Product QA**, with QA Engineer evidence | Judge whether the merged result is project verified | Verify work they built |
+| **DevOps Manager** | Judge whether it is operationally ready | Judge infrastructure they built |
 | **Engineering Assurance Lead** | Acceptance, milestone and material-risk assessments only; its report reaches the owner unaltered | Act as a routine or merge gate |
 
 Role details are in `agents/`. This table does not change any runtime permission.
@@ -45,8 +46,8 @@ These are distinct; reaching one does not imply the next.
 | --- | --- |
 | Ready to merge | All required assessments and checks are current on the exact final revision |
 | Merged | The owner merged it |
-| Project verified | The acceptance criteria were verified on the merged result |
-| Operationally ready | It can be deployed, watched, rolled back and recovered |
+| Project verified | The integrated product meets every mandatory acceptance criterion and demonstrably serves the intended business outcome; judged by Product QA with QA Engineer evidence |
+| Operationally ready | It can be deployed, watched, rolled back and recovered; judged by the DevOps Manager |
 | Owner accepted | The Business Owner accepted the outcome |
 | Customer accepted | The customer accepted the outcome |
 
@@ -57,7 +58,7 @@ The Delivery Lead keeps a view of what is ready to merge; the owner merges when 
 | Decision | Who |
 | --- | --- |
 | Requirements readiness, within approved scope | Requirements Reviewer |
-| Design | Architect, or DevOps Manager for infrastructure |
+| Design | Architect, challenged by the Principal Developer and the Security Reviewer; or DevOps Manager for infrastructure |
 | Merge, release, spending, access, risk, final acceptance | Business Owner |
 
 A design or interface specification needs no routine owner approval; escalate material product, scope, cost or risk decisions. The Architect currently works under supervision: the owner checks its design before anything is built on it.
@@ -90,12 +91,12 @@ For one small requirement, under supervision. The quality standard and risk trig
 | 5. Build | Developer | A pull request with its Decision / Evidence Card and check results | Assessors | |
 | 6. Assess | Code Reviewer, Principal Developer, QA Engineer, Security Reviewer | Verdicts naming the exact final revision | Delivery Lead (ready to merge) | Fix, then fresh assessment |
 | 7. Merge | Business Owner | The merge | Delivery Lead | |
-| 8. Verify | QA Engineer or Product QA | Result of each acceptance criterion on the merged result, with limits | Business Owner | Back to step 5 |
+| 8. Verify | Product QA, with QA Engineer evidence | Result of each acceptance criterion and of the intended business outcome on the merged result, with limits | Business Owner | Back to step 5 |
 | 9. Accept | Business Owner | Final acceptance | Delivery Lead | Back to step 5 |
 | 10. Close | Delivery Lead; the record keeper writes it | Merge commit, value recorded as achieved, not achieved or unknown, follow-ups | Business Owner | |
 
-- **Project record.** One private record per project, so work resumes without conversation memory: a file per requirement at `stations/requirements/delivery/<ID>.md`, outside what REQUIREMENTS may write. It holds the authorisation in the owner's words, the current step, agreed pass marks, verdicts and follow-ups. DevOps / CI-CD writes it; where DevOps / CI-CD wrote any of the change under review, the Backend Developer writes and posts for that change. A new session resumes from it, confirms the authorisation with the owner again and checks verdicts at their source. The public pull request carries only what is safe to publish.
-- **Work item.** While the Delivery Lead cannot write the board, the owner or the record keeper records on `gnovoab/ai-task-board` the one item for the authorised requirement, plus the follow-ups and finding dispositions that `pr-review-loop.md` requires. No other board changes are made.
+- **Project record.** One private record per project, owned by the Delivery Lead, so work resumes without conversation memory: one file at `stations/requirements/delivery/<project>.md` with a section per requirement, outside what REQUIREMENTS may write. It holds the authorisation in the owner's words, decisions and who made them, the current step, risks, agreed pass marks, follow-ups, and verdicts and other evidence tied to the exact version. The record keeper only writes it: DevOps / CI-CD; where DevOps / CI-CD wrote any of the change under review, the Backend Developer writes and posts for that change; where both wrote it, another specialist with shell access that did not write it, or the owner. A new session resumes from it, confirms the authorisation with the owner again and checks verdicts at their source. The public pull request carries only what is safe to publish.
+- **Work item.** While the Delivery Lead cannot write the board, the owner records on `gnovoab/ai-task-board` the one item for the authorised requirement, plus the follow-ups and finding dispositions that `pr-review-loop.md` requires, which the record keeper lists for the owner. No agent makes board changes.
 - **Requirements reviewer start.** REQUIREMENTS starts its reviewer. Where the runtime does not allow that, the Delivery Lead starts it, passing only mode, requirement, file, version and round. Where the reviewer cannot write files, the record keeper saves its reply word for word and marks it as relayed, records the package's SHA-256 before the review beside the verdict and checks it afterwards. A mismatch voids the verdict and needs a new round. This check is procedural. This hash replaces the reviewer's copy where it cannot write one, and only the capability and access test steps that need a write tool or reviewer start the runtime does not grant are skipped.
 - **Records the analyst cannot write.** Where the runtime gives REQUIREMENTS no write tool, the record keeper saves its text word for word and marks it as relayed.
 - **Approval evidence.** An agent's record of an approval is not proof of it. The Delivery Lead acts only on the owner's own authorisation and confirms it before any design or build work.
@@ -124,6 +125,10 @@ For one small requirement, under supervision. The quality standard and risk trig
 - A need for the Platform Operator goes to the owner; the Delivery Lead does not start it.
 - The Claude Code QA Engineer agent has edit and shell tools, so its independence as an assessor rests on instruction.
 - Agents share one GitHub account, so relayed verdicts are not tamper-proof and author and assessor separation cannot be proven by identity.
+- Implementing specialists have shell and edit access, are not covered by the Bash guard and share one GitHub login. Merge and board limits for them are procedural, and use is supervised only.
+- The owner still records board items, so the aim that the owner is needed only for merge and business decisions is not yet met.
+- The AI Cost Optimizer agent allows editing although its role is propose-only (follow-up).
+- The two OpenCode requirements agent files still carry the old precedence wording, which says the repository's standards do not apply to them.
 
 ## Intake and refinement
 

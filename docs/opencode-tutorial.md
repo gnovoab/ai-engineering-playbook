@@ -58,8 +58,10 @@ For end-to-end work, name the workflow file you want followed:
 
 ```text
 Follow `workflows/pr-review-loop.md`.
-Act as the code-reviewer subagent against my current branch diff. If the PR touches a high-risk path listed in workflows/pr-review-loop.md, then follow up with the principal-developer subagent for the harmony review and deep audit. Routine backend slices, routine frontend UI, docs, and formatting-only changes stop after the Code Reviewer.
+Act as the code-reviewer subagent against my current branch diff, then have the principal-developer, qa-engineer and security-reviewer subagents each assess the same head SHA. Every change gets all four, including docs and formatting-only changes.
 ```
+
+This prompt describes the required assessment. OpenCode dispatch of engineering and review specialists is currently suspended (see [`adapters/opencode/`](../adapters/opencode/README.md)).
 
 Agents record findings and SHA-bound approval comments. They never merge; only the code owner merges (the former delegated merge pilot is retired, and changing the boundary requires a new explicit owner decision).
 

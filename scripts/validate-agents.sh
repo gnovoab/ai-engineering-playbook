@@ -693,6 +693,10 @@ for forbidden in CLAUDE.md CLAUDE.local.md .claude/CLAUDE.md; do
   [[ ! -e "$forbidden" ]] || fail "$forbidden must not exist (it suppresses native AGENTS.md loading in Claude Code)"
 done
 
+# Every specialist except delivery-lead itself and platform-operator (a global role the owner starts).
+CLAUDE_LEAD_TOOLS="Agent(requirements-analyst, requirements-reviewer, idea-validator, product-manager, architect, product-designer, backend-developer, frontend-developer, devops-manager, devops-cicd, qa-engineer, product-qa, code-reviewer, principal-developer, security-reviewer, engineering-assurance-lead, process-analyst, ai-cost-optimizer, playbook-curator), $CLAUDE_BASE_TOOLS"
+claude_tools_match() { [[ "$(frontmatter_get_value "$1" tools)" == "$2" ]]; }
+
 while IFS= read -r role; do
   shim=".claude/agents/${role}.md"
   [[ -f "$shim" ]] || continue
@@ -714,8 +718,7 @@ while IFS= read -r role; do
   # Every role's tools string is pinned exactly; reviewers and product-qa stay Read, Grep, Glob (no shell).
   # Delivery Lead has no shell; Platform Operator has Edit/Write plus the existing bounded Bash tool.
   if [[ "$role" == "delivery-lead" ]]; then
-    # Every specialist except delivery-lead itself and platform-operator (a global role the owner starts).
-    expected_tools="Agent(requirements-analyst, requirements-reviewer, idea-validator, product-manager, architect, product-designer, backend-developer, frontend-developer, devops-manager, devops-cicd, qa-engineer, product-qa, code-reviewer, principal-developer, security-reviewer, engineering-assurance-lead, process-analyst, ai-cost-optimizer, playbook-curator), $CLAUDE_BASE_TOOLS"
+    expected_tools="$CLAUDE_LEAD_TOOLS"
   elif [[ "$role" == "requirements-analyst" || "$role" == "requirements-reviewer" || "$role" == "devops-manager" ]]; then
     expected_tools="$CLAUDE_BASE_TOOLS"
   elif [[ "$role" == "platform-operator" ]]; then
@@ -725,8 +728,21 @@ while IFS= read -r role; do
   elif in_word_list "$role" "$CLAUDE_WEB_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS, WebFetch, WebSearch"  # advisory, non-mutating
   elif in_word_list "$role" "$CLAUDE_HAIKU_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS"
   else expected_tools="$CLAUDE_BASE_TOOLS, Edit, Write, Bash"; fi
-  [[ "$(frontmatter_get_value "$shim" tools)" == "$expected_tools" ]] || fail "$shim tools must be exactly '$expected_tools'"
+  claude_tools_match "$shim" "$expected_tools" || fail "$shim tools must be exactly '$expected_tools'"
 done < "$TMP_DIR/claude_roles.txt"
+
+# Mutation self-test: the Delivery Lead delegation list check accepts the shim and rejects changed lists.
+claude_tools_match .claude/agents/delivery-lead.md "$CLAUDE_LEAD_TOOLS" || fail "self-test claude delegation list: shim rejected"
+for mutation in 's/Agent(/Agent(platform-operator, /' 's/Agent(/Agent(delivery-lead, /' 's/qa-engineer, //' 's/^tools: Agent([^)]*)/tools: Agent/' 's/^\(tools: .*\)$/\1, Bash/'; do
+  sed "$mutation" .claude/agents/delivery-lead.md > "$TMP_DIR/lead-mutant.md"
+  if cmp -s .claude/agents/delivery-lead.md "$TMP_DIR/lead-mutant.md"; then
+    fail "self-test claude delegation list: mutation '$mutation' changed nothing"
+  elif claude_tools_match "$TMP_DIR/lead-mutant.md" "$CLAUDE_LEAD_TOOLS"; then
+    fail "self-test claude delegation list: mutation '$mutation' was accepted"
+  else
+    pass "self-test claude delegation list rejects '$mutation'"
+  fi
+done
 
 [[ -x .claude/hooks/bash-guard.py && -x scripts/test-bash-guard.py ]] || fail ".claude/hooks/bash-guard.py and scripts/test-bash-guard.py must be executable"
 for need in scripts/claude-settings.sh scripts/claude-provider.sh scripts/test-claude-provider.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
