@@ -41,7 +41,7 @@ Protect outbound calls (HTTP, RPC, messaging, databases) from transient failures
    - Timeouts fire within the configured duration.
 
 ## Definition of Done
-- [ ] Every outbound call has timeouts and a stated retry policy, which may be no retry; each remote service or database either has a circuit breaker or a recorded reason for none.
+- [ ] Every outbound call has timeouts and a stated retry policy, which may be no retry; each remote service has a circuit breaker; a database or other pooled dependency has one or a recorded reason for none.
 - [ ] Retry scope is limited to transient failures and idempotent operations.
 - [ ] Fallback behavior is defined, documented, and tested.
 - [ ] Resilience events are exposed as metrics and logged without secrets or PII.

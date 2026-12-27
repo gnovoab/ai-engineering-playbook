@@ -14,12 +14,12 @@ Produce a contract that consumers can rely on, agreed before implementation.
 
 - **Contract first.** HTTP APIs use OpenAPI 3.1. Publishing and drift checks: [OpenAPI documentation](openapi-documentation.md).
 - **Resources and methods:** nouns for resources, plural collections, standard method and status semantics. Model an action as a sub-resource only when no resource fits.
-- **Naming:** paths lowercase `kebab-case` (`/v1/order-items/{orderItemId}`), no trailing slash; parameters and JSON fields `camelCase`; booleans read as questions (`isActive`); timestamps ISO 8601 UTC; enum values and error codes `UPPER_SNAKE_CASE`; `operationId` verb-noun `camelCase`; schema names `PascalCase`.
+- **Naming:** paths lowercase `kebab-case` (`/v1/order-items/{orderItemId}`), no trailing slash; parameters and JSON fields `camelCase`; booleans read as questions (`isActive`); HTTP headers `Title-Kebab-Case` (`Idempotency-Key`); timestamps ISO 8601 UTC; enum values and error codes `UPPER_SNAKE_CASE`; `operationId` verb-noun `camelCase`; schema names `PascalCase`.
 - **One error format:** problem details as defined by [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) (checked 27 December 2026), with a stable machine-readable code and field errors, and no internal detail.
 - **Bounded results:** collections are paginated with a default and a maximum size; define filtering, sorting and bulk or asynchronous operations where needed, and HTTP caching where it helps.
 - **Safe repetition:** every state-changing operation says whether it can be repeated. Where a repeat would cause harm, require an idempotency key for creates and financial operations, and a version precondition (`If-Match` with `ETag`) for updates. State what happens when a key is reused with a different payload or while the first request is running; storage follows [concurrency](concurrency-and-security-hardening.md).
 - **Security, deny by default:** each operation declares its scheme and the authorisation rule, including object-level ownership. User-facing: OAuth 2.0 / OpenID Connect, with scopes or roles per operation. Partners: scoped API keys in a header. Service to service: client credentials or mutual TLS, least privilege. Webhooks: signed payloads with timestamped replay protection. Credentials never travel in query strings. Document `401` and `403`.
-- **Bounded input and output:** inputs have limits (length, range, item count, payload size); responses return only what the consumer needs, with personal data identified and justified.
+- **Bounded input and output:** fields are explicitly required or optional and inputs have limits (length, range, item count, payload size); responses return only what the consumer needs, with personal data identified and justified.
 - **Rate limits follow risk:** limit what is public, unauthenticated, expensive, abusable (login, sending messages, money) or protecting a scarce dependency. Where limited, document the limit headers and return `429` with `Retry-After`. An internal, bounded endpoint may have none, with the reason recorded.
 - **Compatibility:** additive changes by default. A breaking change needs a new version, a migration note and a deprecation period agreed with consumers.
 
@@ -30,7 +30,7 @@ Produce a contract that consumers can rely on, agreed before implementation.
 3. Decide authorisation, repetition safety, pagination and limits per operation.
 4. Write the contract with realistic examples and schema constraints, plus a short endpoint summary (method, path, purpose, statuses, repetition safety, authorisation) and the main trade-offs.
 5. Assess compatibility against the current contract.
-6. Review with consumers and the Security Reviewer before implementation.
+6. Review with consumers. Do not finalise authorisation or sensitive-data exposure without the Security Reviewer.
 
 ## Definition of Done
 
