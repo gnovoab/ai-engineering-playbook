@@ -12,7 +12,7 @@ The point is reproducibility. Instead of re-inventing prompts in every session, 
 
 ```text
 AGENTS.md              Entry point: context, roster, policy, baseline standards
-agents/                24 specialist roles, grouped by lifecycle stage
+agents/                21 specialist roles, grouped by lifecycle stage
 skills/                Step-by-step procedures by domain (skills/backend/, skills/frontend/, skills/product/)
 workflows/             End-to-end collaboration and review loops
 adapters/              Thin bridges to specific tools (no role content copied)
@@ -42,14 +42,14 @@ Design the persistence layer for the jobber project and record the trade-offs as
 ## Start here (which agent to call first)
 
 - Open this repository as the workspace root in Cursor, start a new chat, and type your goal. Do not open the parent folder.
-- That chat operates as `project-coordinator` (loaded via `.cursor/rules/ai-engineering-core.mdc`). You talk only to it, and it dispatches the right specialists.
+- That chat operates as `delivery-lead` (loaded via `.cursor/rules/ai-engineering-core.mdc`). You talk only to it, and it dispatches the right specialists.
 - Do not `@`-mention specialists yourself; describe the goal and let the coordinator route the work.
 - Alternative: run `scripts/coordinate.sh <project>` to start the same coordinator with a preflight briefing.
-- **How to check you are talking to the coordinator:** ask *"Which role are you operating as, and what are you not allowed to do?"* It should answer `project-coordinator` and state that it cannot edit code, commit, push, merge, or write board items directly. Also watch its behavior: it delegates work to specialists and pauses at human gates (merges, sign-offs).
+- **How to check you are talking to the coordinator:** ask *"Which role are you operating as, and what are you not allowed to do?"* It should answer `delivery-lead` and state that it cannot edit code, commit, push, merge, or write board items directly. Also watch its behavior: it delegates work to specialists and pauses at human gates (merges, sign-offs).
 
 ## How to run the AI team (human guide)
 
-Use one command from the repository root to start a session with the Project Coordinator (`agents/meta/project-coordinator.md`), your single point of contact for a project:
+Use one command from the repository root to start a session with the Delivery Lead (`agents/meta/delivery-lead.md`), your single point of contact for a project:
 
 ```sh
 scripts/coordinate.sh <project>
@@ -58,9 +58,9 @@ scripts/coordinate.sh workspace
 ```
 
 What `scripts/coordinate.sh` checks and does:
-1. Checks that you are in the workspace root (`AGENTS.md` and `agents/meta/project-coordinator.md` exist), that `gh` is installed and authenticated (`gh auth status`), and that `projects/<project>/` exists (skipped when `<project>` is `workspace`).
+1. Checks that you are in the workspace root (`AGENTS.md` and `agents/meta/delivery-lead.md` exist), that `gh` is installed and authenticated (`gh auth status`), and that `projects/<project>/` exists (skipped when `<project>` is `workspace`).
 2. Prints open pull requests and their full head SHAs using read-only `gh pr list`.
-3. Starts the first available AI CLI (`opencode`, `claude`, `codex`, `grok`, or `agent`) with the fixed `project-coordinator` Turn-1 bootstrap prompt. If no CLI is installed—or if you pass `--cli print`—it prints the prompt so you can paste it into an IDE chat such as Cursor.
+3. Starts the first available AI CLI (`opencode`, `claude`, `codex`, `grok`, or `agent`) with the fixed `delivery-lead` Turn-1 bootstrap prompt. If no CLI is installed—or if you pass `--cli print`—it prints the prompt so you can paste it into an IDE chat such as Cursor.
 
 ### Prerequisites
 - GitHub CLI (`gh`) installed and authenticated (`gh auth login`).
@@ -68,7 +68,7 @@ What `scripts/coordinate.sh` checks and does:
 - The project folder `projects/<project>/` already created (not required when using `workspace`).
 
 ### What to type first (and example prompts)
-You do not need to write a setup prompt. On Turn 1, the coordinator asks `task-coordinator` for the project's board status, obtains read-only PR check and SHA-bound approval state from a shell-capable session or the owner (unavailable until supplied; the coordinator has no shell), and gives you a short **Status + Next Recommended Action** briefing. `scripts/coordinate.sh` prints open PRs with full head SHAs for the owner but does not pass PR titles or PR state to the coordinator.
+You do not need to write a setup prompt. On Turn 1, the coordinator asks `delivery-lead` for the project's board status, obtains read-only PR check and SHA-bound approval state from a shell-capable session or the owner (unavailable until supplied; the coordinator has no shell), and gives you a short **Status + Next Recommended Action** briefing. `scripts/coordinate.sh` prints open PRs with full head SHAs for the owner but does not pass PR titles or PR state to the coordinator.
 
 After that briefing, talk to it in plain language:
 - `"what's next?"` — check pending and blocked items on the task board and get a recommendation.
@@ -77,7 +77,7 @@ After that briefing, talk to it in plain language:
 
 ### Your role vs. the coordinator's
 - **You (code owner):** set priorities, approve human gates (concept brief, UI spec, slices over ~400 lines, stacked slices, disputed threads, playbook edits, releases, security waivers, board schema/view/workflow changes, non-completion closures, future active-task hygiene batches, Stage 2 live Project configuration changes, future write-back/new auth flows, task-management stages, pre-development alignment gates — Alignment Tier 3 human design approval, pre-development alignment exceptions/risk acceptance including blocking security findings, classification exceptions, and pilot-expansion/wider-adoption approval), and perform every PR merge.
-- **Project Coordinator (`agents/meta/project-coordinator.md`):** routes work to specialists, delegates board updates to `task-coordinator`, and relays read-only reviewer verdicts to the author session (or another owner-designated shell-capable session), which posts them with `gh pr comment`; relayed verdicts are not tamper-proof. It never writes code, commits, or merges.
+- **Delivery Lead (`agents/meta/delivery-lead.md`):** routes work to specialists, owns board updates, and relays read-only reviewer verdicts to the author session (or another owner-designated shell-capable session), which posts them with `gh pr comment`; relayed verdicts are not tamper-proof. It never writes code, commits, or merges.
 - **Specialists (`agents/`):** do the discovery, design, coding, testing, and read-only reviews.
 
 ### Best practices
@@ -85,12 +85,12 @@ After that briefing, talk to it in plain language:
 - **Keep sessions short.** When a chat gets long or switches to a new slice, close it and start a fresh session from the Turn-1 briefing.
 - **Read the briefing before approving.** Verify the branch name, head SHA, green checks, and required approvals before approving a gate or merging.
 - **Never ask a specialist to merge.** Only you merge pull requests.
-- **Use the board for what's pending.** Ask `"what's next?"` so `task-coordinator` reads the `gnovoab/ai-task-board` Kanban board instead of relying on chat memory.
+- **Use the board for what's pending.** Ask `"what's next?"` so `delivery-lead` reads the `gnovoab/ai-task-board` Kanban board instead of relying on chat memory.
 
 ### Troubleshooting
 - **`gh` is not authenticated:** run `gh auth login`, then confirm with `gh auth status`.
 - **No AI CLI installed (or using Cursor IDE):** run `scripts/coordinate.sh <project> --cli print` and paste the printed bootstrap prompt into a new chat at the repository root. To choose a specific CLI, pass `--cli <tool>` or set `COORDINATE_CLI=<tool>`.
-- **Reviewer comment missing for the current head SHA:** every new push voids older approvals. Check the current head with `gh pr view <number> --json headRefOid --jq .headRefOid`, then ask `project-coordinator` to re-run the required reviewer(s) and have the author session (or another owner-designated shell-capable session) post the updated `APPROVED @ <full head SHA>` comment before you merge.
+- **Reviewer comment missing for the current head SHA:** every new push voids older approvals. Check the current head with `gh pr view <number> --json headRefOid --jq .headRefOid`, then ask `delivery-lead` to re-run the required reviewer(s) and have the author session (or another owner-designated shell-capable session) post the updated `APPROVED @ <full head SHA>` comment before you merge.
 - **How to re-run:** close the current chat and run `scripts/coordinate.sh <project>` again. The script is read-only and safe to run anytime.
 
 ## Where Development Work Lives
@@ -118,11 +118,11 @@ OpenCode discovers `AGENTS.md` and `.opencode/agents/` by walking up from where 
 
 | Stage | Roles |
 | --- | --- |
-| **01 Discovery** | `idea-validator`, `business-analyst`, `product-manager` |
-| **02 Design** | `architect`, `api-designer`, `product-designer` |
-| **03 Build** | `project-scaffolder`, `backend-developer`, `frontend-developer`, `devops-cicd` |
-| **04 Verify** | `qa-engineer`, `product-qa`, `security-reviewer`, `code-reviewer`, `principal-developer`, `enterprise-reviewer`, `human-assurance-reviewer` |
-| **Meta** | `project-coordinator`, `delivery-manager`, `process-analyst`, `ai-cost-optimizer`, `upgrade-advisor`, `playbook-curator`, `task-coordinator` |
+| **01 Discovery** | `idea-validator`, `product-manager`, `requirements-analyst`, `requirements-reviewer` |
+| **02 Design** | `architect`, `product-designer` |
+| **03 Build** | `backend-developer`, `frontend-developer`, `devops-manager`, `devops-cicd` |
+| **04 Verify** | `qa-engineer`, `product-qa`, `security-reviewer`, `code-reviewer`, `principal-developer`, `engineering-assurance-lead` |
+| **Meta** | `delivery-lead`, `platform-operator`, `process-analyst`, `ai-cost-optimizer`, `playbook-curator` |
 
 Responsibilities, routing rules, and model tiering are defined in [`AGENTS.md`](AGENTS.md) — edit them there, not here.
 
@@ -179,7 +179,7 @@ Never weaken a gate to make a build pass. Suppress only with a written justifica
 
 ## Task Management Governance
 
-- **Source of truth:** GitHub Projects in `gnovoab/ai-task-board` is authoritative for live task state; `task-coordinator` is the sole board operator and `project-coordinator` is the parent-only entry point. The accepted Option D governance is recorded in [ADR-0003](docs/decisions/0003-task-management-option-d-governance.md) and [ADR-0004](docs/decisions/0004-suspend-task-board-web-evolution.md).
+- **Source of truth:** GitHub Projects in `gnovoab/ai-task-board` is authoritative for live task state; `delivery-lead` is the sole board operator and the parent-only entry point. The accepted Option D governance is recorded in [ADR-0003](docs/decisions/0003-task-management-option-d-governance.md) and [ADR-0004](docs/decisions/0004-suspend-task-board-web-evolution.md).
 - **Canonical boards:** Board `#3` "Software Engineering Projects" is retained as the default software engineering project board with its `Project` field authoritative for classification, excluding work explicitly routed to board `#4`; board `#4` "workspace tasks" is retained for framework, workspace, cross-project, task-management evolution and `task-board-web` work, where board membership establishes workspace identity (the current live board `#4` has no `Project` field, so any `workspace` classification is a logical routing convention only). Native GitHub Projects views are the primary human-facing interface and the central `gnovoab/ai-task-board` issue repository is retained. Custom `task-board-web` development is suspended except for the bounded R0 foundation remediation and M1 read-only Control Centre scope permitted by [ADR-0009](docs/decisions/0009-control-centre-read-only-evolution.md); M2/M3 remain separately gated. Do not create per-project boards or add `project:*` labels to new items; legacy conflicting labels require a separate owner-approved cleanup plan.
 - **Project boundaries and routing:** `online-casino` is one project boundary with Slots, Football and Tennis as domains/workstreams within Online Casino; new Online Casino tasks use the registry's existing compatible `Project` values (`slots`, `football`, `tennis`, or `online-casino` only for boundary-level work, with owner clarification when classification is unreliable); new `task-board-web` tasks route to board `#4` immediately with no live Project configuration change; framework, task-management evolution and cross-project work remain on board `#4`; future independent software engineering projects use board `#3` unless separately approved. Routing follows the canonical deterministic [project registry](docs/project-registry.md). Preserve existing `Project` options and legacy labels until a separate explicitly approved configuration change, and preserve existing task associations.
 - **Coordination and concurrency:** Scope-based claims use `project:<name>` or `workspace` with pre-image revalidation, post-mutation verification and no automatic stealing of stale or interrupted claims. Routine individual task operations do not require workspace-wide exclusivity; shared structural changes and bulk maintenance require human-owner acknowledgement, appropriate scoped exclusivity and rollback evidence. Cooperative claims are not atomic locks.
@@ -189,7 +189,7 @@ Never weaken a gate to make a build pass. Suppress only with a written justifica
 
 ## Pre-Development Alignment (Pilot-Scoped)
 
-[ADR-0006](docs/decisions/0006-pre-development-alignment-ceremony.md) introduces a proportionate pre-development alignment gate integrated into existing authoritative workflows (`workflows/engineering-lifecycle.md` plus the feature-development, slice-delivery, bug-fixing and PR-review insertion points); no standalone alignment workflow is created. Mandatory alignment applies **only to tasks the human code owner explicitly designates as pilot-scoped** until a separate wider-adoption decision; tasks outside the pilot keep existing task-class minimum gates and reviews. The Implementation Agreement is recorded as append-only, SHA-256 content-digest-bound comments on the authoritative task issue by `task-coordinator`; editable comments are not inherently immutable, and `project-coordinator` verifies the full digest before gate release. See [ADR-0006](docs/decisions/0006-pre-development-alignment-ceremony.md) and the alignment section in [`workflows/engineering-lifecycle.md`](workflows/engineering-lifecycle.md).
+[ADR-0006](docs/decisions/0006-pre-development-alignment-ceremony.md) introduces a proportionate pre-development alignment gate integrated into existing authoritative workflows (`workflows/engineering-lifecycle.md` plus the feature-development, slice-delivery, bug-fixing and PR-review insertion points); no standalone alignment workflow is created. Mandatory alignment applies **only to tasks the human code owner explicitly designates as pilot-scoped** until a separate wider-adoption decision; tasks outside the pilot keep existing task-class minimum gates and reviews. The Implementation Agreement is recorded as append-only, SHA-256 content-digest-bound comments on the authoritative task issue by `delivery-lead`; editable comments are not inherently immutable, and `delivery-lead` verifies the full digest before gate release. See [ADR-0006](docs/decisions/0006-pre-development-alignment-ceremony.md) and the alignment section in [`workflows/engineering-lifecycle.md`](workflows/engineering-lifecycle.md).
 
 ## Delivery Policy
 
@@ -227,7 +227,7 @@ ADR-0007 consolidated platform architecture increment: `AGENTS.md` is 130 lines 
 
 ADR-0008 organisational roles and operating-model increment: `AGENTS.md` is 142 lines / 2,603 words / 20,596 bytes (from 130 / 2,283 / 17,573 at `origin/main` `0bbaccd9`), a +12 line / +320 word / +3,023 byte change limited to three roster rows, two skills-table rows, one concise three-vertical policy bullet, the engineering-lifecycle workflow description, and one outcome-measurement guideline; `.cursor/rules/ai-engineering-core.mdc` is unchanged at 27 / 255 / 1,812. Detailed operating-model, role, skill, coordinator, and measurement procedures remain in on-demand files.
 
-Human Assurance Reviewer role increment: `AGENTS.md` is 144 lines / 2,702 words / 21,611 bytes (from 142 / 2,603 / 20,596 at `origin/main` `688b4d4d`), a +2 line / +99 word / +1,015 byte change limited to the roster row and reviewer-routing bullet; `.cursor/rules/ai-engineering-core.mdc` is 27 lines / 267 words / 1,948 bytes (from 27 / 255 / 1,812), a +12 word / +136 byte change limited to the read-only reviewer sentence adding the human-assurance reviewer, no-shell/no-subagent constraints, and verdict routing pointer. Detailed role boundaries remain in on-demand `agents/04-verify/human-assurance-reviewer.md`.
+Human Assurance Reviewer role increment: `AGENTS.md` is 144 lines / 2,702 words / 21,611 bytes (from 142 / 2,603 / 20,596 at `origin/main` `688b4d4d`), a +2 line / +99 word / +1,015 byte change limited to the roster row and reviewer-routing bullet; `.cursor/rules/ai-engineering-core.mdc` is 27 lines / 267 words / 1,948 bytes (from 27 / 255 / 1,812), a +12 word / +136 byte change limited to the read-only reviewer sentence adding the human-assurance reviewer, no-shell/no-subagent constraints, and verdict routing pointer. Detailed role boundaries remain in on-demand `agents/04-verify/human-assurance-reviewer.md` (now `engineering-assurance-lead.md`).
 
 Future material expansion of either always-loaded file requires justification in the PR and must move detailed procedures to on-demand workflows, skills, or docs.
 

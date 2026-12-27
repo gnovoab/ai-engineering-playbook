@@ -1,19 +1,19 @@
 # verdict|agent_type|command. Behavioural cases for .claude/hooks/bash-guard.py (run by scripts/test-bash-guard.py via validate-agents.sh).
 # allow = rewritten and permitted; deny = blocked; passthru = not guarded (no agent_type or an unlisted role).
-allow|task-coordinator|gh issue view 216 -R gnovoab/ai-task-board --json title,body,labels
-allow|task-coordinator|gh issue list -R gnovoab/ai-task-board --state open --limit 50 --json number,title
-allow|task-coordinator|gh issue create -R gnovoab/ai-task-board --title 'Fix the thing' --body 'Body text with spaces' --label bug
+deny|task-coordinator|gh issue view 216 -R gnovoab/ai-task-board --json title,body,labels
+deny|task-coordinator|gh issue list -R gnovoab/ai-task-board --state open --limit 50 --json number,title
+deny|task-coordinator|gh issue create -R gnovoab/ai-task-board --title 'Fix the thing' --body 'Body text with spaces' --label bug
 deny|task-coordinator|gh issue create -R gnovoab/ai-task-board --title "Fix the thing" --body "Body text with spaces" --label bug
 deny|task-coordinator|gh issue create -R gnovoab/ai-task-board --title "x; touch PWNED" --label bug
-allow|task-coordinator|gh issue comment 1 -R gnovoab/ai-task-board --body 'x; touch PWNED $(touch PWNED2) `touch PWNED3` > PWNED4'
+deny|task-coordinator|gh issue comment 1 -R gnovoab/ai-task-board --body 'x; touch PWNED $(touch PWNED2) `touch PWNED3` > PWNED4'
 deny|task-coordinator|gh issue comment 1 -R gnovoab/ai-task-board --body "x; touch PWNED $(touch PWNED2)"
 deny|task-coordinator|gh issue comment 1 -R gnovoab/ai-task-board --body $(id)
-allow|task-coordinator|gh issue edit 216 -R gnovoab/ai-task-board --add-label blocked
-allow|task-coordinator|gh issue comment 216 -R gnovoab/ai-task-board --body note
-allow|task-coordinator|gh issue close 216 -R gnovoab/ai-task-board --comment done
-allow|task-coordinator|gh project item-list 7 --owner gnovoab --format json
-allow|task-coordinator|gh project item-add 7 --owner gnovoab --url https://github.com/gnovoab/ai-task-board/issues/216
-allow|task-coordinator|gh project item-edit --id PVTI_abc --project-id PVT_abc --field-id PVTF_abc --text hello
+deny|task-coordinator|gh issue edit 216 -R gnovoab/ai-task-board --add-label blocked
+deny|task-coordinator|gh issue comment 216 -R gnovoab/ai-task-board --body note
+deny|task-coordinator|gh issue close 216 -R gnovoab/ai-task-board --comment done
+deny|task-coordinator|gh project item-list 7 --owner gnovoab --format json
+deny|task-coordinator|gh project item-add 7 --owner gnovoab --url https://github.com/gnovoab/ai-task-board/issues/216
+deny|task-coordinator|gh project item-edit --id PVTI_abc --project-id PVT_abc --field-id PVTF_abc --text hello
 allow|platform-operator|gh pr view 88 -R gnovoab/ai-engineering-playbook --json state,headRefOid
 allow|platform-operator|gh pr checks 88 -R gnovoab/ai-engineering-playbook
 deny|platform-operator|gh pr comment 88 -R gnovoab/ai-engineering-playbook --body verdict
@@ -179,3 +179,30 @@ deny|project-coordinator|gh pr view 1 --repo gnovoab/ai-engineering-playbook
 deny|project-coordinator|gh pr ready 133 --repo gnovoab/ai-engineering-playbook
 deny|project-coordinator|claude --version
 deny|project-coordinator|ls /
+deny|delivery-lead|git status --short
+deny|delivery-lead|gh pr view 1 --repo gnovoab/ai-engineering-playbook
+deny|delivery-lead|gh pr comment 1 -R gnovoab/ai-engineering-playbook --body verdict
+deny|delivery-lead|gh issue comment 1 -R gnovoab/ai-task-board --body note
+deny|delivery-lead|gh pr ready 133 --repo gnovoab/ai-engineering-playbook
+deny|delivery-lead|gh pr merge 1
+deny|delivery-lead|claude --version
+deny|delivery-lead|ls /
+# Board parser refusals, checked without a role policy.
+parserdeny||gh issue view 216
+parserdeny||gh issue view 216 -R gnovoab/ai-engineering-playbook
+parserdeny||gh issue view 216 -R other/ai-task-board
+parserdeny||gh issue comment 216 -R gnovoab/ai-task-board -R gnovoab/other --body x
+parserdeny||gh pr view 88 -R gnovoab/ai-task-board
+parserdeny||gh pr merge 88 -R gnovoab/ai-engineering-playbook
+parserdeny||gh project item-list 7 --owner someoneelse
+parserdeny||gh project item-list 7
+parserdeny||gh project item-add 7 --owner gnovoab --url https://github.com/gnovoab/other/issues/1
+parserdeny||gh project delete 7 --owner gnovoab
+parserdeny||gh issue delete 216 -R gnovoab/ai-task-board
+parserdeny||gh issue transfer 216 gnovoab/other -R gnovoab/ai-task-board
+parserdeny||gh issue create -R gnovoab/ai-task-board --body-file /etc/passwd
+parserdeny||gh issue create -R gnovoab/ai-task-board --body-file /tmp/claude-501/../../etc/passwd
+parserdeny||gh issue create -R gnovoab/ai-task-board --body-file -
+parserdeny||gh issue create -R gnovoab/ai-task-board --web
+parserdeny||gh issue view 216 -R gnovoab/ai-task-board --jq .title
+parserdeny||gh pr ready 133 --repo gnovoab/ai-engineering-playbook

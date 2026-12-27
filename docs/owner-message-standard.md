@@ -10,9 +10,9 @@ Coordinator messages put the owner's action at the end or left it implicit, did 
 
 ## Scope and what does not change
 
-- **Governs:** the format of messages an agent sends directly to the owner in a session. That covers replies, status reports, `pending` reports, and hand-offs from `project-coordinator`, `task-coordinator`, `platform-operator`, and any other role that talks to the owner.
-- **Format only.** This standard changes no gate, authority, approval rule, review tier, or merge rule. The human gates in [`agents/meta/project-coordinator.md`](../agents/meta/project-coordinator.md) and the merge policy in [`AGENTS.md`](../AGENTS.md) still apply in full.
-- **Decision / Evidence Card content stays the same.** The card defined in `agents/meta/project-coordinator.md` keeps all of its fields. This standard only decides where they go in the message (see [Rendering the Decision / Evidence Card](#rendering-the-decision--evidence-card)).
+- **Governs:** the format of messages an agent sends directly to the owner in a session. That covers replies, status reports, `pending` reports, and hand-offs from `delivery-lead`, `platform-operator`, and any other role that talks to the owner.
+- **Format only.** This standard changes no gate, authority, approval rule, review tier, or merge rule. The human gates in [`agents/meta/delivery-lead.md`](../agents/meta/delivery-lead.md) and the merge policy in [`AGENTS.md`](../AGENTS.md) still apply in full.
+- **Decision / Evidence Card content stays the same.** The card defined in `agents/meta/delivery-lead.md` keeps all of its fields. This standard only decides where they go in the message (see [Rendering the Decision / Evidence Card](#rendering-the-decision--evidence-card)).
 - **Not governed:** PR bodies, issue and board comments, SHA-bound verdict lines (for example `Code Reviewer: APPROVED @ <sha>`), commit messages, and specialist-to-coordinator returns. Each keeps its existing format.
 - **Out of scope:** relaying prompts between tabs or sessions. That is a [separate proposal](proposals/prompt-relay-between-tabs.md) and is not decided here.
 - **Commands and intake are separate:** suggestions, requests and owner command markers follow the [Proposal-First Intake Rule](proposal-first-intake-rule.md); this standard defines message format only.
@@ -34,7 +34,7 @@ Coordinator messages put the owner's action at the end or left it implicit, did 
    - `LINK:` on the next line, short (100 characters at most): the one place to do it, as a URL. On a paste card it is the name of the tab to paste into.
    - `WHY:` one line.
    - `NEXT:` one line: what happens after the owner acts.
-   - `TOP:` one line, required on every `WAITING ON YOU` card: the rank-1 item of the priority order and how this card relates to it, in one of three forms: `TOP: <item>. This card serves it.`, `TOP: <item>. This card runs in parallel without delaying it.` or `TOP: <item>. This card displaces it (<trigger>: <reason>).`, where `<trigger>` is `owner directive`, `security or safety stop` or `blocked on owner`. The order and when its top may change are set by the Priority Rule in [`agents/meta/project-coordinator.md`](../agents/meta/project-coordinator.md).
+   - `TOP:` one line, required on every `WAITING ON YOU` card: the rank-1 item of the priority order and how this card relates to it, in one of three forms: `TOP: <item>. This card serves it.`, `TOP: <item>. This card runs in parallel without delaying it.` or `TOP: <item>. This card displaces it (<trigger>: <reason>).`, where `<trigger>` is `owner directive`, `security or safety stop` or `blocked on owner`. The order and when its top may change are set by the Priority Rule in [`agents/meta/delivery-lead.md`](../agents/meta/delivery-lead.md).
    - Then, only when the action needs it, either the paste block (rule 4) or the `Decisions` block (rule 5), never both.
    - `DETAILS:` a link (URL) to where the evidence, SHAs, history and board numbers are kept, for example the PR or the board item. Details are not written out in the card, except the head SHA of an approval claim (rule 11).
    - `PARKED: <N> (oldest <N>d)` on the line after `DETAILS:`: the number of parked owner items on the board and the age in days of the oldest, from the board creation date. With none parked it is `PARKED: 0`.
@@ -42,12 +42,12 @@ Coordinator messages put the owner's action at the end or left it implicit, did 
 4. **Code blocks are paste blocks only.** A fenced code block in a card holds only text the owner pastes into another tab. The line directly above it is `PASTE INTO <tab>`. Nothing inside the block is commentary or instruction to the owner: the block is pasted as it stands. A card holds at most one paste block, and only a `WAITING ON YOU` card has one, because the paste is its one action.
 5. **Decisions.** A card that asks the owner to decide keeps a block under a line `Decisions`, numbered `1.`, `2.`, and so on, one line each, in the form `<question> Default: <recommended choice>. Risk: <class>, <cost if wrong>. <tag>`:
    - `Default:` is the recommended answer. `Risk:` gives the class (`R1`, `R2` or `R3`, see [risk classes](#risk-classes)) and what it costs if the default turns out wrong.
-   - `<tag>` is `BLOCKS UAT (step <N>)` or `PARKED (<YYYY-MM-DD>)`, the board creation date of the item. `task-coordinator` sets the tags from the board. A decision without a tag counts as `BLOCKS UAT`.
+   - `<tag>` is `BLOCKS UAT (step <N>)` or `PARKED (<YYYY-MM-DD>)`, the board creation date of the item. `delivery-lead` sets the tags from the board. A decision without a tag counts as `BLOCKS UAT`.
    - Decisions appear only on `WAITING ON YOU` cards; answering them is the card's one action.
 6. **Cards that wait on nobody.** A `RUNNING`, `DONE` or `BLOCKED` card has line 2 `Nothing needed from you.`, then at most five short summary lines, then optionally a `Details` section. Such a card may carry a `TOP:` line as its first summary line, in the same form as on an action card; the check requires it only on `WAITING ON YOU` cards, but form-checks any `TOP` line it finds on the other states, including an indented one, and rejects one that is not the first summary line. It has no `Actions:`, `ACTION:` family lines, `Decisions`, paste block or `Ask:` paragraph. History, evidence labels (Verified, Proxy, Unavailable per [`docs/metrics.md`](metrics.md)), SHAs (except the head SHA of an approval claim, rule 11), links and board numbers go under `Details`, which comes last. Do not repeat details given in an earlier card: link them or write "unchanged since my last message".
 7. **Restate the ask.** A `WAITING ON YOU` card ends with a paragraph that begins `Ask:` and repeats the one action in plain words. It is the last paragraph, after the `PARKED:` line, so the question is the final paragraph of the message. No other state has an `Ask:` paragraph.
 8. **Check before sending; no repeats.** Before sending, the coordinator checks the GitHub state (PRs, checks, board items) and drops anything already done. A card lists only items re-verified in that card's own turn; an item that was not re-verified is dropped or re-verified first, never carried over from an earlier card. It never reprints an unchanged card: when a card would be identical to the last one sent for the same action, apart from its number and time, and every claim in it was re-verified in this turn and still holds, it is not sent, and the whole reply is `No change.`
-9. **Blocked on an agent.** An item blocked on an agent or on another lane goes to `project-coordinator` as `BLOCKED`, not to the owner. It reaches the owner only when the owner must decide, and then as a `WAITING ON YOU` card with a `Decisions` block.
+9. **Blocked on an agent.** An item blocked on an agent or on another lane goes to `delivery-lead` as `BLOCKED`, not to the owner. It reaches the owner only when the owner must decide, and then as a `WAITING ON YOU` card with a `Decisions` block.
 10. **Banned.** No card has a trailing list of other waiting actions or any footer after the `Ask:` paragraph. The phrases `STILL WAITING`, `reminder` and `open items` are not used in any card, in any letter case.
 
 11. **Approval claims carry their head.** A card line that says a PR is approved gives the full 40-character head SHA the approval is bound to, written `approved @ <full head SHA>`. When that SHA differs from the PR's current head, the card carries this line instead (on an action card as the `WHY:` line, on other cards as a summary line): `approval stale for new head: PR #<n> approved @ <cited SHA>, head now @ <current SHA>.` It stands alone on its line: no other text, and no other approval claim, shares the line with it. The line is information only: it is not an approval of the new head, and it never counts as or replaces re-approval on the new head or the clean-merge carry-over rule in [`workflows/pr-review-loop.md`](../workflows/pr-review-loop.md). A SHA in an approval claim is the one SHA written in a card line; every other SHA stays behind the `DETAILS:` link or in the `Details` section.
@@ -115,7 +115,7 @@ TOP: Agents' build environment. This card serves it.
 
 PASTE INTO OpenCode framework tab
 ```text
-Run the dev container setup brief from board item #902 and report the result to project-coordinator.
+Run the dev container setup brief from board item #902 and report the result to delivery-lead.
 ```
 
 DETAILS: https://github.com/gnovoab/ai-task-board/issues/902
@@ -160,11 +160,11 @@ Illustrative example. Unchanged since my last message.
 
 The standard is one document; everything else points to it.
 
-- **Role files** that talk to the owner (`agents/meta/project-coordinator.md`, `agents/meta/task-coordinator.md`, `agents/meta/platform-operator.md`) and their runtime shims each get this one line:
+- **Role files** that talk to the owner (`agents/meta/delivery-lead.md`, `agents/meta/platform-operator.md`) and their runtime shims each get this one line:
 
   `Owner-facing messages follow docs/owner-message-standard.md (first line: WAITING ON YOU, RUNNING, DONE or BLOCKED, with card number and time).`
 
-- **`task-coordinator`** also gets this line, because it sets the decision tags: `Tag each owner decision from the board as BLOCKS UAT (step N) or PARKED (board creation date), and give the parked count and oldest age, per docs/owner-message-standard.md.`
+- **`delivery-lead`** also gets this line, because it sets the decision tags: `Tag each owner decision from the board as BLOCKS UAT (step N) or PARKED (board creation date), and give the parked count and oldest age, per docs/owner-message-standard.md.`
 
 - **Launcher bootstrap prompts** for Claude and OpenCode get this one line, word for word the same in both runtimes, after board item #268 is released:
 

@@ -59,7 +59,7 @@ Measure and improve JVM service performance and operational behavior with eviden
 5. **Change the smallest cause.** Propose or implement the minimal code, instrumentation, configuration, pool, query, or resource change; state rollback and risk.
 6. **Re-measure and compare.** Repeat the same workload and window, compare with baseline, record outcome, limitations, and residual risk, and label reliability per [Metrics Guidance](../../docs/metrics.md).
 7. **Hand off persistent work.** Pass dashboards, SLO alerts, and capacity findings to DevOps / CI-CD; keep transient diagnostics local and safe.
-8. **Escalate new tooling needs.** If new telemetry, profiler agents, credentials, continuous profiling, or infrastructure is needed, stop and propose it through `project-coordinator` for explicit approval.
+8. **Escalate new tooling needs.** If new telemetry, profiler agents, credentials, continuous profiling, or infrastructure is needed, stop and propose it through `delivery-lead` for explicit approval.
 
 ## Definition of Done
 - [ ] Baseline and post-change measurements are bound to artifact/version, environment, workload, data, and time window.

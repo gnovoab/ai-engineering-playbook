@@ -8,7 +8,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_REL = "workflows/schema/workflow-contract.schema.json"
 FIXTURE_DIR = "scripts/fixtures/validate-workflows/contracts"
 FORBIDDEN_ALLOW = {"merge", "approve-pr", "self-approve"}
-RESTRICTED_ROLES = {"product-manager", "delivery-manager", "playbook-curator"}
+RESTRICTED_ROLES = {"product-manager", "playbook-curator", "delivery-lead", "devops-manager",
+                    "requirements-analyst", "requirements-reviewer", "engineering-assurance-lead"}
 RESTRICTED_DENY = {"edit", "shell", "commit", "push", "dispatch", "board-write", "merge", "approve-pr", "self-approve"}
 HUMAN_ONLY = "human-code-owner"
 def load_json(path):
@@ -220,6 +221,7 @@ def self_test(root):
         return 1
     cases = [
         ("contract-valid.fixture", None),
+        ("contract-restricted-delivery-grant.fixture", "restricted role 'delivery-lead'"),
         ("contract-tier-routes.fixture", None),
         ("contract-duplicate-id.fixture", "duplicate stage id"),
         ("contract-unknown-stage.fixture", "unknown stage"),

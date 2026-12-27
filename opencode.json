@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "default_agent": "project-coordinator",
+  "default_agent": "delivery-lead",
   "permissions": [
     { "action": "jira-coordinator_*", "resource": "*", "effect": "deny" },
     { "action": "jira-requirements_*", "resource": "*", "effect": "deny" }
@@ -22,7 +22,7 @@
     "security-reviewer": {
       "model": "opencode-go/deepseek-v4.1-flash"
     },
-    "enterprise-reviewer": {
+    "engineering-assurance-lead": {
       "model": "opencode-go/deepseek-v4.1-flash"
     },
     "principal-developer": {
@@ -40,10 +40,10 @@
     "code-reviewer": {
       "model": "opencode-go/deepseek-v4.1-flash"
     },
-    "project-coordinator": {
+    "delivery-lead": {
       "permissions": [{ "action": "jira-coordinator_*", "resource": "*", "effect": "allow" }]
     },
-    "requirements": {
+    "requirements-analyst": {
       "permissions": [{ "action": "jira-requirements_*", "resource": "*", "effect": "allow" }]
     }
   },

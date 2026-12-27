@@ -13,7 +13,7 @@ A defect report, production incident, or failing check.
 - **Security Reviewer:** Involved when the defect is security-related (auth bypass, data exposure, injection).
 - **Architect:** Involved when the root cause is a design flaw.
 - **DevOps / CI-CD:** Involved for infrastructure, pipeline, or production incidents.
-- **Business Analyst:** Involved when the expected behavior is unclear or a requirement is wrong.
+- **Requirements Analyst:** Involved when the expected behavior is unclear or a requirement is wrong.
 
 ## Severity Levels
 - **Sev 1 (Critical):** Production outage, data loss, or security breach. Fix immediately with expedited review.
@@ -40,7 +40,7 @@ A defect report, production incident, or failing check.
 - For failures spanning multiple components, inspect or log inputs and outputs at each component boundary before proposing a fix so the failing boundary is isolated with evidence rather than guesswork.
 - Remove any temporary diagnostic logging before committing the fix.
 - Check whether the same flaw exists in other places.
-- If the requirement itself is wrong, return to the Business Analyst before fixing.
+- If the requirement itself is wrong, return to the Requirements Analyst before fixing.
 - **Gate:** Root cause documented in the PR description.
 
 ### 4. Fix (Backend Developer / Frontend Developer)
@@ -73,9 +73,9 @@ A defect report, production incident, or failing check.
 ## Coverage, Return Paths, Autonomy and Recovery
 
 - Entry/trigger: defect report, production incident, or failing check; severity triage routes risk-based participation and the existing Sev 1/Sev 2 emergency path remains unchanged.
-- Requirement/readiness: when expected behaviour is unclear or the requirement is wrong, return to Business Analyst/Product Manager through `project-coordinator`; apply the Definition of Ready proportionately to item scope and risk (small/low-risk fixes stay lightweight; failing reproduction and root-cause proof belong BUILD/VERIFY, not a DOR precondition).
+- Requirement/readiness: when expected behaviour is unclear or the requirement is wrong, return to Requirements Analyst/Product Manager through `delivery-lead`; apply the Definition of Ready proportionately to item scope and risk (small/low-risk fixes stay lightweight; failing reproduction and root-cause proof belong BUILD/VERIFY, not a DOR precondition).
 - Return paths: failed review returns to the author with fresh SHA-bound re-review; failed verification returns `NOT VERIFIED` or a defect to the owning specialist; material change invalidates affected evidence only while unrelated work continues; unresolved blockers escalate under existing human gates.
-- Autonomy and recovery: agents determine the next permitted action from the work item, workflow, and recorded evidence without routine owner intervention; after interruption, context loss, or runtime handover, resume from the latest durable checkpoint and authoritative issue/PR/branch evidence per `agents/meta/project-coordinator.md` and `agents/meta/task-coordinator.md` without duplicate claims, branches, PRs, or repeated valid work.
+- Autonomy and recovery: agents determine the next permitted action from the work item, workflow, and recorded evidence without routine owner intervention; after interruption, context loss, or runtime handover, resume from the latest durable checkpoint and authoritative issue/PR/branch evidence per `agents/meta/delivery-lead.md` without duplicate claims, branches, PRs, or repeated valid work.
 - Definition of Done layers and acceptance evidence semantics follow `docs/outcome-driven-requirements.md` and `## Quality standard` in `workflows/engineering-lifecycle.md`; merged or Board `Done` is engineering completion, not accepted outcome.
 
 ## Handoff Summary

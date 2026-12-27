@@ -9,15 +9,15 @@
     "controls": ["governance","security-review","independent-review","human-approval","exclusive-coordinator-authority"]
   },
   "components": [
-    {"id":"engineering-lifecycle","version":"1.0.0"}, {"id":"project-coordinator","version":"1.0.0"},
-    {"id":"task-coordinator","version":"1.0.0"}, {"id":"pr-review-loop","version":"1.0.0"},
-    {"id":"code-reviewer","version":"1.0.0"}, {"id":"principal-developer","version":"1.0.0"},
-    {"id":"security-reviewer","version":"1.0.0"}, {"id":"slice-delivery","version":"1.0.0"},
-    {"id":"backend-developer","version":"1.0.0"}, {"id":"product-manager","version":"1.0.0"},
-    {"id":"product-qa","version":"1.0.0"}, {"id":"product-qa-journey-assurance","version":"1.0.0"},
-    {"id":"devops-cicd","version":"1.0.0"}, {"id":"release-management","version":"1.0.0"},
-    {"id":"observability-setup","version":"1.0.0"}, {"id":"context-lifecycle-safety","version":"1.0.0"},
-    {"id":"human-merge-acceptance","version":"1.0.0"}, {"id":"operational-recovery","version":"1.0.0"}
+    {"id":"engineering-lifecycle","version":"1.0.0"}, {"id":"delivery-lead","version":"1.0.0"},
+    {"id":"pr-review-loop","version":"1.0.0"}, {"id":"code-reviewer","version":"1.0.0"},
+    {"id":"principal-developer","version":"1.0.0"}, {"id":"security-reviewer","version":"1.0.0"},
+    {"id":"slice-delivery","version":"1.0.0"}, {"id":"backend-developer","version":"1.0.0"},
+    {"id":"product-manager","version":"1.0.0"}, {"id":"product-qa","version":"1.0.0"},
+    {"id":"product-qa-journey-assurance","version":"1.0.0"}, {"id":"devops-cicd","version":"1.0.0"},
+    {"id":"release-management","version":"1.0.0"}, {"id":"observability-setup","version":"1.0.0"},
+    {"id":"context-lifecycle-safety","version":"1.0.0"}, {"id":"human-merge-acceptance","version":"1.0.0"},
+    {"id":"operational-recovery","version":"1.0.0"}
   ],
   "productConfig": {
     "paths": ["src/main/java","src/test/java","src/main/resources"],

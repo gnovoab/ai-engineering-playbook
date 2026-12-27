@@ -55,12 +55,12 @@ Requirement readiness is evidence-based, applies to existing GitHub work items, 
 - Dependencies, test data, and environment availability are sufficient.
 - No unresolved material ambiguity remains; delivery scope is appropriate and testable; applicable acceptance scenarios are established before implementation.
 - Fail-first proof and test implementation belong to BUILD/VERIFY, not a Definition of Ready precondition. Controlled simulations cannot substitute for integrated acceptance evidence.
-- Builders and verifiers return specific missing information to the Business Analyst or Product Manager through `project-coordinator` instead of guessing. Recheck readiness on the existing item/workflow; avoid checklist compliance and record only the evidence the risk warrants.
+- Builders and verifiers return specific missing information to the Requirements Analyst or Product Manager through `delivery-lead` instead of guessing. Recheck readiness on the existing item/workflow; avoid checklist compliance and record only the evidence the risk warrants.
 
 ## BUILD grooming (separate from requirement readiness)
 
 - Requirement readiness (Definition of Ready) and implementation readiness are distinct. After the item meets the Definition of Ready, the accountable developer, with the QA Engineer and other applicable specialists, recommends the relevant specialists and approach for the scope.
-- `project-coordinator` classifies and dispatches using existing task classes, alignment tiers, and objective risk triggers (ADR-0006 status unchanged). Record the concise approach on the existing item or in the same Implementation Agreement; create no parallel record, tracker, or approval committee and do not duplicate ADR-0006 ceremony. Lightweight low-risk work uses the lightweight path.
+- `delivery-lead` classifies and dispatches using existing task classes, alignment tiers, and objective risk triggers (ADR-0006 status unchanged). Record the concise approach on the existing item or in the same Implementation Agreement; create no parallel record, tracker, or approval committee and do not duplicate ADR-0006 ceremony. Lightweight low-risk work uses the lightweight path.
 - Implementation grooming never replaces independent review, required checks, security review, or owner-only merge; existing human gates and authority are unchanged.
 
 ## Outcome hierarchy v0
@@ -69,7 +69,7 @@ Requirement readiness is evidence-based, applies to existing GitHub work items, 
 
 - Group and relate work only through existing native GitHub capability: current issue types (`Task`, `Bug`, `Feature`), native issue relationships and sub-issues, linked pull requests, and issue body or comment documentation. There are no `Epic` or `Story` issue types, dedicated outcome fields or milestones, or new labels or statuses today.
 
-- Do not add fields, labels, statuses, or schema without explicit future owner approval. Task Coordinator remains the sole board writer, and existing issue-body and board-field ownership rules are unchanged.
+- Do not add fields, labels, statuses, or schema without explicit future owner approval. Delivery Lead remains the sole board writer, and existing issue-body and board-field ownership rules are unchanged.
 
 - Where a native GitHub capability gap is material, a future recommendation must state its benefits, impact, and rollback before the owner decides.
 
@@ -81,7 +81,7 @@ Requirement readiness is evidence-based, applies to existing GitHub work items, 
 
 - **Product capability outcomes** require independent Product QA evidence for actual integrated behaviour, including failures, bound to the artifact, environment, dataset, timestamp, and verifier (recorded by acceptance scenario ID with any legacy journey ID preserved), aligned with [`skills/product/product-qa-journey-assurance.md`](../skills/product/product-qa-journey-assurance.md), plus a recorded Product Manager confirmation that the acceptance criteria are covered. Missing Product Manager confirmation is `awaiting` (not accepted). Batched execution is permitted only when evidence remains attributable to each accepted capability.
 
-- **Technical, architecture, security, and operational outcomes** use the relevant independent specialist assurance (for example QA Engineer, Security Reviewer, Principal Developer, or Enterprise Review Board); they do not require artificial Product QA.
+- **Technical, architecture, security, and operational outcomes** use the relevant independent specialist assurance (for example QA Engineer, Security Reviewer, Principal Developer, or Engineering Assurance Lead); they do not require artificial Product QA.
 
 - Acceptance evidence must be current and traceable to the requirement. Material change invalidates earlier evidence for the affected scope and requires re-verification; unrelated delivery continues.
 
@@ -130,6 +130,6 @@ Requirement readiness is evidence-based, applies to existing GitHub work items, 
 
 ## Cross-runtime accountability and coordination
 
-No new agents are created. FRAMEWORK owns the canonical model, consolidation, backlog alignment, BOARD definition, and cross-workstream views. Claude CASINO owns CASINO platform work, local acceptance, `#462`, and shared integration; Claude SLOTS owns Slots; TOOLING owns `#458` isolation, credentials, and portable environments; OpenCode FOOTBALL owns Football and integration. Task Coordinator remains sole board writer and records evidence in existing GitHub records. Equivalent governance, quality, security, and assurance standards apply in every runtime; contribute evidence to `#235` without duplicate evaluation or artificial workloads. No runtime or subscription dependency is created, and the owner is not a relay between runtimes.
+No new agents are created. FRAMEWORK owns the canonical model, consolidation, backlog alignment, BOARD definition, and cross-workstream views. Claude CASINO owns CASINO platform work, local acceptance, `#462`, and shared integration; Claude SLOTS owns Slots; TOOLING owns `#458` isolation, credentials, and portable environments; OpenCode FOOTBALL owns Football and integration. Delivery Lead remains sole board writer and records evidence in existing GitHub records. Equivalent governance, quality, security, and assurance standards apply in every runtime; contribute evidence to `#235` without duplicate evaluation or artificial workloads. No runtime or subscription dependency is created, and the owner is not a relay between runtimes.
 
 **Related records:** owner approval and requirements items `#458`, `#462`, `#298`, `#352`, `#414`, `#348`, `#235`; existing requirements register [`docs/software-factory-requirements-baseline.md`](software-factory-requirements-baseline.md), and lifecycle and review workflows [`workflows/engineering-lifecycle.md`](../workflows/engineering-lifecycle.md) and [`workflows/pr-review-loop.md`](../workflows/pr-review-loop.md).

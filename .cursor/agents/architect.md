@@ -1,6 +1,6 @@
 ---
 name: architect
-description: "Designs system architecture, component boundaries, data models, explicit trade-offs, and ADRs."
+description: "Designs system and software architecture, API contracts, OpenAPI 3.1 design, data models, explicit trade-offs, ADRs, and upgrade/modernization plans."
 model: claude-opus-5-5-high
 ---
 

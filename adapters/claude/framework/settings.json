@@ -29,7 +29,7 @@
     ],
     "disableBypassPermissionsMode": "disable",
     "allow": [
-      "Agent(requirements)",
+      "Agent(requirements-analyst)",
       "Agent(requirements-reviewer)",
       "Edit(/__FRAMEWORK_ROOT__/stations/requirements/output/**)",
       "mcp__jira-coordinator__jira_status",

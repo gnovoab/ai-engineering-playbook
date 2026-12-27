@@ -7,7 +7,7 @@
 # and starts the named session from the framework root. Usage:
 #   scripts/claude-operator.sh [--dry-run] TOOLING|FRAMEWORK
 # TOOLING   -> platform-operator (global runtime role; not a coordinator)
-# FRAMEWORK -> project-coordinator.
+# FRAMEWORK -> delivery-lead.
 # Nothing here changes credentials, plans, billing or activation.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -38,7 +38,7 @@ done
 case "$NAME" in
   TOOLING) AGENT=platform-operator ;;
   FRAMEWORK)
-    AGENT=project-coordinator ;;
+    AGENT=delivery-lead ;;
 esac
 
 SL_CMD="r='$ROOT'; case \"\$r\" in /*) exec /bin/bash --norc --noprofile '$ROOT/.claude/hooks/claude-statusline.sh';; *) exec /bin/bash --norc --noprofile \"\${CLAUDE_PROJECT_DIR:?}/.claude/hooks/claude-statusline.sh\";; esac"

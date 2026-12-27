@@ -6,19 +6,19 @@ Practical, reusable option checklists for a first client engagement. They reuse 
 
 **Two different gates:** Internal engineering readiness (quality gates, SHA-bound review, Product QA evidence, operational readiness, integrated handover) is not the same as first-engagement-specific contractual, environment, confidentiality, security, and client-acceptance gates. Satisfying the internal milestones never authorises client access, client-data handling, contractual acceptance, or a paid commitment. The owner decides which additional gates apply, records each decision, and remains the sole release, commercial, and merge authority.
 
-**How to use:** Keep only the templates the engagement needs. Store the filled records in existing project artifacts, planning notes, board issues (`gnovoab/ai-task-board` via `task-coordinator`), PR evidence, or owner-approved client-shareable documents. A private working version and a sanitised client-shareable version may be separate; derive the shareable version by removing internal board content, credentials, strategy notes, and personal data, and have the owner review it before sharing. Pilot these templates on the first engagement with a dry run (see the final checklist) before treating them as standard.
+**How to use:** Keep only the templates the engagement needs. Store the filled records in existing project artifacts, planning notes, board issues (`gnovoab/ai-task-board` via `delivery-lead`), PR evidence, or owner-approved client-shareable documents. A private working version and a sanitised client-shareable version may be separate; derive the shareable version by removing internal board content, credentials, strategy notes, and personal data, and have the owner review it before sharing. Pilot these templates on the first engagement with a dry run (see the final checklist) before treating them as standard.
 
 ## Existing mechanisms these templates reuse
 
 | Need | Reuse instead of creating |
 | --- | --- |
 | Product direction, journeys, feedback | `agents/01-discovery/product-manager.md` |
-| Requirements, acceptance criteria, solution docs | `agents/01-discovery/business-analyst.md` |
-| Delivery plan, critical path, handover, outcome review | `agents/meta/delivery-manager.md`; `workflows/engineering-lifecycle.md` |
+| Requirements, acceptance criteria, solution docs | `agents/01-discovery/requirements-analyst.md` |
+| Delivery plan, critical path, handover, outcome review | `agents/meta/delivery-lead.md`; `workflows/engineering-lifecycle.md` |
 | Technical test strategy and gates | `agents/04-verify/qa-engineer.md`; `skills/backend/spring-boot-testing.md` |
 | Independent product acceptance evidence | `agents/04-verify/product-qa.md`; `skills/product/product-qa-journey-assurance.md` |
-| Architecture, contract, UI, operations decisions | `architect`, `api-designer`, `product-designer`, `devops-cicd` roles |
-| Task tracking and change records | Existing issue or planning artifact maintained by `task-coordinator` |
+| Architecture, contract, UI, operations decisions | `architect`, `product-designer`, `devops-cicd` roles |
+| Task tracking and change records | Existing issue or planning artifact maintained by `delivery-lead` |
 | Evidence milestones | The nine non-status milestones in `workflows/engineering-lifecycle.md` |
 | Release readiness and handover | `workflows/release-management.md`; `docs/human/README.md` |
 
@@ -31,7 +31,7 @@ Engagement / project:            <name>
 Client sponsor:                 <name, role>
 Client stakeholders:            <name, role, interest>
 Decision authority:             <who accepts scope, changes, deliverables, invoices>
-Our owner / coordinator:        <owner, project-coordinator>
+Our owner / coordinator:        <owner, delivery-lead>
 Goals:                          <business outcomes sought>
 Target outcomes / measures:     <measurable outcome, evidence source>
 Hard constraints:               <dates, budget, technology, regulatory, contract references>
@@ -61,7 +61,7 @@ Change rule:                    <how changes are raised and approved; template 5
 Open scope questions:           <question, owner, due date>
 ```
 
-Acceptance criteria should reference the existing Business Analyst or specification baseline in Given-When-Then form rather than being rewritten here. Note clearly where contractual acceptance, payment, service levels, or remedies would sit; those are owner/legal decisions and must not be stated as commitments by agents.
+Acceptance criteria should reference the existing Requirements Analyst or specification baseline in Given-When-Then form rather than being rewritten here. Note clearly where contractual acceptance, payment, service levels, or remedies would sit; those are owner/legal decisions and must not be stated as commitments by agents.
 
 ## 3. Estimate one-pager
 
@@ -83,7 +83,7 @@ Record confidence and range in plain language. Do not present internal effort ba
 
 ## 4. Delivery, milestone, and demo plan
 
-Purpose: show how work is organized, what can run in parallel, and when the client sees progress. Build on the Delivery Manager's integrated view and existing evidence milestones.
+Purpose: show how work is organized, what can run in parallel, and when the client sees progress. Build on the Delivery Lead's integrated view and existing evidence milestones.
 
 ```text
 Streams:                        <stream, owner role, outcome>
@@ -160,7 +160,7 @@ Complete the access revocation or transfer checklist before engagement closure a
 
 ## 8. Feedback log and repeatable execution checklist
 
-Purpose: capture client feedback and outcomes, then turn them into repeatable practice. The Product Manager, Delivery Manager, and Product QA provide readiness recommendations; the owner decides release and handover.
+Purpose: capture client feedback and outcomes, then turn them into repeatable practice. The Product Manager, Delivery Lead, and Product QA provide readiness recommendations; the owner decides release and handover.
 
 ```text
 Feedback / opportunity:          <source, date, summary>
@@ -181,13 +181,13 @@ Give outcome evidence a clear label (Verified, Proxy, or Unavailable) as in `doc
 | # | Template | Primary owner | Typical home |
 | --- | --- | --- | --- |
 | 1 | Engagement brief and onboarding | Product Manager / owner | Project notes; sanitised client copy |
-| 2 | Scope/SOW summary and acceptance baseline | Business Analyst / owner | Spec summary and board issue |
-| 3 | Estimate one-pager | Delivery Manager / owner | Planning artifact; commercial terms stay with owner |
-| 4 | Delivery, milestone, and demo plan | Delivery Manager | Integrated plan and existing evidence milestones |
-| 5 | Change and scope-control record | Delivery Manager | Existing issue or planning artifact |
+| 2 | Scope/SOW summary and acceptance baseline | Requirements Analyst / owner | Spec summary and board issue |
+| 3 | Estimate one-pager | Delivery Lead / owner | Planning artifact; commercial terms stay with owner |
+| 4 | Delivery, milestone, and demo plan | Delivery Lead | Integrated plan and existing evidence milestones |
+| 5 | Change and scope-control record | Delivery Lead | Existing issue or planning artifact |
 | 6 | UAT and client acceptance record | Product QA / owner | Existing release or acceptance evidence |
-| 7 | Handover and support-readiness pack | Delivery Manager / DevOps | Release record and handover comment |
-| 8 | Feedback log and execution checklist | Product Manager / Delivery Manager | Board issue and outcome review |
+| 7 | Handover and support-readiness pack | Delivery Lead / DevOps | Release record and handover comment |
+| 8 | Feedback log and execution checklist | Product Manager / Delivery Lead | Board issue and outcome review |
 
 These templates are references, not substitutes for the canonical roles, workflows, review rules, quality gates, or security boundaries. They add no tracker, board schema, or automatic approval; every contractual, data-handling, access, and release decision remains with the human owner and, where relevant, legal or commercial advisors.
 

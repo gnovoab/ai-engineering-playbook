@@ -35,7 +35,7 @@ Configure and enforce modern Java quality gates—**Spotless**, **Error Prone + 
 - Error Prone Gradle plugin: use `5.x`. It renames `isEnabled` to `enabled`. `4.x` emits `Configuration.setVisible` deprecations.
 - With `org.gradle.parallel=true`, set `org.gradle.tooling.parallel=true`.
 - Pitest with zero mutation targets fails with "No mutations found". Use `failWhenNoMutations.set(false)` only as a documented, temporary skeleton setting, and remove it when the targeted packages contain code.
-- A reference scaffold and its verification steps live in `agents/03-build/project-scaffolder.md`.
+- A reference scaffold and its verification steps live in `skills/backend/project-scaffolding.md`.
 
 ## Definition of Done
 - [ ] `./gradlew check` runs Spotless, Error Prone + NullAway, tests (including ArchUnit), and JaCoCo verification, failing on any violation.

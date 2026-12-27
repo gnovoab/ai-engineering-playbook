@@ -4,8 +4,9 @@
 Wired in .claude/settings.json with "onFailure": "block" (a missing, crashing or slow hook is
 otherwise fail-open). It guards only the roles in POLICY, identified by the hook input's
 `agent_type` (also set for a `claude --agent <role>` main thread). A call with no agent_type, or
-an unlisted role, is not guarded. `project-coordinator` keeps a deny-all POLICY entry even though
-its shim has no Bash tool.
+an unlisted role, is not guarded. `delivery-lead` keeps a deny-all POLICY entry even though
+its shim has no Bash tool, and the retired names `project-coordinator` and `task-coordinator` stay deny-all.
+The board write tables below are granted to no role while the Delivery Lead safeguard applies.
 
 Design: the command is parsed once with shlex; the raw command must equal the canonical
 shlex.join(argv) form (outer whitespace aside), so the command already executes as its validated
@@ -88,8 +89,11 @@ CLAUDE_EXACT = [["claude", "--version"], ["gh", "--version"], ["gh", "auth", "st
                 ["git", "worktree", "list"], ["git", "remote", "-v"]]
 
 POLICY = {
+    # Temporary safeguard: Delivery Lead has no shell access; any Bash call is denied.
+    "delivery-lead": {"gh": {}, "git": False, "exact": []},
+    # Retired role names stay deny-all so a leftover local definition gains nothing.
     "project-coordinator": {"gh": {}, "git": False, "exact": []},
-    "task-coordinator": {"gh": {**BOARD_READ_ONLY_REPO, **BOARD_WRITE}, "git": False, "exact": [], "board_only": True},
+    "task-coordinator": {"gh": {}, "git": False, "exact": []},
     "platform-operator": {"gh": {**READ_GH}, "git": True, "exact": CLAUDE_EXACT},
 }
 

@@ -857,10 +857,10 @@ write_valid_tracked_list() {
     "README.md" \
     "projects/.keep" \
     "stations/.keep" \
-    ".opencode/agents/project-coordinator.md" \
+    ".opencode/agents/delivery-lead.md" \
     ".opencode/modes/level-0-free.json" \
     ".cursor/rules/ai-engineering-core.mdc" \
-    ".cursor/agents/project-coordinator.md" \
+    ".cursor/agents/delivery-lead.md" \
     "scripts/example.sh" \
     "docs/example.md" \
     "skills/backend/example.md" \

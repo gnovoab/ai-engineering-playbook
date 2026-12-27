@@ -209,7 +209,7 @@ else bad "OpenRouter happy path failed: $(cat "$T/stderr")"; fi
 # 2b. FRAMEWORK launch is no longer blocked by the removed activation file.
 reset_ok go-ok
 if run_provider --profile opencode-go-via-claude-code FRAMEWORK; then
-  grep -q -- '--agent project-coordinator --name FRAMEWORK --settings' "$T/out" || bad "FRAMEWORK role/args wrong"
+  grep -q -- '--agent delivery-lead --name FRAMEWORK --settings' "$T/out" || bad "FRAMEWORK role/args wrong"
   check_common_settings
 else bad "FRAMEWORK launch failed: $(cat "$T/stderr")"; fi
 

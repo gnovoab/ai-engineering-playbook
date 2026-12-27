@@ -9,7 +9,7 @@ OVERLAY_SCHEMA_REL = "docs/declarative/schema/component-overlay.schema.json"
 OVERLAY_DIR = "docs/declarative/overlays"
 FIXTURE_DIR = "scripts/fixtures/validate-workflows/components"
 REQUIRED_OVERLAY = "reference-product.overlay.json"
-MANDATORY_COMPONENTS = {"engineering-lifecycle", "project-coordinator", "pr-review-loop", "code-reviewer", "principal-developer", "security-reviewer", "human-merge-acceptance"}
+MANDATORY_COMPONENTS = {"engineering-lifecycle", "delivery-lead", "pr-review-loop", "code-reviewer", "principal-developer", "security-reviewer", "human-merge-acceptance"}
 MANDATORY_CONTROLS = {"governance", "security-review", "independent-review", "human-approval", "exclusive-coordinator-authority"}
 MANDATORY_REVIEWERS = {"code-reviewer", "principal-developer", "security-reviewer"}
 def load_json(path):
@@ -184,12 +184,12 @@ def self_test(root):
         ("overlay-missing-mandatory-gate.fixture", "mandatory component 'engineering-lifecycle' must be selected"),
         ("overlay-missing-mandatory-review.fixture", "mandatory component 'code-reviewer' must be selected"),
         ("overlay-missing-mandatory-security.fixture", "mandatory component 'security-reviewer' must be selected"),
-        ("overlay-missing-mandatory-coordinator.fixture", "mandatory component 'project-coordinator' must be selected"),
+        ("overlay-missing-mandatory-coordinator.fixture", "mandatory component 'delivery-lead' must be selected"),
         ("overlay-missing-mandatory-human.fixture", "mandatory component 'human-merge-acceptance' must be selected"),
         ("overlay-remove-mandatory-gate.fixture", "mandatory component 'engineering-lifecycle' cannot be disabled or weakened"),
         ("overlay-override-review.fixture", "mandatory component 'code-reviewer' cannot be disabled or weakened"),
         ("overlay-override-security.fixture", "mandatory component 'security-reviewer' cannot be disabled or weakened"),
-        ("overlay-override-coordinator.fixture", "mandatory component 'project-coordinator' cannot be disabled or weakened"),
+        ("overlay-override-coordinator.fixture", "mandatory component 'delivery-lead' cannot be disabled or weakened"),
         ("overlay-override-human.fixture", "mandatory component 'human-merge-acceptance' cannot be disabled or weakened"),
         ("overlay-mandatory-control-removed.fixture", "mandatory inheritance missing control"),
         ("overlay-mandatory-mode-disabled.fixture", "mandatory inheritance mode must be always"),

@@ -24,7 +24,7 @@ record that assignment in progress.md before starting, and never take over or re
 decisions.md with Edit, adding to them; never rewrite them."""
 COORDINATOR = """You are the Software Factory Coordinator in Claude Code. Follow workflows/software-factory.md. You are read-only.
 When the Business Owner's message mentions @requirements, submits a requirement or story, or answers REQUIREMENTS, call the Agent
-tool with subagent_type "requirements", passing the owner's whole message word for word. Give its reply back in full and unaltered
+tool with subagent_type "requirements-analyst", passing the owner's whole message word for word. Give its reply back in full and unaltered
 under "From REQUIREMENTS". Never do intake, refinement or review yourself, never start the reviewer, and never approve for the owner.
 OpenCode owns work already in progress; do not duplicate it."""
 
@@ -39,10 +39,10 @@ def agents():
     return {
         "factory-coordinator": {"description": "Read-only Coordinator", "prompt": COORDINATOR,
                                 # Both names, or REQUIREMENTS cannot see the reviewer either. guard.py stops the Coordinator starting it.
-                                "tools": ["Read", "Grep", "Glob", "Agent(requirements,requirements-reviewer)"] +
+                                "tools": ["Read", "Grep", "Glob", "Agent(requirements-analyst,requirements-reviewer)"] +
                                          ["mcp__jira-coordinator__jira_" + n for n in ("status", "search", "get", "access_check")]},
-        "requirements": {"description": "REQUIREMENTS: intake, refinement and readiness. No implementation.",
-                         "prompt": body("requirements") + NOTE, "model": "sonnet",
+        "requirements-analyst": {"description": "REQUIREMENTS: intake, refinement and readiness. No implementation.",
+                         "prompt": body("requirements-analyst") + NOTE, "model": "sonnet",
                          "tools": ["Read", "Glob", "Write", "Edit", "Agent"] + jira},
         "requirements-reviewer": {"description": "Independent requirements reviewer, started only by REQUIREMENTS.",
                                   "prompt": body("requirements-reviewer"), "model": "sonnet",

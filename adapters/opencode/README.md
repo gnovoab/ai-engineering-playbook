@@ -4,11 +4,11 @@ OpenCode reads `AGENTS.md` as project instructions, then discovers agents native
 
 ## Software Factory bootstrap state
 
-The operating instructions are [`workflows/software-factory.md`](../../workflows/software-factory.md), with the human guide in [`SOFTWARE-FACTORY-GUIDE.md`](../../SOFTWARE-FACTORY-GUIDE.md). During the bootstrap restriction, **OpenCode dispatch of engineering and review specialists is suspended**. `project-coordinator` is read-only and may start only the `requirements` subagent; `requirements` may start only `requirements-reviewer`. Other subagent shims remain installed for their canonical roles but must not be dispatched during bootstrap.
+The operating instructions are [`workflows/software-factory.md`](../../workflows/software-factory.md), with the human guide in [`SOFTWARE-FACTORY-GUIDE.md`](../../SOFTWARE-FACTORY-GUIDE.md). During the bootstrap restriction, **OpenCode dispatch of engineering and review specialists is suspended**. `delivery-lead` is read-only and may start only the `requirements-analyst` subagent; `requirements-analyst` may start only `requirements-reviewer`. Other subagent shims remain installed for their canonical roles but must not be dispatched during bootstrap.
 
 ## What It Provides
 
-`.opencode/agents/<role>.md` — 24 canonical role shims (23 subagents plus 1 parent-only `project-coordinator` with `mode: primary`), one per role in `agents/`, plus two authorised OpenCode-only requirements subagents (`requirements.md` and `requirements-reviewer.md`): **26 shims in total**, whose exact ordered permission lists are validated. The tracked `opencode.json` sets `default_agent: project-coordinator` and the portable Jira tool deny/allow policy. Connector/MCP configuration and machine-specific paths stay local and untracked in `.opencode/opencode.json` (gitignored). Each canonical shim is:
+`.opencode/agents/<role>.md` — **20 canonical role shims** (19 subagents plus 1 parent-only `delivery-lead` with `mode: primary`), one per delivery role in `agents/`. The exact ordered permission lists of `delivery-lead`, `requirements-analyst` and `requirements-reviewer` are validated. The tracked `opencode.json` sets `default_agent: delivery-lead` and the portable Jira tool deny/allow policy. Connector/MCP configuration and machine-specific paths stay local and untracked in `.opencode/opencode.json` (gitignored). Each canonical shim is:
 
 ```markdown
 ---
@@ -35,20 +35,20 @@ Frontmatter carries only what OpenCode needs to route the subagent (`description
 
 | Agent | `edit` | `shell` | `subagent` |
 | --- | --- | --- | --- |
-| `project-coordinator` | deny (read/glob/grep only; `.env` reads denied) | deny | only `requirements` |
-| `requirements` | only `stations/requirements/output/*` | deny | only `requirements-reviewer` |
+| `delivery-lead` | deny (read/glob/grep only; `.env` reads denied) | deny | only `requirements-analyst` |
+| `requirements-analyst` | only `stations/requirements/output/*` | deny | only `requirements-reviewer` |
 | `requirements-reviewer` | only `stations/requirements/output/reviews/*` | deny | deny |
-| `code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer` | deny | deny | unset (base policy: allow) |
-| `human-assurance-reviewer` | deny | deny | deny |
-| `product-manager`, `delivery-manager` | deny | deny | deny |
+| `code-reviewer`, `security-reviewer`, `principal-developer` | deny | deny | unset (base policy: allow) |
+| `engineering-assurance-lead` | deny | deny | deny |
+| `product-manager`, `devops-manager` | deny | deny | deny |
 | `product-qa` | deny | scoped approval profile (default deny; narrow verification allows; explicit high-risk denies) | deny |
 | all other roles | unset (default base policy: allow) | unset (default base policy: allow) | unset (default base policy: allow) |
 
-OpenCode V2 subagents use their own permissions/base policy and do not inherit parent permissions; unset entries therefore follow the default base policy (allow). `product-manager` and `delivery-manager` retain read-only file and web discovery (`read`, `glob`, `grep`, `webfetch`, `websearch` follow base allow) for product/delivery planning; `edit`, `shell`, and `subagent` are denied. `human-assurance-reviewer` denies `edit`, `shell`, and `subagent` while preserving read-only `read`/`grep`/`glob` discovery. `product-qa` keeps shell for controlled non-production browser/API/journey verification: its ordered rules deny unjustified commands by default, allow a narrow verification allowlist (`curl`, Playwright, existing test/e2e scripts, git inspection, non-production log reads), and explicitly deny board/GitHub, publication, deployment, and admin commands. OpenCode shell patterns are static defense-in-depth, not a secure sandbox: alternative tools/commands, URLs, and credentials can bypass text matching, so true non-production isolation requires environment, least-privilege credential, and access-control boundaries. Repository edits do not change shared-runtime configuration; effective-config/runtime verification and rollback remain a separate post-merge gate.
+OpenCode V2 subagents use their own permissions/base policy and do not inherit parent permissions; unset entries therefore follow the default base policy (allow). `product-manager` and `devops-manager` retain read-only file and web discovery (`read`, `glob`, `grep`, `webfetch`, `websearch` follow base allow) for product/delivery planning; `edit`, `shell`, and `subagent` are denied. `engineering-assurance-lead` denies `edit`, `shell`, and `subagent` while preserving read-only `read`/`grep`/`glob` discovery. `product-qa` keeps shell for controlled non-production browser/API/journey verification: its ordered rules deny unjustified commands by default, allow a narrow verification allowlist (`curl`, Playwright, existing test/e2e scripts, git inspection, non-production log reads), and explicitly deny board/GitHub, publication, deployment, and admin commands. OpenCode shell patterns are static defense-in-depth, not a secure sandbox: alternative tools/commands, URLs, and credentials can bypass text matching, so true non-production isolation requires environment, least-privilege credential, and access-control boundaries. Repository edits do not change shared-runtime configuration; effective-config/runtime verification and rollback remain a separate post-merge gate.
 
 Agent IDs are the file basenames, written kebab-case to mirror `agents/<stage>/<role>.md`.
 
-During bootstrap, only the `project-coordinator`, `requirements` and `requirements-reviewer` profiles participate in authorised work; the other agent rows remain defined for their canonical roles but are suspended from dispatch. `project-coordinator` may start only `requirements`, and `requirements` may start only `requirements-reviewer`.
+During bootstrap, only the `delivery-lead`, `requirements-analyst` and `requirements-reviewer` profiles participate in authorised work; the other agent rows remain defined for their canonical roles but are suspended from dispatch. `delivery-lead` may start only `requirements-analyst`, and `requirements-analyst` may start only `requirements-reviewer`.
 
 ## Why There Is No Copy Step
 
@@ -56,16 +56,16 @@ Claude Code, Cursor and OpenCode are each discovered from their own directory (`
 
 ## Using It
 
-**Bootstrap restriction:** do not ask `project-coordinator` to dispatch engineering or review specialists. Submit requirements through `@requirements`; the Coordinator's only authorised delegation is to `requirements`.
+**Bootstrap restriction:** do not ask `delivery-lead` to dispatch engineering or review specialists. Submit requirements through `@requirements`; the Coordinator's only authorised delegation is to `requirements-analyst`.
 
 When the bootstrap restriction is lifted, ask the primary agent for a role by name:
 
 ```text
 Use the code-reviewer subagent to review my current changes.
-Use the enterprise-reviewer subagent for a 10-pillar audit of the current branch.
+Use the engineering-assurance-lead subagent for a 10-pillar audit of the current branch.
 ```
 
-The 23 canonical specialist shims plus the two OpenCode-only requirements subagents use `mode: subagent`, so the primary agent launches them — a subagent cannot be selected as the session's primary agent. `project-coordinator` uses `mode: primary` so it can run as the top-level coordinator session (for example via `opencode mini --agent project-coordinator --prompt "..."`; the full-screen TUI has no `--agent` flag). `agent.list` (`<leader>a`) shows what is configured.
+The 19 specialist shims use `mode: subagent`, so the primary agent launches them — a subagent cannot be selected as the session's primary agent. `delivery-lead` uses `mode: primary` so it can run as the top-level coordinator session (for example via `opencode mini --agent delivery-lead --prompt "..."`; the full-screen TUI has no `--agent` flag). `agent.list` (`<leader>a`) shows what is configured.
 
 ## Portability
 
@@ -78,11 +78,11 @@ The 23 canonical specialist shims plus the two OpenCode-only requirements subage
 
 1. Add or edit the role in `agents/<stage>/<role>.md` (core, tool-agnostic).
 2. Add or edit the matching shim in `.opencode/agents/<role>.md` — frontmatter plus a one-line pointer. Never restate the role's mission in the shim.
-3. If the role is a reviewer, deny `edit` and `shell`; `human-assurance-reviewer` also denies `subagent` and preserves `read`/`grep`/`glob`. For hardened planning and Product QA roles follow the permission matrix above.
+3. If the role is a reviewer, deny `edit` and `shell`; `engineering-assurance-lead` also denies `subagent` and preserves `read`/`grep`/`glob`. For hardened planning and Product QA roles follow the permission matrix above.
 
 ## Optional Notification-State Adapter
 
-If the local environment provides an `opencode-notify-state` command on `PATH`, a parent `project-coordinator` session may use it to emit and resolve the optional semantic notification states defined in `agents/meta/project-coordinator.md`. The helper is an externally provided, optional local command; this adapter does not install or ship it. It is local delivery transport only, not task-board state or an approval source of truth; if the command is unavailable or fails, continue the engineering work normally.
+If the local environment provides an `opencode-notify-state` command on `PATH`, a parent `delivery-lead` session may use it to emit and resolve the optional semantic notification states defined in `agents/meta/delivery-lead.md`. The helper is an externally provided, optional local command; this adapter does not install or ship it. It is local delivery transport only, not task-board state or an approval source of truth; if the command is unavailable or fails, continue the engineering work normally.
 
 ```sh
 opencode-notify-state emit --project "<project>" --ref "<issue/pr/proposal>" \
@@ -98,7 +98,7 @@ opencode-notify-state resolve --project "<project>" --state-key "<stable-conditi
 
 ```sh
 opencode --version                                   # record installed version
-opencode debug agents | grep -c 'You are the \*\*'   # 25 shim body matches (26 shim files; REQUIREMENTS opens differently)
+opencode debug agents | grep -c 'You are the \*\*'   # shim body matches (20 shim files; the two requirements shims open differently)
 ```
 
 Counting the shim body marker rather than `"mode": "subagent"` keeps built-in agents out of the count; global agent shims you install add to the total. To assert one specific role:
@@ -107,6 +107,6 @@ Counting the shim body marker rather than `"mode": "subagent"` keeps built-in ag
 opencode debug agents | grep -q '"id": "code-reviewer"'
 ```
 
-Inspect `opencode debug agents` to confirm `project-coordinator` (`mode: primary`; bootstrap read-only profile with `requirements` as its only subagent), `requirements` and `requirements-reviewer` (`mode: subagent`; requirements-only profiles), and `code-reviewer` (`mode: subagent`, edit deny, shell deny); static file checks do not prove runtime discovery or enforcement.
+Inspect `opencode debug agents` to confirm `delivery-lead` (`mode: primary`; bootstrap read-only profile with `requirements-analyst` as its only subagent), `requirements-analyst` and `requirements-reviewer` (`mode: subagent`; requirements-only profiles), and `code-reviewer` (`mode: subagent`, edit deny, shell deny); static file checks do not prove runtime discovery or enforcement.
 
 If a new shim is not picked up, run `/reload` in the TUI. No restart is needed.

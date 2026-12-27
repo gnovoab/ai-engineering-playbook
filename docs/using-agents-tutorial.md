@@ -22,7 +22,7 @@ Then send your inputs one by one (or in small batches) and approve changes as yo
 
 **Best for:**
 - Processing a series of inputs (e.g., 10 blog posts or release notes with `playbook-curator`).
-- Back-and-forth discovery (`idea-validator`, `business-analyst`) or design (`architect`, `api-designer`).
+- Back-and-forth discovery (`idea-validator`, `requirements-analyst`) or design (`architect`).
 - Process retrospectives (`process-analyst`).
 
 ---
@@ -44,7 +44,7 @@ Launch the backend-developer subagent to add a `GET /api/players/{id}` endpoint 
 
 **Best for:**
 - Focused, bounded tasks where you want fresh context and clean separation from your main conversation.
-- Read-only audits (`code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer`, `human-assurance-reviewer`) where reviewer shims enforce read-only permissions.
+- Read-only audits (`code-reviewer`, `security-reviewer`, `principal-developer`, `engineering-assurance-lead`) where reviewer shims enforce read-only permissions.
 - Keeping your main chat uncluttered while specialists handle specific slices.
 
 ---
@@ -55,7 +55,7 @@ Launch the backend-developer subagent to add a `GET /api/players/{id}` endpoint 
 If a subagent finishes and you have a follow-up question or want it to iterate on its own output, ask the main assistant to **resume** that subagent instead of starting a new one. It keeps its earlier context without polluting your main chat.
 
 ```text
-Resume the playbook-curator subagent and apply only the skill change and the upgrade-advisor note from its report.
+Resume the playbook-curator subagent and apply only the skill change and the architect note from its report.
 ```
 
 ### Running Subagents in Parallel
@@ -100,6 +100,6 @@ opencode run "Act as the code-reviewer subagent and review git -C projects/<proj
 3. **Give subagents complete context.** A newly launched subagent does not see your earlier chat history. Include the project path (`projects/<project>`), target files, URLs, and constraints in the prompt.
 4. **Paste text when URLs are gated.** If an article is behind a login or paywall, paste the relevant text directly into the prompt.
 5. **Keep one role per chat or subagent.** Mixing roles in a single prompt blurs responsibilities and checklists. Switch via a new subagent or a new session instead.
-6. **Respect read-only reviewers.** Use `code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer`, and `human-assurance-reviewer` to produce findings; apply fixes with `backend-developer` / `frontend-developer` (or yourself) and re-run the review on the new SHA.
+6. **Respect read-only reviewers.** Use `code-reviewer`, `security-reviewer`, `principal-developer`, `engineering-assurance-lead` to produce findings; apply fixes with `backend-developer` / `frontend-developer` (or yourself) and re-run the review on the new SHA.
 7. **Prefer skills over copy-pasting.** When you add new knowledge (via `playbook-curator` or manually), put repeatable procedures in `skills/` and have agents reference them rather than duplicating instructions across multiple agent files.
 8. **Refresh after adding a new agent.** After adding or editing a shim in `.cursor/agents/` or `.opencode/agents/`, start a new chat in Cursor (or run `/reload` in OpenCode) so the tool picks up the change.

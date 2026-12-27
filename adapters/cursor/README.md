@@ -8,7 +8,7 @@ This is the adapter for Cursor, including Grok running inside Cursor. The `grok`
 
 ### Subagents (`.cursor/agents/<role>.md`)
 
-24 thin shims (23 subagents plus 1 parent-only `project-coordinator`), one per role in `agents/`. Each shim's body only points at the core file:
+20 thin shims (19 subagents plus 1 parent-only `delivery-lead`), one per role in `agents/`. Each shim's body only points at the core file:
 
 ```markdown
 ---
@@ -30,11 +30,11 @@ Frontmatter carries only what Cursor needs to route the subagent (`name`, `descr
 
 | Agent | `readonly` |
 | --- | --- |
-| `code-reviewer`, `security-reviewer`, `principal-developer`, `enterprise-reviewer`, `human-assurance-reviewer`, `product-manager`, `delivery-manager` | `true` |
+| `code-reviewer`, `security-reviewer`, `principal-developer`, `engineering-assurance-lead`, `product-manager`, `delivery-lead`, `devops-manager`, `requirements-analyst`, `requirements-reviewer` | `true` |
 | `product-qa` | omit (writable; prompt-only non-editing/no-dispatch boundary) |
 | all other roles | omit (writable) |
 
-`readonly: true` blocks edits and state-changing shell commands. Cursor has no granular permission that hard-denies every shell command or subagent dispatch. The enterprise reviewer, human-assurance reviewer, and `product-manager`/`delivery-manager` shims therefore also instruct the subagent not to run shell (and human-assurance reviewer and planning roles not to dispatch); that instruction is a prompt constraint. `product-manager`/`delivery-manager`/`human-assurance-reviewer` are compatible with `readonly: true` because they return artifacts in their report without file writes or state-changing shell. `product-qa` is intentionally not `readonly: true` because controlled non-production browser/API/journey verification needs shell; it relies on prompt boundaries plus OpenCode's scoped shell profile and environment/credential controls, not a Cursor sandbox. OpenCode enforces edit/shell deny for all five read-only reviewers, subagent deny for `human-assurance-reviewer`, and the planning/Product QA profiles with permission denies.
+`readonly: true` blocks edits and state-changing shell commands. Cursor has no granular permission that hard-denies every shell command or subagent dispatch. The Engineering Assurance Lead, `product-manager`, `delivery-lead`, `devops-manager` and requirements shims therefore also instruct the subagent not to run shell or dispatch; that instruction is a prompt constraint. `product-manager`/`delivery-lead`/`engineering-assurance-lead` are compatible with `readonly: true` because they return artifacts in their report without file writes or state-changing shell. `product-qa` is intentionally not `readonly: true` because controlled non-production browser/API/journey verification needs shell; it relies on prompt boundaries plus OpenCode's scoped shell profile and environment/credential controls, not a Cursor sandbox. OpenCode enforces edit/shell deny for all four read-only reviewers, subagent deny for `engineering-assurance-lead`, and the planning/Product QA profiles with permission denies.
 
 ### Model Tiers
 
@@ -42,10 +42,10 @@ Subagent shims pin `model:` explicitly so Frontier reviewers never silently inhe
 
 | Tier | Cursor `model:` slug | Agents |
 | --- | --- | --- |
-| **Frontier** | `claude-opus-5-5-high` | `principal-developer`, `enterprise-reviewer`, `human-assurance-reviewer`, `security-reviewer`, `architect` |
-| **Standard** | `claude-sonnet-5-5-medium` | All other 17 subagents |
-| **Economy** | `grok-4.7-low` | `task-coordinator` (verified by the live 3-operation smoke test, [gnovoab/ai-task-board#50](https://github.com/gnovoab/ai-task-board/issues/50); `-fast` variant deprecated 2026-12-16) |
-| **Parent-only** | *(omit `model:`)* | `project-coordinator` (runs as the parent session, not a subagent) |
+| **Frontier** | `claude-opus-5-5-high` | `principal-developer`, `engineering-assurance-lead`, `security-reviewer`, `architect` |
+| **Standard** | `claude-sonnet-5-5-medium` | All other 15 subagents |
+| **Economy** | `grok-4.7-low` | No role at present (slug kept as smoke-tested, [gnovoab/ai-task-board#50](https://github.com/gnovoab/ai-task-board/issues/50)) |
+| **Parent-only** | *(omit `model:`)* | `delivery-lead` (runs as the parent session, not a subagent) |
 
 ### Recording Approvals
 
@@ -60,7 +60,7 @@ Agent names are the file basenames, kebab-case, matching `agents/<stage>/<role>.
 | `ai-engineering-core.mdc` | Every chat. Tells the parent agent to launch the matching subagent and follow `skills/` and `workflows/`. |
 | `backend-java-gradle.mdc` | When a matching file is in context. `globs` is one comma-separated string. |
 
-Rules cannot restrict tools. Read-only review is a subagent with `readonly: true`, not a rule. There is no enterprise-reviewer rule.
+Rules cannot restrict tools. Read-only review is a subagent with `readonly: true`, not a rule. There is no engineering-assurance-lead rule.
 
 ## Ignore Files (`.cursorignore`, `.cursorindexingignore`)
 
@@ -77,11 +77,11 @@ Keep reviewer evidence in `.cursorindexingignore`, never in `.cursorignore`.
 
 ## Parent Model Picker Guidance
 
-When opening the `project-coordinator` parent session in Cursor, **do not use `Auto Balanced`**. It tends to route to high-cost models for routine coordination. Instead:
+When opening the `delivery-lead` parent session in Cursor, **do not use `Auto Balanced`**. It tends to route to high-cost models for routine coordination. Instead:
 
 - **Trial `Auto Cost`** — lets Cursor pick a cost-optimized model for the parent role.
 - **Or pin an explicit mid-tier model** (e.g., `claude-sonnet-5-5-medium`) if you want deterministic routing.
-- **Never add a `model:` line to `.cursor/agents/project-coordinator.md`** — the parent session is not a subagent and must not have its model pinned in the shim.
+- **Never add a `model:` line to `.cursor/agents/delivery-lead.md`** — the parent session is not a subagent and must not have its model pinned in the shim.
 - **No unverified pricing claims** — do not document model costs or tier pricing in the adapter; the single source of truth for model tiering is the Model Tiers table in this file and `scripts/validate-agents.sh` Check 9/10.
 
 ## Why There Is No Copy Step
@@ -94,7 +94,7 @@ Cursor reads the subagent list when a chat starts. If a role is missing from the
 
 ```text
 Use the code-reviewer subagent to review my current changes.
-Use the enterprise-reviewer subagent for a 10-pillar audit of the current branch.
+Use the engineering-assurance-lead subagent for a 10-pillar audit of the current branch.
 ```
 
 Launch at the repository root. A shim's `agents/<stage>/<role>.md` path resolves from the working directory.
@@ -110,17 +110,17 @@ Launch at the repository root. A shim's `agents/<stage>/<role>.md` path resolves
 
 1. Add or edit the role in `agents/<stage>/<role>.md` (core, tool-agnostic).
 2. Add or edit the matching shim in `.cursor/agents/<role>.md` — frontmatter plus a pointer. Never restate the role's mission in the shim.
-3. Add the equivalent shim under `.opencode/agents/` using that adapter's frontmatter (`mode: subagent` plus the reviewer `edit`/`shell` denies, and `subagent` deny for `human-assurance-reviewer`); see [`adapters/opencode/README.md`](../opencode/README.md).
-4. Set `model:` to the tier slug from the Model Tiers table above (omit `model:` only for parent-only `project-coordinator`).
-5. Set `readonly: true` for reviewers and the planning roles (`product-manager`, `delivery-manager`); never set it on `product-qa`.
+3. Add the equivalent shim under `.opencode/agents/` using that adapter's frontmatter (`mode: subagent` plus the reviewer `edit`/`shell` denies, and `subagent` deny for `engineering-assurance-lead`); see [`adapters/opencode/README.md`](../opencode/README.md).
+4. Set `model:` to the tier slug from the Model Tiers table above (omit `model:` only for parent-only `delivery-lead`).
+5. Set `readonly: true` for reviewers and the planning roles (`product-manager`, `delivery-lead`); never set it on `product-qa`.
 6. Add the role to the roster in `AGENTS.md` (only update `.cursor/rules/ai-engineering-core.mdc` when adding a new read-only reviewer).
 
 ## Verify
 
 ```sh
 cursor --version                                  # or record Cursor IDE version from About if CLI unavailable
-find .cursor/agents -name '*.md' | wc -l          # 24
-grep -l '^readonly: true$' .cursor/agents/*.md    # the five reviewers plus product-manager and delivery-manager
+find .cursor/agents -name '*.md' | wc -l          # 20
+grep -l '^readonly: true$' .cursor/agents/*.md    # the four reviewers plus product-manager, delivery-lead, devops-manager and the two requirements roles
 ```
 
 Static `find`/`grep` checks verify shim files only; they do not prove runtime discovery.

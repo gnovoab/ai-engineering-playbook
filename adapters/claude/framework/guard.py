@@ -22,8 +22,8 @@ SHARED = {"progress.md", "decisions.md"}  # also written by OpenCode: append wit
 COORDINATOR = {"mcp__jira-coordinator__jira_" + n for n in ("status", "search", "get", "access_check")}
 REQUIREMENTS = {"mcp__jira-requirements__jira_" + n for n in
                 ("status", "search", "get", "access_check", "create", "update", "comment", "link", "move")}
-MAY_START = {None: "requirements", "requirements": "requirements-reviewer"}
-WRITES = {"requirements": OUTPUT, "requirements-reviewer": REVIEWS}
+MAY_START = {None: "requirements-analyst", "requirements-analyst": "requirements-reviewer"}
+WRITES = {"requirements-analyst": OUTPUT, "requirements-reviewer": REVIEWS}
 
 
 def resolve(path):
@@ -52,7 +52,7 @@ def permitted(role, name, given):
     if name in COORDINATOR:
         return role is None
     if name in REQUIREMENTS:
-        return role == "requirements"
+        return role == "requirements-analyst"
     if name in ("Read", "Write", "Edit", "Grep", "Glob"):
         named = str(given.get("file_path") or given.get("path") or "").casefold()
         leaf = os.path.basename(named)

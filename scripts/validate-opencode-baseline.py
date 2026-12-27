@@ -4,7 +4,7 @@
 Checks:
 - every .opencode/agents/*.md frontmatter parses from a closed YAML subset (unknown
   keys, inline rules, duplicate fields and unparsed permission lines are rejected);
-- the project-coordinator, requirements and requirements-reviewer permission lists
+- the delivery-lead, requirements and requirements-reviewer permission lists
   equal their exact ordered allowlists;
 - opencode.json has the exact allowlisted top-level keys, agent names, top-level
   permission rules and per-agent permission rules, with no permissions on other
@@ -27,17 +27,17 @@ ALLOWED_FRONTMATTER_KEYS = {"description", "mode", "model", "color", "permission
 PERMISSION_FIELDS = {"action", "resource", "effect"}
 
 EXPECTED_PERMISSIONS = {
-    "project-coordinator": [
+    "delivery-lead": [
         ("*", "*", "deny"),
         ("read", "*", "allow"),
         ("read", "*.env", "deny"),
         ("read", "*.env.*", "deny"),
         ("glob", "*", "allow"),
         ("grep", "*", "allow"),
-        ("subagent", "requirements", "allow"),
+        ("subagent", "requirements-analyst", "allow"),
         ("jira-coordinator_*", "*", "allow"),
     ],
-    "requirements": [
+    "requirements-analyst": [
         ("*", "*", "deny"),
         ("read", "stations/requirements/snapshot", "allow"),
         ("read", "stations/requirements/snapshot/*", "allow"),
@@ -69,19 +69,19 @@ TOP_LEVEL_KEYS = {
     "$schema", "default_agent", "permissions", "model", "agents", "provider", "_meta", "compaction",
 }
 EXPECTED_AGENT_NAMES = {
-    "title", "summary", "compaction", "architect", "security-reviewer", "enterprise-reviewer",
+    "title", "summary", "compaction", "architect", "security-reviewer", "engineering-assurance-lead",
     "principal-developer", "backend-developer", "frontend-developer", "qa-engineer", "code-reviewer",
-    "project-coordinator", "requirements",
+    "delivery-lead", "requirements-analyst",
 }
-MODEL_ONLY_AGENTS = EXPECTED_AGENT_NAMES - {"project-coordinator", "requirements"}
+MODEL_ONLY_AGENTS = EXPECTED_AGENT_NAMES - {"delivery-lead", "requirements-analyst"}
 
 TOP_PERMISSIONS = [
     ("jira-coordinator_*", "*", "deny"),
     ("jira-requirements_*", "*", "deny"),
 ]
 AGENT_PERMISSIONS = {
-    "project-coordinator": [("jira-coordinator_*", "*", "allow")],
-    "requirements": [("jira-requirements_*", "*", "allow")],
+    "delivery-lead": [("jira-coordinator_*", "*", "allow")],
+    "requirements-analyst": [("jira-requirements_*", "*", "allow")],
 }
 
 MACHINE_PATH_RE = re.compile(
@@ -327,7 +327,7 @@ def validate_agents(root):
         if not isinstance(description, str) or not description.strip():
             errors.append("%s: description must be a non-empty string" % rel)
         mode = meta.get("mode")
-        expected_mode = "primary" if role == "project-coordinator" else "subagent"
+        expected_mode = "primary" if role == "delivery-lead" else "subagent"
         if mode != expected_mode:
             errors.append("%s: mode must be exactly '%s'" % (rel, expected_mode))
         if role in EXPECTED_PERMISSIONS:
@@ -454,8 +454,8 @@ def validate_json(root):
         )
     if doc.get("$schema") != "https://opencode.ai/config.json":
         errors.append("opencode.json: $schema must be exactly https://opencode.ai/config.json")
-    if doc.get("default_agent") != "project-coordinator":
-        errors.append("opencode.json: default_agent must be exactly project-coordinator")
+    if doc.get("default_agent") != "delivery-lead":
+        errors.append("opencode.json: default_agent must be exactly delivery-lead")
     if not isinstance(doc.get("model"), str) or doc.get("model") not in mode_models:
         errors.append(
             "opencode.json: model must be one of the models defined by the tracked mode files"
@@ -637,8 +637,8 @@ def self_test(root):
         finally:
             shutil.rmtree(work)
 
-    coordinator = ".opencode/agents/project-coordinator.md"
-    requirements = ".opencode/agents/requirements.md"
+    coordinator = ".opencode/agents/delivery-lead.md"
+    requirements = ".opencode/agents/requirements-analyst.md"
     reviewer = ".opencode/agents/requirements-reviewer.md"
 
     reject(
@@ -685,17 +685,17 @@ def self_test(root):
             'permissions:\n  - action: read\n    resource: "*"\n    effect: allow\n'
             '  - action: "*"\n    resource: "*"\n    effect: deny',
         ),
-        "exact ordered allowlist for project-coordinator",
+        "exact ordered allowlist for delivery-lead",
     )
     reject(
         "coordinator-extra-shell-permission",
         insert_before_close(coordinator, '  - action: shell\n    resource: "*"\n    effect: allow'),
-        "exact ordered allowlist for project-coordinator",
+        "exact ordered allowlist for delivery-lead",
     )
     reject(
         "coordinator-extra-subagent-permission",
         insert_before_close(coordinator, '  - action: subagent\n    resource: code-reviewer\n    effect: allow'),
-        "exact ordered allowlist for project-coordinator",
+        "exact ordered allowlist for delivery-lead",
     )
     reject(
         "coordinator-unknown-shell-key",
@@ -716,17 +716,17 @@ def self_test(root):
             'permissions:\n  - action: "read"\n    resource: "stations/requirements/snapshot"\n    effect: allow\n'
             '  - action: "*"\n    resource: "*"\n    effect: deny',
         ),
-        "exact ordered allowlist for requirements",
+        "exact ordered allowlist for requirements-analyst",
     )
     reject(
         "requirements-extra-edit-permission",
         insert_before_close(requirements, '  - action: "edit"\n    resource: ".opencode/*"\n    effect: allow'),
-        "exact ordered allowlist for requirements",
+        "exact ordered allowlist for requirements-analyst",
     )
     reject(
         "requirements-extra-subagent-permission",
         insert_before_close(requirements, '  - action: subagent\n    resource: code-reviewer\n    effect: allow'),
-        "exact ordered allowlist for requirements",
+        "exact ordered allowlist for requirements-analyst",
     )
     reject(
         "requirements-inline-yaml-rule",
@@ -806,7 +806,7 @@ def self_test(root):
     )
     reject(
         "json-missing-agent",
-        edit_json(lambda d: d["agents"].pop("requirements")),
+        edit_json(lambda d: d["agents"].pop("requirements-analyst")),
         "agents must contain exactly the allowlisted agent names",
     )
     reject(
@@ -851,20 +851,20 @@ def self_test(root):
     )
     reject(
         "json-coordinator-agent-permission-effect",
-        edit_json(lambda d: d["agents"]["project-coordinator"]["permissions"][0].__setitem__("effect", "deny")),
-        "agents.project-coordinator.permissions must equal the exact ordered permission allowlist",
+        edit_json(lambda d: d["agents"]["delivery-lead"]["permissions"][0].__setitem__("effect", "deny")),
+        "agents.delivery-lead.permissions must equal the exact ordered permission allowlist",
     )
     reject(
         "json-coordinator-agent-permission-extra",
-        edit_json(lambda d: d["agents"]["project-coordinator"]["permissions"].append(
+        edit_json(lambda d: d["agents"]["delivery-lead"]["permissions"].append(
             {"action": "jira-requirements_*", "resource": "*", "effect": "allow"})),
-        "agents.project-coordinator.permissions must equal the exact ordered permission allowlist",
+        "agents.delivery-lead.permissions must equal the exact ordered permission allowlist",
     )
     reject(
         "json-requirements-agent-permission-extra",
-        edit_json(lambda d: d["agents"]["requirements"]["permissions"].append(
+        edit_json(lambda d: d["agents"]["requirements-analyst"]["permissions"].append(
             {"action": "jira-coordinator_*", "resource": "*", "effect": "allow"})),
-        "agents.requirements.permissions must equal the exact ordered permission allowlist",
+        "agents.requirements-analyst.permissions must equal the exact ordered permission allowlist",
     )
     reject(
         "json-other-agent-permissions",

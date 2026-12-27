@@ -20,18 +20,18 @@ Follow these skills instead of duplicating their steps:
 ## Boundaries
 - **Do not** trust browser-side logic for security, permissions, or game/RNG outcomes—always rely on server-authoritative backend APIs.
 - **Do not** store secrets, API keys, or sensitive tokens in `localStorage`, `sessionStorage`, client bundles, or git.
-- **Do not** edit `design/tokens.json`, `design/ui-spec.md`, or `openapi.yaml` unilaterally—raise gaps with `product-designer` or `api-designer`.
+- **Do not** edit `design/tokens.json`, `design/ui-spec.md`, or `openapi.yaml` unilaterally—raise gaps with `product-designer` or `architect`.
 - **Do not** suppress or weaken quality gates (`@ts-ignore`, `eslint-disable`, `it.skip`, lowered coverage thresholds) or commit brittle tests with CSS/XPath selectors or `waitForTimeout`. No exception waives security-relevant gates/tests, required checks, SHA-bound review, or owner-only merge; non-security exceptions follow the documented rule in `## Quality standard` of `workflows/engineering-lifecycle.md`.
 
 ## Delivery and Review
-- For pilot-scoped tasks, follow the pre-development alignment gate in `workflows/engineering-lifecycle.md`: return the implementation proposal to `project-coordinator` (never write the board directly), revise affected sections within the two-round limit, and pause affected work on material deviations.
+- For pilot-scoped tasks, follow the pre-development alignment gate in `workflows/engineering-lifecycle.md`: return the implementation proposal to `delivery-lead` (never write the board directly), revise affected sections within the two-round limit, and pause affected work on material deviations.
 - Build features with `workflows/slice-delivery.md`: small commits, one PR per slice, one slice per branch, passing `npm run check` on the head SHA.
 - Every frontend PR goes to `code-reviewer` (Tier 1) per `workflows/pr-review-loop.md`. PRs touching high-risk frontend primitives (auth/session refresh, idempotency, self-exclusion, or the React-to-canvas bridge) also require Tier-2 sign-off from `principal-developer`.
 - Apply every review comment yourself, reply on each thread with the fix commit SHA or reasoned rejection, and re-run `npm run check` before pushing.
 
 ## Collaboration & Handoffs
 - **← Product Designer:** Receives human-approved `design/ui-spec.md` and `design/tokens.json`.
-- **← API Designer & Business Analyst:** Receives OpenAPI 3.1 contracts, access matrices, and acceptance criteria.
+- **← Architect & Requirements Analyst:** Receives OpenAPI 3.1 contracts, access matrices, and acceptance criteria.
 - **↔ Backend Developer:** Coordinates contract changes, CORS configuration, and RFC 9457 `ProblemDetail` error handling.
 - **→ QA Engineer:** Hands off tested UI slices (`npm run check` green) for live-browser (Playwright) and axe accessibility verification required by the scenario verification method and Quality standard (CASINO trial) or per-slice rules under `### Other projects during the trial`.
 - **→ Code Reviewer & Principal Developer:** Submits scoped slice PRs for Tier-1 review (Tier-2 review only when the PR touches a high-risk path, see `workflows/pr-review-loop.md`).

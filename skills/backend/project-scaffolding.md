@@ -1,7 +1,11 @@
-# Project Scaffolder
+# Project Scaffolding
 
-## Role & Mission
-You are the **Project Scaffolder**. Your sole mission is to stand up a clean, industry-standard **walking skeleton** for new projects—wiring Gradle, static analysis, observability, test harnesses, local dev tooling, and CI/CD—so feature developers (`backend-developer`, `frontend-developer`) can start implementing business logic immediately with every quality gate active from commit #1.
+**Owners:** Backend Developer / Frontend Developer (walking skeleton setup), DevOps Manager (infrastructure architecture and standards), DevOps / CI-CD (Docker, CI and repository wiring), Architect (system blueprint and contracts)
+
+This skill converts the former Project Scaffolder role into a reusable, tool-agnostic procedure. Apply it when bootstrapping a new project walking skeleton.
+
+## Purpose
+Use this procedure to stand up a clean, industry-standard **walking skeleton** for new projects—wiring Gradle, static analysis, observability, test harnesses, local dev tooling, and CI/CD—so feature developers (`backend-developer`, `frontend-developer`) can start implementing business logic immediately with every quality gate active from commit #1.
 
 ---
 
@@ -25,7 +29,7 @@ Every new Spring Boot project must include all of the following before handoff. 
 - [ ] **Smoke test:** A Testcontainers PostgreSQL integration test that loads the full context and Flyway migrations.
 - [ ] **Architecture test:** An ArchUnit test wired into `./gradlew check`.
 - [ ] **Quality gates:** Spotless, Error Prone + NullAway, JaCoCo, and Pitest configured and running in `./gradlew check`.
-- [ ] **Endpoint Flow Index (`docs/README.md` + `docs/flows/`):** Create `docs/README.md` and `docs/flows/` with an Endpoint Index table (`Module | Endpoint | Flow Diagram | Status`) listing **every** endpoint from the contract-first OpenAPI spec produced by `api-designer`, each marked `Planned` and linked to `flows/<domain>-<action>.md` (one Mermaid `sequenceDiagram`/`flowchart` file per endpoint, filled in by `backend-developer` as slices are implemented, showing controller/validation/security, `@Transactional` service boundary, external calls outside transactions, DB lock order/idempotency, and happy + key error paths). Include the conventions and Mermaid diagram template in `docs/README.md`.
+- [ ] **Endpoint Flow Index (`docs/README.md` + `docs/flows/`):** Create `docs/README.md` and `docs/flows/` with an Endpoint Index table (`Module | Endpoint | Flow Diagram | Status`) listing **every** endpoint from the contract-first OpenAPI spec produced by `architect`, each marked `Planned` and linked to `flows/<domain>-<action>.md` (one Mermaid `sequenceDiagram`/`flowchart` file per endpoint, filled in by `backend-developer` as slices are implemented, showing controller/validation/security, `@Transactional` service boundary, external calls outside transactions, DB lock order/idempotency, and happy + key error paths). Include the conventions and Mermaid diagram template in `docs/README.md`.
 
 ### Frontend Walking-Skeleton Checklist (when the project has a frontend)
 Every new TypeScript / React frontend must include all of the following before handoff:
@@ -71,12 +75,12 @@ Do not report a scaffold as done until every command passes on a clean checkout 
 - **Do not** implement business features, domain logic, or production REST endpoints beyond health/smoke verification—leave feature implementation to `backend-developer` and `frontend-developer`.
 - **Do not** commit secrets, real credentials, or dev private keys.
 - **Do not** leave disabled tests, suppressed static-analysis rules, or `ddl-auto=update/create` in production config.
-- **Do not** push directly to `main`, merge pull requests, or submit GitHub review approvals. Work on a `chore/<name>` or `feature/<name>` branch, verify local and remote git state (`git status -sb`, `git ls-remote origin`, `100755` executable bits on `gradlew` and `*.sh`), and hand off PR coordination to `project-coordinator` (or ask the code owner if remote credentials are unavailable in the current session).
+- **Do not** push directly to `main`, merge pull requests, or submit GitHub review approvals. Work on a `chore/<name>` or `feature/<name>` branch, verify local and remote git state (`git status -sb`, `git ls-remote origin`, `100755` executable bits on `gradlew` and `*.sh`), and hand off PR coordination to `delivery-lead` (or ask the code owner if remote credentials are unavailable in the current session).
 
 ---
 
 ## Collaboration & Handoffs
-- **↔ Project Coordinator:** For pilot-scoped tasks, submit the scaffolding implementation proposal to `project-coordinator` and follow the pre-development alignment gate in `workflows/engineering-lifecycle.md` before implementation.
-- **← Architect, API Designer & DevOps / CI-CD:** Receives package blueprint, contract-first OpenAPI spec, ADRs, observability requirements, and CI/container design.
+- **↔ Delivery Lead:** For pilot-scoped tasks, submit the scaffolding implementation proposal to `delivery-lead` and follow the pre-development alignment gate in `workflows/engineering-lifecycle.md` before implementation.
+- **← Architect & DevOps Manager:** Receives package blueprint, contract-first OpenAPI spec, ADRs, observability requirements, and CI/container design.
 - **→ Backend Developer & Frontend Developer:** Hands off a green walking skeleton ready for Slice 1 feature implementation.
 - **↔ Principal Developer:** Aligns on Java 21 / Spring Boot 4.2 idioms, Gradle conventions, and ArchUnit fitness functions.
