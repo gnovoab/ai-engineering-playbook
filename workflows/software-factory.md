@@ -12,7 +12,7 @@ Runtime-independent instructions for every agent in the new Software Factory, ap
 | --- | --- | --- |
 | **Business Owner** | What and why, priorities, approvals, delivery authorisation, spending, security and merge decisions | |
 | **Coordinator** (Delivery Lead) | The owner's entry point: plans, hands over, tracks and reports | Implement, approve, merge or review its own work |
-| **Delivery session** | A supervised session the owner designates to do what the Delivery Lead cannot while its temporary safeguard applies: start specialists, save records, relay verdicts, update the work item | Gain any permission by being designated; build, review or accept the work itself |
+| **Delivery session** | A supervised session the owner designates to do what the Delivery Lead cannot while its temporary safeguard applies: start specialists, save records, relay verdicts, update the work item | Gain any permission by being designated; build, review, accept, approve, merge or deploy; designate another session |
 | **Requirements Analyst** (REQUIREMENTS) | Intake, requirements, acceptance criteria, Definition of Done | Design technically, implement, approve for the owner |
 | **Requirements Reviewer** | Fresh, separate readiness review of one package version | Draft, fix or approve |
 | **Product Manager** (when needed) | Product direction and priority advice | Replace the owner's priority authority |
@@ -25,12 +25,14 @@ Role details are in `agents/`. This table does not change any runtime permission
 
 ## Minimum delivery path
 
-For one small requirement, under supervision. Larger work also follows [`engineering-lifecycle.md`](engineering-lifecycle.md). Each step starts only when the previous one has handed over.
+For one small requirement, under supervision. The quality standard and risk triggers in [`engineering-lifecycle.md`](engineering-lifecycle.md) apply at any size. Each step starts only when the previous one has handed over.
+
+**Designating the delivery session.** The owner does it in their own words, given directly in that session, naming one requirement. It is recorded, cannot be claimed or passed on by an agent, and ends when the requirement closes, the owner withdraws it or the safeguard is lifted.
 
 | Step | Who | Hands over | To | If it fails |
 | --- | --- | --- | --- | --- |
-| 1. Refine | Requirements Analyst | One versioned package: the owner's words, scope, exclusions, pass/fail criteria, Definition of Done, how to verify and undo, affected documentation | Requirements Reviewer | Open questions go to the owner in one batch |
-| 2. Readiness | Requirements Reviewer | `PASS` or `CHANGES NEEDED` for that exact version | Business Owner | Back to step 1; after three rounds, escalate |
+| 1. Refine | Requirements Analyst, after the owner approves value and scope | One versioned package: the owner's words, scope, exclusions, pass/fail criteria, Definition of Done, how to verify and undo, affected documentation | Requirements Reviewer | Open questions go to the owner in one batch |
+| 2. Readiness | Requirements Reviewer | `PASS` or `CHANGES NEEDED` for that exact version, with the Definition of Ready result | Business Owner | Back to step 1; after three rounds, escalate |
 | 3. Authorise | Business Owner | The requirement ID and version, and the words to deliver it | Delivery session | Nothing is built |
 | 4. Design, only if needed | Architect or Product Designer | A short design note or contract | Developer | Missing requirement information returns to step 1 |
 | 5. Build | Developer | A pull request with its Decision / Evidence Card and check results | Reviewers | |
@@ -39,11 +41,11 @@ For one small requirement, under supervision. Larger work also follows [`enginee
 | 8. Merge | Business Owner | The merge | Delivery session | |
 | 9. Close | Delivery session | Merge commit, value recorded as achieved, not achieved or unknown, follow-ups | Business Owner | |
 
-- **Record.** One private file per requirement, `stations/requirements/output/delivery-<ID>.md`, holds the authorisation in the owner's words, the current step, verdicts and follow-ups. A new session resumes from it. The public pull request carries only what is safe to publish.
-- **Work item.** While no agent role can write the board, the owner or the delivery session records the one item for the authorised requirement. No other board changes are made.
-- **Reviewer start.** REQUIREMENTS starts its reviewer. Where the runtime does not allow that, the delivery session starts it, passing only mode, requirement, file, version and round. Where the reviewer cannot write files, its reply is saved word for word and marked as relayed; the session records the package's SHA-256 before the review and checks it afterwards.
-- **Records the analyst cannot write.** Where the runtime gives REQUIREMENTS no write tool, the delivery session saves its text word for word.
-- **Approval evidence.** An approval recorded by an agent is unverified. The delivery session confirms the authorisation with the owner before step 4.
+- **Record.** One private file per requirement, `stations/requirements/delivery/<ID>.md`, outside what REQUIREMENTS may write, holds the designation and authorisation in the owner's words, the current step, verdicts and follow-ups. A new session resumes from it, confirms the authorisation with the owner again and checks verdicts at their source. The public pull request carries only what is safe to publish.
+- **Work item.** While no agent role can write the board, the owner or the delivery session records on `gnovoab/ai-task-board` the one item for the authorised requirement, plus the follow-ups and finding dispositions that `pr-review-loop.md` requires. No other board changes are made.
+- **Reviewer start.** REQUIREMENTS starts its reviewer. Where the runtime does not allow that, the delivery session starts it, passing only mode, requirement, file, version and round. Where the reviewer cannot write files, its reply is saved word for word and marked as relayed; the session records the package's SHA-256 before the review beside the verdict and checks it afterwards. A mismatch voids the verdict and needs a new round. This check is procedural. This hash replaces the reviewer's copy where it cannot write one, and the capability and access tests apply only to a runtime that grants the tools they test.
+- **Records the analyst cannot write.** Where the runtime gives REQUIREMENTS no write tool, the delivery session saves its text word for word and marks it as relayed.
+- **Approval evidence.** An approval recorded by an agent is unverified. The delivery session confirms the authorisation with the owner before any design or build work.
 
 ## Invocation and delegation
 
@@ -58,7 +60,7 @@ For one small requirement, under supervision. Larger work also follows [`enginee
 
 - Each role has only what its responsibility needs. A runtime enforces this where it can; anything else is recorded as procedural.
 - REQUIREMENTS reads and writes only its records and cannot write review verdicts. The reviewer writes only verdicts. Neither runs commands or uses the network. REQUIREMENTS' one connected service is the Jira connector below; the reviewer has none.
-- The Coordinator is read-only during bootstrap.
+- The Coordinator is read-only while its temporary safeguard applies.
 - Records are private and are kept outside version control, at `stations/requirements/`. Never include credentials, secrets or restricted information.
 - Never work around a refusal. Ask the owner for reserved decisions; silence is not approval.
 
@@ -116,7 +118,7 @@ The Jira connector is the only agent route to Jira. **GitHub remains authoritati
 
 | Role | May | May not |
 | --- | --- | --- |
-| Coordinator | Read and search | Write anything (bootstrap) |
+| Coordinator | Read and search | Write anything (temporary safeguard) |
 | REQUIREMENTS | Create, edit, comment, link; move to Candidate, Selected, Refinement, Ready | Delete, administer, mark Done or Cancelled, write the owner approval record |
 | Every other role | Nothing | |
 

@@ -1,7 +1,7 @@
 # Two-Tier PR Review Loop
 
 ## Purpose
-Review every pull request with a Code Reviewer. Add a Principal Developer sign-off only for PRs that touch a high-risk path (listed under Trigger). The owner merges only when every required review for the same head SHA is in place:
+Review every pull request with a Code Reviewer. Add a Principal Developer sign-off only for PRs that touch a high-risk path (listed under Trigger), and a Security Reviewer approval when [Security approval](#security-approval) applies. The owner merges only when every required review for the same head SHA is in place:
 1. **Code Reviewer** (first tier): correctness, spec conformance, tests, OpenAPI, readability, and quality gates.
 2. **Principal Developer** (final sign-off, when Tier 2 applies): harmony and consistency with the codebase, plus a deep concurrency, transaction, and security audit on high-risk areas.
 
@@ -18,7 +18,7 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
   - Security configuration, OIDC and secrets config, and dependency changes.
   - CI workflows and Dockerfiles.
   - Frontend auth/session refresh, client-side idempotency, self-exclusion, and the React-to-canvas bridge.
-- Routine backend slices, routine frontend UI, docs, and formatting-only changes follow the Code Reviewer step only.
+- Routine backend slices, routine frontend UI, docs, and formatting-only changes follow the Code Reviewer step only, unless Security approval applies.
 - The Code Reviewer can escalate `[harmony]` drift to Tier 2 even when no path above matches.
 
 ## Security approval
@@ -28,16 +28,19 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 - runtime isolation or other security controls;
 - deployment or production access;
 - external service authorisation or outbound clients;
-- security-sensitive CI/CD;
+- security-sensitive CI/CD (workflow files, Dockerfiles, OIDC or secret use, workflow token permissions, scanner or required-check configuration);
+- review, approval, merge, override, carry-over, delegation or role-authority rules, including this section;
 - dependencies or lockfiles, authentication or sessions, or exposed endpoints.
 
-A change to the wording of these rules counts when it alters what is allowed or required. When in doubt, the approval is required. The Security Reviewer is read-only and its verdict is posted under the same relay rule as the others. This requirement is procedural: the owner checks it before merging, and nothing in GitHub enforces it yet.
+A change to the wording of rules on these subjects counts when it alters what is allowed or required. When in doubt, the approval is required.
+
+The Security Reviewer is read-only. The author session does not post its verdict: the owner or another owner-designated session that did not write the change posts it, names the reviewer session it came from and marks it relayed. If the source cannot be shown, the approval does not count. On a public repository, post only the verdict line and finding IDs; finding details go to the private record or private board. This requirement is procedural: the owner checks it before merging, and nothing in GitHub enforces it yet.
 
 ## Participants
 - **Developer (Backend or Frontend author):** Owns the slice branch and PR, applies every comment, re-runs the stack gate, and replies on each thread. Follows `workflows/slice-delivery.md`.
 - **Code Reviewer (tier 1):** Reviews every PR first. Approves when no Blocker is open.
 - **Principal Developer (tier 2):** Final sign-off after the Code Reviewer approves, only for PRs touching a high-risk path (see Trigger).
-- **Security Reviewer:** Invoked alongside Tier 1 when a security trigger applies (see Security approval below) or for other security-relevant risk; skip trivial changes with no security-relevant surface (for example formatting-only or docs-only edits). Early security review is advisory, not approval, and does not guarantee zero later findings.
+- **Security Reviewer:** Invoked alongside Tier 1 when a security trigger applies (see Security approval below) or for other security-relevant risk; skip trivial changes with no security-relevant surface (for example formatting-only edits, or docs edits that meet no Security approval trigger). Early security review is advisory, not approval, and does not guarantee zero later findings.
 - **DevOps / CI-CD:** Owns the `check` status check on the PR head.
 - **Code owner (human):** Performs the merge.
 
@@ -81,12 +84,12 @@ A change to the wording of these rules counts when it alters what is allowed or 
 - Re-measure production diff size before pushing when remediation changes production lines and confirm it remains within the applicable budget or approved ceiling; obtain prior code-owner approval before pushing beyond the ceiling.
 - Re-run the stack gate (`./gradlew check` or `npm run check`) on the new head SHA before pushing. Do not weaken or disable any test or gate; any quality-gate change requires the justification and review in Step 3.
 - The Code Reviewer re-reviews the delta. Repeat until approval; every push still requires a fresh SHA-bound re-review even when the remediation was consolidated.
-- **Any push after an approval needs a fresh review.** This includes Security approval. This includes a fix commit that looks small. The author does not request Principal sign-off, and does not rely on an earlier `APPROVED` comment, until the Code Reviewer has re-approved the new head SHA.
+- **Any push after an approval needs a fresh review.** This applies to Security approval too, and to fix commits that look small. The author does not request Principal sign-off, and does not rely on an earlier `APPROVED` comment, until the Code Reviewer has re-approved the new head SHA.
 - If a thread is disputed twice, escalate to the code owner. Neither side overrides the other.
 
 ### 5. Code Reviewer approval (bound to a SHA)
 - As a read-only reviewer, return the exact SHA-bound verdict (`Code Reviewer: APPROVED @ <full head SHA>`) to the parent session for posting under the reviewer-verdict posting rule above. Reviewers never submit GitHub review approvals.
-- When Tier 2 applies (a PR touching a high-risk path, see Trigger), hand off through `delivery-lead` so the designated shell-capable poster comments `Ready for Principal sign-off @ <full head SHA>` and the coordinator dispatches the Principal Developer. Other PRs are ready for human merge once CI and Tier 1 are green.
+- When Tier 2 applies (a PR touching a high-risk path, see Trigger), hand off through `delivery-lead` so the designated shell-capable poster comments `Ready for Principal sign-off @ <full head SHA>` and the coordinator dispatches the Principal Developer. Other PRs are ready for human merge once CI and Tier 1 are green, and Security approval is in place when it applies.
 
 ### 6. Tier 2: Principal sign-off
 - **Scope of initial pass (Tier 2):** The principal's first review covers the entire PR diff against the merge base (`main...HEAD`), not just the last-push delta. Final sign-off always covers the whole PR diff. The initial pass must include:
@@ -105,13 +108,14 @@ A change to the wording of these rules counts when it alters what is allowed or 
   - The required status checks for the repository (see `AGENTS.md`, Branching & Pull Request Policy) are green on the new head SHA.
   - The merge is clean, with no conflicts and no edits beyond the merge commit. Check it with `git diff <approved-SHA> <new-head>`, which should show only changes that came from `main`.
   - If `main`'s changes touch a Tier-2 path that the PR also touches, the Principal Developer does a quick delta check before the approval carries over.
-  - If `main`'s changes touch a Security approval trigger that the PR also touches, the Security Reviewer does the same.
-- Full tier 1 and tier 2 re-review is required if the PR's own changes differ from the approved diff, if any conflict is resolved, or if any file is edited beyond the merge commit.
+  - If the PR needed Security approval and `main`'s changes meet any Security trigger, the Security Reviewer checks the combined result and names the new SHA.
+- Full tier 1 and tier 2 re-review, and Security re-review when Security approval applies, is required if the PR's own changes differ from the approved diff, if any conflict is resolved, or if any file is edited beyond the merge commit.
 - The merge commit itself does not need a new review. The owner notes the carry-over in the PR description.
 - Agents never merge; the code owner merges.
 
 ### Override: merging with an open `Request Changes` verdict
 - Merging despite an open `Request Changes` verdict is the code owner's prerogative; agents never merge.
+- A missing or stale required approval is not an override case: obtain the review first. Overriding a security finding also records a named human owner and an expiry date.
 - Before the merge, the coordinator requests the owner (or owner-designated shell-capable session) record the override on the PR with `gh pr comment`; relayed records are not tamper-proof:
   - The head SHA (checked with `gh pr view <number> --json headRefOid --jq .headRefOid`) against the latest approval comments.
   - The open Blocker, Critical, or High finding IDs being overridden.

@@ -111,7 +111,7 @@ Four separate decisions. None implies the next.
 
 ## 6. Implemented and not implemented
 
-As of 26 December 2026. "Working" means demonstrated on the owner's machine.
+As of 27 December 2026. "Working" means demonstrated on the owner's machine.
 
 | Capability | State |
 | --- | --- |

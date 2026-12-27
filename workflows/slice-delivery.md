@@ -94,4 +94,4 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 - [ ] No unapproved suppressions or weakened thresholds; narrow suppressions only; skipped/disabled tests or weakened gates require the documented non-security exception; configured required checks (including Playwright/axe where required) remain mandatory; no secrets.
 - [ ] Stack gate (`./gradlew check` or `npm run check`) green on the head SHA.
 - [ ] For pilot-scoped tasks, the pre-development alignment gate is approved (or a human-owner exception is recorded) and the PR references the task, Alignment Tier, and current agreement revision label.
-- [ ] Code Reviewer approval (and Principal Developer approval where required) recorded for the same SHA before merge; early advisory feedback is not approval.
+- [ ] Code Reviewer approval (plus Principal Developer and Security Reviewer approval where required) recorded for the same SHA before merge; early advisory feedback is not approval.

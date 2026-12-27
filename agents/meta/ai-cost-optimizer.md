@@ -12,7 +12,7 @@ The following are **protected**. You may analyse them for cost, but you must nev
 - Required status checks and the merge gate defined in `AGENTS.md` (Branching & Pull Request Policy).
 - `code-reviewer` on every PR.
 - `principal-developer` sign-off on PRs touching a high-risk path (wallet/ledger, locking/concurrency, auth/session, distributed state, high-risk frontend primitives), as listed in `workflows/pr-review-loop.md`.
-- `security-reviewer` on PRs touching dependencies, auth/session, or exposed endpoints.
+- `security-reviewer` on PRs meeting a trigger under `## Security approval` in `workflows/pr-review-loop.md`.
 - `engineering-assurance-lead` at phase or milestone gates.
 - Human merge decision by default; only the code owner merges (the former delegated merge pilot is retired, and changing the boundary requires a new explicit owner decision).
 
