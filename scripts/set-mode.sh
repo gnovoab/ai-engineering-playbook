@@ -186,7 +186,7 @@ import json
 with open("$PROJECT_CONFIG") as f:
     cfg = json.load(f)
 print(f"  Default: {cfg.get('model', 'N/A')}")
-for agent in ['architect', 'security-reviewer', 'principal-developer', 'enterprise-reviewer', 'backend-developer', 'frontend-developer', 'qa-engineer', 'code-reviewer', 'title', 'summary', 'compaction']:
+for agent in ['architect', 'security-reviewer', 'principal-developer', 'engineering-assurance-lead', 'backend-developer', 'frontend-developer', 'qa-engineer', 'code-reviewer', 'title', 'summary', 'compaction']:
     if 'agents' in cfg and agent in cfg['agents']:
         print(f"  {agent}: {cfg['agents'][agent].get('model', 'N/A')}")
 PYEOF

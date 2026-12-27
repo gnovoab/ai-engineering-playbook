@@ -17,7 +17,7 @@
     "security-reviewer": {
       "model": "openrouter/anthropic/claude-opus-5.5"
     },
-    "enterprise-reviewer": {
+    "engineering-assurance-lead": {
       "model": "openrouter/openai/gpt-6.2-sol"
     },
     "principal-developer": {

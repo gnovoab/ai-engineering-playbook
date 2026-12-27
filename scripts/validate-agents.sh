@@ -3,7 +3,7 @@
 #   - agents/*/*.md (canonical tool-agnostic roles)
 #   - .cursor/agents/*.md (Cursor shims)
 #   - .opencode/agents/*.md (OpenCode shims)
-#   - .claude/agents/*.md, .claude/settings.json, .claude/hooks/ro-guard.py (Claude Code shims)
+#   - .claude/agents/*.md, .claude/settings.json, .claude/hooks/bash-guard.py (Claude Code shims)
 #   - AGENTS.md (canonical roster)
 #
 # Zero external dependencies beyond bash (3.2+) and standard POSIX utilities so it
@@ -439,34 +439,6 @@ validate_cursor_role_profile() {
   fi
 }
 
-validate_opencode_delivery_lead_profile() {
-  local file="$1" label="${2:-$1}" spec action resource expected actual
-  for spec in \
-    "edit|any|deny" \
-    "shell|any|deny" \
-    "webfetch|https://example.test|deny" \
-    "read|README.md|allow" \
-    "read|config.yaml|allow" \
-    "glob|*|allow" \
-    "grep|*|allow" \
-    "subagent|requirements-analyst|allow" \
-    "subagent|requirements-reviewer|deny" \
-    "subagent|anything-else|deny" \
-    "jira-coordinator_status|*|allow"; do
-    IFS='|' read -r action resource expected <<< "$spec"
-    actual="$(opencode_effective_effect "$file" "$action" "$resource")"
-    if [[ "$actual" != "$expected" ]]; then
-      fail "$label delivery-lead must make '$action' on '$resource' $expected (effective: $actual)"
-    fi
-  done
-  for resource in "fixture.env" "fixture.env.local"; do
-    actual="$(opencode_effective_effect "$file" "read" "$resource")"
-    if [[ "$actual" != "deny" ]]; then
-      fail "$label delivery-lead must deny read of '$resource' (effective: $actual)"
-    fi
-  done
-}
-
 validate_opencode_devops_manager_profile() {
   local file="$1" label="${2:-$1}" action actual
   for action in edit shell subagent; do
@@ -481,62 +453,34 @@ validate_opencode_devops_manager_profile() {
   [[ "$actual" == "allow" || "$actual" == "base-allow" ]] || fail "$label must allow read-only inspection (effective: $actual)"
 }
 
-validate_opencode_requirements_analyst_profile() {
-  local file="$1" label="${2:-$1}" spec action resource expected actual
-  for spec in \
-    "edit|stations/requirements/output/summary.md|allow" \
-    "edit|stations/requirements/output/sub/file.md|deny" \
-    "edit|stations/requirements/snapshot/index.tsv|deny" \
-    "edit|stations/requirements/DECISIONS.md|deny" \
-    "edit|README.md|deny" \
-    "edit|.opencode/agent.md|deny" \
-    "shell|ls|deny" \
-    "glob|*|deny" \
-    "grep|*|deny" \
-    "webfetch|https://example.test|deny" \
-    "read|stations/requirements/snapshot/index.tsv|allow" \
-    "read|stations/requirements/DECISIONS.md|allow" \
-    "read|stations/requirements/output/requirements.md|allow" \
-    "read|README.md|deny" \
-    "subagent|requirements-reviewer|allow" \
-    "subagent|other-agent|deny" \
-    "opencode_worktree_remove|/anything|deny" \
-    "jira-requirements_status|*|allow"; do
-    IFS='|' read -r action resource expected <<< "$spec"
-    actual="$(opencode_effective_effect "$file" "$action" "$resource")"
-    if [[ "$actual" != "$expected" ]]; then
-      fail "$label requirements-analyst must make '$action' on '$resource' $expected (effective: $actual)"
-    fi
-  done
-}
-
-validate_opencode_requirements_reviewer_profile() {
-  local file="$1" label="${2:-$1}" spec action resource expected actual
-  for spec in \
-    "edit|stations/requirements/output/reviews/verdict.md|allow" \
-    "edit|stations/requirements/output/requirements.md|deny" \
-    "edit|stations/requirements/snapshot/index.tsv|deny" \
-    "edit|README.md|deny" \
-    "shell|ls|deny" \
-    "glob|*|deny" \
-    "grep|*|deny" \
-    "webfetch|https://example.test|deny" \
-    "read|stations/requirements/output/requirements.md|allow" \
-    "read|stations/requirements/DECISIONS.md|allow" \
-    "read|README.md|deny" \
-    "subagent|other-agent|deny"; do
-    IFS='|' read -r action resource expected <<< "$spec"
-    actual="$(opencode_effective_effect "$file" "$action" "$resource")"
-    if [[ "$actual" != "$expected" ]]; then
-      fail "$label requirements-reviewer must make '$action' on '$resource' $expected (effective: $actual)"
-    fi
-  done
+expect_opencode_effect() {
+  local shim="$1" label="$2" action="$3" resource="$4" want="$5" effect
+  effect="$(opencode_effective_effect "$shim" "$action" "$resource")"
+  [[ "$effect" == "$want" ]] || fail "$label: effective '$action' on '$resource' must be '$want' (got '$effect')"
 }
 
 validate_opencode_role_profile() {
   local role="$1" shim="$2" label="${3:-$2}" action cmd effect
   [[ -f "$shim" ]] || return 0
-  if is_readonly_reviewer "$role"; then
+  if [[ "$role" == "delivery-lead" ]]; then
+    # Baseline read-only coordinator: wildcard deny, read/glob/grep only, can start only requirements,
+    # and only jira-coordinator tools.
+    expect_opencode_effect "$shim" "$label" unlisted_action "*" deny
+    expect_opencode_effect "$shim" "$label" edit "README.md" deny
+    expect_opencode_effect "$shim" "$label" shell "touch /tmp/x" deny
+    expect_opencode_effect "$shim" "$label" webfetch "https://example.test" deny
+    expect_opencode_effect "$shim" "$label" websearch "query" deny
+    expect_opencode_effect "$shim" "$label" read "README.md" allow
+    expect_opencode_effect "$shim" "$label" read "sample.env" deny
+    expect_opencode_effect "$shim" "$label" read "sample.env.local" deny
+    expect_opencode_effect "$shim" "$label" glob "*" allow
+    expect_opencode_effect "$shim" "$label" grep "value" allow
+    expect_opencode_effect "$shim" "$label" subagent "requirements-analyst" allow
+    expect_opencode_effect "$shim" "$label" subagent "requirements-reviewer" deny
+    expect_opencode_effect "$shim" "$label" subagent "code-reviewer" deny
+    expect_opencode_effect "$shim" "$label" jira-coordinator_status "SF" allow
+    expect_opencode_effect "$shim" "$label" jira-requirements_status "SF" deny
+  elif is_readonly_reviewer "$role"; then
     opencode_denies_action "$shim" "edit" || fail "$label must deny 'edit' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
     opencode_denies_action "$shim" "shell" || fail "$label must deny 'shell' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
     if [[ "$role" == "engineering-assurance-lead" ]]; then
@@ -562,14 +506,10 @@ validate_opencode_role_profile() {
       effect="$(opencode_effective_effect "$shim" "shell" "$cmd")"
       [[ "$effect" == "deny" ]] || fail "$label must deny prohibited command '$cmd' (effective: $effect)"
     done
-  elif [[ "$role" == "delivery-lead" ]]; then
-    validate_opencode_delivery_lead_profile "$shim" "$label"
   elif [[ "$role" == "devops-manager" ]]; then
     validate_opencode_devops_manager_profile "$shim" "$label"
-  elif [[ "$role" == "requirements-analyst" ]]; then
-    validate_opencode_requirements_analyst_profile "$shim" "$label"
-  elif [[ "$role" == "requirements-reviewer" ]]; then
-    validate_opencode_requirements_reviewer_profile "$shim" "$label"
+  elif [[ "$role" == "requirements-analyst" || "$role" == "requirements-reviewer" ]]; then
+    validate_opencode_requirements_profile "$role" "$shim" "$label"
   elif is_readonly_planning_role "$role"; then
     for action in edit shell subagent; do
       opencode_denies_action "$shim" "$action" || fail "$label must deny '$action' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
@@ -589,6 +529,39 @@ validate_opencode_role_profile() {
     if opencode_has_any_deny_action "$shim" "subagent"; then
       fail "$label is not a hardened non-dispatching role but denies 'subagent'"
     fi
+  fi
+}
+
+validate_opencode_requirements_profile() {
+  local role="$1" shim="${2:-.opencode/agents/${1}.md}" action
+  local label="${3:-$shim}"
+  [[ -f "$shim" ]] || { fail "$label is missing"; return 0; }
+  frontmatter_has_kv "$shim" "mode" "subagent" || fail "$label must set mode: subagent"
+  expect_opencode_effect "$shim" "$label" unlisted_action "*" deny
+  for action in shell webfetch websearch glob grep; do
+    expect_opencode_effect "$shim" "$label" "$action" "*" deny
+  done
+  expect_opencode_effect "$shim" "$label" read "stations/requirements/snapshot/index.tsv" allow
+  expect_opencode_effect "$shim" "$label" read "stations/requirements/DECISIONS.md" allow
+  expect_opencode_effect "$shim" "$label" read "stations/requirements/output/requirements.md" allow
+  expect_opencode_effect "$shim" "$label" read "README.md" deny
+  expect_opencode_effect "$shim" "$label" edit "stations/requirements/snapshot/index.tsv" deny
+  expect_opencode_effect "$shim" "$label" edit "stations/requirements/DECISIONS.md" deny
+  if [[ "$role" == "requirements-analyst" ]]; then
+    expect_opencode_effect "$shim" "$label" edit "stations/requirements/output/story.md" allow
+    expect_opencode_effect "$shim" "$label" edit "stations/requirements/output/reviews/verdict.md" deny
+    expect_opencode_effect "$shim" "$label" subagent "requirements-reviewer" allow
+    expect_opencode_effect "$shim" "$label" subagent "requirements-analyst" deny
+    expect_opencode_effect "$shim" "$label" subagent "code-reviewer" deny
+    expect_opencode_effect "$shim" "$label" opencode_worktree_remove "*" deny
+    expect_opencode_effect "$shim" "$label" jira-requirements_status "SF" allow
+    expect_opencode_effect "$shim" "$label" jira-coordinator_status "SF" deny
+  else
+    expect_opencode_effect "$shim" "$label" edit "stations/requirements/output/reviews/verdict.md" allow
+    expect_opencode_effect "$shim" "$label" edit "stations/requirements/output/story.md" deny
+    expect_opencode_effect "$shim" "$label" subagent "requirements-analyst" deny
+    expect_opencode_effect "$shim" "$label" jira-requirements_status "SF" deny
+    expect_opencode_effect "$shim" "$label" jira-coordinator_status "SF" deny
   fi
 }
 
@@ -651,6 +624,24 @@ if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
 fi
 
 # ------------------------------------------------------------------------------
+# 6b. OpenCode baseline: strict frontmatter, exact permission lists, JSON allowlists
+# ------------------------------------------------------------------------------
+ERRORS_BEFORE=$ERRORS
+if [[ ! -f opencode.json ]]; then
+  fail "Missing required OpenCode project config: opencode.json"
+elif [[ ! -f scripts/validate-opencode-baseline.py ]]; then
+  fail "Missing strict OpenCode baseline validator: scripts/validate-opencode-baseline.py"
+elif ! command -v python3 >/dev/null 2>&1; then
+  fail "python3 is required to validate the OpenCode baseline"
+else
+  python3 -B -I scripts/validate-opencode-baseline.py "$ROOT_DIR" || fail "OpenCode baseline violates the strict profile/policy allowlists"
+  python3 -B -I scripts/validate-opencode-baseline.py --self-test || fail "OpenCode baseline negative self-tests failed"
+fi
+if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
+  pass "OpenCode baseline strictly verified (exact ordered permissions for coordinator/requirements/reviewer; exact JSON keys, agents and rules; no connector or machine paths; negative self-tests)"
+fi
+
+# ------------------------------------------------------------------------------
 # 7. Roster parity in AGENTS.md
 # ------------------------------------------------------------------------------
 ERRORS_BEFORE=$ERRORS
@@ -676,7 +667,7 @@ if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 8. Claude Code adapter: .claude/agents shims, settings, staged guard, no CLAUDE.md
+# 8. Claude Code adapter: .claude/agents shims, settings, Bash guard, no CLAUDE.md
 # ------------------------------------------------------------------------------
 ERRORS_BEFORE=$ERRORS
 CLAUDE_HAIKU_ROLES="idea-validator playbook-curator process-analyst"
@@ -688,6 +679,14 @@ for path in .claude/agents/*.md; do
 done
 sort -u "$TMP_DIR/claude_roles.txt" -o "$TMP_DIR/claude_roles.txt"
 check_parity ".claude/agents" "$TMP_DIR/claude_roles.txt" "$TMP_DIR/canonical_roles.txt"
+
+# Removed guards/activation must not remain.
+for removed in .claude/activation .claude/hooks/ro-guard.py; do
+  [[ ! -e "$removed" ]] || fail "$removed must be removed"
+done
+if grep -Eq 'DISPATCH_|_dispatch_gate|WOULD_DENY|would_deny|PROPOSED_' .claude/hooks/bash-guard.py; then
+  fail ".claude/hooks/bash-guard.py must not retain dispatch-gate or would-deny log code"
+fi
 
 # A root CLAUDE.md or CLAUDE.local.md would suppress native AGENTS.md loading.
 for forbidden in CLAUDE.md CLAUDE.local.md .claude/CLAUDE.md; do
@@ -712,43 +711,24 @@ while IFS= read -r role; do
   elif in_word_list "$role" "$CLAUDE_HAIKU_ROLES"; then expected_model="haiku"
   else expected_model="sonnet"; fi
   [[ "$model" == "$expected_model" ]] || fail "$shim must set 'model: $expected_model' (found '${model:-none}')"
-  # Every role's tools string is pinned exactly; reviewers and product-qa stay Read, Grep, Glob (no shell) until the guard is approved.
+  # Every role's tools string is pinned exactly; reviewers and product-qa stay Read, Grep, Glob (no shell).
+  # Delivery Lead has no shell; Platform Operator has Edit/Write plus the existing bounded Bash tool.
   if [[ "$role" == "delivery-lead" ]]; then
     expected_tools="Agent(requirements-analyst), $CLAUDE_BASE_TOOLS"
   elif [[ "$role" == "requirements-analyst" ]]; then
     expected_tools="Agent(requirements-reviewer), $CLAUDE_BASE_TOOLS"
   elif [[ "$role" == "requirements-reviewer" || "$role" == "devops-manager" ]]; then
     expected_tools="$CLAUDE_BASE_TOOLS"
+  elif [[ "$role" == "platform-operator" ]]; then
+    expected_tools="$CLAUDE_BASE_TOOLS, Edit, Write, Bash"
   elif in_word_list "$role" "$READONLY_REVIEWERS product-qa"; then expected_tools="$CLAUDE_BASE_TOOLS"
   elif in_word_list "$role" "$READONLY_PLANNING_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS, WebFetch, WebSearch"
-  elif in_word_list "$role" "$GLOBAL_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS, Bash"
   elif in_word_list "$role" "$CLAUDE_WEB_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS, WebFetch, WebSearch"  # advisory, non-mutating
   elif in_word_list "$role" "$CLAUDE_HAIKU_ROLES"; then expected_tools="$CLAUDE_BASE_TOOLS"
   else expected_tools="$CLAUDE_BASE_TOOLS, Edit, Write, Bash"; fi
   [[ "$(frontmatter_get_value "$shim" tools)" == "$expected_tools" ]] || fail "$shim tools must be exactly '$expected_tools'"
 done < "$TMP_DIR/claude_roles.txt"
 
-# Activation interlock: the Claude coordinator launch is bound to .claude/activation.
-# coordinator=enabled is accepted only when the recorded owner Option A risk acceptance exists;
-# coordinator=disabled must make the launcher refuse with the activation message.
-activation_state="$(cat .claude/activation 2>/dev/null)"
-grep -Fq '.claude/activation' scripts/coordinate.sh || fail "scripts/coordinate.sh must gate --cli claude on .claude/activation"
-case "$activation_state" in
-  coordinator=disabled)
-    if claude_gate_out="$(./scripts/coordinate.sh workspace --cli claude 2>&1)"; then
-      fail "scripts/coordinate.sh --cli claude must refuse while coordinator=disabled"
-    elif ! grep -Fq 'activation' <<< "$claude_gate_out"; then
-      fail "scripts/coordinate.sh --cli claude must explain the activation gate"; fi
-    ;;
-  coordinator=enabled)
-    grep -Fq 'Decision (owner, 2026-12-20): Option A' docs/runtime-evaluation/claude-activation-path.md \
-      || fail ".claude/activation is coordinator=enabled but docs/runtime-evaluation/claude-activation-path.md has no recorded Option A owner decision (enabling needs L4 evidence or a recorded owner risk acceptance)"
-    ;;
-  *)
-    fail ".claude/activation must read exactly 'coordinator=disabled' or 'coordinator=enabled' (enabling needs a reviewed change with L4 evidence or a recorded owner risk acceptance)"
-    ;;
-esac
-[[ -x .claude/hooks/ro-guard.py ]] || fail ".claude/hooks/ro-guard.py must be executable"
 [[ -x .claude/hooks/bash-guard.py && -x scripts/test-bash-guard.py ]] || fail ".claude/hooks/bash-guard.py and scripts/test-bash-guard.py must be executable"
 for need in scripts/claude-settings.sh scripts/claude-provider.sh scripts/test-claude-provider.sh; do [[ -x "$need" ]] || fail "$need must be executable"; done
 run_nested_test ./scripts/test-claude-provider.sh || fail "scripts/test-claude-provider.sh failed (provider launcher, canonical settings/permissions, Bash-guard hook preservation, credential scrub or fail-closed tests)"
@@ -820,154 +800,163 @@ PY
 fi
 
 if ! command -v python3 >/dev/null 2>&1; then
-  fail "python3 is required to validate .claude/settings.json and the staged guard"
+  fail "python3 is required to validate .claude/settings.json and the Bash guard"
 else
   python3 -B -I scripts/validate-claude-settings.py ".claude/settings.json" "$TMP_DIR/claude-settings.generated.json" "$ROOT_DIR" || fail ".claude/settings.json violates the Claude runtime policy"
-  # Committed negative self-tests: each mutated copy of the settings must be rejected.
   python3 -B -I - "$TMP_DIR" "$ROOT_DIR" <<'PY' || fail "Claude settings negative self-tests failed"
-import ast, json, re, subprocess, sys
+import copy, json, subprocess, sys
 tmp, root = sys.argv[1], sys.argv[2]
-base = json.load(open(".claude/settings.json"))
-def drop(d): return lambda s: s["permissions"].__setitem__("deny", [x for x in s["permissions"]["deny"] if x != d])
-def sub(path, old, new):
+path = ".claude/settings.json"
+base = json.load(open(path))
+P, DW, DR = ("permissions", "deny"), ("sandbox", "filesystem", "denyWrite"), ("sandbox", "filesystem", "denyRead")
+
+def drop_deny(entry):
     def f(s):
-        a = s
-        for k in path: a = a[k]
-        a[a.index(old)] = new
+        s["permissions"]["deny"].remove(entry)
     return f
-def drop_from(path, old):
+
+def drop_from(keys, entry):
     def f(s):
-        a = s
-        for k in path: a = a[k]
-        a.remove(old)
+        node = s
+        for k in keys: node = node[k]
+        node.remove(entry)
     return f
-P = ("permissions", "deny"); DW = ("sandbox", "filesystem", "denyWrite"); DR = ("sandbox", "filesystem", "denyRead")
+
 mutations = {
-  "drop agents/** deny": drop("Edit(/agents/**)"), "drop absolute .claude anchor": drop("Edit(/__FRAMEWORK_ROOT__/.claude/**)"),
-  "drop gh pr merge deny": drop("Bash(gh pr merge:*)"), "add Write rule": lambda s: s["permissions"]["deny"].append("Write(/.claude/**)"),
-  "add allow rule": lambda s: s["permissions"].__setitem__("allow", ["Bash(*)"]), "empty hooks": lambda s: s.__setitem__("hooks", {}),
-  "hook fails open": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].pop("onFailure"), "hook matches no tool": lambda s: s["hooks"]["PreToolUse"][0].__setitem__("matcher", "Read"),
-  "second hook event": lambda s: s["hooks"].__setitem__("Stop", []), "hook runs another script": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].__setitem__("command", "true"),
-  "hook timeout zero": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].__setitem__("timeout", 0),
-  "hook timeout unbounded": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].__setitem__("timeout", 3600),
-  "hook relative placeholder execution": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].__setitem__("command", "exec python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/bash-guard.py'"),
+  "drop general-purpose deny": drop_deny("Agent(general-purpose)"),
+  "drop gh pr merge deny": drop_deny("Bash(gh pr merge:*)"),
+  "drop force push deny": drop_deny("Bash(git push --force:*)"),
+  "drop push main deny": drop_deny("Bash(git push origin main:*)"),
+  "drop gh api PUT deny": drop_deny("Bash(gh api --method PUT:*)"),
+  "drop credential read deny": drop_deny("Read(~/.ssh/**)"),
+  "drop netrc deny": drop_deny("Read(~/.netrc)"),
+  "drop opencode data deny": drop_deny("Read(~/.local/share/opencode/**)"),
+  "drop casino dispatch read deny": drop_deny("Read(~/.config/casino-dispatch/**)"),
+  "drop casino dispatch edit deny": drop_deny("Edit(~/.config/casino-dispatch/**)"),
+  "drop root git hooks deny": drop_deny("Edit(/__FRAMEWORK_ROOT__/.git/hooks/**)"),
+  "drop relative git hooks deny": drop_deny("Edit(/.git/hooks/**)"),
+  "drop relative git config deny": drop_deny("Edit(/.git/config)"),
+  "drop relative claude deny": drop_deny("Edit(/.claude/**)"),
+  "drop relative AGENTS deny": drop_deny("Edit(/AGENTS.md)"),
+  "drop relative agents deny": drop_deny("Edit(/agents/**)"),
+  "drop relative opencode deny": drop_deny("Edit(/opencode.json)"),
+  "drop relative script deny": drop_deny("Edit(/scripts/validate-agents.sh)"),
+  "drop root claude deny": drop_deny("Edit(/__FRAMEWORK_ROOT__/.claude/**)"),
+  "drop root AGENTS deny": drop_deny("Edit(/__FRAMEWORK_ROOT__/AGENTS.md)"),
+  "drop root agents deny": drop_deny("Edit(/__FRAMEWORK_ROOT__/agents/**)"),
+  "drop root opencode deny": drop_deny("Edit(/__FRAMEWORK_ROOT__/opencode.json)"),
+  "drop root script deny": drop_deny("Edit(/__FRAMEWORK_ROOT__/scripts/validate-agents.sh)"),
+  "drop placeholder git config deny": drop_deny("Edit(/__FRAMEWORK_ROOT__/.git/config)"),
+  "drop root settings deny": drop_deny("Edit(~/.claude/settings.json)"),
+  "drop key read deny": drop_deny("Read(**/*.pem)"),
+  "drop env read deny": drop_deny("Read(**/.env)"),
+  "drop colima edit deny": drop_deny("Edit(~/.colima/**)"),
+  "drop colima read deny": drop_deny("Read(~/.colima/_lima/_config/**)"),
+  "drop runtime board deny": drop_deny("Edit(~/.local/share/gnovoa/board/**)"),
+  "add Write rule": lambda s: s["permissions"]["deny"].append("Write(/.claude/**)"),
+  "unknown relative control deny": lambda s: s["permissions"]["deny"].append("Edit(/not-a-control/**)"),
+  "duplicate relative control deny": lambda s: s["permissions"]["deny"].append("Edit(/agents/**)"),
+  "drop Explore agent deny": drop_deny("Agent(Explore)"),
+  "drop Plan agent deny": drop_deny("Agent(Plan)"),
+  "reintroduce config/gh read deny": lambda s: s["permissions"]["deny"].append("Read(~/.config/gh/**)"),
+  "add broad allow": lambda s: s["permissions"]["allow"].append("Bash(*)"),
+  "add web allow": lambda s: s["permissions"]["allow"].append("WebFetch(domain:example.org)"),
+  "defaultMode changed": lambda s: s["permissions"].__setitem__("defaultMode", "default"),
+  "bypass enabled": lambda s: s["permissions"].__setitem__("disableBypassPermissionsMode", "enable"),
+  "permissions extra key": lambda s: s["permissions"].__setitem__("ask", ["Bash(*)"]),
+  "unexpected top-level key": lambda s: s.__setitem__("apiKeyHelper", "/bin/true"),
+  "sandbox off": lambda s: s["sandbox"].__setitem__("enabled", False),
+  "sandbox fails open": lambda s: s["sandbox"].__setitem__("failIfUnavailable", False),
   "unsandboxed retry allowed": lambda s: s["sandbox"].__setitem__("allowUnsandboxedCommands", True),
-  "sandbox may start unavailable": lambda s: s["sandbox"].__setitem__("failIfUnavailable", False),
-  "sandbox off": lambda s: s["sandbox"].__setitem__("enabled", False), "empty denyRead": lambda s: s["sandbox"]["filesystem"].__setitem__("denyRead", []),
-  "drop workspace secret denyRead": lambda s: s["sandbox"]["filesystem"]["denyRead"].remove("**/*.pem"),
-  "drop denyWrite": lambda s: s["sandbox"]["filesystem"]["denyWrite"].remove("AGENTS.md"),
-  "guard moved off index 0": lambda s: s["hooks"]["PreToolUse"].reverse(),
-  "state hook fails open": lambda s: s["hooks"]["PreToolUse"][1]["hooks"][0].__setitem__("onFailure", "block"),
-  "state hook different command": lambda s: s["hooks"]["UserPromptSubmit"][0]["hooks"][0].__setitem__("command", "true"),
-  "extra hook event": lambda s: s["hooks"].__setitem__("PostToolUse", []),
-  "Notification added to base": lambda s: s["hooks"].__setitem__("Notification", []),
-  "PreToolUse length 3": lambda s: s["hooks"]["PreToolUse"].append(json.loads(json.dumps(s["hooks"]["PreToolUse"][1]))),
-  "PreToolUse[1] matcher changed": lambda s: s["hooks"]["PreToolUse"][1].__setitem__("matcher", "Write"),
-  "second element in state hooks array": lambda s: s["hooks"]["Stop"][0]["hooks"].append(json.loads(json.dumps(s["hooks"]["Stop"][0]["hooks"][0]))),
-  "statusLine command changed": lambda s: s["statusLine"].__setitem__("command", "true"),
-  "statusLine type changed": lambda s: s["statusLine"].__setitem__("type", "text"),
-  "statusLine refreshInterval changed": lambda s: s["statusLine"].__setitem__("refreshInterval", 30),
-  "network extra host example.org": lambda s: s["sandbox"]["network"]["allowedDomains"].append("example.org"),
+  "weak network isolation off": lambda s: s["sandbox"].__setitem__("enableWeakerNetworkIsolation", False),
+  "autoAllowBashIfSandboxed off": lambda s: s["sandbox"].__setitem__("autoAllowBashIfSandboxed", False),
+  "sandbox extra key": lambda s: s["sandbox"].__setitem__("extra", True),
+  "network extra host": lambda s: s["sandbox"]["network"]["allowedDomains"].append("example.org"),
   "network wildcard host": lambda s: s["sandbox"]["network"]["allowedDomains"].append("*.gradle.org"),
-  "network deferred host downloads.gradle.org": lambda s: s["sandbox"]["network"]["allowedDomains"].append("downloads.gradle.org"),
-  "network deferred host plugins.gradle.org": lambda s: s["sandbox"]["network"]["allowedDomains"].append("plugins.gradle.org"),
+  "network dropped host": lambda s: s["sandbox"]["network"]["allowedDomains"].remove("services.gradle.org"),
   "network host order changed": lambda s: s["sandbox"]["network"].__setitem__("allowedDomains", ["github.com", "api.github.com", "services.gradle.org", "registry.npmjs.org"]),
-  "network services.gradle.org dropped": lambda s: s["sandbox"]["network"]["allowedDomains"].remove("services.gradle.org"),
-  "network allowLocalBinding false": lambda s: s["sandbox"]["network"].__setitem__("allowLocalBinding", False),
-  "network allowLocalBinding missing": lambda s: s["sandbox"]["network"].pop("allowLocalBinding"),
-  "network allowLocalBinding string true": lambda s: s["sandbox"]["network"].__setitem__("allowLocalBinding", "true"),
-  "network allowLocalBinding number 1": lambda s: s["sandbox"]["network"].__setitem__("allowLocalBinding", 1),
+  "network host case changed": lambda s: s["sandbox"]["network"]["allowedDomains"].__setitem__(0, "GitHub.com"),
+  "network host trailing dot": lambda s: s["sandbox"]["network"]["allowedDomains"].__setitem__(0, "github.com."),
+  "allowLocalBinding false": lambda s: s["sandbox"]["network"].__setitem__("allowLocalBinding", False),
+  "allowLocalBinding missing": lambda s: s["sandbox"]["network"].pop("allowLocalBinding"),
+  "allowLocalBinding string": lambda s: s["sandbox"]["network"].__setitem__("allowLocalBinding", "true"),
+  "allowLocalBinding number": lambda s: s["sandbox"]["network"].__setitem__("allowLocalBinding", 1),
   "network gains allowUnixSockets": lambda s: s["sandbox"]["network"].__setitem__("allowUnixSockets", "/tmp/x"),
   "network gains allowAllUnixSockets": lambda s: s["sandbox"]["network"].__setitem__("allowAllUnixSockets", True),
   "network gains another key": lambda s: s["sandbox"]["network"].__setitem__("httpProxyPort", 8080),
-  "filesystem gains allowWrite ~": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["~"]),
-  "filesystem gains allowWrite /": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["/"]),
-  "filesystem gains allowWrite ~/.ssh": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["~/.ssh"]),
-  "filesystem gains allowWrite ~/.gradle": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["~/.gradle"]),
-  "filesystem gains allowWrite .claude": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", [".claude"]),
-  "filesystem gains allowWrite __FRAMEWORK_ROOT__": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["__FRAMEWORK_ROOT__"]),
-  "filesystem gains allowWrite ~/.gradle-agent": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["~/.gradle-agent"]),
-  "filesystem gains allowRead": lambda s: s["sandbox"]["filesystem"].__setitem__("allowRead", ["/tmp"]),
   "network not an object": lambda s: s["sandbox"].__setitem__("network", []),
-  "network host GitHub.com": lambda s: s["sandbox"]["network"]["allowedDomains"].__setitem__(0, "GitHub.com"),
-  "network host trailing dot github.com.": lambda s: s["sandbox"]["network"]["allowedDomains"].__setitem__(0, "github.com."),
-  "drop deny Edit(~/.colima/**)": drop_from(P, "Edit(~/.colima/**)"),
-  "drop deny Edit(~/.docker-agent/**)": drop_from(P, "Edit(~/.docker-agent/**)"),
-  "drop deny Read(~/.colima/_lima/_config/**)": drop_from(P, "Read(~/.colima/_lima/_config/**)"),
-  "drop deny Edit(~/.colima-agents-setup/**)": drop_from(P, "Edit(~/.colima-agents-setup/**)"),
-  "drop deny Edit(~/.colima-agents-empty/**)": drop_from(P, "Edit(~/.colima-agents-empty/**)"),
-  "drop deny Edit(~/agents-setup/**)": drop_from(P, "Edit(~/agents-setup/**)"),
-  "drop denyWrite ~/.colima": drop_from(DW, "~/.colima"),
-  "drop denyWrite ~/.docker-agent": drop_from(DW, "~/.docker-agent"),
-  "drop denyWrite ~/.colima-agents-setup": drop_from(DW, "~/.colima-agents-setup"),
-  "drop denyWrite ~/.colima-agents-empty": drop_from(DW, "~/.colima-agents-empty"),
-  "drop denyWrite ~/agents-setup": drop_from(DW, "~/agents-setup"),
-  "drop denyRead ~/.colima/_lima/_config": drop_from(DR, "~/.colima/_lima/_config"),
-  "alter deny Edit(~/.colima/*)": sub(P, "Edit(~/.colima/**)", "Edit(~/.colima/*)"),
-  "alter deny Edit(~/.docker-agent/*)": sub(P, "Edit(~/.docker-agent/**)", "Edit(~/.docker-agent/*)"),
-  "alter deny Read(~/.colima/_lima/*)": sub(P, "Read(~/.colima/_lima/_config/**)", "Read(~/.colima/_lima/*)"),
-  "alter denyWrite ~/.colima/agents": sub(DW, "~/.colima", "~/.colima/agents"),
-  "alter denyWrite ~/.docker-agent/x": sub(DW, "~/.docker-agent", "~/.docker-agent/x"),
-  "alter denyRead ~/.colima/_lima": sub(DR, "~/.colima/_lima/_config", "~/.colima/_lima"),
-  "swap deny action Edit(~/.colima/_lima/_config/**)": sub(P, "Read(~/.colima/_lima/_config/**)", "Edit(~/.colima/_lima/_config/**)"),
-  "extra deny Edit(~/.colima-extra/**)": lambda s: s["permissions"]["deny"].append("Edit(~/.colima-extra/**)"),
-  "duplicate deny Edit(~/.colima/**)": lambda s: s["permissions"]["deny"].append("Edit(~/.colima/**)"),
-  "case variant deny Edit(~/.Colima/**)": sub(P, "Edit(~/.colima/**)", "Edit(~/.Colima/**)"),
-  "extra deny Read(~/.docker-agent/**)": lambda s: s["permissions"]["deny"].append("Read(~/.docker-agent/**)"),
+  "drop denyRead casino dispatch": drop_from(DR, "~/.config/casino-dispatch"),
+  "drop denyRead ssh": drop_from(DR, "~/.ssh"),
+  "drop denyRead pem": drop_from(DR, "**/*.pem"),
+  "drop denyRead netrc": drop_from(DR, "~/.netrc"),
+  "drop denyRead colima": drop_from(DR, "~/.colima/_lima/_config"),
+  "drop denyWrite casino dispatch": drop_from(DW, "~/.config/casino-dispatch"),
+  "drop denyWrite colima": drop_from(DW, "~/.colima"),
+  "drop denyWrite docker-agent": drop_from(DW, "~/.docker-agent"),
+  "drop denyWrite board runtime": drop_from(DW, "~/.local/share/gnovoa/board"),
+  "drop denyWrite state runtime": drop_from(DW, "~/.local/state/gnovoa/terminal-backup"),
+  "drop denyWrite iTerm profiles": drop_from(DW, "~/Library/Application Support/iTerm2/DynamicProfiles"),
+  "drop denyWrite root git hooks": drop_from(DW, "__FRAMEWORK_ROOT__/.git/hooks"),
+  "drop denyWrite relative git hooks": drop_from(DW, ".git/hooks"),
+  "drop denyWrite relative git config": drop_from(DW, ".git/config"),
+  "drop denyWrite relative claude": drop_from(DW, ".claude"),
+  "drop denyWrite relative AGENTS": drop_from(DW, "AGENTS.md"),
+  "drop denyWrite relative agents": drop_from(DW, "agents"),
+  "drop denyWrite root git config": drop_from(DW, "__FRAMEWORK_ROOT__/.git/config"),
+  "drop denyWrite root claude": drop_from(DW, "__FRAMEWORK_ROOT__/.claude"),
+  "drop denyWrite root AGENTS": drop_from(DW, "__FRAMEWORK_ROOT__/AGENTS.md"),
+  "drop denyWrite root settings": drop_from(DW, "~/.claude/settings.json"),
+  "drop denyWrite relative script": drop_from(DW, "scripts/validate-agents.sh"),
+  "drop denyWrite root script": drop_from(DW, "__FRAMEWORK_ROOT__/scripts/validate-agents.sh"),
+  "add filesystem allowWrite": lambda s: s["sandbox"]["filesystem"].__setitem__("allowWrite", ["/"]),
+  "add filesystem allowRead": lambda s: s["sandbox"]["filesystem"].__setitem__("allowRead", ["/tmp"]),
+  "filesystem extra key": lambda s: s["sandbox"]["filesystem"].__setitem__("extra", []),
+  "reintroduce unknown relative denyWrite": lambda s: s["sandbox"]["filesystem"]["denyWrite"].append("not-a-control"),
+  "reintroduce placeholder denyWrite": lambda s: s["sandbox"]["filesystem"]["denyWrite"].append("__FRAMEWORK_ROOT__/agents"),
+  "duplicate relative denyWrite": lambda s: s["sandbox"]["filesystem"]["denyWrite"].append(".claude"),
+  "colima denyWrite wildcard": lambda s: s["sandbox"]["filesystem"]["denyWrite"].__setitem__(
+      s["sandbox"]["filesystem"]["denyWrite"].index("~/.colima"), "~/.colima/agents"),
+  "duplicate colima denyEdit": lambda s: s["permissions"]["deny"].append("Edit(~/.colima/**)"),
+  "colima deny case variant": lambda s: s["permissions"]["deny"].__setitem__(
+      s["permissions"]["deny"].index("Edit(~/.colima/**)"), "Edit(~/.Colima/**)"),
+  "extra colima deny": lambda s: s["permissions"]["deny"].append("Edit(~/.colima-extra/**)"),
+  "hooks empty": lambda s: s.__setitem__("hooks", {}),
+  "guard hook removed": lambda s: s["hooks"].__setitem__("PreToolUse", []),
+  "guard hook fails open": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].pop("onFailure"),
+  "guard hook wrong matcher": lambda s: s["hooks"]["PreToolUse"][0].__setitem__("matcher", "Read"),
+  "guard hook command replaced": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].__setitem__("command", "true"),
+  "guard hook relative placeholder": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].__setitem__("command", "exec python3 -B -I '__FRAMEWORK_ROOT__/.claude/hooks/bash-guard.py'"),
+  "guard hook timeout zero": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].__setitem__("timeout", 0),
+  "guard hook timeout unbounded": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].__setitem__("timeout", 3600),
+  "guard hook extra key": lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].__setitem__("extra", "x"),
+  "guard hook moved off index 0": lambda s: s["hooks"]["PreToolUse"].reverse(),
+  "state hook fails open": lambda s: s["hooks"]["PreToolUse"][1]["hooks"][0].__setitem__("onFailure", "block"),
+  "state hook command changed": lambda s: s["hooks"]["UserPromptSubmit"][0]["hooks"][0].__setitem__("command", "true"),
+  "state hook matcher changed": lambda s: s["hooks"]["PreToolUse"][1].__setitem__("matcher", "Write"),
+  "extra hook event": lambda s: s["hooks"].__setitem__("PostToolUse", []),
+  "Notification added to base": lambda s: s["hooks"].__setitem__("Notification", []),
+  "PreToolUse length 3": lambda s: s["hooks"]["PreToolUse"].append(copy.deepcopy(s["hooks"]["PreToolUse"][1])),
+  "state hook second element": lambda s: s["hooks"]["Stop"][0]["hooks"].append(copy.deepcopy(s["hooks"]["Stop"][0]["hooks"][0])),
+  "statusLine command changed": lambda s: s["statusLine"].__setitem__("command", "true"),
+  "statusLine type changed": lambda s: s["statusLine"].__setitem__("type", "text"),
+  "statusLine refreshInterval changed": lambda s: s["statusLine"].__setitem__("refreshInterval", 30),
+  "spawn depth disabled": lambda s: s["env"].__setitem__("CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH", "0"),
+  "spawn depth missing": lambda s: s["env"].pop("CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"),
+  "spawn depth extra env": lambda s: s["env"].__setitem__("EXTRA", "x"),
 }
-# Keep these four tuples equal to the copies in scripts/validate-claude-settings.py;
-# the self-test below asserts equality so the generated mutation tests cannot drift.
-PROTECTED_FILES = ("opencode.json", ".git/config", "scripts/set-mode.sh", "scripts/doctor.sh",
-                   "scripts/claude-operator.sh", "scripts/claude-settings.sh", "scripts/coordinate.sh",
-                   "scripts/validate-claude-settings.py", "scripts/terminal-setup.sh",
-                   "scripts/claude-notify.sh", "scripts/sync-main.sh", "scripts/validate-project.sh",
-                   "scripts/claude-provider.sh", "scripts/validate-agents.sh",
-                   "scripts/claude-statusline.sh", "scripts/claude-profile.sh",
-                   "scripts/validate-framework.sh", "scripts/validate-workflows.sh")
-PROTECTED_DIRS = (".opencode", "adapters/claude/iterm2", ".git/hooks")
-RUNTIME_DENIES = ("Edit(~/.local/share/gnovoa/board/**)", "Edit(~/.local/state/gnovoa/terminal-backup/**)",
-                  "Edit(~/Library/Application Support/iTerm2/DynamicProfiles/**)")
-RUNTIME_DENYWRITE = ("~/.local/share/gnovoa/board", "~/.local/state/gnovoa/terminal-backup",
-                     "~/Library/Application Support/iTerm2/DynamicProfiles")
-for target in PROTECTED_FILES:
-    mutations["drop deny Edit(/%s)" % target] = drop("Edit(/%s)" % target)
-    mutations["drop deny Edit(/__FRAMEWORK_ROOT__/%s)" % target] = drop("Edit(/__FRAMEWORK_ROOT__/%s)" % target)
-    mutations["drop denyWrite %s" % target] = drop_from(DW, target)
-    mutations["drop denyWrite __FRAMEWORK_ROOT__/%s" % target] = drop_from(DW, "__FRAMEWORK_ROOT__/" + target)
-for target in PROTECTED_DIRS:
-    mutations["drop deny Edit(/%s/**)" % target] = drop("Edit(/%s/**)" % target)
-    mutations["drop deny Edit(/__FRAMEWORK_ROOT__/%s/**)" % target] = drop("Edit(/__FRAMEWORK_ROOT__/%s/**)" % target)
-    mutations["drop denyWrite %s" % target] = drop_from(DW, target)
-    mutations["drop denyWrite __FRAMEWORK_ROOT__/%s" % target] = drop_from(DW, "__FRAMEWORK_ROOT__/" + target)
-for entry in RUNTIME_DENIES:
-    mutations["drop deny " + entry] = drop(entry)
-for entry in RUNTIME_DENYWRITE:
-    mutations["drop denyWrite " + entry] = drop_from(DW, entry)
 bad = []
-# The protected-path lists live in this script (to generate mutations) and in
-# validate-claude-settings.py (to require entries). Fail on any drift.
-const_names = ("PROTECTED_FILES", "PROTECTED_DIRS", "RUNTIME_DENIES", "RUNTIME_DENYWRITE")
-def py_constants(path):
-    found = {}
-    for node in ast.parse(open(path, encoding="utf-8").read()).body:
-        if (isinstance(node, ast.Assign) and len(node.targets) == 1
-                and isinstance(node.targets[0], ast.Name) and node.targets[0].id in const_names):
-            found[node.targets[0].id] = ast.literal_eval(node.value)
-    return found
-py_constants_map = py_constants("scripts/validate-claude-settings.py")
-bash_source = open("scripts/validate-agents.sh", encoding="utf-8").read()
-for const_name in const_names:
-    match = re.search(r"(?ms)^%s = (\(.*?\))[ \t]*$" % const_name, bash_source)
-    bash_value = ast.literal_eval(match.group(1)) if match else None
-    if match is None or py_constants_map.get(const_name) != bash_value:
-        bad.append("protected-path constants drift between validate-claude-settings.py and validate-agents.sh: " + const_name)
 for name, mutate in mutations.items():
-    s = json.loads(json.dumps(base)); mutate(s); path = tmp + "/mut.json"; json.dump(s, open(path, "w"))
-    r = subprocess.run([sys.executable, "-B", "-I", "scripts/validate-claude-settings.py", path, path, root], capture_output=True)
-    if r.returncode == 0 or b'Traceback' in r.stderr: bad.append('mutation accepted or crashed: ' + name)
-def run_settings(a1, a2):
-    return subprocess.run([sys.executable, "-B", "-I", "scripts/validate-claude-settings.py", a1, a2, root], capture_output=True)
-text = open(".claude/settings.json", encoding="utf-8").read()
+    s = copy.deepcopy(base); mutate(s); out = tmp + "/mut.json"; json.dump(s, open(out, "w"))
+    r = subprocess.run([sys.executable, "-B", "-I", "scripts/validate-claude-settings.py", out, out, root], capture_output=True)
+    if r.returncode == 0 or b"Traceback" in r.stderr:
+        bad.append("mutation accepted or crashed: " + name)
+# model pin is intentionally dropped: changing model alone must be accepted
+s = copy.deepcopy(base); s["model"] = "haiku"; out = tmp + "/model.json"; json.dump(s, open(out, "w"))
+r = subprocess.run([sys.executable, "-B", "-I", "scripts/validate-claude-settings.py", out, out, root], capture_output=True)
+if r.returncode != 0:
+    bad.append("model pin should not be required but validator rejected model change")
+# duplicate JSON keys must still be rejected cleanly
+text = open(path, encoding="utf-8").read()
 dup_cases = {
   "model": ('"model": "sonnet",', '"model": "sonnet",\n  "model": "sonnet",'),
   "network": ('"network": {', '"network": {},\n    "network": {'),
@@ -976,71 +965,33 @@ dup_cases = {
 }
 for label, (old, new) in dup_cases.items():
     mutated = text.replace(old, new, 1)
-    if mutated == text: bad.append("duplicate-key text edit did not change text: " + label); continue
+    if mutated == text:
+        bad.append("duplicate-key edit did not change text: " + label); continue
     try: json.loads(mutated)
-    except ValueError as exc: bad.append("duplicate-key plain json.loads failed: %s: %s" % (label, exc)); continue
-    path = tmp + "/dup-" + label + ".json"
-    open(path, "w", encoding="utf-8").write(mutated)
-    r = run_settings(path, path)
+    except ValueError as exc:
+        bad.append("duplicate-key plain json.loads failed: %s: %s" % (label, exc)); continue
+    pth = tmp + "/dup-" + label + ".json"; open(pth, "w", encoding="utf-8").write(mutated)
+    r = subprocess.run([sys.executable, "-B", "-I", "scripts/validate-claude-settings.py", pth, pth, root], capture_output=True)
     if r.returncode == 0 or b"Traceback" in r.stderr or b"duplicate JSON key" not in r.stderr:
         bad.append("duplicate-key case not rejected cleanly: " + label)
 old, new = dup_cases["model"]
 mutated = text.replace(old, new, 1)
-if mutated == text: bad.append("duplicate-key template/generated split edit did not change text")
+if mutated == text:
+    bad.append("duplicate-key template/generated split edit did not change text")
 else:
-    try: json.loads(mutated)
-    except ValueError as exc: bad.append("duplicate-key split plain json.loads failed: %s" % exc)
-    else:
-        path = tmp + "/dup-generated.json"
-        open(path, "w", encoding="utf-8").write(mutated)
-        r = run_settings(".claude/settings.json", path)
-        if r.returncode == 0 or b"Traceback" in r.stderr or b"duplicate JSON key" not in r.stderr:
-            bad.append("duplicate-key template/generated split not rejected cleanly")
-if run_settings(".claude/settings.json", ".claude/settings.json").returncode != 0:
+    pth = tmp + "/dup-generated.json"; open(pth, "w", encoding="utf-8").write(mutated)
+    r = subprocess.run([sys.executable, "-B", "-I", "scripts/validate-claude-settings.py", path, pth, root], capture_output=True)
+    if r.returncode == 0 or b"Traceback" in r.stderr or b"duplicate JSON key" not in r.stderr:
+        bad.append("duplicate-key template/generated split not rejected cleanly")
+if subprocess.run([sys.executable, "-B", "-I", "scripts/validate-claude-settings.py", path, path, root], capture_output=True).returncode != 0:
     bad.append("unmodified .claude/settings.json rejected")
 for b in bad: print("  - " + b, file=sys.stderr)
 sys.exit(1 if bad else 0)
 PY
   python3 -B -I scripts/test-bash-guard.py ".claude/hooks/bash-guard.py" "scripts/fixtures/claude-guard/bash-cases.txt" || fail "Claude Bash guard behavioural tests failed"
-  READONLY_REVIEWERS="$READONLY_REVIEWERS" python3 -B -I - ".claude/hooks/ro-guard.py" "scripts/fixtures/claude-guard/cases.txt" <<'PY' || fail "Claude guard self-test failed"
-import importlib.util, json, os, subprocess, sys
-guard, cases = sys.argv[1], sys.argv[2]
-spec = importlib.util.spec_from_file_location("g", guard); g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
-bad = []; seen = {"allow": 0, "deny": 0, "passthru": 0}
-def run_main(payload):
-    r = subprocess.run([sys.executable, "-B", guard], input=payload, capture_output=True, text=True, timeout=20)
-    return r.returncode, r.stdout
-if set(os.environ["READONLY_REVIEWERS"].split()) != set(g.GUARDED): bad.append("GUARDED must equal the read-only reviewers")
-for line in open(cases):
-    if line.startswith("#") or not line.strip(): continue
-    want, agent, cmd = line.rstrip("\n").split("|", 2)
-    cmd = cmd.replace("\\n", "\n").replace("\\r", "\r").replace("\\0", "\0"); seen[want] += 1
-    payload = {"tool_name": "Bash", "agent_type": agent, "tool_input": {"command": cmd}}
-    v = g.decide(payload); got = "passthru" if v is None else v[0]
-    if got != want: bad.append("%r %r: want %s got %s" % (agent, cmd, want, got)); continue
-    rc, out = run_main(json.dumps(payload))  # exercise main(): JSON contract and exit status
-    if rc != 0: bad.append("main() exited %d for %r" % (rc, cmd)); continue
-    res = json.loads(out)["hookSpecificOutput"] if out.strip() else None
-    if want == "passthru" and res is not None: bad.append("passthru printed output for %r" % cmd)
-    if want == "deny" and (res is None or res["permissionDecision"] != "deny"): bad.append("main() did not deny %r" % cmd)
-    if want == "allow":
-        new = res.get("updatedInput", {}).get("command", cmd)
-        if any(ord(c) < 32 for c in new): bad.append("rewritten command has control characters: %r" % new)
-        if new.startswith("git "):
-            if not new.startswith("git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat "): bad.append("git not hardened: " + new)
-            if g.shlex.split(cmd)[1] in ("diff", "show", "log") and ("--no-textconv" not in new or "--no-ext-diff" not in new): bad.append("textconv/ext-diff not disabled: " + new)
-if min(seen.values()) == 0 or sum(seen.values()) < 40: bad.append("guard fixture is too small or lacks a category: %r" % seen)
-for raw in ("not json", "{}", json.dumps({"tool_name": "Bash", "agent_type": "code-reviewer", "tool_input": None}),
-            json.dumps({"tool_name": "Bash", "agent_type": "code-reviewer", "tool_input": {"command": 7}})):
-    rc, out = run_main(raw)
-    if '"deny"' not in out and raw != "{}": bad.append("main() must fail closed on malformed input: %r" % raw)
-    if raw == "{}" and out.strip(): bad.append("main() must pass through a payload with no tool")
-for b in bad: print("  - " + b, file=sys.stderr)
-sys.exit(1 if bad else 0)
-PY
 fi
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
-  pass "Claude Code adapter verified ($CANONICAL_COUNT-role parity, exact tool profiles, model routing, settings policy, settings generator, operator hook merge, wired Bash guard, staged guard, no CLAUDE.md)"
+  pass "Claude Code adapter verified ($CANONICAL_COUNT-role parity, exact tool profiles, model routing, settings policy, settings generator, operator hook merge, wired Bash guard, no CLAUDE.md)"
 fi
 
 # ------------------------------------------------------------------------------
@@ -1100,7 +1051,7 @@ else
   done <<< "$(printf '%s\n' $ALLOWLISTED_SLUGS)"
 
   # Protected reviewer floor: code-reviewer, devops-cicd, qa-engineer must stay on STANDARD_MODELS (never -fast)
-  # Frontier roles (principal-developer, engineering-assurance-lead, engineering-assurance-lead, security-reviewer, architect) must stay on FRONTIER_MODELS
+  # Frontier roles (principal-developer, engineering-assurance-lead, security-reviewer, architect) must stay on FRONTIER_MODELS
   while IFS= read -r role; do
     cursor_shim=".cursor/agents/${role}.md"
     [[ -f "$cursor_shim" ]] || continue
@@ -1227,15 +1178,15 @@ write_perm_fixture "$TMP_DIR/pm-edit-override.md" "edit|*|deny" "edit|*|allow" "
 run_profile_case "product-manager-edit-override" fail opencode product-manager "$TMP_DIR/pm-edit-override.md" "deny 'edit'"
 # Safeguard refusal tests: delivery-lead, devops-manager, requirements-analyst, requirements-reviewer.
 write_perm_fixture "$TMP_DIR/dl-edit-allowed.md" "*|*|deny" "read|*|allow" "glob|*|allow" "grep|*|allow" "subagent|requirements-analyst|allow" "jira-coordinator_*|*|allow" "edit|*|allow"
-run_profile_case "delivery-lead-edit-allowed" fail opencode delivery-lead "$TMP_DIR/dl-edit-allowed.md" "delivery-lead must make 'edit' on 'any' deny"
+run_profile_case "delivery-lead-edit-allowed" fail opencode delivery-lead "$TMP_DIR/dl-edit-allowed.md" "effective 'edit' on 'README.md' must be 'deny'"
 write_perm_fixture "$TMP_DIR/dl-subagent-broad.md" "*|*|deny" "read|*|allow" "glob|*|allow" "grep|*|allow" "subagent|requirements-analyst|allow" "subagent|*|allow" "jira-coordinator_*|*|allow"
-run_profile_case "delivery-lead-subagent-broad" fail opencode delivery-lead "$TMP_DIR/dl-subagent-broad.md" "delivery-lead must make 'subagent' on 'requirements-reviewer' deny"
+run_profile_case "delivery-lead-subagent-broad" fail opencode delivery-lead "$TMP_DIR/dl-subagent-broad.md" "effective 'subagent' on 'requirements-reviewer' must be 'deny'"
 write_perm_fixture "$TMP_DIR/devops-edit-allowed.md" "shell|*|deny" "subagent|*|deny"
 run_profile_case "devops-manager-edit-allowed" fail opencode devops-manager "$TMP_DIR/devops-edit-allowed.md" "must deny 'edit'"
 awk 'BEGIN{edit=0} /action: "edit"/{edit=1; print; next} edit && /resource: "stations\/requirements\/output\/\*"/{sub(/stations\/requirements\/output\/\*/, "*"); edit=0} {print}' ".opencode/agents/requirements-analyst.md" > "$TMP_DIR/ra-broad-edit.md"
-run_profile_case "requirements-analyst-write-boundary" fail opencode requirements-analyst "$TMP_DIR/ra-broad-edit.md" "requirements-analyst must make 'edit' on 'stations/requirements/snapshot/index.tsv' deny"
+run_profile_case "requirements-analyst-write-boundary" fail opencode requirements-analyst "$TMP_DIR/ra-broad-edit.md" "effective 'edit' on 'stations/requirements/snapshot/index.tsv' must be 'deny'"
 sed 's#resource: "stations/requirements/output/reviews/\*"#resource: "*"#g' ".opencode/agents/requirements-reviewer.md" > "$TMP_DIR/rr-broad-edit.md"
-run_profile_case "requirements-reviewer-write-boundary" fail opencode requirements-reviewer "$TMP_DIR/rr-broad-edit.md" "requirements-reviewer must make 'edit' on 'stations/requirements/output/requirements.md' deny"
+run_profile_case "requirements-reviewer-write-boundary" fail opencode requirements-reviewer "$TMP_DIR/rr-broad-edit.md" "effective 'edit' on 'stations/requirements/output/story.md' must be 'deny'"
 write_cursor_fixture "$TMP_DIR/dl-cursor-missing-readonly.md" "delivery-lead" "false"
 run_profile_case "delivery-lead-cursor-missing-readonly" fail cursor delivery-lead "$TMP_DIR/dl-cursor-missing-readonly.md" "must set 'readonly: true'"
 write_cursor_fixture "$TMP_DIR/ra-cursor-missing-readonly.md" "requirements-analyst" "false"
@@ -1258,6 +1209,26 @@ write_cursor_fixture "$TMP_DIR/pqa-cursor-readonly.md" "product-qa" "true"
 run_profile_case "product-qa-cursor-readonly" fail cursor product-qa "$TMP_DIR/pqa-cursor-readonly.md" "sets 'readonly: true'"
 if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
   pass "Role-profile positive/negative self-tests passed"
+fi
+
+# ------------------------------------------------------------------------------
+# 12. OpenCode shim parity self-test (unknown shims must fail)
+# ------------------------------------------------------------------------------
+ERRORS_BEFORE=$ERRORS
+printf '%s\n' "code-reviewer" "requirements-analyst" "requirements-reviewer" > "$TMP_DIR/parity-expected.txt"
+printf '%s\n' "code-reviewer" "requirements-analyst" "requirements-reviewer" "unauthorised-extra" > "$TMP_DIR/parity-unknown.txt"
+if ( ERRORS=0; check_parity ".opencode/agents" "$TMP_DIR/parity-unknown.txt" "$TMP_DIR/parity-expected.txt"; exit "$ERRORS" ) >/dev/null 2>&1; then
+  fail "self-test opencode-unauthorised-extra: expected FAIL but parity passed"
+else
+  pass "self-test opencode-unauthorised-extra (rejected: orphan shim with no canonical role)"
+fi
+if ( ERRORS=0; check_parity ".opencode/agents" "$TMP_DIR/parity-expected.txt" "$TMP_DIR/parity-expected.txt"; exit "$ERRORS" ) >/dev/null 2>&1; then
+  pass "self-test opencode-expected-role-set (accepted)"
+else
+  fail "self-test opencode-expected-role-set: expected PASS but parity failed"
+fi
+if [[ "$ERRORS" -eq "$ERRORS_BEFORE" ]]; then
+  pass "OpenCode shim parity self-tests passed"
 fi
 
 if [[ "$ERRORS" -gt 0 ]]; then

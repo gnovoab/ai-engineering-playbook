@@ -24,7 +24,7 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 FIXTURE_REL_DIR="scripts/fixtures/validate-framework"
 
 APPROVED_PREFIXES="agents/ skills/ workflows/ adapters/ scripts/ docs/ .github/"
-FIXED_REF_FILES="AGENTS.md README.md adapters/README.md docs/decisions/README.md"
+FIXED_REF_FILES="AGENTS.md README.md SOFTWARE-FACTORY-GUIDE.md adapters/README.md docs/decisions/README.md workflows/software-factory.md"
 
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/validate-framework.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
@@ -41,8 +41,9 @@ Default:
   - every Git-tracked path matches scripts/framework-root-manifest.txt
     (exact/prefix rules; exact native config; projects/.keep and
     stations/.keep only)
-  - path references in AGENTS.md, README.md, adapters/README.md,
-    docs/decisions/README.md, and docs/metrics.md (when present) resolve
+  - path references in AGENTS.md, README.md, SOFTWARE-FACTORY-GUIDE.md,
+    adapters/README.md, docs/decisions/README.md, workflows/software-factory.md,
+    and docs/metrics.md (when present) resolve
 
   --self-test   Run manifest, canonical-agent, reference, and temporary
                 symlink-escape fixtures under
@@ -856,10 +857,10 @@ write_valid_tracked_list() {
     "README.md" \
     "projects/.keep" \
     "stations/.keep" \
-    ".opencode/agents/project-coordinator.md" \
+    ".opencode/agents/delivery-lead.md" \
     ".opencode/modes/level-0-free.json" \
     ".cursor/rules/ai-engineering-core.mdc" \
-    ".cursor/agents/project-coordinator.md" \
+    ".cursor/agents/delivery-lead.md" \
     "scripts/example.sh" \
     "docs/example.md" \
     "skills/backend/example.md" \

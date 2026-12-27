@@ -17,7 +17,7 @@
     "security-reviewer": {
       "model": "openrouter/z-ai/glm-5.3:free"
     },
-    "enterprise-reviewer": {
+    "engineering-assurance-lead": {
       "model": "openrouter/z-ai/glm-5.3:free"
     },
     "principal-developer": {

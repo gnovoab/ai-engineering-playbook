@@ -9,7 +9,7 @@
       "model": "openrouter/nvidia/nemotron-3.5-lightning:free"
     },
     "compaction": {
-      "model": "openrouter/nvidia/nemotron-3.5-lightning:free"
+      "model": "opencode-go/deepseek-v4.1-flash"
     },
     "architect": {
       "model": "opencode-go/deepseek-v4.1-flash"
@@ -17,7 +17,7 @@
     "security-reviewer": {
       "model": "opencode-go/deepseek-v4.1-flash"
     },
-    "enterprise-reviewer": {
+    "engineering-assurance-lead": {
       "model": "opencode-go/deepseek-v4.1-flash"
     },
     "principal-developer": {
@@ -39,7 +39,7 @@
   "_meta": {
     "level": 1,
     "name": "OpenCode Go",
-    "description": "Everyday development, portfolio development and job hunting (~$10–$12/month inc. VAT).",
+    "description": "Everyday development, portfolio development and job hunting (~$10\u2013$12/month inc. VAT).",
     "target_monthly_cost_usd": 12
   }
 }

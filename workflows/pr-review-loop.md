@@ -5,7 +5,7 @@ Review every pull request with a Code Reviewer. Add a Principal Developer sign-o
 1. **Code Reviewer** (first tier): correctness, spec conformance, tests, OpenAPI, readability, and quality gates.
 2. **Principal Developer** (final sign-off, when Tier 2 applies): harmony and consistency with the codebase, plus a deep concurrency, transaction, and security audit on high-risk areas.
 
-Authors apply every change. Read-only reviewers return findings and SHA-bound verdicts to the parent `delivery-lead` to post via `gh pr comment`; reviewers never commit to the PR branch and never submit GitHub review approvals.
+Authors apply every change. Read-only reviewers return findings and SHA-bound verdicts to their parent session. The parent posts them with `gh pr comment` when it has shell; because `delivery-lead` has no shell, it forwards the exact verdict to the author session (or another owner-designated shell-capable session), which posts it verbatim and records that the verdict is relayed by a parent and is not tamper-proof. Reviewers never commit to the PR branch and never submit GitHub review approvals.
 
 ## Trigger
 - Every PR gets Tier 1 (Code Reviewer).
@@ -52,7 +52,7 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 - Mark any pattern or naming concern that goes beyond the spec as `[harmony]` so the principal can weigh in at tier 2.
 - Consolidate compatible findings into one remediation pass where practical; this does not prohibit legitimate later findings or corrections.
 - When risk triggers justify (dependencies/lockfiles, auth/session, secrets config, exposed endpoints, outbound clients), `delivery-lead` dispatches `security-reviewer` early alongside Tier 1 rather than waiting for Tier 1 completion; skip trivial changes with no security-relevant surface. Early security review does not guarantee zero later findings, and later pushes may surface new security findings that follow the same verdict and tracking rules.
-- Every unresolved finding (including Low/Informational) is tracked with an owner and disposition on `gnovoab/ai-task-board` via `delivery-lead` (follow-up issue, waiver with human owner and expiry, or accepted-risk record), and related Low/Informational findings are consolidated into coherent follow-up issues instead of one issue per comment.
+- Every unresolved finding (including Low/Informational) is tracked with an owner and disposition on `gnovoab/ai-task-board` via `delivery-lead` → `delivery-lead` (follow-up issue, waiver with human owner and expiry, or accepted-risk record), and related Low/Informational findings are consolidated into coherent follow-up issues instead of one issue per comment.
 - For pilot-scoped tasks, verify the PR description references the task, Alignment Tier, revision label, and private-board reference, and verify the current agreement revision/digest supplied by `delivery-lead` in the review dispatch brief is current (not stale, invalidated, or digest-mismatched) and matches approved scope. Missing, stale, invalidated, digest-mismatched, or unexplained mandatory agreement evidence — an actual diff touching a trigger path without matching declared scope, or any diff that diverges from approved scope without a recorded re-alignment or human exception — is a Blocker; escalate to the required alignment participant as triggered. Do not redo the pre-development assessment; preserve existing Principal/Security review scope.
 - Verdict: `Request Changes` while any Blocker is open; `Approve` when none are open.
 
@@ -73,8 +73,8 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 - If a thread is disputed twice, escalate to the code owner. Neither side overrides the other.
 
 ### 5. Code Reviewer approval (bound to a SHA)
-- As a read-only reviewer, return the exact SHA-bound verdict (`Code Reviewer: APPROVED @ <full head SHA>`) to the parent `delivery-lead`, which posts it on the PR with `gh pr comment`. Reviewers never submit GitHub review approvals.
-- When Tier 2 applies (a PR touching a high-risk path, see Trigger), hand off through `delivery-lead` so it comments `Ready for Principal sign-off @ <full head SHA>` and dispatches the Principal Developer. Other PRs are ready for human merge once CI and Tier 1 are green.
+- As a read-only reviewer, return the exact SHA-bound verdict (`Code Reviewer: APPROVED @ <full head SHA>`) to the parent session for posting under the reviewer-verdict posting rule above. Reviewers never submit GitHub review approvals.
+- When Tier 2 applies (a PR touching a high-risk path, see Trigger), hand off through `delivery-lead` so the designated shell-capable poster comments `Ready for Principal sign-off @ <full head SHA>` and the coordinator dispatches the Principal Developer. Other PRs are ready for human merge once CI and Tier 1 are green.
 
 ### 6. Tier 2: Principal sign-off
 - **Scope of initial pass (Tier 2):** The principal's first review covers the entire PR diff against the merge base (`main...HEAD`), not just the last-push delta. Final sign-off always covers the whole PR diff. The initial pass must include:
@@ -84,8 +84,8 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
   4. **On auth/endpoint PRs:** full contents of security classes (`SecurityConfig`, `JwtService`, `CookieAuthCsrfFilter`, or project equivalents).
   5. **On dependency PRs:** explicit `git diff main...HEAD` of lockfiles (`gradle.lockfile`, `package-lock.json`, `libs.versions.toml`) checking `resolved` hosts and `integrity` hashes.
 - Review the whole PR diff against `main`, using the Code Reviewer's approved threads as context. Do not reopen resolved Code Reviewer threads unless you find a higher-severity issue.
-- As a read-only reviewer, return findings (with severity, `file:line`, failure interleaving or reproduction, and the fix) and the SHA-bound verdict to the parent `delivery-lead`, which posts them on the PR with `gh pr comment`. Do **not** commit or push to the PR branch, and never submit GitHub review approvals.
-- Verdict: `Request Changes` while any Blocker, Critical, or High finding is open. Otherwise return `Principal Developer: APPROVED @ <full head SHA>` for `delivery-lead` to post with `gh pr comment`.
+- As a read-only reviewer, return findings (with severity, `file:line`, failure interleaving or reproduction, and the fix) and the SHA-bound verdict to the parent session for posting under the reviewer-verdict posting rule above. Do **not** commit or push to the PR branch, and never submit GitHub review approvals.
+- Verdict: `Request Changes` while any Blocker, Critical, or High finding is open. Otherwise return `Principal Developer: APPROVED @ <full head SHA>` for the designated shell-capable poster to post with `gh pr comment` (relayed, not tamper-proof).
 - Any push after an approval voids that approval. The Code Reviewer re-approves the delta first, then the principal re-approves the new SHA.
 
 ### Clean merge from `main` (approval carry-over)
@@ -99,7 +99,7 @@ Authors apply every change. Read-only reviewers return findings and SHA-bound ve
 
 ### Override: merging with an open `Request Changes` verdict
 - Merging despite an open `Request Changes` verdict is the code owner's prerogative; agents never merge.
-- Before the merge, the coordinator records the override on the PR with `gh pr comment`:
+- Before the merge, the coordinator requests the owner (or owner-designated shell-capable session) record the override on the PR with `gh pr comment`; relayed records are not tamper-proof:
   - The head SHA (checked with `gh pr view <number> --json headRefOid --jq .headRefOid`) against the latest approval comments.
   - The open Blocker, Critical, or High finding IDs being overridden.
   - The business reason for the override.

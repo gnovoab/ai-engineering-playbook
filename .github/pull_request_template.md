@@ -44,13 +44,13 @@ Select the section that applies and complete its checks, then mark the other sec
 - [ ] Code Reviewer (`agents/04-verify/code-reviewer.md`): findings recorded below
 - [ ] QA Engineer (`agents/04-verify/qa-engineer.md`): tests, coverage, and `@DisplayName` checked
 - [ ] Security Reviewer (`agents/04-verify/security-reviewer.md`): needed for dependencies, auth, config, or exposed endpoints
-- [ ] Architect (`skills/backend/api-design.md`): needed for API changes; OpenAPI summaries and tags checked
+- [ ] Architect (`agents/02-design/architect.md`): needed for API changes; OpenAPI summaries and tags checked
 
 Findings:
 <!-- Paste the Blocker, Critical, and High findings and how each was resolved. -->
 
 ### SHA-bound reviewer verdict comments
-<!-- Read-only reviewers return findings and SHA-bound verdicts to delivery-lead, which posts them with gh pr comment. Each verdict comment must name the relevant full head SHA (for example `Code Reviewer: APPROVED @ <full head SHA>`). These comments are not GitHub review approvals and do not replace the human code owner's merge authority. Any new push invalidates prior approval and requires a fresh SHA-bound verdict on the new full head SHA. -->
+<!-- Read-only reviewers return findings and SHA-bound verdicts to their parent session; the parent posts with gh pr comment when it has shell, otherwise delivery-lead has no shell and forwards the exact verdict to the author session (or another owner-designated shell-capable session), which posts it verbatim and records that it is relayed and not tamper-proof. Each verdict comment must name the relevant full head SHA (for example `Code Reviewer: APPROVED @ <full head SHA>`). These comments are not GitHub review approvals and do not replace the human code owner's merge authority. Any new push invalidates prior approval and requires a fresh SHA-bound verdict on the new full head SHA. -->
 
 ## Quality Gates
 - [ ] `./gradlew spotlessApply check` passes locally

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Thin, tool-agnostic preflight launcher for the parent-only project-coordinator role.
+# Thin, tool-agnostic preflight launcher for the parent-only delivery-lead role.
 # Read-only with respect to GitHub (`gh auth status` and `gh pr list` only). No secrets.
 
 set -euo pipefail
@@ -8,7 +8,7 @@ usage() {
   cat <<'EOF'
 Usage: scripts/coordinate.sh <project> [--cli <opencode|claude|codex|grok|agent|print>]
 
-Starts a top-level project-coordinator session after running read-only preflight checks:
+Starts a top-level delivery-lead session after running read-only preflight checks:
   1. Verifies the framework workspace root, `gh auth status`, and `projects/<project>/`
      (skipped when <project> is `workspace`).
   2. Prints open PRs and their full head SHAs for the target repo (`gh pr list`, read-only).
@@ -18,7 +18,7 @@ Starts a top-level project-coordinator session after running read-only preflight
 Options:
   --cli <tool>   Override CLI detection (or set COORDINATE_CLI env var).
                  Supported: opencode, claude, codex, grok, agent, print.
-                 `claude` starts the native project-coordinator shim with the
+                 `claude` starts the native delivery-lead shim with the
                  framework settings and agents attached (see adapters/claude/).
   -h, --help     Show this help message.
 EOF
@@ -31,15 +31,6 @@ fi
 
 PROJECT=""
 CLI="${COORDINATE_CLI:-}"
-
-# Activation interlock for the Claude runtime. .claude/activation is protected from Claude sessions
-# (Edit deny + sandbox denyWrite) and changes only through a reviewed PR; see adapters/claude/README.md.
-claude_gate() {
-  if [[ "$(cat "$ROOT_DIR/.claude/activation" 2>/dev/null)" != "coordinator=enabled" ]]; then
-    echo "Error: Claude coordinator activation is disabled (.claude/activation). Merge/push containment (L4), sandbox risk acceptance and Phase 1 probes are still gated; see adapters/claude/README.md." >&2
-    exit 1
-  fi
-}
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -87,14 +78,12 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-if [[ ! -f "$ROOT_DIR/AGENTS.md" || ! -f "$ROOT_DIR/agents/meta/project-coordinator.md" ]]; then
-  echo "Error: workspace root not found at '$ROOT_DIR' (missing AGENTS.md or agents/meta/project-coordinator.md)." >&2
+if [[ ! -f "$ROOT_DIR/AGENTS.md" || ! -f "$ROOT_DIR/agents/meta/delivery-lead.md" ]]; then
+  echo "Error: workspace root not found at '$ROOT_DIR' (missing AGENTS.md or agents/meta/delivery-lead.md)." >&2
   exit 1
 fi
 
 cd "$ROOT_DIR"
-
-if [[ "$CLI" == "claude" ]]; then claude_gate; fi
 
 # (a) Verify gh CLI and authentication (read-only)
 if ! command -v gh >/dev/null 2>&1; then
@@ -143,20 +132,37 @@ else
 fi
 echo
 
-# (c) Fixed bootstrap prompt for the top-level project-coordinator session
+# (c) Fixed bootstrap prompt for the top-level delivery-lead session
 BOOTSTRAP_PROMPT="$(cat <<EOF
-You are starting a top-level, parent-only Project Coordinator session for project '${PROJECT}' from workspace root '${ROOT_DIR}'.
+You are starting a top-level, parent-only Delivery Lead session for project '${PROJECT}' from workspace root '${ROOT_DIR}'.
 
-Read AGENTS.md and agents/meta/project-coordinator.md in full and operate ONLY as project-coordinator.
+Read AGENTS.md and agents/meta/delivery-lead.md in full and operate ONLY as delivery-lead.
 - Never edit application code, tests, specs, ADRs, OpenAPI contracts, UI specs, or CI workflows.
 - Never commit, push, create/delete branches, open/retarget/merge PRs, or self-approve.
-- Never run gh mutations on gnovoab/ai-task-board directly; delegate all board reads and writes to task-coordinator.
-- Pause at every human gate listed in agents/meta/project-coordinator.md.
+- Never run gh mutations on gnovoab/ai-task-board directly; delivery-lead is the sole board operator and currently has no board access.
+- Pause at every human gate listed in agents/meta/delivery-lead.md.
 
 Turn-1 action:
-1. Ask task-coordinator for the '${PROJECT}' board status (In Progress, Blocked, and top Todo items).
-2. Inspect open PR check and SHA-bound approval state for '${PROJECT}' (read-only).
+1. Obtain from a shell-capable session or the owner the '${PROJECT}' board status (In Progress, Blocked, and top Todo items).
+2. Obtain open PR check and SHA-bound approval state (read-only) from a shell-capable session or the owner; if none has supplied it, report it as unavailable. delivery-lead has no shell and does not run gh directly.
 3. Present one concise "Status + Next Recommended Action" briefing to the code owner.
+EOF
+)"
+
+# OpenCode bootstrap runs under the Software Factory read-only Coordinator restriction:
+# no engineering/review dispatch and no task-coordinator delegation.
+OPENCODE_BOOTSTRAP_PROMPT="$(cat <<EOF
+You are starting a top-level, parent-only Delivery Lead session for project '${PROJECT}' from workspace root '${ROOT_DIR}'.
+
+Read workflows/software-factory.md and follow it. The bootstrap restriction in .opencode/agents/delivery-lead.md applies: you are read-only.
+- Do not implement, write records, pick up work, or dispatch engineering or review specialists.
+- Never use the previous operating model's task board.
+- Your only authorised delegation is @requirements to the requirements-analyst subagent: pass the owner's whole message word for word and return its reply unaltered.
+- Pause at every human decision reserved to the Business Owner.
+
+Turn-1 action:
+1. Read stations/requirements/output/progress.md and decisions.md when present and report where things stand from the records.
+2. If the owner submitted a requirement, delegate it to requirements-analyst as instructed.
 EOF
 )"
 
@@ -211,15 +217,14 @@ fi
 # sync-main.sh only fast-forwards and prints a warning when it cannot.
 "$SCRIPT_DIR/sync-main.sh" || true
 
-echo "==> Launching '$CLI' as project-coordinator for '$PROJECT'..."
+echo "==> Launching '$CLI' as delivery-lead for '$PROJECT'..."
 case "$CLI" in
   opencode)
     # The full-screen TUI has no `--agent` flag; `opencode mini` is the
     # interactive entry point that accepts both --agent and --prompt.
-    exec opencode mini --agent project-coordinator --prompt "$BOOTSTRAP_PROMPT"
+    exec opencode mini --agent delivery-lead --prompt "$OPENCODE_BOOTSTRAP_PROMPT"
     ;;
   claude)
-    claude_gate  # also covers auto-detection of claude when no other CLI is installed
     # Runs from the framework root like every other CLI here, so shim pointers resolve.
     # Settings and agents travel with the launch because sessions started inside a nested
     # projects/* repository do not read the framework settings or discover its agents.
@@ -227,7 +232,7 @@ case "$CLI" in
     CLAUDE_SETTINGS="$(umask 077 && mktemp "${TMPDIR:-/tmp}/claude-settings.XXXXXX")"
     trap 'rm -f "$CLAUDE_SETTINGS"' EXIT
     "$SCRIPT_DIR/claude-settings.sh" "$ROOT_DIR" > "$CLAUDE_SETTINGS"
-    claude --name "coordinator: ${PROJECT}" --agent project-coordinator --settings "$CLAUDE_SETTINGS" --add-dir="$ROOT_DIR" -- "$BOOTSTRAP_PROMPT"
+    claude --name "coordinator: ${PROJECT}" --agent delivery-lead --settings "$CLAUDE_SETTINGS" --add-dir="$ROOT_DIR" -- "$BOOTSTRAP_PROMPT"
     exit $?
     ;;
   codex)

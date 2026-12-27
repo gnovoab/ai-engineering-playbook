@@ -15,6 +15,7 @@ exact .gitignore
 exact .markdownlint-cli2.jsonc
 exact AGENTS.md
 exact README.md
+exact SOFTWARE-FACTORY-GUIDE.md
 exact opencode.json
 
 # Approved framework-owned directories (prefix rules)
@@ -28,16 +29,14 @@ prefix .github/
 
 # Native Cursor configuration (individually enumerated; no prefixes, wildcards, or globs)
 exact .cursor/agents/ai-cost-optimizer.md
-exact .cursor/agents/api-designer.md
 exact .cursor/agents/architect.md
 exact .cursor/agents/backend-developer.md
-exact .cursor/agents/business-analyst.md
 exact .cursor/agents/code-reviewer.md
-exact .cursor/agents/delivery-manager.md
+exact .cursor/agents/delivery-lead.md
 exact .cursor/agents/devops-cicd.md
-exact .cursor/agents/enterprise-reviewer.md
+exact .cursor/agents/devops-manager.md
+exact .cursor/agents/engineering-assurance-lead.md
 exact .cursor/agents/frontend-developer.md
-exact .cursor/agents/human-assurance-reviewer.md
 exact .cursor/agents/idea-validator.md
 exact .cursor/agents/playbook-curator.md
 exact .cursor/agents/principal-developer.md
@@ -45,43 +44,35 @@ exact .cursor/agents/process-analyst.md
 exact .cursor/agents/product-designer.md
 exact .cursor/agents/product-manager.md
 exact .cursor/agents/product-qa.md
-exact .cursor/agents/project-coordinator.md
-exact .cursor/agents/project-scaffolder.md
 exact .cursor/agents/qa-engineer.md
+exact .cursor/agents/requirements-analyst.md
+exact .cursor/agents/requirements-reviewer.md
 exact .cursor/agents/security-reviewer.md
-exact .cursor/agents/task-coordinator.md
-exact .cursor/agents/upgrade-advisor.md
 exact .cursor/rules/ai-engineering-core.mdc
 exact .cursor/rules/backend-java-gradle.mdc
 
 # Native Claude Code configuration (individually enumerated; no prefixes, wildcards, or globs)
-exact .claude/activation
 exact .claude/agents/ai-cost-optimizer.md
-exact .claude/agents/api-designer.md
 exact .claude/agents/architect.md
 exact .claude/agents/backend-developer.md
-exact .claude/agents/business-analyst.md
 exact .claude/agents/code-reviewer.md
-exact .claude/agents/delivery-manager.md
+exact .claude/agents/delivery-lead.md
 exact .claude/agents/devops-cicd.md
-exact .claude/agents/enterprise-reviewer.md
+exact .claude/agents/devops-manager.md
+exact .claude/agents/engineering-assurance-lead.md
 exact .claude/agents/frontend-developer.md
-exact .claude/agents/human-assurance-reviewer.md
 exact .claude/agents/idea-validator.md
+exact .claude/agents/platform-operator.md
 exact .claude/agents/playbook-curator.md
 exact .claude/agents/principal-developer.md
 exact .claude/agents/process-analyst.md
 exact .claude/agents/product-designer.md
 exact .claude/agents/product-manager.md
 exact .claude/agents/product-qa.md
-exact .claude/agents/project-coordinator.md
-exact .claude/agents/project-scaffolder.md
 exact .claude/agents/qa-engineer.md
+exact .claude/agents/requirements-analyst.md
+exact .claude/agents/requirements-reviewer.md
 exact .claude/agents/security-reviewer.md
-exact .claude/agents/platform-operator.md
-exact .claude/agents/task-coordinator.md
-exact .claude/agents/upgrade-advisor.md
-exact .claude/hooks/ro-guard.py
 exact .claude/hooks/bash-guard.py
 exact .claude/hooks/claude-statusline.sh
 exact .claude/hooks/terminal-state.py
@@ -89,16 +80,14 @@ exact .claude/settings.json
 
 # Native OpenCode configuration (individually enumerated; no prefixes, wildcards, or globs)
 exact .opencode/agents/ai-cost-optimizer.md
-exact .opencode/agents/api-designer.md
 exact .opencode/agents/architect.md
 exact .opencode/agents/backend-developer.md
-exact .opencode/agents/business-analyst.md
 exact .opencode/agents/code-reviewer.md
-exact .opencode/agents/delivery-manager.md
+exact .opencode/agents/delivery-lead.md
 exact .opencode/agents/devops-cicd.md
-exact .opencode/agents/enterprise-reviewer.md
+exact .opencode/agents/devops-manager.md
+exact .opencode/agents/engineering-assurance-lead.md
 exact .opencode/agents/frontend-developer.md
-exact .opencode/agents/human-assurance-reviewer.md
 exact .opencode/agents/idea-validator.md
 exact .opencode/agents/playbook-curator.md
 exact .opencode/agents/principal-developer.md
@@ -106,12 +95,10 @@ exact .opencode/agents/process-analyst.md
 exact .opencode/agents/product-designer.md
 exact .opencode/agents/product-manager.md
 exact .opencode/agents/product-qa.md
-exact .opencode/agents/project-coordinator.md
-exact .opencode/agents/project-scaffolder.md
 exact .opencode/agents/qa-engineer.md
+exact .opencode/agents/requirements-analyst.md
+exact .opencode/agents/requirements-reviewer.md
 exact .opencode/agents/security-reviewer.md
-exact .opencode/agents/task-coordinator.md
-exact .opencode/agents/upgrade-advisor.md
 exact .opencode/budget.json
 exact .opencode/commands/credit.md
 exact .opencode/commands/mode.md

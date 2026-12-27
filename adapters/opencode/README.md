@@ -2,9 +2,13 @@
 
 OpenCode reads `AGENTS.md` as project instructions, then discovers agents natively from `.opencode/agents/`. That means this adapter has **no install step and no generated copy**: the files below its install path are the adapter.
 
+## Software Factory bootstrap state
+
+The operating instructions are [`workflows/software-factory.md`](../../workflows/software-factory.md), with the human guide in [`SOFTWARE-FACTORY-GUIDE.md`](../../SOFTWARE-FACTORY-GUIDE.md). During the bootstrap restriction, **OpenCode dispatch of engineering and review specialists is suspended**. `delivery-lead` is read-only and may start only the `requirements` subagent; `requirements` may start only `requirements-reviewer`. Other subagent shims remain installed for their canonical roles but must not be dispatched during bootstrap.
+
 ## What It Provides
 
-`.opencode/agents/<role>.md` — 24 role shims (23 subagents plus 1 parent-only `delivery-lead` with `mode: primary`), one per role in `agents/`. Each is a thin shim:
+`.opencode/agents/<role>.md` — 24 canonical role shims (23 subagents plus 1 parent-only `delivery-lead` with `mode: primary`), one per role in `agents/`, plus two authorised OpenCode-only requirements subagents (`requirements.md` and `requirements-reviewer.md`): **26 shims in total**, whose exact ordered permission lists are validated. The tracked `opencode.json` sets `default_agent: delivery-lead` and the portable Jira tool deny/allow policy. Connector/MCP configuration and machine-specific paths stay local and untracked in `.opencode/opencode.json` (gitignored). Each canonical shim is:
 
 ```markdown
 ---
@@ -31,6 +35,9 @@ Frontmatter carries only what OpenCode needs to route the subagent (`description
 
 | Agent | `edit` | `shell` | `subagent` |
 | --- | --- | --- | --- |
+| `delivery-lead` | deny (read/glob/grep only; `.env` reads denied) | deny | only `requirements` |
+| `requirements` | only `stations/requirements/output/*` | deny | only `requirements-reviewer` |
+| `requirements-reviewer` | only `stations/requirements/output/reviews/*` | deny | deny |
 | `code-reviewer`, `security-reviewer`, `principal-developer`, `engineering-assurance-lead` | deny | deny | unset (base policy: allow) |
 | `engineering-assurance-lead` | deny | deny | deny |
 | `product-manager`, `delivery-lead` | deny | deny | deny |
@@ -41,20 +48,24 @@ OpenCode V2 subagents use their own permissions/base policy and do not inherit p
 
 Agent IDs are the file basenames, written kebab-case to mirror `agents/<stage>/<role>.md`.
 
+During bootstrap, only the `delivery-lead`, `requirements` and `requirements-reviewer` profiles participate in authorised work; the other agent rows remain defined for their canonical roles but are suspended from dispatch. `delivery-lead` may start only `requirements`, and `requirements` may start only `requirements-reviewer`.
+
 ## Why There Is No Copy Step
 
-Claude Code, Cursor and OpenCode are each discovered from their own directory (`.claude/agents/`, `.cursor/agents/`, `.opencode/agents/`) and need no copy. OpenCode's config directory is already the install path, so copying would create a second copy of the same 24 files and a drift risk that only a manual diff would catch. Keeping one copy makes the shim the single source of truth for the adapter, and leaves the core definitions untouched.
+Claude Code, Cursor and OpenCode are each discovered from their own directory (`.claude/agents/`, `.cursor/agents/`, `.opencode/agents/`) and need no copy. OpenCode's config directory is already the install path, so copying would create a second copy of the same shim files and a drift risk that only a manual diff would catch. Keeping one copy makes the shim the single source of truth for the adapter, and leaves the core definitions untouched.
 
 ## Using It
 
-Ask the primary agent for a role by name:
+**Bootstrap restriction:** do not ask `delivery-lead` to dispatch engineering or review specialists. Submit requirements through `@requirements`; the Coordinator's only authorised delegation is to `requirements`.
+
+When the bootstrap restriction is lifted, ask the primary agent for a role by name:
 
 ```text
 Use the code-reviewer subagent to review my current changes.
 Use the engineering-assurance-lead subagent for a 10-pillar audit of the current branch.
 ```
 
-The 23 specialist shims use `mode: subagent`, so the primary agent launches them — a subagent cannot be selected as the session's primary agent. `delivery-lead` uses `mode: primary` so it can run as the top-level coordinator session (for example via `opencode mini --agent delivery-lead --prompt "..."`; the full-screen TUI has no `--agent` flag). `agent.list` (`<leader>a`) shows what is configured.
+The 23 canonical specialist shims plus the two OpenCode-only requirements subagents use `mode: subagent`, so the primary agent launches them — a subagent cannot be selected as the session's primary agent. `delivery-lead` uses `mode: primary` so it can run as the top-level coordinator session (for example via `opencode mini --agent delivery-lead --prompt "..."`; the full-screen TUI has no `--agent` flag). `agent.list` (`<leader>a`) shows what is configured.
 
 ## Portability
 
@@ -87,7 +98,7 @@ opencode-notify-state resolve --project "<project>" --state-key "<stable-conditi
 
 ```sh
 opencode --version                                   # record installed version
-opencode debug agents | grep -c 'You are the \*\*'   # 24 adapter shims
+opencode debug agents | grep -c 'You are the \*\*'   # 25 shim body matches (26 shim files; REQUIREMENTS opens differently)
 ```
 
 Counting the shim body marker rather than `"mode": "subagent"` keeps built-in agents out of the count; global agent shims you install add to the total. To assert one specific role:
@@ -96,6 +107,6 @@ Counting the shim body marker rather than `"mode": "subagent"` keeps built-in ag
 opencode debug agents | grep -q '"id": "code-reviewer"'
 ```
 
-Inspect `opencode debug agents` to confirm `delivery-lead` (`mode: primary`), `delivery-lead` (`mode: subagent`), and `code-reviewer` (`mode: subagent`, edit deny, shell deny); static file checks do not prove runtime discovery.
+Inspect `opencode debug agents` to confirm `delivery-lead` (`mode: primary`; bootstrap read-only profile with `requirements` as its only subagent), `requirements` and `requirements-reviewer` (`mode: subagent`; requirements-only profiles), and `code-reviewer` (`mode: subagent`, edit deny, shell deny); static file checks do not prove runtime discovery or enforcement.
 
 If a new shim is not picked up, run `/reload` in the TUI. No restart is needed.
