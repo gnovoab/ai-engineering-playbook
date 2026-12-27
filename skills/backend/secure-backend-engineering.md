@@ -24,7 +24,7 @@ Build server code that stays safe when the caller, the input and the network are
 - **Errors and logs:** safe messages outward; no secrets or personal data in logs; record security-relevant actions.
 - **Dependencies and supply chain:** add only what is needed, from a trusted source, pinned or locked; act on known vulnerabilities; do not run unreviewed install scripts.
 
-Reference lists, not copied here: [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/) and [OWASP API Security Top 10](https://owasp.org/API-Security/).
+Reference lists, not copied here: [OWASP ASVS](https://asvs.owasp.org/) and [OWASP API Security Top 10](https://api-security.owasp.org/).
 
 ## Steps
 
