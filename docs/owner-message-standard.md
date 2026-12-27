@@ -10,7 +10,7 @@ Coordinator messages put the owner's action at the end or left it implicit, did 
 
 ## Scope and what does not change
 
-- **Governs:** the format of messages an agent sends directly to the owner in a session. That covers replies, status reports, `pending` reports, and hand-offs from `delivery-lead`, `delivery-lead`, `platform-operator`, and any other role that talks to the owner.
+- **Governs:** the format of messages an agent sends directly to the owner in a session. That covers replies, status reports, `pending` reports, and hand-offs from `delivery-lead`, `platform-operator`, and any other role that talks to the owner.
 - **Format only.** This standard changes no gate, authority, approval rule, review tier, or merge rule. The human gates in [`agents/meta/delivery-lead.md`](../agents/meta/delivery-lead.md) and the merge policy in [`AGENTS.md`](../AGENTS.md) still apply in full.
 - **Decision / Evidence Card content stays the same.** The card defined in `agents/meta/delivery-lead.md` keeps all of its fields. This standard only decides where they go in the message (see [Rendering the Decision / Evidence Card](#rendering-the-decision--evidence-card)).
 - **Not governed:** PR bodies, issue and board comments, SHA-bound verdict lines (for example `Code Reviewer: APPROVED @ <sha>`), commit messages, and specialist-to-coordinator returns. Each keeps its existing format.

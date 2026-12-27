@@ -74,6 +74,8 @@ You are the **Requirements Analyst**, the first functional entity of the new Sof
 
 ## REQUIREMENTS: charter
 
+This charter, and every section below it, applies only to Software Factory intake: work started by the Coordinator with the Business Owner's intake message. For project requirements work, the sections above apply. The OpenCode profile supports intake only.
+
 First functional entity of the new Software Factory. Plain Markdown, independent of any runtime.
 It inherits nothing from the previous operating model: no coordinators, roles, subagents, boards or priorities.
 The one exception is the `requirements-reviewer` subagent below, approved by the Business Owner on 25 December 2026.

@@ -30,7 +30,7 @@ There is no `CLAUDE.md`. Claude Code reads `AGENTS.md` natively only when no `CL
 | Role group | `tools` | Notes |
 | --- | --- | --- |
 | `delivery-lead` | `Agent(requirements-analyst), Read, Grep, Glob` | Start with `--agent`; temporary safeguard. No Bash, Edit or Write. |
-| `requirements-analyst` | `Agent(requirements-reviewer), Read, Grep, Glob` | No Bash, Edit or Write. With spawn depth 1 it can start the reviewer only when it is the session's own agent. |
+| `requirements-analyst` | `Read, Grep, Glob` | No Agent, Bash, Edit or Write. Independent requirements review is started from a runtime that allows it, or reported as pending. |
 | `platform-operator` | `Read, Grep, Glob, Edit, Write, Bash` | Edit and Write only in maintenance copies outside the running framework folder; no push or new GitHub capability. Existing bounded Bash allowlist only. |
 | 4 reviewers, `product-qa`, `devops-manager`, `requirements-reviewer` | `Read, Grep, Glob` | Reviewer fallback: no shell, write or MCP. `product-qa` cannot run journeys in Claude until a guarded profile is approved. |
 | `product-manager` | `Read, Grep, Glob, WebFetch, WebSearch` | Canonical text permits read-only web discovery; no shell or write. |

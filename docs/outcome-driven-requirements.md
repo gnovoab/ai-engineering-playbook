@@ -81,7 +81,7 @@ Requirement readiness is evidence-based, applies to existing GitHub work items, 
 
 - **Product capability outcomes** require independent Product QA evidence for actual integrated behaviour, including failures, bound to the artifact, environment, dataset, timestamp, and verifier (recorded by acceptance scenario ID with any legacy journey ID preserved), aligned with [`skills/product/product-qa-journey-assurance.md`](../skills/product/product-qa-journey-assurance.md), plus a recorded Product Manager confirmation that the acceptance criteria are covered. Missing Product Manager confirmation is `awaiting` (not accepted). Batched execution is permitted only when evidence remains attributable to each accepted capability.
 
-- **Technical, architecture, security, and operational outcomes** use the relevant independent specialist assurance (for example QA Engineer, Security Reviewer, Principal Developer, or Enterprise Review Board); they do not require artificial Product QA.
+- **Technical, architecture, security, and operational outcomes** use the relevant independent specialist assurance (for example QA Engineer, Security Reviewer, Principal Developer, or Engineering Assurance Lead); they do not require artificial Product QA.
 
 - Acceptance evidence must be current and traceable to the requirement. Material change invalidates earlier evidence for the affected scope and requires re-verification; unrelated delivery continues.
 

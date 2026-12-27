@@ -38,9 +38,9 @@ Frontmatter carries only what OpenCode needs to route the subagent (`description
 | `delivery-lead` | deny (read/glob/grep only; `.env` reads denied) | deny | only `requirements-analyst` |
 | `requirements-analyst` | only `stations/requirements/output/*` | deny | only `requirements-reviewer` |
 | `requirements-reviewer` | only `stations/requirements/output/reviews/*` | deny | deny |
-| `code-reviewer`, `security-reviewer`, `principal-developer`, `engineering-assurance-lead` | deny | deny | unset (base policy: allow) |
+| `code-reviewer`, `security-reviewer`, `principal-developer` | deny | deny | unset (base policy: allow) |
 | `engineering-assurance-lead` | deny | deny | deny |
-| `product-manager`, `delivery-lead` | deny | deny | deny |
+| `product-manager`, `devops-manager` | deny | deny | deny |
 | `product-qa` | deny | scoped approval profile (default deny; narrow verification allows; explicit high-risk denies) | deny |
 | all other roles | unset (default base policy: allow) | unset (default base policy: allow) | unset (default base policy: allow) |
 
@@ -48,7 +48,7 @@ OpenCode V2 subagents use their own permissions/base policy and do not inherit p
 
 Agent IDs are the file basenames, written kebab-case to mirror `agents/<stage>/<role>.md`.
 
-During bootstrap, only the `delivery-lead`, `requirements-analyst` and `requirements-reviewer` profiles participate in authorised work; the other agent rows remain defined for their canonical roles but are suspended from dispatch. `delivery-lead` may start only `requirements-analyst`, and `requirements-analyst` may start only `requirements-reviewer`.
+During bootstrap, only the `delivery-lead`, `requirements-analyst` and `requirements-reviewer` profiles participate in authorised work; the other agent rows remain defined for their canonical roles but are suspended from dispatch. `delivery-lead` may start only `requirements-analyst` may start only `requirements-reviewer`.
 
 ## Why There Is No Copy Step
 

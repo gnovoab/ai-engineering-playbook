@@ -11,8 +11,7 @@ A new feature request, user story, or business initiative.
 - **Product Manager:** Owns continuous product direction, capability priorities, customer journeys, and outcome criteria; non-coordinating, with human priority and release authority.
 - **Requirements Analyst:** Owns requirements, SDD/ODD plan, and acceptance criteria.
 - **Delivery Lead:** Owns integrated delivery planning, dependencies, parallel execution recommendations, handover, and end-to-end outcome verification; non-coordinating, without dispatch or board writes.
-- **Architect:** Owns design, boundaries, NFRs, and ADRs.
-- **Architect:** Owns the OpenAPI 3.1 contract (when the feature exposes or changes an API).
+- **Architect:** Owns design, boundaries, NFRs, ADRs and the OpenAPI 3.1 contract (when the feature exposes or changes an API).
 - **Product Designer:** Owns `design/ui-spec.md` and `design/tokens.json` (when the feature has a UI).
 - **Backend Developer:** Implements backend changes.
 - **Frontend Developer:** Implements UI changes (when applicable).
@@ -103,7 +102,7 @@ Requirement readiness (Definition of Ready) and implementation readiness (BUILD 
 | Product Manager | Requirements Analyst, Product Designer | Product direction, capability priorities, journeys, and outcome criteria |
 | Requirements Analyst | Architect | Requirements document and SDD/ODD plan |
 | Delivery Lead | DevOps / CI-CD | Integrated delivery plan, readiness, handover, and outcome verification |
-| Architect | Backend Developer, Architect | Design, ADRs, module boundaries, NFRs |
+| Architect | Backend Developer | Design, ADRs, module boundaries, NFRs |
 | Architect | Backend Developer, Frontend Developer | Approved OpenAPI 3.1 contract |
 | Product Designer | Frontend Developer | Approved `design/ui-spec.md` and `design/tokens.json` |
 | QA Engineer | Backend Developer | Scenarios with risk and verification method |

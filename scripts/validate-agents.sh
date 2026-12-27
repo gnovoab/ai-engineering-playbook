@@ -715,9 +715,7 @@ while IFS= read -r role; do
   # Delivery Lead has no shell; Platform Operator has Edit/Write plus the existing bounded Bash tool.
   if [[ "$role" == "delivery-lead" ]]; then
     expected_tools="Agent(requirements-analyst), $CLAUDE_BASE_TOOLS"
-  elif [[ "$role" == "requirements-analyst" ]]; then
-    expected_tools="Agent(requirements-reviewer), $CLAUDE_BASE_TOOLS"
-  elif [[ "$role" == "requirements-reviewer" || "$role" == "devops-manager" ]]; then
+  elif [[ "$role" == "requirements-analyst" || "$role" == "requirements-reviewer" || "$role" == "devops-manager" ]]; then
     expected_tools="$CLAUDE_BASE_TOOLS"
   elif [[ "$role" == "platform-operator" ]]; then
     expected_tools="$CLAUDE_BASE_TOOLS, Edit, Write, Bash"

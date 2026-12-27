@@ -11,12 +11,11 @@ A scheduled release window, or a set of accepted changes ready to ship.
 - **QA Engineer:** Owns release readiness and regression sign-off.
 - **Security Reviewer:** Owns the security sign-off and vulnerability status.
 - **Code Reviewer:** Confirms all included changes were reviewed.
-- **Architect:** Confirms no unapproved architectural or contract-breaking changes are included.
-- **Architect:** Confirms API changes are backward compatible or versioned, with deprecation notices in place.
+- **Architect:** Confirms no unapproved architectural or contract-breaking changes are included, and that API changes are backward compatible or versioned, with deprecation notices in place.
 - **Requirements Analyst:** Confirms included features meet acceptance criteria and writes release notes for stakeholders.
 - **Product Manager:** Provides release opportunity, outcome, and human product-experience evaluation criteria; non-coordinating, with human release authority.
 - **Product QA:** Provides independent product acceptance evidence; controlled non-production execution only; never replaces QA Engineer regression or Security/Code review.
-- **Delivery Lead:** Integrates delivery readiness, dependencies, handover, and end-to-end outcome verification; non-coordinating, without dispatch or board writes.
+- **Delivery Lead:** Integrates delivery readiness, dependencies, handover, and end-to-end outcome verification; board writes and dispatch follow the role file, including its temporary safeguard.
 - **Backend Developer / Frontend Developer:** Resolve blockers and provide change summaries.
 
 ## Release Types

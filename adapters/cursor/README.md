@@ -43,8 +43,8 @@ Subagent shims pin `model:` explicitly so Frontier reviewers never silently inhe
 | Tier | Cursor `model:` slug | Agents |
 | --- | --- | --- |
 | **Frontier** | `claude-opus-5-5-high` | `principal-developer`, `engineering-assurance-lead`, `security-reviewer`, `architect` |
-| **Standard** | `claude-sonnet-5-5-medium` | All other 14 subagents |
-| **Economy** | `grok-4.7-low` | `delivery-lead` (verified by the live 3-operation smoke test, [gnovoab/ai-task-board#50](https://github.com/gnovoab/ai-task-board/issues/50); `-fast` variant deprecated 2026-12-16) |
+| **Standard** | `claude-sonnet-5-5-medium` | All other 15 subagents |
+| **Economy** | `grok-4.7-low` | No role at present (slug kept as smoke-tested, [gnovoab/ai-task-board#50](https://github.com/gnovoab/ai-task-board/issues/50)) |
 | **Parent-only** | *(omit `model:`)* | `delivery-lead` (runs as the parent session, not a subagent) |
 
 ### Recording Approvals
@@ -120,7 +120,7 @@ Launch at the repository root. A shim's `agents/<stage>/<role>.md` path resolves
 ```sh
 cursor --version                                  # or record Cursor IDE version from About if CLI unavailable
 find .cursor/agents -name '*.md' | wc -l          # 20
-grep -l '^readonly: true$' .cursor/agents/*.md    # the five reviewers plus product-manager and delivery-lead
+grep -l '^readonly: true$' .cursor/agents/*.md    # the four reviewers plus product-manager, delivery-lead, devops-manager and the two requirements roles
 ```
 
 Static `find`/`grep` checks verify shim files only; they do not prove runtime discovery.

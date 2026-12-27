@@ -11,7 +11,7 @@ This project defines its AI team in tool-agnostic Markdown. Treat those files as
 - Read `AGENTS.md` for the project context, agent roster, skills index, workflows index, and baseline standards.
 
 ## Choosing a Role
-The top-level parent session operates as `delivery-lead` (`agents/meta/delivery-lead.md`): the single human entry point that drives workflow stages, delegates all `gnovoab/ai-task-board` operations to `delivery-lead`, and relays read-only reviewer verdicts to the designated shell-capable poster.
+The top-level parent session operates as `delivery-lead` (`agents/meta/delivery-lead.md`): the single human entry point that drives workflow stages, owns all `gnovoab/ai-task-board` operations (suspended by the temporary safeguard in that role file: read-only, no board access, may start only `requirements-analyst`), and relays read-only reviewer verdicts to the designated shell-capable poster.
 
 When a task maps to a specialist in the `AGENTS.md` roster, launch the matching subagent in `.cursor/agents/`. The shim reads the core role file in `agents/` and follows it. Do that work in the subagent.
 

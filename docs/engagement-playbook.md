@@ -17,7 +17,7 @@ Practical, reusable option checklists for a first client engagement. They reuse 
 | Delivery plan, critical path, handover, outcome review | `agents/meta/delivery-lead.md`; `workflows/engineering-lifecycle.md` |
 | Technical test strategy and gates | `agents/04-verify/qa-engineer.md`; `skills/backend/spring-boot-testing.md` |
 | Independent product acceptance evidence | `agents/04-verify/product-qa.md`; `skills/product/product-qa-journey-assurance.md` |
-| Architecture, contract, UI, operations decisions | `architect`, `architect`, `product-designer`, `devops-cicd` roles |
+| Architecture, contract, UI, operations decisions | `architect`, `product-designer`, `devops-cicd` roles |
 | Task tracking and change records | Existing issue or planning artifact maintained by `delivery-lead` |
 | Evidence milestones | The nine non-status milestones in `workflows/engineering-lifecycle.md` |
 | Release readiness and handover | `workflows/release-management.md`; `docs/human/README.md` |

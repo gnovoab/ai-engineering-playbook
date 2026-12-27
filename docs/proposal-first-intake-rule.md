@@ -172,7 +172,7 @@ Three thresholds, checked weekly in the Framework-stream pilot against a baselin
 - **Wording option A** (short, absolute) was rejected: it leaves the exemption boundary to judgement.
 - **Wording option B** (tiered, default-forward, explicit scope test) was chosen by the owner.
 - **Wording option C** (an intake step only) was not chosen. Process Analyst dissent, kept visible: much of this duplicates existing gates, and the real gap is intake triage.
-- **Delivery Lead dissent** against "evaluate everything" without a scope test. Resolved by the scope test.
+- **Delivery Manager dissent** against "evaluate everything" without a scope test. Resolved by the scope test.
 - **Security, prefix clause:** option B (looser prefix recognition) was rejected; option A (strict) was chosen.
 - **2026-12-24 owner-approved update:** makes `OWNER PROPOSAL:`, `OWNER APPROVAL:` and `OWNER DIRECTIVE:` explicit and records scope/precedence here. A parallel command rule and command semantics inside the format-only Owner Message Standard were rejected.
 

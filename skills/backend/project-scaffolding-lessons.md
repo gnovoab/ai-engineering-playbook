@@ -1,6 +1,6 @@
 # Skill: Project Scaffolding Lessons
 
-**Owners:** Backend Developer (walking skeleton setup), DevOps / CI-CD (Docker, CI, repository wiring), Backend Developer (IDE & local run paths)
+**Owners:** Backend Developer (walking skeleton setup), DevOps / CI-CD (Docker, CI, repository wiring), including IDE and local run paths
 
 ## Purpose
 Capture reusable, project-agnostic lessons for standing up a Spring Boot + Gradle walking skeleton so new projects avoid recurring build, container, IDE, and repository pitfalls.

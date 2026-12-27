@@ -37,10 +37,24 @@ def inert(rewritten):
     return True
 
 
+# No role is granted the board tables; their parser stays covered directly.
+BOARD_TABLE = {**g.BOARD_READ_ONLY_REPO, **g.BOARD_WRITE}
+
+
+def board_parse(command):
+    return g._parse_gh(g.shlex.split(command), BOARD_TABLE, True)
+
+
 for line in open(cases):
     if line.startswith("#") or not line.strip():
         continue
     want, agent, cmd = line.rstrip("\n").split("|", 2)
+    if want == "parserdeny":  # the retained board tables must refuse this on their own
+        v = board_parse(cmd)
+        if v and v[0] == "allow":
+            bad.append("board parser must deny %r: %r" % (cmd, v))
+        seen[want] = seen.get(want, 0) + 1
+        continue
     cmd = cmd.replace("\\n", "\n").replace("\\r", "\r").replace("\\0", "\0")
     seen[want] += 1
     payload = {"tool_name": "Bash", "tool_input": {"command": cmd}}
@@ -93,24 +107,16 @@ for role in ("delivery-lead", "project-coordinator", "task-coordinator"):
         v = g.decide({"tool_name": "Bash", "agent_type": role, "tool_input": {"command": cmd}})
         if not v or v[0] != "deny":
             bad.append("%s must be denied by its deny-all guard entry: %r -> %r" % (role, cmd, v))
-# No role is granted the board tables; their parser stays covered directly.
-BOARD_TABLE = {**g.BOARD_READ_ONLY_REPO, **g.BOARD_WRITE}
-
-
-def board_parse(command):
-    return g._parse_gh(g.shlex.split(command), BOARD_TABLE, True)
-
-
 # hostile free text is allowed only in canonical shlex.join form, and both raw and rewrite are inert
 hostile_text = 'x; touch PWNED $(touch PWNED2) `touch PWNED3` > PWNED4'
 canonical = g.shlex.join(["gh", "issue", "comment", "1", "-R", "gnovoab/ai-task-board", "--body", hostile_text])
 v = board_parse(canonical)
 if not v or v[0] != "allow" or not inert(v[1]) or not inert(canonical):
     bad.append("canonical hostile free text must be allowed, quoted and inert")
-noncanonical = 'gh issue comment 1 -R gnovoab/ai-task-board --body "' + hostile_text + '"'
+noncanonical = 'gh pr list -R gnovoab/ai-engineering-playbook --search "a; b"'
 v = g.decide({"tool_name": "Bash", "agent_type": "platform-operator", "tool_input": {"command": noncanonical}})
-if not v or v[0] != "deny":
-    bad.append("non-canonical raw command with shell syntax must be denied")
+if not v or v[0] != "deny" or "canonical" not in v[1]:
+    bad.append("non-canonical raw command with shell syntax must be denied as non-canonical: %r" % (v,))
 # canonical equality strips only ASCII spaces; Unicode whitespace is not silently stripped
 if g.decide({"tool_name": "Bash", "agent_type": "platform-operator", "tool_input": {"command": "git status\u00a0"}})[0] != "deny":
     bad.append("unicode whitespace at command edge must be denied")
