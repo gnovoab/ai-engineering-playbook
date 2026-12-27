@@ -14,10 +14,11 @@ Find usability problems in an existing interface or a design, and say exactly ho
 
 ### Evidence and honesty
 
-- **Observed:** seen in a running interface or screenshot. **Inspected:** read from code or specification. **Assumed:** neither. Label each finding.
+- **Observed:** seen in a running interface, or visible in a screenshot (which shows no keyboard, focus or announcement behaviour). **Inspected:** read from code or specification. **Assumed:** neither. Label each finding.
 - An agent's or expert's inspection is never reported as user testing. Only real people using the product give user evidence.
 - Never report a check as performed unless the tool or capability was confirmed to work and the check ran. Otherwise say **not checked** and why.
 - No one evaluates their own design as the independent review.
+- Use synthetic data; keep personal data, tokens and secrets out of screenshots and findings.
 
 ### Heuristics
 
@@ -31,6 +32,8 @@ Check: status is visible; words match the user's world; users can undo and leave
 | High | Many users will fail or make serious errors |
 | Medium | Slows or confuses; a workaround exists |
 | Low | Polish |
+
+These rate effect on users. They are not pull request review severities or a merge gate.
 
 ## Steps
 

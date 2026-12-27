@@ -34,13 +34,13 @@ Every screen and interactive component must explicitly implement and test:
 
 ### 3. Accessibility Standards (WCAG 2.2 AA)
 
-- **Requirements:** The WCAG 2.2 A and AA criteria and their checks are in [accessibility](../design/accessibility.md). The rules below are implementation guidance.
+- **Requirements:** The WCAG 2.2 A and AA criteria and their checks are in [accessibility](../design/accessibility.md). The implementation rules below also apply.
 - **Target size:** Beyond the minimum, `44x44` CSS px is recommended for primary actions and mobile controls.
 - **Focus visibility:** Show a clear `:focus-visible` ring. Project rule, stricter than AA: focus is never partly covered by sticky headers, footers, or floating overlays (`scroll-margin-top`/`scroll-margin-bottom`).
 - **Dialogs & modals:** Trap keyboard focus inside open modals, close on `Escape` (unless an irreversible confirmation explicitly requires choice), and restore focus to the triggering element on close.
 - **Forms:** Pair every control with an explicit `<label htmlFor>` (or `aria-labelledby`), set `aria-invalid="true"` on invalid fields, link error/hint text via `aria-describedby`, and move focus to the error summary or first invalid field on failed submit.
 - **Live regions:** Use `aria-live="polite"` for routine status updates and async completions; reserve `aria-live="assertive"` or `role="alert"` strictly for urgent blocking errors and session-termination notices.
-- **Motion & reflow:** Respect `@media (prefers-reduced-motion: reduce)` by disabling or simplifying non-essential transitions, and verify content reflows cleanly at `320px` CSS width / `400%` zoom without horizontal scrolling for reading content.
+- **Motion & reflow:** Respect `@media (prefers-reduced-motion: reduce)` by disabling or simplifying non-essential transitions, and verify reflow (success criterion 1.4.10).
 
 ### 4. Irreversible & Compliance-Sensitive UX Guardrails
 
@@ -74,6 +74,6 @@ Every screen and interactive component must explicitly implement and test:
 
 - [ ] All styling consumes CSS custom properties generated from `design/tokens.json` with zero raw hex/px magic values or one-off inline styles.
 - [ ] All required states (`default`, `loading` with double-submit guard, `empty`, validation error, `ProblemDetail` including `429`/`503`, `permission-denied`, `disabled`) are implemented.
-- [ ] Applicable criteria in [accessibility](../design/accessibility.md) (contrast, target size and others), `:focus-visible`, modal focus trap/restore, form ARIA wiring, live-region politeness, `prefers-reduced-motion`, and `320px` reflow pass verification.
+- [ ] Applicable criteria in [accessibility](../design/accessibility.md) (contrast, target size and others), `:focus-visible`, modal focus trap/restore, form ARIA wiring, live-region politeness, `prefers-reduced-motion`, and `320px` reflow pass verification. A criterion marked not checked is not a pass: record it and hand it to QA Engineer.
 - [ ] Irreversible or compliance-sensitive flows enforce consequence copy, confirmation friction, zero promotional chrome, and immediate session-clear feedback.
 - [ ] Production build passes Core Web Vitals expectations and CI bundle-size budgets.
