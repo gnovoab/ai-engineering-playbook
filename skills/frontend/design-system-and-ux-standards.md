@@ -34,9 +34,9 @@ Every screen and interactive component must explicitly implement and test:
 
 ### 3. Accessibility Standards (WCAG 2.2 AA)
 
-- **Contrast:** Maintain at least `4.5:1` for normal text and `3:1` for large text (`>= 18pt` or `14pt` bold), UI component boundaries, and focus indicators.
-- **Target size:** Interactive pointer/touch targets must be at least `24x24` CSS px (WCAG 2.2 AA minimum), with `44x44` CSS px recommended for primary actions and mobile controls.
-- **Focus visibility & non-obscured focus:** Every interactive element must show a clear `:focus-visible` ring and must never be obscured by sticky headers, footers, or floating overlays (`scroll-margin-top`/`scroll-margin-bottom`).
+- **Requirements:** The WCAG 2.2 A and AA criteria and their checks are in [accessibility](../design/accessibility.md). The rules below are implementation guidance.
+- **Target size:** Beyond the minimum, `44x44` CSS px is recommended for primary actions and mobile controls.
+- **Focus visibility:** Show a clear `:focus-visible` ring. Project rule, stricter than AA: focus is never partly covered by sticky headers, footers, or floating overlays (`scroll-margin-top`/`scroll-margin-bottom`).
 - **Dialogs & modals:** Trap keyboard focus inside open modals, close on `Escape` (unless an irreversible confirmation explicitly requires choice), and restore focus to the triggering element on close.
 - **Forms:** Pair every control with an explicit `<label htmlFor>` (or `aria-labelledby`), set `aria-invalid="true"` on invalid fields, link error/hint text via `aria-describedby`, and move focus to the error summary or first invalid field on failed submit.
 - **Live regions:** Use `aria-live="polite"` for routine status updates and async completions; reserve `aria-live="assertive"` or `role="alert"` strictly for urgent blocking errors and session-termination notices.
@@ -59,7 +59,7 @@ Every screen and interactive component must explicitly implement and test:
 1. **Sync tokens:** Generate or update CSS custom properties from `design/tokens.json` before styling any screen.
 2. **Audit primitives:** Check `src/components/` for existing primitives; extend or add shared primitives before building feature views.
 3. **Implement all states:** Wire `default`, `loading`, `empty`, validation error, `ProblemDetail` (`429`/`503`/domain errors), `permission-denied`, and `disabled` states per `design/ui-spec.md`.
-4. **Verify keyboard & screen-reader flow:** Tab through the entire flow, trigger form validation, open/close modals, and verify `320px` reflow and `prefers-reduced-motion`.
+4. **Verify keyboard & screen-reader flow:** Tab through the entire flow, trigger form validation, open/close modals, and verify `320px` reflow and `prefers-reduced-motion` ([manual procedure](../design/accessibility.md#steps-manual-keyboard-and-screen-reader-check)).
 5. **Check budgets:** Run the production build and verify bundle size stays within the configured CI budget.
 
 ## Common Failure Modes
@@ -74,6 +74,6 @@ Every screen and interactive component must explicitly implement and test:
 
 - [ ] All styling consumes CSS custom properties generated from `design/tokens.json` with zero raw hex/px magic values or one-off inline styles.
 - [ ] All required states (`default`, `loading` with double-submit guard, `empty`, validation error, `ProblemDetail` including `429`/`503`, `permission-denied`, `disabled`) are implemented.
-- [ ] Contrast (`>= 4.5:1` / `>= 3:1`), target size (`>= 24x24` px), `:focus-visible`, modal focus trap/restore, form ARIA wiring, live-region politeness, `prefers-reduced-motion`, and `320px` reflow pass verification.
+- [ ] Applicable criteria in [accessibility](../design/accessibility.md) (contrast, target size and others), `:focus-visible`, modal focus trap/restore, form ARIA wiring, live-region politeness, `prefers-reduced-motion`, and `320px` reflow pass verification.
 - [ ] Irreversible or compliance-sensitive flows enforce consequence copy, confirmation friction, zero promotional chrome, and immediate session-clear feedback.
 - [ ] Production build passes Core Web Vitals expectations and CI bundle-size budgets.

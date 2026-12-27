@@ -50,6 +50,7 @@ Every frontend with authentication must include automated unit/integration tests
 
 - **Separate from fast gate:** Configured existing required checks (including Playwright E2E and `@axe-core/playwright` scans where required) remain mandatory and run in a dedicated E2E stage outside fast `npm run check`; never remove or weaken them. Scenario-driven browser-test scoping—including whether per-slice E2E/axe runs are required—follows `## Quality standard` in `workflows/engineering-lifecycle.md`: per-slice scenario/verification-method scoping is the CASINO trial rule, and other projects follow `### Other projects during the trial` (per-slice Playwright E2E and axe checks for frontend slices). Axe WCAG 2.2 AA checks for UI changes remain required.
 - **Zero serious/critical violations:** Every tested route and modal state must report zero `serious` or `critical` axe violations.
+- **Automation is not conformance:** An accessibility claim also needs the manual keyboard and screen-reader procedure in [accessibility](../design/accessibility.md), and states what was not checked.
 - **Deterministic locators & CI artifacts:** Use Playwright auto-waiting semantic locators (`getByRole`, `getByLabel`), forbid `waitForTimeout`, and upload failure traces, screenshots, and axe reports as CI artifacts.
 
 ### 7. Deterministic CI Discipline
