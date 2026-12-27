@@ -14,9 +14,9 @@ For work that spans several parts. Not for small fixes.
 2. **Challenge the estimate.** The Delivery Lead questions the estimate and names the smallest version that works.
 3. **Specialists settle technical choices.** The Delivery Lead asks the owner only about new spending, a real security risk, a product choice, or a step only the owner can do. Put these in one message with a recommendation.
 4. **The architect reviews the design before any code starts.**
-5. **Plan each PR to fit the size limit; the existing exception path in [slice-delivery.md](slice-delivery.md) is unchanged.**
+5. **Plan each PR by coherence, risk, complexity and reviewability, per [slice-delivery.md](slice-delivery.md).**
 
 ## Existing authority
 
-- Lightweight paths: [engineering-lifecycle.md](engineering-lifecycle.md). Size limit (about 400 changed production lines unless the code owner approves another ceiling): [slice-delivery.md](slice-delivery.md).
+- Lightweight paths: [engineering-lifecycle.md](engineering-lifecycle.md). Slice sizing (no fixed line limit): [slice-delivery.md](slice-delivery.md).
 - This brief adds no role, gate, tracker, label, or authority. Coordinator dispatch authority, SHA-bound review, and human gates are unchanged.

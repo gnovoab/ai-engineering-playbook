@@ -22,7 +22,7 @@ Authors apply every change. No one assesses their own contribution. Assessors tr
   - Security configuration, OIDC and secrets config, and dependency changes.
   - CI workflows and Dockerfiles.
   - Frontend auth/session refresh, client-side idempotency, self-exclusion, and the React-to-canvas bridge.
-- The Code Reviewer marks `[harmony]` drift for the Principal Developer.
+- In re-review rounds, the Code Reviewer marks `[harmony]` drift for the Principal Developer.
 
 ## Security approval
 `Security Reviewer: APPROVED @ <full head SHA>` is required before the owner merges any PR. The Security Reviewer assesses every change; these get full depth:
@@ -41,8 +41,7 @@ The Security Reviewer is read-only. The author never posts its verdict. The agen
 
 ## Participants
 - **Developer (the authoring specialist):** Owns the slice branch and PR, applies every comment, re-runs the stack gate and replies on each thread. Follows `workflows/slice-delivery.md`.
-- **Code Reviewer:** Reviews first.
-- **Principal Developer, QA Engineer, Security Reviewer:** Assess the head the Code Reviewer approved; they may run in parallel. Early advisory review may happen before that, but it is not approval.
+- **Code Reviewer, Principal Developer, QA Engineer, Security Reviewer:** Work side by side, each independently assessing the same final revision; the step numbers below set no order between them. Early advisory review may happen before the final revision, but it is not approval.
 - **Delivery Lead:** Starts the assessors and gives them only the exact revision and change references: no summary or argument.
 - **DevOps / CI-CD:** Owns the `check` status check on the PR head.
 - **Code owner (human):** Performs the merge.
@@ -57,7 +56,7 @@ A Principal Developer agent that implemented any of the change does not assess i
 ## Steps
 
 ### 1. Open the PR
-- Open as draft. Put a concise **Decision / Evidence Card** at the top of the description per `.github/pull_request_template.md` (what changed; decision required, if any; exact applicable head SHA; verification evidence and outcomes; visual evidence; authoritative evidence links; not done/residual risk; required human action, if any), with detailed traceability available through the authoritative links rather than restated. The description also includes: linked `gnovoab/ai-task-board` issue(s) (board is source of truth; the PR must not be the sole home of remaining work), spec link, acceptance criteria covered, risk-proportionate traceability summary (applicable `REQ-###`/AC/security-boundary/contract IDs mapped to code and test evidence, reusing existing IDs without duplicating specs), commit list, pattern reference (the existing file the new code follows), measured production diff size against the applicable budget or code-owner-approved ceiling (default about 400 lines), any quality-gate threshold/exclusion/scope/configuration change with its justification, and the stack gate (`./gradlew check` or `npm run check`) result on the head SHA. For user-visible changes, include proportionate **Visual evidence** (before/after screenshot or short recording where relevant and available) or one of the template's stated alternatives; this presents existing evidence only and adds no verification gate or required capture run. For pilot-scoped tasks, also include the task reference, Alignment Tier, agreement revision label, and private-board reference only — never agreement body, threat details, PII, or secrets.
+- Open as draft. Put a concise **Decision / Evidence Card** at the top of the description per `.github/pull_request_template.md` (what changed; decision required, if any; exact applicable head SHA; verification evidence and outcomes; visual evidence; authoritative evidence links; not done/residual risk; required human action, if any), with detailed traceability available through the authoritative links rather than restated. The description also includes: linked `gnovoab/ai-task-board` issue(s) (board is source of truth; the PR must not be the sole home of remaining work), spec link, acceptance criteria covered, risk-proportionate traceability summary (applicable `REQ-###`/AC/security-boundary/contract IDs mapped to code and test evidence, reusing existing IDs without duplicating specs), commit list, pattern reference (the existing file the new code follows), measured production diff size, any quality-gate threshold/exclusion/scope/configuration change with its justification, and the stack gate (`./gradlew check` or `npm run check`) result on the head SHA. For user-visible changes, include proportionate **Visual evidence** (before/after screenshot or short recording where relevant and available) or one of the template's stated alternatives; this presents existing evidence only and adds no verification gate or required capture run. For pilot-scoped tasks, also include the task reference, Alignment Tier, agreement revision label, and private-board reference only — never agreement body, threat details, PII, or secrets.
 - Mark ready for review when the stack gate is green on the head SHA and the readiness evidence above is complete; `delivery-lead` verifies the card and authoritative evidence links (without reproducing detailed traceability) and returns incomplete evidence to the author before formal review dispatch.
 
 ### 2. Automated gate
@@ -67,9 +66,9 @@ A Principal Developer agent that implemented any of the change does not assess i
 - Review the PR diff against `main`.
 - Verify the traceability summary is complete for the change's risk and that tests exercise real application wiring where wiring is under test rather than hand-built substitutes.
 - Inspect every change to quality-gate configuration, thresholds, exclusions, or mechanical coverage/mutation scope; require a justification and reject as a Blocker any skipped or disabled test, or weakened test or gate, without a documented non-security exception per `## Quality standard` in `workflows/engineering-lifecycle.md`. No exception may waive security-relevant gates or tests, required checks, SHA-bound review, or owner-only merge; existing security holds remain. Check scenario coverage and test proof per the Quality standard. Confirm mechanically verifiable scope is non-vacuous (targets resolve to production sources, thresholds nonzero, exclusions do not hide production code).
-- Check the measured production diff size against the applicable budget or approved ceiling before line-by-line review; request a split when it exceeds the budget without a recorded code-owner exception.
+- Check coherence, risk, complexity and reviewability before line-by-line review; request a split, with the reason, when the PR cannot be reviewed properly as one change. Line count alone is not a reason.
 - Classify findings as Blocker, Suggestion, or Nit, with `file:line` and a concrete fix.
-- Mark any pattern or naming concern that goes beyond the spec as `[harmony]` so the Principal Developer can weigh in.
+- In re-review rounds, mark any pattern or naming concern that goes beyond the spec as `[harmony]` so the Principal Developer can weigh in.
 - Consolidate compatible findings into one remediation pass where practical; this does not prohibit legitimate later findings or corrections.
 - Every unresolved finding (including Low/Informational) is tracked with an owner and disposition on `gnovoab/ai-task-board` via `delivery-lead`; while its temporary safeguard applies, the record keeper lists it for the owner, who records the board item (follow-up issue, waiver with human owner and expiry, or accepted-risk record), and related Low/Informational findings are consolidated into coherent follow-up issues instead of one issue per comment.
 - For pilot-scoped tasks, verify the PR description references the task, Alignment Tier, revision label, and private-board reference, and verify the current agreement revision/digest supplied by `delivery-lead` in the review dispatch brief is current (not stale, invalidated, or digest-mismatched) and matches approved scope. Missing, stale, invalidated, digest-mismatched, or unexplained mandatory agreement evidence — an actual diff touching a trigger path without matching declared scope, or any diff that diverges from approved scope without a recorded re-alignment or human exception — is a Blocker; escalate to the required alignment participant as triggered. Do not redo the pre-development assessment.
@@ -85,12 +84,12 @@ A Principal Developer agent that implemented any of the change does not assess i
   - reply with a reasoned rejection.
 - Batch all compatible findings from the review round into one remediation pass where practical before requesting re-review; do not defer compatible fixes to later rounds. Legitimate later findings or corrections are still allowed.
 - Commit each fix group with the finding ID in the message (e.g. `fix(auth): CR-3 reject blank identifier`).
-- Re-measure production diff size before pushing when remediation changes production lines and confirm it remains within the applicable budget or approved ceiling; obtain prior code-owner approval before pushing beyond the ceiling.
+- Re-measure production diff size before pushing when remediation changes production lines, and update the size recorded in the PR evidence.
 - Re-run the stack gate (`./gradlew check` or `npm run check`) on the new head SHA before pushing. Do not weaken or disable any test or gate; any quality-gate change requires the justification and review in Step 3.
 - If a thread is disputed twice, follow the disagreement rule in `workflows/software-factory.md`: evidence, then the accountable discipline, then a fresh independent opinion. A mandatory objection is never outvoted; the owner is asked about business matters.
 
 ### 5. QA Engineer and Security Reviewer
-- Once the Code Reviewer has approved the head, the QA Engineer and Security Reviewer assess that same head and return `QA Engineer: APPROVED @ <full head SHA>` and `Security Reviewer: APPROVED @ <full head SHA>`, or `Request Changes`.
+- Side by side with the Code Reviewer and Principal Developer, the QA Engineer and Security Reviewer assess the same final revision and return `QA Engineer: APPROVED @ <full head SHA>` and `Security Reviewer: APPROVED @ <full head SHA>`, or `Request Changes`.
 - For a change with no runtime behaviour the QA Engineer still assesses it and states what applied.
 
 ### 6. Principal sign-off
@@ -100,7 +99,7 @@ A Principal Developer agent that implemented any of the change does not assess i
   3. **Shared mutable singleton state** — reached by the diff, plus the PR's pattern-reference file.
   4. **On auth/endpoint PRs:** full contents of security classes (`SecurityConfig`, `JwtService`, `CookieAuthCsrfFilter`, or project equivalents).
   5. **On dependency PRs:** explicit `git diff main...HEAD` of lockfiles (`gradle.lockfile`, `package-lock.json`, `libs.versions.toml`) checking `resolved` hosts and `integrity` hashes.
-- Review the whole PR diff against `main`, using the Code Reviewer's approved threads as context. Do not reopen resolved Code Reviewer threads unless you find a higher-severity issue.
+- Review the whole PR diff against `main` independently, without waiting for the Code Reviewer's result. In re-review rounds, do not reopen resolved Code Reviewer threads unless you find a higher-severity issue.
 - Return findings (with severity, `file:line`, failure interleaving or reproduction, and the fix) and the verdict. Do **not** commit or push to the PR branch.
 - Verdict: `Request Changes` while any Blocker, Critical, or High finding is open. Otherwise `Principal Developer: APPROVED @ <full head SHA>`.
 
@@ -151,9 +150,9 @@ This retirement removes no gate and does not rewrite history.
 ## Handoff Summary
 | From | To | Artifact |
 | --- | --- | --- |
-| Developer | Code Reviewer | PR with Decision / Evidence Card, commit list, pattern reference and stack gate result |
+| Developer | All four assessors | PR with Decision / Evidence Card, commit list, pattern reference and stack gate result |
 | Code Reviewer | Developer | Findings (Blocker, Suggestion, Nit) and `APPROVED @ <SHA>` |
-| Delivery Lead | Principal Developer, QA Engineer, Security Reviewer | Exact revision and change references |
+| Delivery Lead | Code Reviewer, Principal Developer, QA Engineer, Security Reviewer | Exact revision and change references |
 | Assessors | Record keeper | Verbatim verdicts to post |
 | Code owner | `main` | Merge commit |
 

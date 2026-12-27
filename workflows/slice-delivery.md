@@ -24,9 +24,9 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 
 ### Slices
 - One slice = one behavior or one acceptance-criteria group (e.g. login by email or username; account lockout; refresh-token rotation; logout; self-exclusion check at login; deposit screen & states).
-- Guidance: keep the production diff under about 400 changed lines. That default is the slice's size budget; the code owner may set a different approved ceiling in the dispatch brief or PR approval. Exceeding the default budget is normally resolved by splitting the slice — no owner approval is needed. Code-owner approval is required only to keep a slice above the applicable default budget or approved ceiling (recorded in the PR) or to stack a branch on an unmerged slice; the existing exception authority is preserved.
-- Measure it before every push and before review: `git diff --numstat main...HEAD`, summing added and deleted lines for production paths and excluding the stack's test paths from the table above. Record the measured production size and the applicable budget or approved ceiling in the PR evidence.
-- The Code Reviewer checks this budget first. If the production diff is over the applicable budget or approved ceiling without a recorded code-owner exception, the reviewer requests a split and does not start the line-by-line review. The author splits the slice, or the code owner approves an exception in the PR.
+- Size a slice by coherence, risk, complexity and reviewability. There is no fixed line limit, and size alone needs no owner approval. Stacking a branch on an unmerged slice still needs code-owner approval.
+- Measure the production diff before every push and before review: `git diff --numstat main...HEAD`, summing added and deleted lines for production paths and excluding the stack's test paths from the table above. Record the measured production size in the PR evidence; it informs the assessors and is not a limit.
+- The Code Reviewer requests a split, with the reason, when a slice is not coherent or is too risky or complex to review properly as one change. Line count alone is not a reason. Any assessor may report that a change cannot be reviewed properly.
 
 ### Implementation Definition of Done
 - A slice is ready for formal review only when every applicable normative constraint is traced, proportionate to the change's risk, to code and test evidence. Traceable sources are existing IDs and sections: `REQ-###`/`WI-###`, acceptance-criteria IDs, spec and OpenAPI/UI contract sections, ADR decisions, and security boundaries. Reuse existing IDs and name or link the source section; do not duplicate specs, copy normative prose, or build an exhaustive prose mapping for trivial changes.
@@ -40,7 +40,7 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 
 ### Framework Docs & Chore PRs (`gnovoa-ai-space`)
 - Application code under `projects/<project>/` always keeps the strict 1-behavior-per-PR rule above.
-- Single-theme Markdown docs, tutorials, and non-behavioral playbook clarifications in `gnovoa-ai-space` may be batched into one PR up to `<400` total changed lines, while still respecting at most one open PR per hot-spot file.
+- Single-theme Markdown docs, tutorials, and non-behavioral playbook clarifications in `gnovoa-ai-space` may be batched into one PR while it stays coherent and reviewable, still respecting at most one open PR per hot-spot file.
 - `.github/workflows/*`, `scripts/*`, `.gitignore` and tool ignore files, merge-gate/security policy edits in `AGENTS.md`, and reviewer shims/permissions are excluded from batching—they must stay in dedicated, single-concern PRs subject to the Human Gate.
 
 ### Commits
@@ -63,7 +63,7 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 4. **Open the PR** when the slice is complete. Use a draft until the stack gate (`./gradlew check` or `npm run check`) is green on the head SHA. The description opens with a concise **Decision / Evidence Card** per `.github/pull_request_template.md` (what changed; decision required, if any; exact applicable head SHA; verification evidence and outcomes; visual evidence; authoritative evidence links; not done/residual risk; required human action, if any), followed by the supporting detail:
    - spec link and acceptance-criteria IDs covered
    - risk-proportionate traceability summary (applicable `REQ-###`/AC/security-boundary/contract IDs mapped to code and test evidence; existing IDs reused)
-   - measured production diff size and the applicable size budget or approved ceiling (default about 400 lines unless the code owner approved another ceiling)
+   - measured production diff size
    - commit list
    - pattern reference
    - what is deliberately not in this slice
@@ -72,9 +72,9 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
    - for pilot-scoped tasks: task reference, Alignment Tier, agreement revision label, and private-board reference only (never agreement body, threat details, PII, or secrets)
    - open questions
    - For the card's **Visual evidence** field on user-visible changes, provide proportionate before/after screenshots or a short recording where relevant and available (prefer existing QA/Playwright/local preview evidence with synthetic or sanitised data), or state `No visible change`, `Not applicable`, or `Visual evidence not captured — <reason/limitation>`. Do not add extra browser runs solely to populate it; if new capture would materially increase verification effort, record that limitation instead of adding proof obligations. Never include secrets, PII, real customer data, or raw sensitive logs.
-5. **Request assessment through `delivery-lead`** and follow `workflows/pr-review-loop.md` (plus `qa-engineer` live-browser E2E and axe WCAG 2.2 AA verification for frontend slices where required by the scenario verification method and `## Quality standard`—CASINO trial per-slice scoping; other projects per-slice checks under `### Other projects during the trial`; configured required checks including Playwright/axe where required remain mandatory). Do not invoke assessors directly; `delivery-lead` verifies the Decision / Evidence Card and readiness evidence from the authoritative evidence links without reproducing detailed traceability, then starts the Code Reviewer, followed by the Principal Developer, QA Engineer and Security Reviewer on the approved head, giving each only the exact revision and change references. An agent that did not write the change posts each verdict; the author never does. An early advisory review may be requested through `delivery-lead` before completion, but it is not a formal approval.
+5. **Request assessment through `delivery-lead`** and follow `workflows/pr-review-loop.md` (plus `qa-engineer` live-browser E2E and axe WCAG 2.2 AA verification for frontend slices where required by the scenario verification method and `## Quality standard`—CASINO trial per-slice scoping; other projects per-slice checks under `### Other projects during the trial`; configured required checks including Playwright/axe where required remain mandatory). Do not invoke assessors directly; `delivery-lead` verifies the Decision / Evidence Card and readiness evidence from the authoritative evidence links without reproducing detailed traceability, then starts the Code Reviewer, Principal Developer, QA Engineer and Security Reviewer side by side on the same final revision, giving each only the exact revision and change references. An agent that did not write the change posts each verdict; the author never does. An early advisory review may be requested through `delivery-lead` before completion, but it is not a formal approval.
 6. **Respond to review in new commits.** Use `fix(<scope>): <finding ID> <summary>`. Reply on each thread with the commit SHA, or with reasoning if you disagree. Do not force-push during review unless the reviewer agrees. Keep history visible to reviewers.
-7. **Get the other three assessments** once the Code Reviewer approves the head SHA.
+7. **Get all four assessments** on the same head SHA. The assessors work side by side; none waits for another.
 8. **Apply their findings** the same way as step 6. Any new head, including a merge from `main`, needs all four again. Wait for all four approvals on the current head before the code owner merges.
 9. **After merge**, pull `main` and start the next slice from it.
 
@@ -85,7 +85,7 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 - Autonomy and recovery: agents determine the next permitted action from the work item, workflow, and recorded evidence without routine owner intervention; after interruption, context loss, or runtime handover, resume from the latest durable checkpoint and authoritative issue/PR/branch/worktree state per `agents/meta/delivery-lead.md` without duplicate branches, claims, PRs, or repeated valid work.
 
 ## Quality Checklist (per slice)
-- [ ] Slice is one behavior or AC group, production diff within the default budget or code-owner-approved ceiling, with the measured size recorded in PR evidence.
+- [ ] Slice is one behavior or AC group, sized by coherence, risk, complexity and reviewability, with the measured production size recorded in PR evidence.
 - [ ] PR description opens with a current Decision / Evidence Card (exact applicable head SHA, verification outcomes, visual evidence status where applicable, not done/residual risk, required human action, authoritative links) that links detailed traceability, while the supporting PR description still retains the required risk-proportionate traceability summary (Step 4 and `workflows/pr-review-loop.md`).
 - [ ] Applicable normative constraints (existing `REQ-###`/AC/security-boundary/contract IDs) are traced to code and test evidence at a risk-proportionate level.
 - [ ] Every commit compiles and has one concern.

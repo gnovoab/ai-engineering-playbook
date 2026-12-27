@@ -85,7 +85,7 @@ Requirement readiness is evidence-based, applies to existing GitHub work items, 
 
 - Acceptance evidence must be current and traceable to the requirement. Material change invalidates earlier evidence for the affected scope and requires re-verification; unrelated delivery continues.
 
-- Preserve every existing protected approval, merge, release, and security gate, including SHA-bound review and required status checks. The owner need not manually approve every story or epic when sufficient independent evidence exists.
+- Preserve every existing protected approval, merge, release, and security gate, including SHA-bound review and required status checks. The owner need not manually approve every story or epic when sufficient independent evidence exists. This concerns routine approval of individual stories and epics; the Business Owner's final acceptance at stage 8 of [`workflows/feature-development.md`](../workflows/feature-development.md) remains mandatory.
 
 ## Definition of Done layers
 

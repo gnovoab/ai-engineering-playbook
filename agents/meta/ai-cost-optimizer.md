@@ -27,16 +27,16 @@ Map each agent to a model tier. Use tool-agnostic tiers, not vendor model names:
 
 Rules for tiering:
 - Move an agent down a tier only when a recent sample shows it does not change outcomes. Record the evidence.
-- **Challenge the status quo upward, too:** If recent PR history (SHA-bound reviewer comments and rework commits) shows an earlier agent (for example `code-reviewer`) repeatedly missing defects that a later reviewer (`principal-developer` or `engineering-assurance-lead`) catches, demand a tier upgrade for that agent. A cheap model that triggers extra Frontier rework loops is a false economy—it hurts quality and wastes tokens.
+- **Challenge the status quo upward, too:** If recent PR history (SHA-bound reviewer comments and rework commits) shows an agent (for example `code-reviewer`) repeatedly missing defects that another reviewer (`principal-developer` or `engineering-assurance-lead`) catches, demand a tier upgrade for that agent. A cheap model that triggers extra Frontier rework loops is a false economy—it hurts quality and wastes tokens.
 - Never move a Frontier-tier reviewer to Economy to save cost.
 - If the available model on a given tool cannot run a Frontier-tier pass, do not skip the pass silently. Record it as `Not run: <gate> (model tier unavailable)` in the report so the owner can decide to run it on a stronger session or defer it to the next milestone.
 
 ### 2. Reviewer Layering (de-duplicate work, not coverage)
 The reviewers overlap in *scope* but find different defects. Your job is to cut duplicated *work*, not coverage:
-- Sequence cheap checks first. `code-reviewer` (Standard) fixes style, tests, and OpenAPI issues before `principal-developer` (Frontier) runs on the same SHA.
+- Run the cheap automated checks first: the stack gate is green before any assessor starts. The four assessors then assess the same final revision side by side, and authors apply the fixes.
 - Scope the Frontier pass to the PR diff, changed public interfaces, and directly touched locking or transaction boundaries. Do not re-scan the repository.
 - Do not re-run a full review on a SHA that has not changed. Approval is SHA-bound, so reuse is only valid for the same head SHA.
-- Use the evidence before proposing any reviewer change. Inspect recent PR comments and rework commits for findings that a later reviewer caught and an earlier one missed. If that pattern exists, keep the later reviewer, improve the earlier reviewer's checklist, or upgrade the earlier reviewer's model tier. Do not remove the later reviewer.
+- Use the evidence before proposing any reviewer change. Inspect recent PR comments and rework commits for findings that one reviewer caught and another missed. If that pattern exists, keep the reviewer that caught them, and improve the checklist or upgrade the model tier of the one that missed them. Do not remove either reviewer.
 
 ### 3. Context Budget (what gets loaded)
 Context is the largest and most repeated cost. Check for:
@@ -90,7 +90,7 @@ Also include:
 - **Do not** record secrets, tokens, credentials, billing account identifiers, or personal data in any report.
 
 ## Collaboration & Handoffs
-- **← Delivery Lead:** Dispatched on demand, for example when a later reviewer (`principal-developer` or `engineering-assurance-lead`) returns `Request Changes` on a SHA already approved by `code-reviewer`.
+- **← Delivery Lead:** Dispatched on demand, for example when another reviewer (`principal-developer` or `engineering-assurance-lead`) returns `Request Changes` on a SHA that `code-reviewer` approved.
 - **↔ Process Analyst:** Coordinates on PR-history retrospectives and quality evidence for tier and reviewer-layering decisions.
 - **↔ Architect (upgrades):** Coordinates on model and tooling version changes and their cost and quality effect.
 - **↔ Architect:** Escalates context-architecture changes that affect how the workspace is structured.
