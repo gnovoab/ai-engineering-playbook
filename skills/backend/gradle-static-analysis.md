@@ -12,7 +12,7 @@ Configure and enforce modern Java quality gates—**Spotless**, **Error Prone + 
 
 ## Standards
 - **Single gate:** `./gradlew check` runs Spotless (`spotlessCheck`), Error Prone + NullAway (during `compileJava` / `compileTestJava`), unit/integration/ArchUnit tests, and JaCoCo coverage verification.
-- **Auto-formatting:** Run `./gradlew spotlessApply` with the formatter the project pins (`googleJavaFormat()` in the Casino backend; Palantir Java Format is also acceptable). Do not debate formatting in code reviews.
+- **Auto-formatting:** Run `./gradlew spotlessApply` with the one formatter the project pins (Palantir Java Format or `googleJavaFormat()`). Do not debate formatting in code reviews.
 - **Checkstyle:** Enforce correctness, naming, imports, and braces with a project `config/checkstyle/checkstyle.xml`, `maxWarnings = 0`. Formatting stays with Spotless.
 - **Dependency locking:** Enable `dependencyLocking { lockAllConfigurations() }`. Regenerate with `./gradlew dependencies --write-locks` after any dependency change. Copy the lockfiles into Docker builds.
 - **Compile-time safety:** Error Prone and NullAway run at compile time and fail the build on violations.
@@ -23,14 +23,14 @@ Configure and enforce modern Java quality gates—**Spotless**, **Error Prone + 
 
 ## Steps
 1. **Apply plugins** in `build.gradle`: `com.diffplug.spotless`, `net.ltgt.errorprone`, `net.ltgt.nullaway`, `jacoco`, and `info.solidsoft.pitest`.
-2. **Configure Spotless** with `palantirJavaFormat()`, `removeUnusedImports()`, `trimTrailingWhitespace()`, and `endWithNewline()`.
+2. **Configure Spotless** with the pinned formatter, `removeUnusedImports()`, `trimTrailingWhitespace()`, and `endWithNewline()`.
 3. **Configure Error Prone + NullAway:** Add `error_prone_core` and `nullaway` to the `errorprone` configuration, set `nullaway.annotatedPackages`, and enable `nullaway { error() }` in `JavaCompile`.
 4. **Add ArchUnit tests** (`com.tngtech.archunit:archunit`) under `src/test/` to enforce architecture and dependency rules.
 5. **Configure JaCoCo:** Generate XML/HTML reports after `test`, derive verification scope mechanically from production source roots/packages, set nonzero line and branch thresholds, and wire `jacocoTestCoverageVerification` into `check`.
 6. **Configure Pitest:** Target production source scope mechanically, exclude only justified bootstrap/main/generated classes, keep `failWhenNoMutations.set(false)` only as a documented temporary skeleton setting, and run `./gradlew pitest` in CI or before release.
 7. **Run locally:** `./gradlew spotlessApply check pitest` and resolve all findings before committing.
 
-## Gradle 9 Compatibility (learned on Casino Phase 1, 11 Dec 2026)
+## Gradle 9 Compatibility (observed 11 December 2026; not re-verified)
 - Pitest Gradle plugin: use `1.19.0` or later. `1.15.0` fails on Gradle 9 with `reporting.baseDir`.
 - Error Prone Gradle plugin: use `5.x`. It renames `isEnabled` to `enabled`. `4.x` emits `Configuration.setVisible` deprecations.
 - With `org.gradle.parallel=true`, set `org.gradle.tooling.parallel=true`.
