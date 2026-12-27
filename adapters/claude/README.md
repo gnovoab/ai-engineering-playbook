@@ -10,7 +10,7 @@ Claude Code is a second native execution runtime for the same canonical framewor
 | `.claude/settings.json` | Runtime policy (see Controls). Contains the `__FRAMEWORK_ROOT__` placeholder that `scripts/claude-settings.sh` replaces with the absolute root; the Bash guard hook executes only the absolute generated root path or a `CLAUDE_PROJECT_DIR` fallback, never a relative placeholder path. It carries required credential, command, agent (`general-purpose`, `Explore`, `Plan`) and runtime denies, the reviewed project permission settings (`permissions.defaultMode: acceptEdits`, `sandbox.autoAllowBashIfSandboxed: true`, the four-host sandbox network allowlist and eight narrow read-only GitHub query allow rules), fail-closed sandbox settings, bypass disabled, and both relative and root-anchored (`__FRAMEWORK_ROOT__`) `Edit(...)` denies plus sandbox `denyWrite` rules for the running folder's control files, including `.git/hooks` and `.git/config`. There is no machine-wide overlay; repository settings and launcher-generated `--settings` cover project-scoped sessions. |
 | `.claude/hooks/bash-guard.py` | **Wired** (`PreToolUse`, `Bash`, `onFailure: block`). Role-specific argument-level allowlist for `platform-operator`, deny-all for `delivery-lead`; see "Bash guard" below. Behavioural tests: `scripts/test-bash-guard.py`. |
 | `scripts/claude-settings.sh` | Prints the settings for one root; refuses roots that could corrupt JSON. |
-| `scripts/coordinate.sh --cli claude` | Starts the native `delivery-lead` shim (`--agent`) with `--settings <generated, 0600 temp>` and `--add-dir=<framework root>` from the framework root. No generic session. |
+| `scripts/coordinate.sh --cli claude` | Optional. Starts the native `delivery-lead` shim (`--agent`) with `--settings <generated, 0600 temp>` and `--add-dir=<framework root>` from the framework root. Plain `claude` in the repository starts the same agent through the `agent` setting. |
 
 ### Software Factory FRAMEWORK entries
 
@@ -29,7 +29,7 @@ There is no `CLAUDE.md`. Claude Code reads `AGENTS.md` natively only when no `CL
 
 | Role group | `tools` | Notes |
 | --- | --- | --- |
-| `delivery-lead` | `Agent(requirements-analyst), Read, Grep, Glob` | Start with `--agent`; temporary safeguard. No Bash, Edit or Write. |
+| `delivery-lead` | `Agent(<19 specialists>), Read, Grep, Glob` | Default agent (`.claude/settings.json`). May start every specialist except `platform-operator` and itself. Temporary safeguard: no Bash, Edit, Write or board access; does not implement or assess. |
 | `requirements-analyst` | `Read, Grep, Glob` | No Agent, Bash, Edit or Write. Independent requirements review is started from a runtime that allows it, or reported as pending. |
 | `platform-operator` | `Read, Grep, Glob, Edit, Write, Bash` | Edit and Write only in maintenance copies outside the running framework folder; no push or new GitHub capability. Existing bounded Bash allowlist only. |
 | 4 reviewers, `product-qa`, `devops-manager`, `requirements-reviewer` | `Read, Grep, Glob` | Reviewer fallback: no shell, write or MCP. `product-qa` cannot run journeys in Claude until a guarded profile is approved. |
@@ -66,7 +66,11 @@ Side effect for humans: repository project controls apply to Claude Code session
 
 ## Launch and verify
 
-Launch from the framework root with `./scripts/coordinate.sh <project> --cli claude` so relative shim pointers resolve. The launcher passes generated settings and `--add-dir` because Claude Code reads project settings and discovers agents only from the working directory's own repository, so a session started inside a nested `projects/*` repository gets neither (Phase 0 P3, P4). For supervised maintenance of a copy, always start Claude in the running framework folder and pass `--add-dir <copy>`; never start Claude directly inside the copy. Use a clone for the copy because `git worktree add` fails in the sandbox.
+Normal launch is `cd <repository>` then `claude`: the tracked `.claude/settings.json` sets `agent` to `delivery-lead`, so no launcher, user setting, extra folder or hand-made agent definition is needed. Launching in a new folder first asks you to trust the workspace. A maintenance session overrides the default with `--agent claude`. After merging a change to the default agent or delegation, verify in a new session that it is the Delivery Lead and can start specialists, and check background sessions too.
+
+The delegation is Claude Code only; OpenCode and Cursor keep the stricter restriction. Assessors are separate subagents from the author, and a specialist with shell and write access that did not write the change records and posts their verdicts. The `qa-engineer` shim has Edit, Write and Bash, so its independence as an assessor rests on instruction.
+
+`./scripts/coordinate.sh <project> --cli claude` remains an optional preflight launcher; it passes generated settings and `--add-dir` because Claude Code reads project settings and discovers agents only from the working directory's own repository, so a session started inside a nested `projects/*` repository gets neither (Phase 0 P3, P4). For supervised maintenance of a copy, always start Claude in the running framework folder and pass `--add-dir <copy>`; never start Claude directly inside the copy. Use a clone for the copy because `git worktree add` fails in the sandbox.
 
 ```sh
 claude --version
@@ -95,7 +99,7 @@ Limits, stated plainly: the guard matches `delivery-lead`, `project-coordinator`
 
 ## Reviewer tools
 
-Reviewers and `product-qa` have `Read, Grep, Glob` only: no Bash, Edit, Write or MCP. No separate reviewer shell guard ships; a future guarded shell profile is separate work. Reviewers return findings and SHA-bound verdicts to their parent session; the parent posts with `gh pr comment` when it has shell, otherwise `delivery-lead` has no shell and forwards the exact verdict to the author session (or another owner-designated shell-capable session), which posts it verbatim and records that the verdict is relayed by a parent and is not tamper-proof. Security Reviewer verdicts are the exception: they follow `## Security approval` in `workflows/pr-review-loop.md` (never posted by the author session; on a public repository, verdict line and finding IDs only).
+Reviewers and `product-qa` have `Read, Grep, Glob` only: no Bash, Edit, Write or MCP. No separate reviewer shell guard ships; a future guarded shell profile is separate work. Reviewers return findings and SHA-bound verdicts to their parent session; a specialist with shell that did not write the change posts them verbatim, naming the reviewer and marked relayed (not tamper-proof). The author never posts a verdict on their own change; on a public repository post only the verdict line, what applied and security finding IDs (`workflows/pr-review-loop.md`).
 
 ## Evidence (sanitised)
 

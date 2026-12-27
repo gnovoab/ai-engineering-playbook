@@ -59,10 +59,10 @@ gh pr view <PR_NUMBER> --repo <OWNER>/<REPO> --json headRefOid --jq .headRefOid
 gh pr view <PR_NUMBER> --repo <OWNER>/<REPO> --json comments --jq '.comments[].body'
 ```
 
-- Verdicts live in PR conversation comments, not GitHub review approvals. The expected formats are `Code Reviewer: APPROVED @ <full head SHA>`, `Principal Developer: APPROVED @ <full head SHA>` (Tier 2 only), and `Request Changes`.
-- Match the full `headRefOid` exactly; any new push voids older approvals unless the carry-over rule in [`workflows/pr-review-loop.md`](../workflows/pr-review-loop.md) applies.
+- Verdicts live in PR conversation comments, not GitHub review approvals. The expected formats are `Code Reviewer: APPROVED @ <full head SHA>`, `Principal Developer: APPROVED @ <full head SHA>`, `QA Engineer: APPROVED @ <full head SHA>`, `Security Reviewer: APPROVED @ <full head SHA>`, and `Request Changes`.
+- Match the full `headRefOid` exactly; any new head voids older approvals; none carries over ([`workflows/pr-review-loop.md`](../workflows/pr-review-loop.md)).
 - `gh pr view --json comments` may return a single page. For long threads, paginate conversation comments through the GitHub API and scan all pages.
-- Applied overrides of `Request Changes` and carry-over decisions are manual judgment calls; evaluate them against the workflow, not by comment counting alone.
+- Applied overrides of `Request Changes` are manual judgment calls; evaluate them against the workflow, not by comment counting alone.
 
 ### Review-loop and rework proxies
 

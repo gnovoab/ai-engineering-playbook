@@ -42,15 +42,16 @@ Select the section that applies and complete its checks, then mark the other sec
 ## Agent Pre-Review
 <!-- Record each agent's findings. Agents do not approve. Label findings Blocker, Suggestion, or Nit. -->
 - [ ] Code Reviewer (`agents/04-verify/code-reviewer.md`): findings recorded below
+- [ ] Principal Developer (`agents/04-verify/principal-developer.md`): findings recorded below
 - [ ] QA Engineer (`agents/04-verify/qa-engineer.md`): tests, coverage, and `@DisplayName` checked
-- [ ] Security Reviewer (`agents/04-verify/security-reviewer.md`): needed for the triggers under `## Security approval` in `workflows/pr-review-loop.md`
+- [ ] Security Reviewer (`agents/04-verify/security-reviewer.md`): assesses every change
 - [ ] Architect (`agents/02-design/architect.md`): needed for API changes; OpenAPI summaries and tags checked
 
 Findings:
 <!-- Paste the Blocker, Critical, and High findings and how each was resolved. Public repository: give only finding IDs for security findings. -->
 
 ### SHA-bound reviewer verdict comments
-<!-- Read-only reviewers return findings and SHA-bound verdicts to their parent session; the parent posts with gh pr comment when it has shell, otherwise delivery-lead has no shell and forwards the exact verdict to the author session (or another owner-designated shell-capable session), which posts it verbatim and records that it is relayed and not tamper-proof. Each verdict comment must name the relevant full head SHA (for example `Code Reviewer: APPROVED @ <full head SHA>`). These comments are not GitHub review approvals and do not replace the human code owner's merge authority. Any new push invalidates prior approval and requires a fresh SHA-bound verdict on the new full head SHA. Security Reviewer verdicts are the exception: they follow `## Security approval` in `workflows/pr-review-loop.md` (never posted by the author session; on a public repository, verdict line and finding IDs only). -->
+<!-- The Code Reviewer, Principal Developer, QA Engineer and Security Reviewer assess every change and return SHA-bound verdicts to their parent session. An agent that did not write the change, or the owner, posts each verbatim with gh pr comment, naming the assessor and marked relayed (not tamper-proof). Each names the full final head SHA (for example `Code Reviewer: APPROVED @ <full head SHA>`) and states what applied. These comments are not GitHub review approvals and do not replace the human code owner's merge authority. Any new head needs all four again. On a public repository, post only the verdict line, what applied and security finding IDs. -->
 
 ## Quality Gates
 - [ ] `./gradlew spotlessApply check` passes locally

@@ -483,8 +483,8 @@ validate_opencode_role_profile() {
   elif is_readonly_reviewer "$role"; then
     opencode_denies_action "$shim" "edit" || fail "$label must deny 'edit' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
     opencode_denies_action "$shim" "shell" || fail "$label must deny 'shell' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
+    opencode_denies_action "$shim" "subagent" || fail "$label must deny 'subagent' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
     if [[ "$role" == "engineering-assurance-lead" ]]; then
-      opencode_denies_action "$shim" "subagent" || fail "$label must deny 'subagent' with resource: \"*\" and no later allow/ask override in frontmatter permissions"
       for action in read glob grep; do
         if opencode_has_any_deny_action "$shim" "$action"; then
           fail "$label must preserve read-only inspection action '$action' (deny rule found)"
@@ -714,7 +714,8 @@ while IFS= read -r role; do
   # Every role's tools string is pinned exactly; reviewers and product-qa stay Read, Grep, Glob (no shell).
   # Delivery Lead has no shell; Platform Operator has Edit/Write plus the existing bounded Bash tool.
   if [[ "$role" == "delivery-lead" ]]; then
-    expected_tools="Agent(requirements-analyst), $CLAUDE_BASE_TOOLS"
+    # Every specialist except delivery-lead itself and platform-operator (a global role the owner starts).
+    expected_tools="Agent(requirements-analyst, requirements-reviewer, idea-validator, product-manager, architect, product-designer, backend-developer, frontend-developer, devops-manager, devops-cicd, qa-engineer, product-qa, code-reviewer, principal-developer, security-reviewer, engineering-assurance-lead, process-analyst, ai-cost-optimizer, playbook-curator), $CLAUDE_BASE_TOOLS"
   elif [[ "$role" == "requirements-analyst" || "$role" == "requirements-reviewer" || "$role" == "devops-manager" ]]; then
     expected_tools="$CLAUDE_BASE_TOOLS"
   elif [[ "$role" == "platform-operator" ]]; then
@@ -941,6 +942,8 @@ mutations = {
   "spawn depth disabled": lambda s: s["env"].__setitem__("CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH", "0"),
   "spawn depth missing": lambda s: s["env"].pop("CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"),
   "spawn depth extra env": lambda s: s["env"].__setitem__("EXTRA", "x"),
+  "default agent removed": lambda s: s.pop("agent"),
+  "default agent changed": lambda s: s.__setitem__("agent", "claude"),
 }
 bad = []
 for name, mutate in mutations.items():
@@ -1148,6 +1151,10 @@ run_profile_case "positive-product-qa-cursor" pass cursor product-qa ".cursor/ag
 for reviewer_role in $READONLY_REVIEWERS; do
   run_profile_case "positive-${reviewer_role}-opencode" pass opencode "$reviewer_role" ".opencode/agents/${reviewer_role}.md"
   run_profile_case "positive-${reviewer_role}-cursor" pass cursor "$reviewer_role" ".cursor/agents/${reviewer_role}.md"
+done
+for reviewer_role in code-reviewer security-reviewer principal-developer; do
+  write_perm_fixture "$TMP_DIR/${reviewer_role}-missing-subagent.md" "edit|*|deny" "shell|*|deny"
+  run_profile_case "${reviewer_role}-missing-subagent" fail opencode "$reviewer_role" "$TMP_DIR/${reviewer_role}-missing-subagent.md" "deny 'subagent'"
 done
 write_perm_fixture "$TMP_DIR/har-missing-subagent.md" "edit|*|deny" "shell|*|deny"
 run_profile_case "engineering-assurance-lead-missing-subagent" fail opencode engineering-assurance-lead "$TMP_DIR/har-missing-subagent.md" "deny 'subagent'"

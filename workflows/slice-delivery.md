@@ -1,23 +1,22 @@
 # Slice Delivery
 
 ## Purpose
-Build backend and frontend features as small, reviewable commits, grouped into one pull request per slice. Small slices let the Code Reviewer and the Principal Developer judge each change properly.
+Build backend and frontend features as small, reviewable commits, grouped into one pull request per slice. Small slices let the assessors judge each change properly.
 
 ## Trigger
 Any backend or frontend implementation task that comes from a spec, SDD increment, `design/ui-spec.md`, or OpenAPI contract.
 
 ## Participants
 - **Developer (Backend or Frontend owner):** Plans the slice, writes the commits, opens the PR, and applies review feedback.
-- **Code Reviewer (tier 1):** Reviews every slice PR.
-- **Principal Developer (tier 2):** Final sign-off on slice PRs that touch a high-risk path, per `workflows/pr-review-loop.md`.
+- **Code Reviewer, Principal Developer, QA Engineer, Security Reviewer:** Each assesses every slice PR, per `workflows/pr-review-loop.md`.
 
 ## Rules
 
 ### Stack Gates
-| Stack | Local & PR Gate | Production Diff Path Exclusion | Tier-2 Principal Sign-Off |
+| Stack | Local & PR Gate | Production Diff Path Exclusion | Full-depth assessment |
 | --- | --- | --- | --- |
-| Backend (Java / Spring Boot / Gradle) | `./gradlew check` | `src/test/` | High-risk paths only (see `workflows/pr-review-loop.md`) |
-| Frontend (TypeScript / React) | `npm run check` | `**/*.test.*`, `**/*.spec.*`, `e2e/` | High-risk primitives only (auth/session refresh, idempotency, self-exclusion, canvas bridge) |
+| Backend (Java / Spring Boot / Gradle) | `./gradlew check` | `src/test/` | High-risk paths (see `workflows/pr-review-loop.md`) |
+| Frontend (TypeScript / React) | `npm run check` | `**/*.test.*`, `**/*.spec.*`, `e2e/` | High-risk primitives (auth/session refresh, idempotency, self-exclusion, canvas bridge) |
 
 ### Requirement Readiness and BUILD Grooming
 - Confirm the evidence-based Definition of Ready in `docs/outcome-driven-requirements.md` before slice planning; keep small/low-risk work lightweight and return specific missing information to BA/PM through `delivery-lead`.
@@ -73,15 +72,15 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
    - for pilot-scoped tasks: task reference, Alignment Tier, agreement revision label, and private-board reference only (never agreement body, threat details, PII, or secrets)
    - open questions
    - For the card's **Visual evidence** field on user-visible changes, provide proportionate before/after screenshots or a short recording where relevant and available (prefer existing QA/Playwright/local preview evidence with synthetic or sanitised data), or state `No visible change`, `Not applicable`, or `Visual evidence not captured — <reason/limitation>`. Do not add extra browser runs solely to populate it; if new capture would materially increase verification effort, record that limitation instead of adding proof obligations. Never include secrets, PII, real customer data, or raw sensitive logs.
-5. **Request the Code Reviewer review through `delivery-lead`** and follow `workflows/pr-review-loop.md` (plus `qa-engineer` live-browser E2E and axe WCAG 2.2 AA verification for frontend slices where required by the scenario verification method and `## Quality standard`—CASINO trial per-slice scoping; other projects per-slice checks under `### Other projects during the trial`; configured required checks including Playwright/axe where required remain mandatory). Do not invoke reviewers directly; `delivery-lead` verifies the Decision / Evidence Card and readiness evidence from the authoritative evidence links without reproducing detailed traceability, then dispatches the reviewer, which returns its SHA-bound verdict to the parent session; because `delivery-lead` has no shell, it forwards the exact verdict to the author session (or another owner-designated shell-capable session), which posts it verbatim with `gh pr comment` and records that it is relayed and not tamper-proof. An early advisory review may be requested through `delivery-lead` before completion, but it is not a formal approval. Security Reviewer verdicts are the exception: they follow `## Security approval` in `workflows/pr-review-loop.md` (never posted by the author session; on a public repository, verdict line and finding IDs only).
+5. **Request assessment through `delivery-lead`** and follow `workflows/pr-review-loop.md` (plus `qa-engineer` live-browser E2E and axe WCAG 2.2 AA verification for frontend slices where required by the scenario verification method and `## Quality standard`—CASINO trial per-slice scoping; other projects per-slice checks under `### Other projects during the trial`; configured required checks including Playwright/axe where required remain mandatory). Do not invoke assessors directly; `delivery-lead` verifies the Decision / Evidence Card and readiness evidence from the authoritative evidence links without reproducing detailed traceability, then starts the Code Reviewer, followed by the Principal Developer, QA Engineer and Security Reviewer on the approved head, giving each only the exact revision and change references. An agent that did not write the change posts each verdict; the author never does. An early advisory review may be requested through `delivery-lead` before completion, but it is not a formal approval.
 6. **Respond to review in new commits.** Use `fix(<scope>): <finding ID> <summary>`. Reply on each thread with the commit SHA, or with reasoning if you disagree. Do not force-push during review unless the reviewer agrees. Keep history visible to reviewers.
-7. **Hand off to the principal through `delivery-lead`** (only for slice PRs that touch a high-risk path) only after the Code Reviewer approves the head SHA. Ask `delivery-lead` to dispatch the Principal Developer; the author session (or another owner-designated shell-capable session) posts `Ready for Principal sign-off @ <full head SHA>` with `gh pr comment` and records that it is relayed and not tamper-proof.
-8. **Apply principal findings** the same way as step 6. Wait for `Principal Developer: APPROVED @ <SHA>` on the current head before the code owner merges.
+7. **Get the other three assessments** once the Code Reviewer approves the head SHA.
+8. **Apply their findings** the same way as step 6. Any new head, including a merge from `main`, needs all four again. Wait for all four approvals on the current head before the code owner merges.
 9. **After merge**, pull `main` and start the next slice from it.
 
 ## Coverage, Return Paths, Autonomy and Recovery
 
-- Entry/trigger: any implementation slice from a spec, SDD increment, signed-off `design/ui-spec.md`, or approved OpenAPI contract; small maintenance follows the task tracks in `workflows/engineering-lifecycle.md`.
+- Entry/trigger: any implementation slice from a spec, SDD increment, `design/ui-spec.md`, or approved OpenAPI contract; small maintenance follows the task tracks in `workflows/engineering-lifecycle.md`.
 - Progression and return paths: the stack gate and readiness evidence must be current before review; incomplete evidence returns to the author; failed review returns to the author with fresh SHA-bound re-review; failed verification returns `NOT VERIFIED` gaps or defects to the owning specialist; material changes invalidate only affected evidence and trigger targeted re-verification while unrelated slices continue; unresolved blockers escalate through `delivery-lead`.
 - Autonomy and recovery: agents determine the next permitted action from the work item, workflow, and recorded evidence without routine owner intervention; after interruption, context loss, or runtime handover, resume from the latest durable checkpoint and authoritative issue/PR/branch/worktree state per `agents/meta/delivery-lead.md` without duplicate branches, claims, PRs, or repeated valid work.
 
@@ -94,4 +93,4 @@ Any backend or frontend implementation task that comes from a spec, SDD incremen
 - [ ] No unapproved suppressions or weakened thresholds; narrow suppressions only; skipped/disabled tests or weakened gates require the documented non-security exception; configured required checks (including Playwright/axe where required) remain mandatory; no secrets.
 - [ ] Stack gate (`./gradlew check` or `npm run check`) green on the head SHA.
 - [ ] For pilot-scoped tasks, the pre-development alignment gate is approved (or a human-owner exception is recorded) and the PR references the task, Alignment Tier, and current agreement revision label.
-- [ ] Code Reviewer approval (plus Principal Developer and Security Reviewer approval where required) recorded for the same SHA before merge; early advisory feedback is not approval.
+- [ ] Code Reviewer, Principal Developer, QA Engineer and Security Reviewer approvals recorded for the same final SHA before merge; early advisory feedback is not approval.

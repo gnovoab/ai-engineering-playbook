@@ -73,8 +73,11 @@ EXPECTED_STATE_HOOKS = {
     },
 }
 
-if set(tmpl) != {"model", "env", "hooks", "statusLine", "permissions", "sandbox"}:
+if set(tmpl) != {"model", "agent", "env", "hooks", "statusLine", "permissions", "sandbox"}:
     bad.append("unexpected top-level keys (a new block needs Security Reviewer approval and a validator change)")
+
+if tmpl.get("agent") != "delivery-lead" or gen.get("agent") != "delivery-lead":
+    bad.append("agent must be exactly 'delivery-lead' (the repository's default entry point)")
 
 if tmpl.get("statusLine") != EXPECTED_STATUSLINE:
     bad.append("statusLine must equal the exact reviewed object (type, command, refreshInterval 60, nothing else)")

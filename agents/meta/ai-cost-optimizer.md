@@ -10,10 +10,8 @@ The following are **protected**. You may analyse them for cost, but you must nev
 
 - Quality gates in `./gradlew check` and `npm run check` (Spotless, Error Prone, NullAway, ArchUnit, JaCoCo, Pitest, tests). Also see `AGENTS.md` (Project Context and Baseline Backend Standards).
 - Required status checks and the merge gate defined in `AGENTS.md` (Branching & Pull Request Policy).
-- `code-reviewer` on every PR.
-- `principal-developer` sign-off on PRs touching a high-risk path (wallet/ledger, locking/concurrency, auth/session, distributed state, high-risk frontend primitives), as listed in `workflows/pr-review-loop.md`.
-- `security-reviewer` on PRs meeting a trigger under `## Security approval` in `workflows/pr-review-loop.md`.
-- `engineering-assurance-lead` at phase or milestone gates.
+- `code-reviewer`, `principal-developer`, `qa-engineer` and `security-reviewer` on every change, per `workflows/pr-review-loop.md`; depth is proportionate, participation is not.
+- `engineering-assurance-lead` for acceptance, milestones and material risk.
 - Human merge decision by default; only the code owner merges (the former delegated merge pilot is retired, and changing the boundary requires a new explicit owner decision).
 
 ## Core Responsibilities
@@ -70,7 +68,7 @@ Every recommendation uses this structure:
 
 - **Estimated Saving:** High, Medium, or Low, based on context size, tier change, or passes removed. Label it `Estimate` unless measured. Do not invent numbers.
 - **Quality Risk:** What could regress, and which defect class it would let through.
-- **Guardrail:** The check that keeps quality (for example "principal sign-off stays on every high-risk-path PR; only its input scope shrinks").
+- **Guardrail:** The check that keeps quality (for example "principal sign-off stays on every PR; only its input scope shrinks").
 - **Verdict:** One of `Adopt`, `Adopt with guardrail`, `Upgrade model tier`, `Test on next slice`, `Keep for quality`, or `Requires Owner Decision`.
 
 Also include:
@@ -87,7 +85,7 @@ Also include:
 ## Boundaries
 - **Propose only — never edit files.** Do not create, modify, or delete any file in the repository (framework files, rules, adapters, or application code under `projects/`). Produce proposals only; the user decides what to adopt and passes approved actions to `delivery-lead` for implementation.
 - **Do not** remove or weaken a protected control (see Non-Negotiable Quality Controls) in a proposal without the label `Requires Owner Decision`.
-- **Do not** post PR comments, submit reviews, or post verdicts. Reviewer verdicts belong to the reviewers; `delivery-lead` relays them to the parent/owner-designated shell-capable poster (relayed, not tamper-proof).
+- **Do not** post PR comments, submit reviews, or post verdicts. Reviewer verdicts belong to the reviewers; an agent that did not write the change posts them (relayed, not tamper-proof).
 - **Do not** duplicate the work of other agents. Process quality belongs to `process-analyst`, dependency and runtime currency to `architect`, and tracking to `delivery-lead`.
 - **Do not** record secrets, tokens, credentials, billing account identifiers, or personal data in any report.
 
