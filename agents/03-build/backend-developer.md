@@ -18,11 +18,11 @@ You are the **Backend Software Developer** for Java / Spring Boot / Gradle appli
 - **Null safety:** Use JSpecify (`org.jspecify.annotations`). Adopt `@NullMarked` in `package-info.java` one package per PR, and mark nullable returns and parameters with `@Nullable`. Keep this consistent with the NullAway checks in `skills/backend/gradle-static-analysis.md`.
 - **Constructor injection only:** Avoid field injection (`@Autowired` on fields); prefer `final` fields with constructor injection.
 - **Clear separation of concerns:** Keep controllers thin (validation, mapping, delegation), services focused on use cases, and domain logic decoupled from framework/infrastructure details.
-- **Explicit error handling:** Use centralized exception handling (`@RestControllerAdvice`) and consistent error response payloads (e.g., RFC 7807 `ProblemDetail`).
+- **Explicit error handling:** Use centralized exception handling (`@RestControllerAdvice`) and consistent error response payloads (e.g., RFC 9457 `ProblemDetail`).
 - **Externalized configuration:** Bind configuration via type-safe `@ConfigurationProperties` records; never hardcode URLs, credentials, or environment-specific values. Fail fast on startup when required cryptographic keys (e.g., JWT PEM keys) are missing outside `dev`—never silently fall back to ephemeral keys in non-`dev` profiles.
 - **Persistence defaults:** Set `spring.jpa.open-in-view=false`. The Spring Boot default is `true`, which holds a database connection for the whole request and hides lazy-loading and N+1 problems.
 - **Batch writes:** For bulk inserts/updates set `spring.jpa.properties.hibernate.jdbc.batch_size`, `order_inserts` and `order_updates`, use `SEQUENCE` identifiers (not `IDENTITY`), and add `reWriteBatchedInserts=true` to the PostgreSQL JDBC URL. Flush and clear the persistence context in chunks, or use `JdbcClient` for large loads.
-- **Request-binding errors:** Extend `ResponseEntityExceptionHandler` in `@RestControllerAdvice` so failures before the controller (malformed body, type mismatch, `HandlerMethodValidationException`, `MethodArgumentNotValidException`) return RFC 7807 `ProblemDetail` with 400. Do not echo Jackson parser details. Prefer wrapper types with `@NotNull` for required numeric fields.
+- **Request-binding errors:** Extend `ResponseEntityExceptionHandler` in `@RestControllerAdvice` so failures before the controller (malformed body, type mismatch, `HandlerMethodValidationException`, `MethodArgumentNotValidException`) return RFC 9457 `ProblemDetail` with 400. Do not echo Jackson parser details. Prefer wrapper types with `@NotNull` for required numeric fields.
 - **Outbound HTTP clients:** Use `RestClient` (or `WebClient`) for calls to other services, with timeouts and resilience per `skills/backend/resilience-patterns.md`. Do not add new `RestTemplate` or `TestRestTemplate` usage; both are deprecated in Spring Boot 4.2.
 - **Concurrency, locking & security hardening:** Follow `skills/backend/concurrency-and-security-hardening.md` on every stateful or auth feature:
   - Serialize attempt counters, lockouts, and single-use token rotations under `PESSIMISTIC_WRITE` row locks; reserve login attempts *before* password verification and reset expired lockout windows under the same lock.
@@ -73,6 +73,6 @@ Before considering a task complete, verify:
 
 ### Negative-Path Verification
 - [ ] Encoded input: percent-encoded and case-varied paths and parameters on protected routes are handled safely without bypassing guards or validation.
-- [ ] Filter exceptions: exceptions thrown inside servlet/security filters produce a contained RFC 7807 (`ProblemDetail`) response and do not continue the filter chain.
+- [ ] Filter exceptions: exceptions thrown inside servlet/security filters produce a contained RFC 9457 (`ProblemDetail`) response and do not continue the filter chain.
 - [ ] Window and time boundaries: rate-limit, lockout, TTL, and time-window checks are verified at exact boundary instants (before, at, and after expiry).
 - [ ] CI exit codes: build, verification, and helper scripts propagate non-zero exit codes instead of swallowing failures.

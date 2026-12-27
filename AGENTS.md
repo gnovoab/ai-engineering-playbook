@@ -53,6 +53,14 @@ Continuous improvement roles (`process-analyst`, `ai-cost-optimizer`, `playbook-
 ## Skills (`skills/`)
 Task-specific, step-by-step procedures live under `skills/`. When a task matches a skill, follow its instructions in full.
 
+### Architecture Skills (`skills/architecture/`)
+| Skill | File | Purpose |
+| --- | --- | --- |
+| Architecture Design | `skills/architecture/architecture-design.md` | Measurable quality targets, boundaries, data, failure, security, frontend/backend default, trade-offs and decision records |
+| Existing Codebase Assessment | `skills/architecture/codebase-assessment.md` | Read-only, evidence-referenced assessment of existing code; usable by any role |
+| Technology Evaluation & Upgrades | `skills/architecture/technology-evaluation-and-upgrades.md` | Whether, when and how to adopt or upgrade, from actual usage and primary sources |
+| AI System Design | `skills/architecture/ai-system-design.md` | Models and agents: trust boundaries, tool limits, approval points and evaluation |
+
 ### Backend Skills (`skills/backend/`)
 | Skill | File | Purpose |
 | --- | --- | --- |
