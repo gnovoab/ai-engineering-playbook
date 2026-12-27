@@ -210,5 +210,3 @@ Match this depth and format. Do not reuse its content unless the submitted artif
 - **After:** `@CircuitBreaker(name = "quotes", fallbackMethod = "unavailable")` on a `RestClient` call configured with 2s connect and read timeouts; `unavailable(...)` returns a typed `QuoteUnavailable` result.
 
 ---
-
-
