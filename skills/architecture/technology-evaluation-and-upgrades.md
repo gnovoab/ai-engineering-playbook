@@ -16,7 +16,7 @@ Decide whether, when and how to adopt, replace or upgrade a language, framework,
 - **Actual usage first:** the declared and resolved versions, end-of-life dates, transitive conflicts and the APIs and configuration used, taken from the code and build files.
 - **Primary sources:** vendor release notes, support policy, licence text, advisories. Cite the address and date checked. Mark anything unverified and do not rely on it. Version facts are recorded with source and date in the relevant technology skill or [dependency notes](../../docs/dependency-deprecation-notes.md), never in a role file.
 - **Urgency:**
-  - **Immediate:** a vulnerability that applies to this usage, an unsupported runtime, broken compatibility.
+  - **Immediate:** a vulnerability that applies to this usage (the Security Reviewer confirms that one does not; until then treat it as Immediate), an unsupported runtime, broken compatibility.
   - **Scheduled:** known removal version or support end within the planning horizon.
   - **Defer or watch:** new major lines, experimental features, little value. State the trigger to revisit.
 - **Cost as well as benefit:** licence, compatibility of the runtime, build tool and dependencies, operational change, skills, exit cost.

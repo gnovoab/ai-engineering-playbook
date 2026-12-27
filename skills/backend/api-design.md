@@ -17,8 +17,9 @@ Produce a contract that consumers can rely on, agreed before implementation.
 - **Naming:** paths lowercase `kebab-case` (`/v1/order-items/{orderItemId}`), no trailing slash; parameters and JSON fields `camelCase`; booleans read as questions (`isActive`); timestamps ISO 8601 UTC; enum values and error codes `UPPER_SNAKE_CASE`; `operationId` verb-noun `camelCase`; schema names `PascalCase`.
 - **One error format:** problem details as defined by [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) (checked 27 December 2026), with a stable machine-readable code and field errors, and no internal detail.
 - **Bounded results:** collections are paginated with a default and a maximum size; define filtering, sorting and bulk or asynchronous operations where needed, and HTTP caching where it helps.
-- **Safe repetition:** every state-changing operation says whether it can be repeated. Where a repeat would cause harm, require an idempotency key or a version precondition (`ETag`).
-- **Security, deny by default:** each operation declares its scheme and the authorisation rule, including object-level ownership. User-facing: OAuth 2.0 / OpenID Connect. Service to service: client credentials or mutual TLS, least privilege. Webhooks: signed payloads with replay protection. Credentials never travel in query strings. Document `401` and `403`.
+- **Safe repetition:** every state-changing operation says whether it can be repeated. Where a repeat would cause harm, require an idempotency key for creates and financial operations, and a version precondition (`If-Match` with `ETag`) for updates. State what happens when a key is reused with a different payload or while the first request is running; storage follows [concurrency](concurrency-and-security-hardening.md).
+- **Security, deny by default:** each operation declares its scheme and the authorisation rule, including object-level ownership. User-facing: OAuth 2.0 / OpenID Connect, with scopes or roles per operation. Partners: scoped API keys in a header. Service to service: client credentials or mutual TLS, least privilege. Webhooks: signed payloads with timestamped replay protection. Credentials never travel in query strings. Document `401` and `403`.
+- **Bounded input and output:** inputs have limits (length, range, item count, payload size); responses return only what the consumer needs, with personal data identified and justified.
 - **Rate limits follow risk:** limit what is public, unauthenticated, expensive, abusable (login, sending messages, money) or protecting a scarce dependency. Where limited, document the limit headers and return `429` with `Retry-After`. An internal, bounded endpoint may have none, with the reason recorded.
 - **Compatibility:** additive changes by default. A breaking change needs a new version, a migration note and a deprecation period agreed with consumers.
 
@@ -34,6 +35,7 @@ Produce a contract that consumers can rely on, agreed before implementation.
 ## Definition of Done
 
 - [ ] The contract is valid and has examples and constraints.
+- [ ] Inputs are bounded, and personal data in responses is justified and reviewed with the Security Reviewer.
 - [ ] Errors use one format.
 - [ ] Each operation states authorisation, repetition safety and, for collections, bounds.
 - [ ] Rate limits are set where risk calls for them, or their absence explained.

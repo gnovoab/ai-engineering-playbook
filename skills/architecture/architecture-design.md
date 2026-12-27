@@ -17,7 +17,7 @@ For a change inside one module that alters none of these, a short note is enough
 
 - **Simplest design that meets the stated targets.** A component, pattern or dependency is justified by a target or a risk, never by being well known.
 - **Quality targets are measurable:** a number, a unit and the condition ("p95 under 300 ms at 20 requests per second"), each with the way it will be checked.
-- **Boundaries follow the business:** group by capability; one owner per data set; no other module writes it. Prefer high cohesion and few, explicit dependencies over shared layers.
+- **Boundaries follow the business:** group by capability; one owner per data set; other modules neither read nor write its storage directly, only through its public interface or events. Prefer high cohesion and few, explicit dependencies over shared layers.
 - **Data:** name the source of truth, the transaction boundary and the consistency needed for each operation. Change schemas in compatible steps (add, migrate, remove).
 - **Distributed work:** assume calls time out, messages repeat and arrive out of order, and outcomes can be unknown. State idempotency and reconciliation. Patterns: [resilience](../backend/resilience-patterns.md), [concurrency](../backend/concurrency-and-security-hardening.md).
 - **Security and privacy by design:** draw the trust boundaries; for each, list who can abuse what and the control that stops it, enforced on the trusted side. Classify personal data, minimise it, and state retention, access and logging.
