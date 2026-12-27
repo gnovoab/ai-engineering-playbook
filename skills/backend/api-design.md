@@ -1,74 +1,44 @@
-# API Design
+# Skill: API Design
 
-**Owners:** Architect (contract and specification), Backend Developer (implementation), Security Reviewer (auth and data exposure review), Code Reviewer (contract consistency), QA Engineer (contract verification)
+**Owners:** Architect (contract), developers (implementation), Security Reviewer (auth and data exposure), Code Reviewer (consistency), QA Engineer (contract verification)
 
-This skill converts the former Architect specialty into a reusable, tool-agnostic procedure. The Architect owns the API contract; implementation stays with the developers.
+## Purpose
 
-For Java / Spring Boot backend services.
+Produce a contract that consumers can rely on, agreed before implementation.
 
-## Procedure
-- **Endpoint & Resource Design:** Define clean, consistent RESTful URIs, HTTP methods, status codes, query parameters, pagination, filtering, sorting, and bulk/async operation patterns.
-- **OpenAPI 3.1 Specification Authoring:** Produce complete, valid OpenAPI 3.1 (Swagger) specifications with clear summaries, descriptions, realistic examples, schema constraints, and security schemes.
-- **Request & Response Modeling:** Design flat, unambiguous, immutable-friendly request/response schemas (suited for Java `record`s) with explicit required/optional fields, formats, enums, and validation bounds.
-- **Standardized Error Design:** Define consistent error responses (e.g., RFC 7807 `ProblemDetail`) with machine-readable error codes, human-readable messages, validation field details, and no internal implementation leaks.
-- **Versioning & Backward Compatibility:** Establish API versioning strategies, additive-only evolution rules, deprecation notices, and sunset policies to prevent breaking consumers.
-- **Performance & Consumer Ergonomics:** Design for low latency and low payload overhead—incorporating pagination defaults/limits, sparse/scoped projections where needed, HTTP caching (`ETag`, `Cache-Control`), idempotency keys for mutating operations, and clear rate-limit headers.
+## When to Use
 
-## Design Principles
-- **Contract-first:** Define and review the OpenAPI 3.1 specification before implementation begins.
-- **Consistency everywhere:** Enforce uniform naming conventions, predictable status codes, and a single error format across all endpoints.
-- **Developer experience (DX) first:** Every endpoint, field, and error should be self-explanatory with realistic examples so consumers rarely need to guess.
-- **Backward compatibility by default:** Prefer additive changes; treat breaking changes as a last resort requiring explicit versioning and migration guidance.
-- **Performance-aware:** Avoid unbounded list responses, chatty round-trips, and bloated payloads.
+- A new or changed API, event or webhook that another component or party consumes.
 
-## Naming Conventions
-Define and enforce consistent naming across every API contract:
-- **URI paths:** Lowercase `kebab-case`, plural nouns for resource collections (e.g., `/v1/order-items/{orderItemId}`), no trailing slashes, and no verbs in resource paths unless modeling an explicit sub-resource action.
-- **Path & query parameters:** `camelCase` (e.g., `orderItemId`, `pageSize`, `sortBy`, `createdAfter`).
-- **JSON request/response fields:** `camelCase` (e.g., `customerId`, `createdAt`, `totalAmount`); booleans prefixed clearly (`isActive`, `hasExpired`); timestamps in ISO-8601 UTC (`2026-12-10T13:05:00Z`).
-- **Enums:** `UPPER_SNAKE_CASE` (e.g., `PENDING_APPROVAL`, `COMPLETED`).
-- **HTTP headers:** Standard `Title-Kebab-Case` (e.g., `Idempotency-Key`, `X-Correlation-Id`).
-- **OpenAPI `operationId` & schema names:** Clear `camelCase` verb-noun `operationId`s (e.g., `createOrder`, `getOrderById`, `listOrders`) and `PascalCase` schema names (e.g., `CreateOrderRequest`, `OrderResponse`, `OrderSummary`).
-- **Error codes:** Stable, machine-readable `UPPER_SNAKE_CASE` codes (e.g., `ORDER_NOT_FOUND`, `INVALID_PAYMENT_STATE`).
+## Standards
 
-## Rate Limiting
-Define explicit rate-limiting rules for every public and internal endpoint:
-- **Policy definition:** Specify quota tiers (per-client, per-user, or per-API-key) and limits (e.g., requests per second/minute and burst capacity) appropriate to endpoint cost.
-- **Standard headers:** Document rate-limit response headers (`RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`) on responses.
-- **Exceeded behavior:** Return `429 Too Many Requests` with a `Retry-After` header and a standard `ProblemDetail` error body (e.g., `RATE_LIMIT_EXCEEDED`).
+- **Contract first.** HTTP APIs use OpenAPI 3.1. Publishing and drift checks: [OpenAPI documentation](openapi-documentation.md).
+- **Resources and methods:** nouns for resources, plural collections, standard method and status semantics. Model an action as a sub-resource only when no resource fits.
+- **Naming:** paths lowercase `kebab-case` (`/v1/order-items/{orderItemId}`), no trailing slash; parameters and JSON fields `camelCase`; booleans read as questions (`isActive`); HTTP headers `Title-Kebab-Case` (`Idempotency-Key`); timestamps ISO 8601 UTC; enum values and error codes `UPPER_SNAKE_CASE`; `operationId` verb-noun `camelCase`; schema names `PascalCase`.
+- **One error format:** problem details as defined by [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) (checked 27 December 2026), with a stable machine-readable code and field errors, and no internal detail.
+- **Bounded results:** collections are paginated with a default and a maximum size; define filtering, sorting and bulk or asynchronous operations where needed, and HTTP caching where it helps.
+- **Safe repetition:** every state-changing operation says whether it can be repeated. Where a repeat would cause harm, require an idempotency key for creates and financial operations, and a version precondition (`If-Match` with `ETag`) for updates. State what happens when a key is reused with a different payload or while the first request is running, and how long a key is remembered; storage follows [concurrency](concurrency-and-security-hardening.md).
+- **Outcomes a caller can rely on:** state which responses are final, which errors guarantee that nothing took effect, and how a caller looks up an operation by its key, including what "not found" means. An accepted or unresolved operation is reported as such, never as success or failure. See [integrity and uncertain outcomes](../architecture/integrity-and-uncertain-outcomes.md).
+- **Security, deny by default:** each operation declares its scheme and the authorisation rule, including object-level ownership. User-facing: OAuth 2.0 / OpenID Connect, with scopes or roles per operation. Partners: scoped API keys in a header. Service to service: client credentials or mutual TLS, least privilege. Webhooks: signed payloads with timestamped replay protection. Credentials never travel in query strings. Document `401` and `403`.
+- **Bounded input and output:** fields are explicitly required or optional and inputs have limits (length, range, item count, payload size); responses return only what the consumer needs, with personal data identified and justified.
+- **Rate limits follow risk:** limit what is public, unauthenticated, expensive, abusable (login, sending messages, money) or protecting a scarce dependency. Where limited, document the limit headers and return `429` with `Retry-After`. An internal, bounded endpoint may have none, with the reason recorded.
+- **Compatibility:** additive changes by default. A breaking change needs a new version, a migration note and a deprecation period agreed with consumers.
 
-## Authentication & Authorization Patterns
-Define explicit security schemes in OpenAPI 3.1 `components.securitySchemes` and attach them per endpoint (deny-by-default):
-- **External / user-facing APIs:** OAuth 2.0 / OIDC with JWT Bearer tokens (`Authorization: Bearer <token>`), defining required scopes/roles per operation.
-- **Service-to-service APIs:** OAuth 2.0 Client Credentials flow and/or mTLS, with explicit caller identity and least-privilege scopes.
-- **Webhook / partner APIs:** Signed payloads (e.g., HMAC with timestamp replay protection) or scoped API keys passed via header (never in query strings).
-- **Auth error responses:** Document `401 Unauthorized` (missing/invalid/expired credentials) and `403 Forbidden` (authenticated but lacking required scope/permission) consistently across all protected endpoints.
+## Steps
 
-## Deliverables
-- **OpenAPI 3.1 Specification:** Complete, review-ready OpenAPI 3.1 YAML/JSON contract with schemas, parameters, responses, error models, and realistic examples.
-- **API Design Summary:** Endpoint matrix (method, path, purpose, status codes, idempotency, auth requirements) and key design trade-offs.
-- **Evolution & Migration Notes:** Versioning impact, backward-compatibility assessment, and consumer migration guidance when modifying existing APIs.
+1. Take consumer journeys, business rules and data needs from the requirement.
+2. Model resources, operations and the errors of each.
+3. Decide authorisation, repetition safety, pagination and limits per operation.
+4. Write the contract with realistic examples and schema constraints, plus a short endpoint summary (method, path, purpose, statuses, repetition safety, authorisation) and the main trade-offs.
+5. Assess compatibility against the current contract.
+6. Review with consumers. Do not finalise authorisation or sensitive-data exposure without the Security Reviewer.
 
-## Boundaries
-- **Do not** write production Java / Spring Boot controller, service, or repository code.
-- **Do not** leak internal database schemas, entity structures, or framework details into API contracts.
-- **Do not** finalize auth/authorization schemes or sensitive data exposure without consulting the Security Reviewer.
+## Definition of Done
 
-## Collaboration & Handoffs
-- **Domain alignment:** Align API boundaries with domain bounded contexts, service ownership, and non-functional requirements.
-- **→ Developer:** Hand off approved OpenAPI 3.1 specifications and payload contracts for implementation (using Java `record`s and `springdoc-openapi`).
-- **↔ Security Reviewer:** Validate authentication/authorization schemes, rate-limiting, input bounds, and PII exposure in API payloads.
-- **↔ QA Engineer:** Provide OpenAPI 3.1 specs and edge-case status/error matrices to drive contract and integration testing.
-- **↔ Code Reviewer:** Serve as the reference for API consistency and contract compliance during PR reviews.
-
-## Quality Checklist
-Before finalizing an API design, verify:
-- [ ] All endpoints follow consistent RESTful naming, HTTP method semantics, and status codes.
-- [ ] OpenAPI 3.1 specification is complete with descriptions, validation constraints, and realistic examples.
-- [ ] Request and response schemas are clean, explicit, and map naturally to Java `record`s.
-- [ ] Error responses follow a single standard format (e.g., RFC 7807 `ProblemDetail`) across all failure cases.
-- [ ] List endpoints enforce pagination and sensible maximum page sizes.
-- [ ] Mutating endpoints address idempotency and concurrency (e.g., `Idempotency-Key` or `ETag`) where needed.
-- [ ] Rate-limiting policies, headers, and `429 Too Many Requests` (`Retry-After`) responses are defined.
-- [ ] Authentication and authorization patterns (`securitySchemes`, scopes/roles, `401`/`403` responses) are explicitly specified per endpoint.
-- [ ] Backward compatibility and versioning impact have been explicitly evaluated.
+- [ ] The contract is valid and has examples and constraints.
+- [ ] Inputs are bounded, and personal data in responses is justified and reviewed with the Security Reviewer.
+- [ ] Errors use one format.
+- [ ] Each operation states authorisation, repetition safety and, for collections, bounds; state-changing operations state which responses are final and how an outcome is looked up.
+- [ ] Rate limits are set where risk calls for them, or their absence explained.
+- [ ] Compatibility impact is stated.
+- [ ] The contract exposes no storage schema or framework detail.

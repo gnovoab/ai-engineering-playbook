@@ -29,6 +29,7 @@ Every screen and interactive component must explicitly implement and test:
 - **`empty`:** Clear explanation of why no data is present and a single primary next action when applicable.
 - **Inline `validation error`:** Field-level messages linked to inputs plus a top-of-form summary for multi-field errors.
 - **RFC 9457 `ProblemDetail` API errors:** Map structured errors to user-safe copy. Honor `429 Too Many Requests` `Retry-After` guidance (countdown or explicit wait message) and render a non-destructive degraded-service banner on `503 Service Unavailable`.
+- **`not yet confirmed` (screens that submit a state-changing action):** When the outcome is unresolved, including after a timeout, say so, show neither success nor failure, tell the user what not to repeat, and keep resubmission disabled until the outcome is known. See [integrity and uncertain outcomes](../architecture/integrity-and-uncertain-outcomes.md).
 - **`permission-denied` / unauthenticated:** Redirect unauthenticated users cleanly (preserving a validated same-origin return path) and render an explicit access-denied state without leaking restricted data.
 - **`disabled`:** Visually distinct and non-interactive (`disabled` or `aria-disabled="true"` with explanation where helpful).
 
@@ -58,7 +59,7 @@ Every screen and interactive component must explicitly implement and test:
 
 1. **Sync tokens:** Generate or update CSS custom properties from `design/tokens.json` before styling any screen.
 2. **Audit primitives:** Check `src/components/` for existing primitives; extend or add shared primitives before building feature views.
-3. **Implement all states:** Wire `default`, `loading`, `empty`, validation error, `ProblemDetail` (`429`/`503`/domain errors), `permission-denied`, and `disabled` states per `design/ui-spec.md`.
+3. **Implement all states:** Wire `default`, `loading`, `empty`, validation error, `ProblemDetail` (`429`/`503`/domain errors), `not yet confirmed` where it applies, `permission-denied`, and `disabled` states per `design/ui-spec.md`.
 4. **Verify keyboard & screen-reader flow:** Tab through the entire flow, trigger form validation, open/close modals, and verify `320px` reflow and `prefers-reduced-motion`.
 5. **Check budgets:** Run the production build and verify bundle size stays within the configured CI budget.
 
@@ -73,7 +74,7 @@ Every screen and interactive component must explicitly implement and test:
 ## Definition of Done
 
 - [ ] All styling consumes CSS custom properties generated from `design/tokens.json` with zero raw hex/px magic values or one-off inline styles.
-- [ ] All required states (`default`, `loading` with double-submit guard, `empty`, validation error, `ProblemDetail` including `429`/`503`, `permission-denied`, `disabled`) are implemented.
+- [ ] All required states (`default`, `loading` with double-submit guard, `empty`, validation error, `ProblemDetail` including `429`/`503`, `not yet confirmed` where it applies, `permission-denied`, `disabled`) are implemented.
 - [ ] Contrast (`>= 4.5:1` / `>= 3:1`), target size (`>= 24x24` px), `:focus-visible`, modal focus trap/restore, form ARIA wiring, live-region politeness, `prefers-reduced-motion`, and `320px` reflow pass verification.
 - [ ] Irreversible or compliance-sensitive flows enforce consequence copy, confirmation friction, zero promotional chrome, and immediate session-clear feedback.
 - [ ] Production build passes Core Web Vitals expectations and CI bundle-size budgets.

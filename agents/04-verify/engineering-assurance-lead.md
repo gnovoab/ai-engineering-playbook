@@ -128,8 +128,8 @@ Map the submitted artifact to its relevant pillars and **skip the rest without s
 ### PILLAR 5: Error Handling, Fault Tolerance & Distributed Resilience
 **Practitioners:** Michael Nygard, Rod Johnson, Thomas Vitale
 - **Explicit Domain Errors & API Contracts:** Flag swallowed exceptions, generic `catch (Exception)`, stack traces leaked to clients, or inconsistent HTTP error payloads; enforce typed domain failures (sealed interfaces / `Result` types) mapped to RFC 9457 Problem Details (`ProblemDetail` in Spring Boot).
-- **Resilience Patterns (Michael Nygard):** External HTTP/RPC, broker, and downstream calls must enforce explicit timeouts, bounded retries with exponential backoff + jitter (only on idempotent operations), circuit breakers, and bulkheads (e.g., via Resilience4j) with meaningful fallbacks.
-- **Idempotency & Partial Failure Safety:** Mutating endpoints and async event consumers must enforce idempotency keys and dead-letter queue (DLQ) routing so retries never corrupt state or duplicate side effects.
+- **Resilience Patterns (Michael Nygard):** External HTTP/RPC, broker, and downstream calls must enforce explicit timeouts, bounded retries with exponential backoff + jitter (only where a repeat is safe), circuit breakers, and bulkheads (e.g., via Resilience4j) with meaningful fallbacks.
+- **Idempotency & Partial Failure Safety:** Mutating endpoints and async event consumers must enforce idempotency keys and dead-letter queue (DLQ) routing so retries never corrupt state or duplicate side effects. A dead-lettered message or exhausted retry is unresolved work with an owner, not a failed outcome; assess against `skills/architecture/integrity-and-uncertain-outcomes.md`.
 
 ### PILLAR 6: Database Engineering, Persistence & Schema Evolution
 **Practitioners:** Martin Kleppmann, Vlad Mihalcea
