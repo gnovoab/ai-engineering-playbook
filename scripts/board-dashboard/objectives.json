@@ -1,0 +1,11 @@
+{
+  "note": "Input data, not a requirements store. 'source' is a https://github.com link to the record that states the objective (null = not linked). 'work' lists records that a GitHub record links to the objective, as {\"repo\": \"owner/name\", \"number\": 1}. Leave empty when no record links them; do not guess. 'proposed' lists gnovoab/ai-task-board issue numbers related by analysis only; no GitHub record states the link and they never count as progress.",
+  "objectives": [
+    {"title": "Deliver a secure, autonomous, reliable and commercially sustainable Software Factory", "source": "https://github.com/gnovoab/ai-task-board/issues/223", "work": [], "proposed": [179, 221, 228, 365, 458]},
+    {"title": "Demonstrate independent engineering delivery with minimal Business Owner intervention", "source": "https://github.com/gnovoab/ai-task-board/issues/223", "work": [], "proposed": [365, 458, 211, 173, 179]},
+    {"title": "Maintain high engineering quality, security and independent product acceptance", "source": "https://github.com/gnovoab/ai-task-board/issues/223", "work": [], "proposed": [217, 209, 444, 480, 421, 257, 458]},
+    {"title": "Deliver a complete, coherent, playable simulated-money CASINO demonstrator, including accounts, wallet, SLOTS and FOOTBALL", "source": "https://github.com/gnovoab/ai-task-board/issues/223", "work": [], "proposed": [462, 31, 104, 441, 463, 209, 210, 444]},
+    {"title": "Establish sustainable resource consumption, runtime independence and operational recovery", "source": "https://github.com/gnovoab/ai-task-board/issues/223", "work": [], "proposed": [211, 220, 225, 226, 228, 235]},
+    {"title": "Provide clear stakeholder visibility into requests, priorities, planned versus actual delivery, workforce activity, dependencies, accepted outcomes and outstanding decisions", "source": "https://github.com/gnovoab/ai-task-board/issues/223", "work": [], "proposed": [223, 233, 348, 238, 414]}
+  ]
+}

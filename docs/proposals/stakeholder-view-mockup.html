@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Delivery overview (illustrative sample data)</title>
+<style>
+:root{color-scheme:light dark;
+--bg:#f6f7f9;--card:#ffffff;--text:#16191d;--muted:#4a525c;--line:#c9ced6;--link:#0a4fb3;
+--act:#8a1c1c;--warn:#6f4a00;--ok:#14622c;--na:#4a525c;--fill:#14622c;--track:#d9dde3}
+@media (prefers-color-scheme:dark){:root{
+--bg:#111418;--card:#1a1f25;--text:#eceff3;--muted:#b6bec9;--line:#3a424d;--link:#8ab8ff;
+--act:#ff9d96;--warn:#f0c264;--ok:#7ed99a;--na:#b6bec9;--fill:#7ed99a;--track:#333b45}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:68rem;margin:0 auto;padding:1rem}
+a{color:var(--link)}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+.skip{position:absolute;left:-999px}.skip:focus{position:static}
+h1{font-size:1.5rem;margin:.5rem 0}h2{font-size:1.2rem;margin:2rem 0 .5rem}h3{font-size:1rem;margin:0 0 .25rem}
+.sample{border:3px dashed var(--warn);color:var(--warn);padding:.5rem .75rem;font-weight:700}
+.muted{color:var(--muted)}
+nav a{display:inline-block;margin-right:1rem;padding:.25rem 0}
+.grid{display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));padding:0;margin:0;list-style:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:1rem}
+.tag{display:inline-block;font-weight:700;border:2px solid currentColor;border-radius:4px;padding:0 .4rem;font-size:.875rem}
+.act{color:var(--act)}.warn{color:var(--warn)}.ok{color:var(--ok)}.na{color:var(--na)}
+.unavailable{border-style:dashed}
+.bar{height:.6rem;background:var(--track);border-radius:4px;overflow:hidden;margin:.5rem 0}
+.bar span{display:block;height:100%;background:var(--fill)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:var(--card)}
+th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:top}
+summary{cursor:pointer;padding:.4rem 0;min-height:24px}
+dl{margin:.5rem 0}dt{font-weight:700}dd{margin:0 0 .5rem}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="wrap">
+<header>
+<p class="sample">ILLUSTRATIVE SAMPLE DATA. Every name, number, date and status on this page is invented to show the layout. It is not a report on real work.</p>
+<h1>Delivery overview</h1>
+<p class="muted">Sample "as of" time: Thu 24 Dec, 14:05 UTC. Source: GitHub. This page does not update by itself; reload it to see the latest saved copy. If it is more than 15 minutes old, treat it as out of date.</p>
+<nav aria-label="Sections">
+<a href="#you">Needs you</a><a href="#goals">Objectives</a><a href="#next">Priorities and requests</a><a href="#people">Who is working</a><a href="#waiting">Waiting on</a><a href="#done">Accepted</a><a href="#news">Messages</a>
+</nav>
+</header>
+<main id="main">
+
+<section aria-labelledby="you">
+<h2 id="you">Needs you (2)</h2>
+<ul class="grid">
+<li class="card"><span class="tag warn">&#9670; Decision</span>
+<h3>Choose how long a self-exclusion lasts by default</h3>
+<p>Recommended: six months. Until you decide, the account objective cannot be completed.</p>
+<a href="#you">Read the options on GitHub (sample link)</a></li>
+<li class="card"><span class="tag act">&#9650; Action</span>
+<h3>Approve the finished sign-in work</h3>
+<p>Checks have passed. Only you can release it.</p>
+<a href="#you">Open on GitHub (sample link)</a></li>
+</ul>
+</section>
+
+<section aria-labelledby="goals">
+<h2 id="goals">Business objectives</h2>
+<p class="muted">Progress counts only outcomes that have been independently accepted. Work that is finished but not yet accepted is shown separately.</p>
+<ul class="grid">
+<li class="card"><h3>Players can create and protect an account</h3>
+<span class="tag warn">&#9670; Waiting for a decision</span>
+<p><strong>1 of 4 outcomes accepted</strong></p>
+<div class="bar" aria-hidden="true"><span style="width:25%"></span></div>
+<p>2 built, awaiting acceptance. 1 being built.</p>
+<details><summary>Outcomes and technical detail: accounts</summary>
+<dl><dt>Register an account</dt><dd>Accepted</dd><dt>Sign in and stay signed in</dt><dd>Built, awaiting acceptance</dd><dt>View my profile</dt><dd>Built, awaiting acceptance</dd><dt>Self-exclude</dt><dd>Being built; needs your decision</dd><dt>Engineering</dt><dd>Change requests, checks and review records are linked here (sample).</dd></dl></details></li>
+<li class="card"><h3>Players can manage play money</h3>
+<span class="tag ok">&#9679; Progressing</span>
+<p><strong>0 of 4 outcomes accepted</strong></p>
+<div class="bar" aria-hidden="true"><span style="width:0%"></span></div>
+<p>1 built, awaiting acceptance. 2 being built. 1 not started.</p>
+<details><summary>Outcomes and technical detail: play money</summary><p>See balance, deposit, withdraw, transaction history (sample).</p></details></li>
+<li class="card unavailable"><h3>Players can bet on virtual football</h3>
+<span class="tag na">? Progress not available</span>
+<p>The stories for this objective are not formally linked to it on GitHub, so progress cannot be calculated.</p>
+<a href="#goals">Open the objective (sample link)</a></li>
+</ul>
+</section>
+
+<section aria-labelledby="next">
+<h2 id="next">Priorities and requests</h2>
+<h3>Next priorities, in order</h3>
+<ol><li>Finish account acceptance</li><li>Deposit play money</li><li>Show matches and odds</li></ol>
+<div class="card unavailable"><h3>Your requests</h3><span class="tag na">? Not available</span>
+<p>Requests you make in conversation are not yet recorded as trackable items, so their status cannot be shown here.</p></div>
+</section>
+
+<section aria-labelledby="people">
+<h2 id="people">Who is working</h2>
+<p class="muted">A role being assigned does not mean an agent is running. These are three separate facts.</p>
+<ul class="grid">
+<li class="card"><h3>Running now, seen on this computer</h3>
+<p><strong>2 sessions</strong>: 1 working, 1 waiting for input.</p>
+<p class="muted">Covers one agent tool only. Helpers started inside a session and other tools are not counted.</p></li>
+<li class="card"><h3>Assigned on the board</h3>
+<p><strong>7 items</strong> are marked in progress, assigned to 3 roles.</p>
+<p class="muted">This is a record of responsibility, not of activity.</p></li>
+<li class="card unavailable"><h3>Which objective each session serves</h3>
+<span class="tag na">? Not available</span><p>Sessions are not yet linked to board items.</p></li>
+</ul>
+</section>
+
+<section aria-labelledby="waiting">
+<h2 id="waiting">What is waiting on what</h2>
+<div class="scroll" role="region" aria-labelledby="waiting" tabindex="0">
+<table><thead><tr><th scope="col">This cannot move</th><th scope="col">Until</th><th scope="col">Who acts</th></tr></thead>
+<tbody><tr><th scope="row">Self-exclusion</th><td>Default period is chosen</td><td>You</td></tr>
+<tr><th scope="row">Placing a bet</th><td>Deposit works</td><td>Delivery team</td></tr></tbody></table>
+</div>
+<p class="muted">Only items recorded as blocked appear. There may be dependencies that nobody has recorded.</p>
+</section>
+
+<section aria-labelledby="done">
+<h2 id="done">Recently accepted outcomes</h2>
+<ul><li><strong>Register an account</strong>, accepted Wed 23 Dec. <a href="#done">Acceptance evidence (sample link)</a></li></ul>
+<p class="muted">9 other items were closed this week without a recorded acceptance. They are not counted as outcomes.</p>
+</section>
+
+<section aria-labelledby="news">
+<h2 id="news">Messages for you</h2>
+<ul><li><span class="tag ok">&#9679; Delivered</span> Sign-in is ready for acceptance testing. 24 Dec, 11:20.</li>
+<li><span class="tag na">&#9632; Information</span> Football work continues. Nothing needed from you. 23 Dec, 17:40.</li></ul>
+<p><span class="tag warn">Out of date example</span> When the message record has not been updated for more than a day, this section says so and shows the last update time.</p>
+</section>
+
+<section aria-labelledby="eng">
+<h2 id="eng">For engineers</h2>
+<details><summary>Data sources and engineering diagnostics</summary>
+<p>5 of 6 sources read. 1 failed: build results for one product (sample). Figures that depend on a failed source show "Not available", never zero.</p>
+<p>Change requests, build results and backlog counts stay in the BOARD terminal and the GitHub project views.</p></details>
+</section>
+</main>
+</div>
+</body>
+</html>
